@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevOps for Everyone — Free, Interactive AI-Infrastructure Course</title>
+<meta name="description" content="A free, interactive 13-week DevOps course for developers and architects — Linux, CI/CD, containers, Kubernetes, IaC, GitOps, observability, and the AI-era infrastructure layer: GPU scheduling, model serving, LLMOps, and platform engineering.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="docs/curriculum/index.html">Roadmap</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="page">
+    <span class="hero-eyebrow">✨ 100% Free &middot; No Sign-Up</span>
+    <h1>A 13-week course that takes developers and architects from Linux fundamentals to running AI infrastructure in production.</h1>
+    <p class="lede">
+      Every session is layered by depth: a Core path for the concept a working
+      developer needs day to day, and a Pro path for the trade-off and
+      scale question an architect actually owns. You'll go through Linux,
+      CI/CD, containers, Kubernetes, and Infrastructure as Code — the same
+      ground any solid DevOps program covers — and then into what changes
+      once GPUs, models, and LLM-serving are part of the platform: MLOps,
+      model-serving architecture, AI observability, and FinOps for AI.
+    </p>
+    <div class="hero-badges">
+      <span>🧑&zwj;💻 Developer + Architect, one track</span>
+      <span>✅ Self-checking quizzes</span>
+      <span>🛠️ Real hands-on builds</span>
+      <span>🤖 AI-era infra, not generic DevOps</span>
+      <span>🏆 Capstone project</span>
+    </div>
+    <span class="btn-primary" aria-disabled="true" style="opacity:.6; cursor:default;">Session 1.1 — coming soon</span>
+    <a href="docs/curriculum/index.html" class="btn-secondary">View the full roadmap</a>
+
+    <div class="hero-stats">
+      <div><strong>78</strong><span>guided sessions</span></div>
+      <div><strong>13</strong><span>weeks, project-driven</span></div>
+      <div><strong>1</strong><span>capstone, portfolio-ready</span></div>
+      <div><strong>$0</strong><span>cost, ever</span></div>
+    </div>
+  </div>
+</section>
+
+<main class="page">
+
+  <h2>Why this program is different</h2>
+  <div class="feature-grid">
+    <div class="feature-card">
+      <span class="icon">🧑&zwj;💻</span>
+      <h3>One track, layered by depth</h3>
+      <p>Every session has a Core path (what a developer builds) and a Pro path (the trade-off an architect has to own) — not two separate courses.</p>
+    </div>
+    <div class="feature-card">
+      <span class="icon">🤖</span>
+      <h3>AI-era infra, not a generic bootcamp</h3>
+      <p>GPU scheduling, model serving, LLM gateways, and FinOps for AI sit alongside Linux, Kubernetes, and Terraform — because that's the platform being hired for in 2026.</p>
+    </div>
+    <div class="feature-card">
+      <span class="icon">✅</span>
+      <h3>Instant-check quizzes</h3>
+      <p>Fill in the blank, hit Check, and know immediately — no waiting, no backend, nothing tracked.</p>
+    </div>
+    <div class="feature-card">
+      <span class="icon">🛠️</span>
+      <h3>Real, working builds</h3>
+      <p>Every week ends with a Mini Build Day — something genuinely worth showing someone, not a throwaway toy example.</p>
+    </div>
+    <div class="feature-card">
+      <span class="icon">🕸️</span>
+      <h3>Spiral, not linear</h3>
+      <p>Concepts like observability, cost, and security come back repeatedly at increasing depth — because that's how you actually get good at them.</p>
+    </div>
+    <div class="feature-card">
+      <span class="icon">🩺</span>
+      <h3>Failure modes taught on purpose</h3>
+      <p>A broken deployment, a silent GPU cost overrun, a canary rollout gone wrong — every one gets a session, because production infra breaks in specific, learnable ways.</p>
+    </div>
+    <div class="feature-card">
+      <span class="icon">💼</span>
+      <h3>AI Architect interview prep built in</h3>
+      <p>Strong-answer / red-flag / follow-up breakdowns for every session's core concepts, plus a dedicated mock-interview session.</p>
+    </div>
+    <div class="feature-card">
+      <span class="icon">🌍</span>
+      <h3>Open source, forever</h3>
+      <p>MIT licensed. Clone it, fork it, use it for your own team or study group.</p>
+    </div>
+  </div>
+
+  <div class="hook">
+    A course that only teaches "here's the <code>kubectl</code> command" leaves you unable to debug why a rollout stalled or explain why a GPU cluster's cost tripled overnight. This course is built artifact-first: every session produces something you run, break, and fix — a pipeline, a deployment, a Terraform module, a served model, a cost dashboard — so the concept sticks because you built it, not because you read about it.
+  </div>
+
+  <h2>Sessions</h2>
+  <div class="chapter-grid">
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 1</span><h3>Foundations &amp; DevOps Culture</h3><p>What DevOps actually is &middot; the delivery lifecycle &middot; version control at scale &middot; the ML/AI lifecycle &middot; blameless postmortems</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 2</span><h3>Linux, Networking &amp; Scripting for DevOps</h3><p>The Linux toolbox &middot; networking fundamentals &middot; shell scripting &middot; Python for ops &middot; GPU/CUDA basics</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 3</span><h3>Continuous Integration</h3><p>What CI buys you &middot; build pipelines &middot; testing automation &middot; CI for ML &middot; pipeline-as-code</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 4</span><h3>Containers Deep Dive</h3><p>Why containers, really &middot; production Dockerfiles &middot; container security &middot; packaging model artifacts &middot; registries</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 5</span><h3>Kubernetes Fundamentals</h3><p>Kubernetes' actual job &middot; pods/deployments/services &middot; config &amp; secrets &middot; scheduling AI workloads &middot; debugging deployments</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 6</span><h3>Kubernetes at Production Scale</h3><p>Cluster networking &amp; CNI &middot; storage &middot; autoscaling &middot; model serving patterns &middot; multi-tenancy on shared GPU clusters</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 7</span><h3>Infrastructure as Code</h3><p>Why IaC &middot; Terraform fundamentals &middot; modules &middot; state management at scale &middot; provisioning GPU clusters</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 8</span><h3>Continuous Delivery &amp; GitOps</h3><p>CD vs. CI &middot; deployment strategies &middot; GitOps principles &middot; ArgoCD/Flux &middot; progressive delivery for models</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 9</span><h3>Cloud &amp; AI Platform Engineering</h3><p>Cloud architecture fundamentals &middot; landing zones &middot; platform engineering &middot; AI platform building blocks &middot; the LLM gateway</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 10</span><h3>Observability &amp; SRE for AI Systems</h3><p>The three pillars &middot; instrumentation &middot; SLOs/error budgets &middot; observability for AI systems &middot; incident response &amp; chaos engineering</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 11</span><h3>Security, Compliance, Cost &amp; FinOps for AI</h3><p>DevSecOps &middot; secrets management &middot; supply chain security &middot; prompt-injection defense at the infra layer &middot; FinOps for AI</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 12</span><h3>MLOps/LLMOps Deep Dive</h3><p>The model lifecycle &middot; RAG &amp; agent infrastructure at scale &middot; fine-tuning pipelines &middot; evaluation as infrastructure &middot; model retirement</p><span class="badge-coming-soon">Coming soon</span></div>
+    <div class="chapter-card chapter-card-more"><span class="chapter-card-num">Week 13</span><h3>Capstone, Case Studies &amp; Career Prep</h3><p>Capstone kickoff &amp; build days &middot; real-world case studies &middot; mock AI Architect interviews &middot; demo day</p><span class="badge-coming-soon">Coming soon</span></div>
+  </div>
+
+  <h2>How to use this course</h2>
+  <ul>
+    <li>Read the lesson, take the quiz, do the exercises, then build the week's hands-on artifact — in that order.</li>
+    <li>Every quiz question has its own <strong>Check</strong> button, so you get instant feedback without submitting anything or waiting for a grader.</li>
+    <li>Each week closes with a Mini Build Day — the one artifact worth putting in a portfolio or talking about in an interview.</li>
+    <li>Full session-by-session breakdown lives in <a href="docs/curriculum/CURRICULUM_MAP.md">the curriculum map</a>.</li>
+  </ul>
+
+  <h2>Course roadmap</h2>
+  <p>
+    This is a fresh build — the curriculum (13 weeks / 78 sessions) is fully planned and
+    documented in <a href="docs/curriculum/CURRICULUM_MAP.md">CURRICULUM_MAP.md</a>, and content is being built
+    week by week, same process and rigor as <a href="https://github.com/TechNaom/genai-for-everyone">genai-for-everyone</a>.
+  </p>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="assets/progress.js"></script>
+<script src="assets/chapters-data.js"></script>
+<script src="assets/sidebar.js"></script>
+</body>
+</html>

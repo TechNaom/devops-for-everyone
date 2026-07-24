@@ -1,0 +1,175 @@
+/*
+  Single source of truth for the course's session roster, used by
+  assets/sidebar.js to render the persistent left-hand navigation, and by
+  docs/curriculum/index.html conceptually (kept in sync by hand there).
+
+  `path` is the file path from the repo root to that session's lesson.html.
+  Leave `path: null` for sessions that haven't been built yet in the new
+  template — the sidebar renders those as plain, non-clickable
+  "coming soon" text.
+
+  `subtopics`, when present, is the list of that session's lesson.html
+  sub-sections — `{ id, title }`, where `id` matches the anchor id on that
+  section's <h2> (or its wrapping <div class="subtopic">) in lesson.html.
+  The sidebar renders these nested under the session link as `#id` anchors.
+  Leave it off (or empty) for sessions without a `path` yet.
+*/
+
+window.GFE_MODULES = [
+  {
+    title: "Week 1 — Foundations & DevOps Culture",
+    examPath: "assessments/written-exams/week-01-exam.md",
+    chapters: [
+      { id: "session-1-1", num: "1.1", title: "What DevOps Actually Is (and Isn't)", path: null, subtopics: [] },
+      { id: "session-1-2", num: "1.2", title: "The Software Delivery Lifecycle, End to End", path: null, subtopics: [] },
+      { id: "session-1-3", num: "1.3", title: "Version Control at Scale", path: null, subtopics: [] },
+      { id: "session-1-4", num: "1.4", title: "The ML/AI Lifecycle vs. the Software Lifecycle", path: null, subtopics: [] },
+      { id: "session-1-5", num: "1.5", title: "Blameless Postmortems & the DevOps Culture Shift", path: null, subtopics: [] },
+      { id: "session-1-6", num: "1.6", title: "Week 1 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 2 — Linux, Networking & Scripting for DevOps",
+    examPath: "assessments/written-exams/week-02-exam.md",
+    chapters: [
+      { id: "session-2-1", num: "2.1", title: "The Linux Toolbox Every DevOps Engineer Actually Uses", path: null, subtopics: [] },
+      { id: "session-2-2", num: "2.2", title: "Networking Fundamentals", path: null, subtopics: [] },
+      { id: "session-2-3", num: "2.3", title: "Shell Scripting for Automation", path: null, subtopics: [] },
+      { id: "session-2-4", num: "2.4", title: "Python for Ops", path: null, subtopics: [] },
+      { id: "session-2-5", num: "2.5", title: "GPU & CUDA Environment Basics", path: null, subtopics: [] },
+      { id: "session-2-6", num: "2.6", title: "Week 2 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 3 — Continuous Integration",
+    examPath: "assessments/written-exams/week-03-exam.md",
+    chapters: [
+      { id: "session-3-1", num: "3.1", title: "What CI Actually Buys You", path: null, subtopics: [] },
+      { id: "session-3-2", num: "3.2", title: "Designing a Build Pipeline", path: null, subtopics: [] },
+      { id: "session-3-3", num: "3.3", title: "Testing Automation in CI", path: null, subtopics: [] },
+      { id: "session-3-4", num: "3.4", title: "CI for Machine Learning", path: null, subtopics: [] },
+      { id: "session-3-5", num: "3.5", title: "Pipeline-as-Code", path: null, subtopics: [] },
+      { id: "session-3-6", num: "3.6", title: "Week 3 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 4 — Containers Deep Dive",
+    examPath: "assessments/written-exams/week-04-exam.md",
+    chapters: [
+      { id: "session-4-1", num: "4.1", title: "Why Containers, Really", path: null, subtopics: [] },
+      { id: "session-4-2", num: "4.2", title: "Writing Production-Grade Dockerfiles", path: null, subtopics: [] },
+      { id: "session-4-3", num: "4.3", title: "Container Security", path: null, subtopics: [] },
+      { id: "session-4-4", num: "4.4", title: "Packaging Large Model Artifacts", path: null, subtopics: [] },
+      { id: "session-4-5", num: "4.5", title: "Container Registries", path: null, subtopics: [] },
+      { id: "session-4-6", num: "4.6", title: "Week 4 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 5 — Kubernetes Fundamentals",
+    examPath: "assessments/written-exams/week-05-exam.md",
+    chapters: [
+      { id: "session-5-1", num: "5.1", title: "Kubernetes' Actual Job", path: null, subtopics: [] },
+      { id: "session-5-2", num: "5.2", title: "Pods, Deployments & Services", path: null, subtopics: [] },
+      { id: "session-5-3", num: "5.3", title: "ConfigMaps, Secrets & Configuration Management", path: null, subtopics: [] },
+      { id: "session-5-4", num: "5.4", title: "Scheduling AI Workloads", path: null, subtopics: [] },
+      { id: "session-5-5", num: "5.5", title: "Debugging a Broken Deployment", path: null, subtopics: [] },
+      { id: "session-5-6", num: "5.6", title: "Week 5 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 6 — Kubernetes at Production Scale",
+    examPath: "assessments/written-exams/week-06-exam.md",
+    chapters: [
+      { id: "session-6-1", num: "6.1", title: "Cluster Networking & the CNI", path: null, subtopics: [] },
+      { id: "session-6-2", num: "6.2", title: "Storage in Kubernetes", path: null, subtopics: [] },
+      { id: "session-6-3", num: "6.3", title: "Autoscaling", path: null, subtopics: [] },
+      { id: "session-6-4", num: "6.4", title: "Model Serving Patterns", path: null, subtopics: [] },
+      { id: "session-6-5", num: "6.5", title: "Multi-Tenancy on Shared GPU Clusters", path: null, subtopics: [] },
+      { id: "session-6-6", num: "6.6", title: "Week 6 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 7 — Infrastructure as Code",
+    examPath: "assessments/written-exams/week-07-exam.md",
+    chapters: [
+      { id: "session-7-1", num: "7.1", title: "Why Infrastructure as Code", path: null, subtopics: [] },
+      { id: "session-7-2", num: "7.2", title: "Terraform Fundamentals", path: null, subtopics: [] },
+      { id: "session-7-3", num: "7.3", title: "Modules & Reusable Infrastructure", path: null, subtopics: [] },
+      { id: "session-7-4", num: "7.4", title: "State Management at Scale", path: null, subtopics: [] },
+      { id: "session-7-5", num: "7.5", title: "Provisioning GPU Clusters & Cost-Aware IaC", path: null, subtopics: [] },
+      { id: "session-7-6", num: "7.6", title: "Week 7 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 8 — Continuous Delivery & GitOps",
+    examPath: "assessments/written-exams/week-08-exam.md",
+    chapters: [
+      { id: "session-8-1", num: "8.1", title: "CD vs. CI", path: null, subtopics: [] },
+      { id: "session-8-2", num: "8.2", title: "Deployment Strategies", path: null, subtopics: [] },
+      { id: "session-8-3", num: "8.3", title: "GitOps Principles", path: null, subtopics: [] },
+      { id: "session-8-4", num: "8.4", title: "ArgoCD / Flux in Practice", path: null, subtopics: [] },
+      { id: "session-8-5", num: "8.5", title: "Progressive Delivery for Models", path: null, subtopics: [] },
+      { id: "session-8-6", num: "8.6", title: "Week 8 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 9 — Cloud & AI Platform Engineering",
+    examPath: "assessments/written-exams/week-09-exam.md",
+    chapters: [
+      { id: "session-9-1", num: "9.1", title: "Cloud Architecture Fundamentals", path: null, subtopics: [] },
+      { id: "session-9-2", num: "9.2", title: "Landing Zones & Account Structure", path: null, subtopics: [] },
+      { id: "session-9-3", num: "9.3", title: "Platform Engineering", path: null, subtopics: [] },
+      { id: "session-9-4", num: "9.4", title: "Building Blocks of an AI Platform", path: null, subtopics: [] },
+      { id: "session-9-5", num: "9.5", title: "The LLM Gateway / Routing Layer", path: null, subtopics: [] },
+      { id: "session-9-6", num: "9.6", title: "Week 9 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 10 — Observability & SRE for AI Systems",
+    examPath: "assessments/written-exams/week-10-exam.md",
+    chapters: [
+      { id: "session-10-1", num: "10.1", title: "The Three Pillars", path: null, subtopics: [] },
+      { id: "session-10-2", num: "10.2", title: "Instrumenting a Service", path: null, subtopics: [] },
+      { id: "session-10-3", num: "10.3", title: "SLOs, SLAs & Error Budgets", path: null, subtopics: [] },
+      { id: "session-10-4", num: "10.4", title: "Observability for AI Systems", path: null, subtopics: [] },
+      { id: "session-10-5", num: "10.5", title: "Incident Response & Chaos Engineering", path: null, subtopics: [] },
+      { id: "session-10-6", num: "10.6", title: "Week 10 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 11 — Security, Compliance, Cost & FinOps for AI",
+    examPath: "assessments/written-exams/week-11-exam.md",
+    chapters: [
+      { id: "session-11-1", num: "11.1", title: "DevSecOps Fundamentals", path: null, subtopics: [] },
+      { id: "session-11-2", num: "11.2", title: "Secrets Management", path: null, subtopics: [] },
+      { id: "session-11-3", num: "11.3", title: "Supply Chain Security", path: null, subtopics: [] },
+      { id: "session-11-4", num: "11.4", title: "Prompt Injection Defense at the Infrastructure Layer", path: null, subtopics: [] },
+      { id: "session-11-5", num: "11.5", title: "FinOps for AI", path: null, subtopics: [] },
+      { id: "session-11-6", num: "11.6", title: "Week 11 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 12 — MLOps/LLMOps Deep Dive",
+    examPath: "assessments/written-exams/week-12-exam.md",
+    chapters: [
+      { id: "session-12-1", num: "12.1", title: "The Model Lifecycle, End to End", path: null, subtopics: [] },
+      { id: "session-12-2", num: "12.2", title: "RAG & Agent Infrastructure at Scale", path: null, subtopics: [] },
+      { id: "session-12-3", num: "12.3", title: "Fine-Tuning Pipelines in Production", path: null, subtopics: [] },
+      { id: "session-12-4", num: "12.4", title: "Evaluation Pipelines as Infrastructure", path: null, subtopics: [] },
+      { id: "session-12-5", num: "12.5", title: "Model Retirement & Deprecation", path: null, subtopics: [] },
+      { id: "session-12-6", num: "12.6", title: "Week 12 Lab — Mini Build Day", path: null, subtopics: [] }
+    ]
+  },
+  {
+    title: "Week 13 — Capstone, Case Studies & Career Prep",
+    examPath: "assessments/written-exams/week-13-exam.md",
+    chapters: [
+      { id: "session-13-1", num: "13.1", title: "Capstone Kickoff", path: null, subtopics: [] },
+      { id: "session-13-2", num: "13.2", title: "Real-World Case Study Day I", path: null, subtopics: [] },
+      { id: "session-13-3", num: "13.3", title: "Capstone Build Day I", path: null, subtopics: [] },
+      { id: "session-13-4", num: "13.4", title: "Real-World Case Study Day II + Capstone Build Day II", path: null, subtopics: [] },
+      { id: "session-13-5", num: "13.5", title: "Mock Technical & System-Design Interviews (AI Architect Track)", path: null, subtopics: [] },
+      { id: "session-13-6", num: "13.6", title: "Capstone Demo Day & Program Wrap", path: null, subtopics: [] }
+    ]
+  }
+];
