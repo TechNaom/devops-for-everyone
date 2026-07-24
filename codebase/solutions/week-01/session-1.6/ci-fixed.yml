@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install pytest flake8
+      - name: Lint
+        run: flake8 --max-line-length=100 greet.py tests
+      - name: Run tests
+        run: pytest -q
+
+# Fix applied for Task 6: the buggy version's Lint step ran
+#   flake8 --max-line-length=100 greet.py tests || true
+# The trailing `|| true` makes the shell always report success for that
+# step, no matter what flake8 actually found - so a real lint failure
+# never failed the job, and the "Lint and test" status check went green
+# even when the code didn't lint cleanly. Since branch protection is only
+# as strong as the check it requires, a check that can't fail provides
+# zero real protection. Removing `|| true` restores the intended behavior:
+# a genuine flake8 failure now fails the job, which is what actually makes
+# it worth requiring before a merge into a protected main.

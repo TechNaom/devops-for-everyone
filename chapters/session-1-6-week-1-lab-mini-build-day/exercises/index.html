@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Guided build for Session 1.6 — stand up a real trunk-based repo with branch protection, a working CI status check, a postmortem template, and a branching-strategy doc.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.6 Exercises</span>
+    <span class="reading-time">45&ndash;60 min, hands-on</span>
+  </div>
+  <h1>Exercises: Stand Up a Trunk-Based Repo with Branch Protection</h1>
+  <p>
+    There's no <code>project/</code> folder for this session &mdash; this build <em>is</em>
+    the week's capstone. Create a real repository on GitHub, GitLab, or whatever platform you
+    use, and configure it exactly the way a working team would: a protected `main`, a real CI
+    status check, a documented postmortem template, and a branching-strategy doc a new hire
+    could read cold.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this isn't a script you run</span>
+    Every earlier exercise so far has been "write code, run it, check the output." This one is
+    different on purpose: the artifact you're building is a <em>repository configuration</em>,
+    not a program. There's no <code>python solution.py</code> that proves branch protection
+    works &mdash; the only way to know it works is to actually try to break it and watch it
+    hold.
+  </div>
+
+  <div class="download-links">
+    <a href="ci.yml">ci.yml</a>
+    <a href="greet.py">greet.py</a>
+    <a href="test_greet.py">test_greet.py</a>
+    <a href="conftest.py">conftest.py</a>
+    <a href="POSTMORTEM_TEMPLATE.md">POSTMORTEM_TEMPLATE.md</a>
+    <a href="branching-strategy.md">branching-strategy.md</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Create the repo and land the CI workflow first</h3>
+    <p>Create a new repo with a `main` branch. Copy <code>greet.py</code>, <code>test_greet.py</code> (into a <code>tests/</code> folder), <code>conftest.py</code>, and <code>ci.yml</code> (into <code>.github/workflows/ci.yml</code>) into it. Push directly to `main` &mdash; the one and only time in this whole exercise you're allowed to, since protection doesn't exist yet. Confirm the "Lint and test" job actually runs and goes green.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Turn on branch protection, stated as one sentence</h3>
+    <p>Configure branch protection on `main` to match exactly: <em>require 1 approving review, require the "Lint and test" check to pass, and disallow force-pushes and direct pushes, with no administrator exemption.</em> If your platform won't let you select the check yet, that's the ordering lesson from Task 1 &mdash; go confirm the workflow has run at least once first.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Add the postmortem template to the repo</h3>
+    <p>Copy <code>POSTMORTEM_TEMPLATE.md</code> into <code>.github/POSTMORTEM_TEMPLATE.md</code> in your repo &mdash; on a branch, via a pull request, since protection is now on. Read every section: each one asks for something specific and checkable, not a vague "what went wrong" prompt.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Write your own branching-strategy.md</h3>
+    <p>Using the provided <code>branching-strategy.md</code> as a reference structure, write your own version describing <em>your</em> repo &mdash; your actual protection rules from Task 2, your actual branch naming convention, and the actual day-to-day sequence a contributor follows. Open this as a pull request too, and watch the CI check run against your own change.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Prove the protection rule actually works</h3>
+    <p>Clone your repo locally. On `main`, make a trivial change and run <code>git push origin main</code> directly. This should be <strong>rejected</strong> &mdash; save the actual error message as evidence. Then make the same change on a feature branch, open a pull request, and confirm the required check runs and the merge button stays disabled until both the check and a review are satisfied.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 6 — Debug the Workflow</h3>
+    <p>This CI workflow is meant to fail the build whenever the code doesn't lint cleanly &mdash; but as written, it silently never blocks anything. Find the bug.</p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">buggy-ci.yml</span>
+      </div>
+      <pre><code>jobs:
+  build:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install pytest flake8
+      - name: Lint
+        run: flake8 --max-line-length=100 greet.py tests || true
+      - name: Run tests
+        run: pytest -q</code></pre>
+    </div>
+    <p><em>Hint:</em> look at the <code>Lint</code> step. <code>|| true</code> makes a shell command always report success, no matter what the command it follows actually returned &mdash; so even a real <code>flake8</code> failure exits 0, and the job goes green regardless. The fix is to remove <code>|| true</code>, so a genuine lint failure actually fails the job and actually blocks the branch-protected merge, which is the entire point of wiring it in as a required check.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for a repository-configuration exercise like this one. Once
+    you've completed all six tasks, compare your filled-in postmortem and your
+    <code>branching-strategy.md</code> against the worked reference in
+    <a href="../../../codebase/solutions/week-01/session-1.6/">codebase/solutions/week-01/session-1.6/</a>,
+    which includes a full sample incident filled into the template end to end. Your wording
+    won't match exactly, and shouldn't &mdash; what matters is whether your template's sections
+    resist a shallow answer, and whether your doc tells a genuinely new contributor everything
+    they'd need without asking.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    Split lint and test into two independently required status checks instead of one combined
+    job, then write a short paragraph arguing where the line is between "enough required checks
+    to trust `main`" and "so many gates that people start looking for ways around review
+    entirely." This is the same First Way trade-off from Session 1.1 &mdash; safety vs. flow
+    &mdash; applied to a concrete policy decision.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

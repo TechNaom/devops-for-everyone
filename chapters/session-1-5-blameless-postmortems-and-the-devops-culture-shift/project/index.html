@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.5 Project: Cross-Team Postmortem — DevOps for Everyone</title>
+<meta name="description" content="Pro-path build for Session 1.5 — write a full blameless postmortem for a multi-team incident whose contributing factors span three teams' ownership boundaries, and address the cross-team accountability conversation directly.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.5 Project</span>
+    <span class="reading-time">45&ndash;60 min build</span>
+  </div>
+  <h1>Pro Path: The Cross-Team Rate-Limit Incident</h1>
+  <p>
+    The Core-path exercise had one team's incident, with one team's contributing
+    factors. Real incidents at any organization with more than a couple of teams
+    are frequently <em>not</em> that clean &mdash; the contributing factors span
+    ownership boundaries, each team can only see its own slice of the timeline,
+    and the incident review itself has to be facilitated differently, or it
+    collapses into three teams quietly trying to demonstrate it wasn't primarily
+    them. This project is that harder case.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>multi-team-incident-scenario.md</code> and read it in full
+    &mdash; it's intentionally structured so that no single team's account
+    contains the whole picture. Then fill in
+    <code>multi-team-postmortem-template.md</code>, paying particular attention
+    to the <strong>Cross-Team Accountability Notes</strong> section, which has no
+    equivalent in the Core-path exercise.
+  </div>
+
+  <div class="download-links">
+    <a href="multi-team-incident-scenario.md">multi-team-incident-scenario.md</a>
+    <a href="multi-team-postmortem-template.md">multi-team-postmortem-template.md</a>
+    <a href="multi-team-postmortem-solution.md">multi-team-postmortem-solution.md (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <p>
+    Write a complete postmortem for the scenario &mdash; a shared API
+    rate-limiting layer, a retry-logic change, and an unrelated known latency
+    issue in a third team's service, combining into a two-hour incident that hit
+    two unrelated product surfaces as collateral damage. Three teams (Platform,
+    Partner Integrations, Inventory) each hold one piece of the true chain.
+  </p>
+
+  <ul>
+    <li><strong>Timeline</strong> &mdash; build one single, merged, factual timeline across all three teams' systems, not three separate per-team accounts stapled together.</li>
+    <li><strong>Root cause analysis</strong> &mdash; explain the three-system interaction. No single service was misbehaving in isolation; the incident exists in the interaction.</li>
+    <li><strong>Contributing factors</strong> &mdash; find and separately list at least four, each tagged with the team best positioned to own the fix (not the team most "at fault").</li>
+    <li><strong>Action items</strong> &mdash; owner (team AND person) plus due date for each, across all three teams.</li>
+    <li><strong>Cross-Team Accountability Notes</strong> &mdash; this is the section that makes this a Pro-path build rather than a longer version of the Core-path exercise. Address explicitly, in writing:
+      <ul>
+        <li>What each team could and couldn't see about the others' systems at the time.</li>
+        <li>How you'd facilitate the review itself with three teams in the room without it collapsing into each team angling to look less at fault than the others.</li>
+        <li>Which team is genuinely best positioned to own closing the real shared visibility gap &mdash; and why that isn't necessarily the team whose system was the most visible trigger.</li>
+      </ul>
+    </li>
+  </ul>
+
+  <div class="real-world">
+    <span class="label">Why this is the harder, architect-level version of the same skill</span>
+    <ul>
+      <li>A single-team postmortem answers "what conditions made this possible." A cross-team postmortem has to additionally answer "why didn't any one team have enough visibility to catch this," which is a system-of-systems question, not a single-service one.</li>
+      <li>The accountability conversation gets structurally harder with more teams in the room, not just longer &mdash; each team's individual incentive to look less responsible than the others is a group dynamic that a single-team review doesn't have to manage.</li>
+      <li>Assigning ownership of a fix by "who's best positioned to close the gap" rather than "who triggered it" is a genuinely different judgment call than the Core-path exercise requires, and it's the one an architect or staff-level engineer is expected to make correctly when facilitating a multi-team review.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>Most real production incidents at any organization with more than a few teams are cross-team incidents in disguise &mdash; the postmortem discipline from this session's lesson (factual timeline, mechanism-based root cause, plural contributing factors, owned action items) still applies, but it isn't sufficient on its own once ownership boundaries are involved. The accountability conversation has to be handled explicitly, or the same self-protective information suppression this whole session opened with &mdash; just distributed across teams instead of individuals &mdash; quietly takes over.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

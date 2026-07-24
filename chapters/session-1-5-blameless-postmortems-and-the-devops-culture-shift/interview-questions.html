@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 1.5: blameless postmortems and the DevOps culture shift — strong-answer, red-flag, and follow-up breakdowns, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Blameless Postmortems &amp; Incident Culture</h1>
+  <p>
+    Interviewers &mdash; especially for SRE, platform, and staff/architect-track
+    roles &mdash; use incident-culture questions to probe something résumés can't
+    show: how a candidate actually thinks about failure, ownership, and
+    organizational learning under pressure. These aren't trivia questions about a
+    template's section names; a strong candidate can reason about *why* the
+    structure exists and defend it under a pushback scenario. Each question below
+    includes what a strong answer sounds like, common red flags, and a natural
+    follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why does "blameless" matter mechanically, not just as a values statement &mdash; what specifically breaks in an incident review process when blame is on the table?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>When individual blame is a real possibility, everyone with a piece of the true story has a personal incentive to withhold, soften, or reframe their account &mdash; not out of dishonesty, but as a normal, predictable response to perceived threat. That means the specific details an organization most needs (a skipped step, a dismissed warning, an uncertain decision) are exactly the details most likely to get scrubbed out of the record. A strong candidate names this as an information-elicitation mechanism: blameless review isn't about being nice, it's a structural precondition for the postmortem actually containing the truth.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing blamelessness purely as a morale or workplace-culture nicety, with no mention of what information gets lost or distorted when blame is present. Also a red flag: implying blameless means nobody is ever held accountable for anything.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If blameless doesn't mean zero accountability, where does an accountability conversation actually happen?" (Strong answer: separately from the postmortem itself, as a distinct management/performance conversation, ideally not inferable from reading the postmortem document.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Define psychological safety precisely, and explain its measurable connection to incident-response quality.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Psychological safety is the shared, team-level belief that the team is safe for interpersonal risk-taking &mdash; admitting a mistake, asking a question that might sound obvious, flagging a colleague's error &mdash; without fear of embarrassment or punishment. It's a team property, not an individual personality trait. The connection to incident response: teams with low psychological safety measurably under-report near-misses (since reporting one invites the same scrutiny as an actual incident) and produce thinner postmortems that stop at a shallow, safe technical cause instead of the real organizational conditions &mdash; which means the same failure mode is more likely to recur.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>A vague "it means people feel comfortable" answer with no connection to under-reporting or recurrence. Treating it as an individual trait ("some people just aren't confident") rather than a team-level property.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you actually notice, as a new lead, that your team has low psychological safety, before it shows up as a repeated incident?" (Strong answer: look for signals like near-misses only surfacing after the fact, postmortems that consistently stop at a single shallow cause, or people raising concerns privately to a manager rather than in the team's shared channels.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why does a good postmortem template separate "root cause" from "contributing factors," and why does that distinction matter?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Most real incidents have several independently necessary contributing conditions, not one clean linear cause &mdash; a monitoring gap, a missing second reviewer, an environment that doesn't match production at scale, say, all had to be true at once. A single "root cause" narrative tempts a tidy, linear story that picks one thread and silently discards the others, which means the resulting action items only address part of the real risk. Keeping contributing factors as an explicit, plural, separate section is what keeps the fix comprehensive.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating it as a purely stylistic template convention with no real analytical purpose, or describing "contributing factors" as a place to list which individuals share responsibility (that reintroduces exactly the blame dynamic the practice exists to avoid).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give me an example where fixing only the 'obvious' root cause wouldn't have actually prevented the incident." (Look for a candidate who can construct or recall a case with a genuine multi-factor web — e.g. this session's worked example, where fixing only the staging-scale gap still leaves a single-reviewer policy and an uncorrelated logging setup unaddressed.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What are the real limitations of the "5 Whys" technique, and how would you address them?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Two real limitations: it can stop too early, since five is an arbitrary number and treating it as a hard stop produces a postmortem that lands on a technical detail instead of the organizational condition behind it; and it assumes a single linear chain, when most real incidents actually involve several independently necessary conditions running in parallel — a linear "why" chain silently drops every thread except the one being followed. The fix: use "5 Whys" to go deep on any one thread, but pair it with an explicit, separate contributing-factors list that captures the other threads a single linear chain would lose.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "5 Whys" as a complete methodology with no limitations, or being unable to name a concrete failure mode beyond "it's old-fashioned."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"When would '5 Whys' alone actually be enough?" (Reasonable answer: for a genuinely simple, single-cause incident with a short, uncontested chain — the technique isn't wrong, it's incomplete for anything with real organizational complexity behind it.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A postmortem process exists and looks good on paper, but the same class of incident keeps recurring. What would you investigate first?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Two likely culprits, in order: first, whether action items are actually being tracked to completion anywhere real (a backlog with owners and dates that someone checks) rather than just filed away in a postmortem document nobody revisits — a well-written postmortem with no follow-through mechanism is close to worthless. Second, whether the postmortems themselves are genuinely blameless in practice, not just in template — check whether contributing-factors sections are consistently thin or single-cause, which is the signature of a team that's still self-censoring despite a nominally blameless process, often because leadership hasn't consistently modeled blameless language when an incident got politically sensitive.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "the engineers need more training" or "we need stricter change controls" without first checking whether the existing action items and existing postmortem discipline are actually being honored.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Leadership swears their postmortems are blameless. How would you actually verify that, rather than taking their word for it?" (Strong answer: read several actual postmortem documents and check whether contributing-factors sections are genuinely plural and specific, or whether they consistently converge on one safe technical explanation — that pattern is a reliable tell, independent of what anyone claims about the culture.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Blameless review is an <code>____</code> strategy, not a politeness convention.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="information-elicitation,information elicitation" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Psychological safety is a <code>____</code>-level belief, not an individual personality trait.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="team" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A postmortem's root cause section explains <code>____</code>, never a person.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="mechanism,chain" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Most real incidents have several <code>____</code> factors, not one single root cause.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="contributing" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Every action item needs an owner and a <code>____</code>, or it isn't a real action item.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="due date,date" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about blameless postmortems in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the mechanism (what information gets lost, and why), not textbook recall of section names &mdash; always be ready to explain *why* a piece of the template exists, not just that it does.</li>
+    <li>Pair this set with Week 1's other sessions for a more realistic mixed-topic mock interview later in the program.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-1-6-week-1-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

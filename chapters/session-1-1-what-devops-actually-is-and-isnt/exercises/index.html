@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 1.1: What DevOps Actually Is (and Isn't) — write a blameless postmortem worksheet for a realistic incident, applying the Three Ways framework.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-1" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.1 Exercises</span>
+    <span class="reading-time">20&ndash;30 min, written</span>
+  </div>
+  <h1>Exercise: Blameless Postmortem Worksheet</h1>
+  <p>
+    This session is conceptual and cultural, not code-heavy &mdash; the most
+    honest way to practice the Three Ways is the same way a real engineer first
+    encounters them: writing a postmortem. You'll read a realistic incident
+    scenario, then fill in a worksheet structured directly around Flow, Feedback,
+    and Continual Learning.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>incident-scenario.md</code> and read it first. Then download
+    <code>postmortem-worksheet-template.md</code> and fill in every section in a
+    plain text or Markdown editor &mdash; no special tooling required. This is a
+    written exercise: there's no code to run.
+  </div>
+
+  <div class="download-links">
+    <a href="incident-scenario.md">incident-scenario.md</a>
+    <a href="postmortem-worksheet-template.md">postmortem-worksheet-template.md</a>
+    <a href="postmortem-worksheet-solution.md">postmortem-worksheet-solution.md (reference)</a>
+  </div>
+
+  <h2>The task</h2>
+  <p>
+    Read the scenario: a single-team feature deployment (a checkout team's
+    "express reorder" button) that passed a full week of staging tests and then
+    broke production within minutes of a full rollout. Then complete the
+    worksheet.
+  </p>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Separate trigger from systemic cause</h3>
+    <p>Describe the immediate technical trigger (Section 1) in one place, and the systemic contributing factors in the Three Ways sections (3&ndash;5) &mdash; don't blend them. Conflating "what happened" with "why the system allowed it" is the single most common mistake in a first postmortem attempt.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Map at least one breakdown to each of the Three Ways</h3>
+    <p>Fill in Sections 3 (Flow), 4 (Feedback), and 5 (Continual Learning) separately. Each needs at least one concrete, scenario-specific answer &mdash; not a generic restatement of the definition.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Write checkable follow-up items</h3>
+    <p>Section 6 needs at least three follow-up items specific enough that someone could verify, weeks later, whether each was actually done. "Communicate better" is not a checkable item; "add a load test to CI gating merges to the checkout service" is.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 4 &mdash; Debug the Reasoning</h3>
+    <p>A teammate's draft of Section 5 (Continual Learning) reads: <em>"This incident was caused by the Checkout Team not testing carefully enough before shipping. Going forward, the Checkout Team needs to be more thorough."</em> Explain what's wrong with this as a piece of blameless-postmortem reasoning &mdash; both the individual/team blame it implicitly assigns, and the fact that it proposes no checkable, systemic fix at all &mdash; and rewrite it in the style Section 5 actually asks for.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for a written exercise like this one. Once
+    you've made a genuine attempt, compare your filled-in worksheet against
+    <code>postmortem-worksheet-solution.md</code>. Your specific wording will
+    (and should) differ &mdash; what matters is whether you identified comparable
+    systemic gaps across all three of the Ways, avoided naming or blaming any
+    individual, and proposed follow-up items concrete enough to be checkable.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

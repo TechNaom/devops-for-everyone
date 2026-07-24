@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.6 Week 1 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 1's lab day: stand up a real trunk-based Git repo with branch protection, a working CI status check, and a documented incident-review postmortem template.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 1 · Session 1.6</span>
+    <span class="badge-difficulty">Foundations</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 1 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of ideas, one small real repo. Today is where you prove it all actually connects.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, you've built a real mental model: what DevOps actually is versus the
+    myths around it, the shape of the delivery lifecycle from commit to operate, why
+    trunk-based development beats long-lived feature branches at scale, where the ML lifecycle
+    quietly diverges from the software lifecycle, and how a blameless postmortem process
+    changes what an organization actually does after something breaks. Today, <strong>none of
+    that is new information</strong> &mdash; today is about proving to yourself that it
+    connects, by standing up one small, real Git repository, configured the way a working team
+    would actually configure one. There's a real difference between "I understood branch
+    protection when I read about it" and "I've watched GitHub refuse to let me push straight
+    to main." Today is where you find out which one is true for you &mdash; and it's the first
+    artifact in what becomes a portfolio: a real repository you can point to and explain, piece
+    by piece, why it exists.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Before touching a keyboard, look at what "done" is supposed to look like. A finished
+      build for today has exactly four pieces, and each one exists because of a specific
+      failure mode it prevents.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">Repo layout</span>
+      <p class="diagram-note">What the finished repository actually contains &mdash; four artifacts, not one.</p>
+      <pre><code>your-repo/
+├── .github/
+│   ├── workflows/
+│   │   └── ci.yml              &larr; (2) the real, required status check
+│   └── POSTMORTEM_TEMPLATE.md  &larr; (3) the documented incident-review template
+├── branching-strategy.md       &larr; (4) the convention doc a new hire reads first
+├── greet.py                    &larr; the trivial module the CI check runs against
+└── tests/
+    └── test_greet.py
+
+Branch protection on `main` (1): 1 required review · required "Lint and
+test" check · no direct pushes · no force-pushes · no admin exemption</code></pre>
+    </div>
+
+    <p>
+      <strong>1. A `main` (trunk) branch with real protection rules.</strong> Not "a branch
+      called main" &mdash; a branch where the platform itself enforces the team's stated
+      policy: at least one approving review required before merge, a named CI status check
+      that must report success before merge is even offered, and direct pushes disallowed
+      entirely, including for repo admins. This is what makes trunk-based development (Session
+      1.3) actually trunk-based in practice rather than in theory &mdash; the whole model
+      depends on `main` always being releasable, and that guarantee is worthless if it's just
+      a convention everyone's supposed to remember.
+    </p>
+
+    <p>
+      <strong>2. A working, minimal CI check.</strong> It doesn't need to be sophisticated. It
+      needs to be <em>real</em> &mdash; an actual job that actually runs, actually can fail,
+      and is actually wired into the branch protection rule as the required check. A repo with
+      elaborate protection rules pointing at a check that doesn't exist, or that always
+      trivially passes, has the shape of safety with none of the substance.
+    </p>
+
+    <p>
+      <strong>3. A documented incident-review template, living in the repo.</strong> Session
+      1.5 covered why blameless postmortems change behavior; today that idea becomes an
+      artifact &mdash; a file at <code>.github/POSTMORTEM_TEMPLATE.md</code> a real team would
+      actually open the next time something breaks. A template that exists only as a concept
+      in someone's head gets skipped under pressure. A template one click away, with specific
+      section prompts instead of vague headers, gets used.
+    </p>
+
+    <p>
+      <strong>4. A short document explaining the convention.</strong> A
+      <code>docs/branching-strategy.md</code> (or <code>CONTRIBUTING.md</code>) that tells a
+      new team member, in plain language, how this team branches and why the protection rules
+      exist. This is the piece people skip because it feels like homework rather than "real"
+      engineering &mdash; and it's exactly the piece that determines whether a new hire's first
+      week involves asking five people the same question or reading one file.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a required status check?</span>
+      A required status check is a named CI job that a branch protection rule points at by
+      name. The platform won't let a check be marked "required" until it has run at least once
+      against the repo &mdash; which is why, in this lab, the CI workflow gets added and
+      verified <em>before</em> protection is turned on. Get the check's name wrong, or turn on
+      protection before the check has ever run, and the rule silently does nothing.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Four pieces: protected `main`, a real CI check, a postmortem template, a branching-strategy doc.</li>
+        <li>None of the four is individually hard &mdash; the skill being tested is discipline, not difficulty.</li>
+        <li>A required status check needs to exist and have run once before protection can point at it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Six steps take you from an empty repo to a verified, working setup. The ordering in
+      Steps 1&ndash;2 matters more than it looks &mdash; it's the most common mistake in this
+      lab, and it's explained below.
+    </p>
+
+    <ol>
+      <li><strong>Create the repository.</strong> A new Git repo with a `main` branch and a
+        minimal README, on GitHub, GitLab, or whatever platform your team uses.</li>
+      <li><strong>Add the CI workflow before you protect anything.</strong> Push it directly
+        to `main` &mdash; the one and only time you're allowed to, since protection doesn't
+        exist yet &mdash; and confirm it actually runs and reports success.</li>
+      <li><strong>Turn on branch protection, stated as one sentence.</strong> Require 1
+        approving review, require the CI job's exact name as a required check, disallow
+        force-pushes and direct pushes, with no administrator exemption.</li>
+      <li><strong>Write the postmortem template.</strong> Reuse the structural spine from
+        Session 1.5 (trigger vs. systemic cause, a timeline, checkable follow-up items, a
+        one-sentence leadership summary) &mdash; but today the deliverable is the reusable
+        <em>template itself</em>, not a one-off filled-in worksheet.</li>
+      <li><strong>Write the branching-strategy doc.</strong> State the trunk-based convention,
+        the exact protection rules from Step 3, and the day-to-day sequence a contributor
+        follows.</li>
+      <li><strong>Prove it, don't just configure it.</strong> Attempt a direct push to `main`
+        and watch it get rejected. Then open a real pull request and watch the check and review
+        requirement actually gate the merge button.</li>
+    </ol>
+
+    <p>
+      Here's the CI workflow this session's exercise scaffold ships &mdash; small on purpose,
+      real on purpose:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">.github/workflows/ci.yml</span>
+      </div>
+      <pre><code>name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install pytest flake8
+
+      - name: Lint
+        run: flake8 --max-line-length=100 greet.py tests
+
+      - name: Run tests
+        run: pytest -q</code></pre>
+    </div>
+
+    <p>
+      Nothing about this is impressive, and that's deliberate. It runs against a two-function
+      toy module (<code>greet.py</code>) and a couple of unit tests. What matters is that it is
+      real: if someone breaks the lint rule or a test, this job actually turns red &mdash; and
+      a red job is what branch protection actually keys off of, whether the code inside it is
+      one function or one thousand.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">Branch protection policy, stated as one sentence</span>
+      <p class="diagram-note">The exact policy this lab configures &mdash; if you can't state your own repo's policy this concisely, it's not actually configured yet.</p>
+      <pre><code>Require 1 approving review, require the "Lint and test" check to pass,
+and disallow force-pushes and direct pushes to main - with no exception
+for repository administrators.</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why the ordering in Steps 1&ndash;2 trips people up</summary>
+      <p>
+        Most platforms will only let you select a status check as "required" in branch
+        protection settings if that check has already run at least once against the
+        repository &mdash; the platform needs a record that the check exists before it can be
+        required. Try to configure protection first, and the check you want simply won't
+        appear as a selectable option, or the setting silently has no effect. That's why the
+        one accepted exception to "no direct pushes to main" in this whole lab is pushing the
+        CI workflow itself, once, before protection is turned on.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Six steps: repo &rarr; CI workflow (pushed once, unprotected) &rarr; branch protection &rarr; postmortem template &rarr; branching doc &rarr; verify by attempting a direct push.</li>
+        <li>A required check has to exist and have run once before protection can point at it &mdash; get this order backwards and the rule does nothing.</li>
+        <li>The CI job's size doesn't matter; its realness does.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to produce a repo with all four pieces present and still have
+      missed the point.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      Branch protection is switched on in the settings UI, but nobody ever opens a pull request
+      to confirm it actually blocks anything &mdash; so a typo in the configuration (the
+      required check's name doesn't quite match the actual job name) goes unnoticed, and the
+      rule silently does nothing. The postmortem template exists as a file, but its sections
+      are just "What happened?" and "What will we do?" &mdash; vague enough to produce the same
+      generic paragraph every time. The branching-strategy doc is three sentences restating "we
+      use trunk-based development" without saying what that means for someone opening their
+      first PR tomorrow.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      The learner actually attempted a direct push to `main` and watched it get rejected with
+      the platform's real error message &mdash; not assumed the rule works because the checkbox
+      is ticked. The postmortem template has specific, pointed section prompts (a timeline
+      table, an explicit Flow/Feedback/Continual-Learning breakdown, a rule that follow-up
+      items must be checkable) that would make it genuinely hard to fill in shallowly even
+      under time pressure. The branching-strategy doc reads like something written for a
+      specific new hire &mdash; the exact branch naming convention, the exact review count and
+      check name, what happens if CI fails on your PR.
+    </div>
+
+    <p>
+      The gap between these two versions isn't more files or more YAML &mdash; it's whether
+      each artifact was actually exercised against reality once. A protection rule nobody has
+      tried to break is a rule you're <em>hoping</em> works. A template nobody has tried to
+      fill in under a realistic scenario is a template you're <em>hoping</em> is specific
+      enough. Verification, not configuration, is the actual skill this lab is testing.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>"Configured" and "verified to actually work" are different bars.</li>
+        <li>A rule nobody has tried to break is a rule you're only hoping works.</li>
+        <li>Template and doc quality live in specificity, not existence.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before moving into Week 2, take five honest minutes (genuinely worth doing, not a
+      suggested platitude) to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, <em>why</em> trunk-based
+        development needs branch protection to actually mean anything &mdash; what specifically
+        goes wrong without it? If this feels shaky, Session 1.3 is worth a second pass.</li>
+      <li>When you attempted the direct push to `main` in Step 6, did it get rejected the way
+        you expected? If it didn't, that's not a minor bug to shrug off &mdash; it means one of
+        your protection settings doesn't say what you think it says.</li>
+      <li>Did writing the postmortem template surprise you anywhere &mdash; a section that felt
+        easy to write in the abstract but hard to imagine someone actually filling in honestly
+        during a real incident? That surprise is useful information about the gap between
+        knowing the Three Ways (Session 1.1) and being able to operationalize them.</li>
+    </ul>
+    <p>
+      This isn't busywork. The single best predictor of struggling with CI (Week 3) and
+      GitOps-managed delivery (Week 8) is carrying forward an unexamined gap in how branch
+      protection and status checks actually interact &mdash; because every later lab day builds
+      directly on top of the repo you're standing up today.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+        <li>Shaky on trunk-based development &rarr; Session 1.3. Shaky on blameless review &rarr; Session 1.1/1.5.</li>
+        <li>The surprises during the build are the most useful signal you have.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Every serious engineering org treats "protected main" as table stakes, not an advanced practice &mdash; a repo without it is usually a sign of an earlier-stage team, not a deliberate choice.</li>
+      <li>The "done technically vs. done well" gap here is the single most common reason a protection rule turns out not to work when it actually matters &mdash; a required check that was renamed in a refactor and silently stopped being enforced is a recurring, real incident category.</li>
+      <li>Reusable, specific incident-review templates (not ad hoc write-ups) are what separate organizations that actually get faster after incidents from ones that keep having the same incident with a different name.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A repo isn't "trunk-based" just because everyone agrees to branch off `main`.</strong> It's only real once branch protection actually enforces that `main` stays releasable.</li>
+      <li><strong>A branch protection rule you haven't tested is a rule you're hoping works.</strong> The only way to know a direct push is actually rejected is to attempt one and watch it fail.</li>
+      <li><strong>A postmortem template's value lives in its section prompts' specificity</strong>, not its existence.</li>
+      <li><strong>Documentation that a new hire would actually read beats documentation that merely exists.</strong></li>
+      <li><strong>This repo doesn't end today.</strong> Every remaining lab day in this program extends it &mdash; what you configure today is the foundation every later Mini Build Day assumes is already solid.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since
+    today was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../session-1-5-blameless-postmortems-and-the-devops-culture-shift/lesson.html">&larr; Session 1.5</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

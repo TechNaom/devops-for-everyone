@@ -20,12 +20,43 @@ window.GFE_MODULES = [
     title: "Week 1 — Foundations & DevOps Culture",
     examPath: "assessments/written-exams/week-01-exam.md",
     chapters: [
-      { id: "session-1-1", num: "1.1", title: "What DevOps Actually Is (and Isn't)", path: null, subtopics: [] },
-      { id: "session-1-2", num: "1.2", title: "The Software Delivery Lifecycle, End to End", path: null, subtopics: [] },
-      { id: "session-1-3", num: "1.3", title: "Version Control at Scale", path: null, subtopics: [] },
-      { id: "session-1-4", num: "1.4", title: "The ML/AI Lifecycle vs. the Software Lifecycle", path: null, subtopics: [] },
-      { id: "session-1-5", num: "1.5", title: "Blameless Postmortems & the DevOps Culture Shift", path: null, subtopics: [] },
-      { id: "session-1-6", num: "1.6", title: "Week 1 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-1-1", num: "1.1", title: "What DevOps Actually Is (and Isn't)", path: "chapters/session-1-1-what-devops-actually-is-and-isnt/lesson.html", subtopics: [
+        { id: "wall-of-confusion", title: "The Wall of Confusion" },
+        { id: "the-three-ways", title: "The Three Ways" },
+        { id: "myths-vs-reality", title: "Myths vs. Reality" },
+        { id: "where-ai-changes-the-picture", title: "Where the AI Era Changes the Picture" }
+      ] },
+      { id: "session-1-2", num: "1.2", title: "The Software Delivery Lifecycle, End to End", path: "chapters/session-1-2-the-software-delivery-lifecycle-end-to-end/lesson.html", subtopics: [
+        { id: "lifecycle-as-a-loop", title: "The Lifecycle as a Loop" },
+        { id: "where-devops-intervenes", title: "Where DevOps Practice Intervenes" },
+        { id: "a-change-traced-end-to-end", title: "A Change, Traced End to End" },
+        { id: "measuring-the-loop", title: "Measuring the Loop: DORA Metrics" }
+      ] },
+      { id: "session-1-3", num: "1.3", title: "Version Control at Scale", path: "chapters/session-1-3-version-control-at-scale/lesson.html", subtopics: [
+        { id: "org-decision", title: "Version Control Strategy Is an Organizational Decision" },
+        { id: "gitflow", title: "GitFlow: The Long-Lived-Branch Model" },
+        { id: "trunk-based", title: "Trunk-Based Development" },
+        { id: "worked-comparison", title: "A Worked Comparison" },
+        { id: "monorepo-polyrepo", title: "Monorepo vs. Polyrepo" }
+      ] },
+      { id: "session-1-4", num: "1.4", title: "The ML/AI Lifecycle vs. the Software Lifecycle", path: "chapters/session-1-4-the-ml-ai-lifecycle-vs-the-software-lifecycle/lesson.html", subtopics: [
+        { id: "two-shapes", title: "Two Different Shapes of Lifecycle" },
+        { id: "non-determinism", title: "Non-Determinism Breaks Traditional Testing" },
+        { id: "data-dependency", title: "Data as a First-Class Dependency" },
+        { id: "drift", title: "Drift: Behavior Changes Without a Deploy" }
+      ] },
+      { id: "session-1-5", num: "1.5", title: "Blameless Postmortems & the DevOps Culture Shift", path: "chapters/session-1-5-blameless-postmortems-and-the-devops-culture-shift/lesson.html", subtopics: [
+        { id: "blameless-mechanism", title: "Why \"Blameless\" Is a Mechanism, Not Manners" },
+        { id: "psychological-safety", title: "Psychological Safety, Defined Precisely" },
+        { id: "postmortem-template", title: "The Postmortem Template" },
+        { id: "worked-postmortem", title: "A Worked Postmortem" }
+      ] },
+      { id: "session-1-6", num: "1.6", title: "Week 1 Lab — Mini Build Day", path: "chapters/session-1-6-week-1-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

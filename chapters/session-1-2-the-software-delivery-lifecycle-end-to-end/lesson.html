@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.2 The Software Delivery Lifecycle, End to End — DevOps for Everyone</title>
+<meta name="description" content="The full software delivery lifecycle as a loop, not a line — commit, build, test, package, deploy, operate, feedback — and where DevOps practice actually intervenes at each stage, with a worked example and the DORA metrics.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>The Software Delivery Lifecycle, End to End</h1>
+  <p><em>Commit, build, test, deploy, operate &mdash; and back again. This chapter walks the full loop stage by stage, shows exactly where DevOps practice changes what happens at each one, and traces one real bug fix through all seven stages.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#lifecycle-as-a-loop">1. The Lifecycle as a Loop</a>
+    <a href="#where-devops-intervenes">2. Where DevOps Practice Intervenes</a>
+    <a href="#a-change-traced-end-to-end">3. A Change, Traced End to End</a>
+    <a href="#measuring-the-loop">4. Measuring the Loop: DORA Metrics</a>
+  </nav>
+
+  <div class="hook">
+    Session 1.1 made the case that DevOps is a set of practices and a culture,
+    not a job title stapled onto whoever used to be called &ldquo;the ops
+    guy.&rdquo; That's fine to believe in the abstract, but it doesn't mean
+    much until you can point at the mechanics of shipping software and say
+    precisely where that culture shows up. Every piece of software that
+    reaches a user travels through the same handful of stages: someone
+    commits a change, something builds it, something tests it, something
+    deploys it, and then it runs, in production, in front of real people,
+    generating real signals about whether it worked. Teams that treat this as
+    a straight line get surprised by outages and slow releases, with nobody
+    really owning what happens after the code leaves their laptop. Teams that
+    treat it as a loop, with practice embedded at every stage instead of
+    tacked on at the end, ship faster and get paged less. This chapter walks
+    the loop stage by stage, then traces one real change through it so the
+    abstraction has a face.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="lifecycle-as-a-loop">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. The Lifecycle as a Loop</h2>
+
+    <p>
+      Strip away the tooling-specific jargon and every software delivery
+      pipeline reduces to seven moments.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the software delivery lifecycle?</span>
+      <ol>
+        <li><strong>Commit</strong> &mdash; a developer pushes a change to source control. The trigger for everything downstream.</li>
+        <li><strong>Build</strong> &mdash; CI compiles or bundles the code, resolves dependencies, produces something runnable.</li>
+        <li><strong>Test</strong> &mdash; automated checks run against the build: unit tests first, then broader tests exercising how pieces work together.</li>
+        <li><strong>Package</strong> &mdash; the tested build becomes a deployable artifact (a container image, a binary) with an unambiguous version number.</li>
+        <li><strong>Deploy</strong> &mdash; the artifact is placed into an environment, staging then production, via a repeatable process.</li>
+        <li><strong>Operate</strong> &mdash; the software runs, real traffic hits it, and it's monitored and observed under real conditions.</li>
+        <li><strong>Feedback</strong> &mdash; signals from operating the software (incidents, slow endpoints, support tickets) route back to the people deciding what to build next.</li>
+      </ol>
+    </div>
+
+    <p>
+      Week 3 goes deep on how the testing stage itself gets structured into
+      fast, cheap checks and slower, more realistic ones &mdash; for now the
+      point is just that testing isn't one step, it's a graduated series of
+      increasingly expensive, increasingly realistic checks.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the-loop.txt</span>
+      </div>
+      <pre><code>   ┌────────────────────────────────────────────┐
+   │                                              │
+   ▼                                              │
+Commit → Build → Test → Package → Deploy → Operate
+                                                │
+                                                ▼
+                                            Feedback ──┘
+   (incidents, perf data, support tickets route back to Commit)</code></pre>
+    </div>
+
+    <p>
+      That seventh stage is the one line-thinkers skip, and it's the one that
+      matters most. A pipeline diagram with an arrow from &ldquo;deploy&rdquo;
+      pointing off the edge of the page implies the story ends at deployment.
+      It doesn't &mdash; the entire reason to instrument production and read
+      incident reports is that stage six generates information stage one
+      needs. A spike in checkout errors after a release is a commit waiting to
+      happen: a rollback, a hotfix, or at minimum a backlog item that changes
+      what the team builds next. A slow database query discovered under real
+      load becomes a refactor. A dependency-scanner alert becomes next week's
+      version-bump commit.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Loop vs. line, in practice</span>
+      <ul>
+        <li>A team that ships to production but never looks at what happens afterward has automated the forward path and left the feedback path manual, slow, or nonexistent.</li>
+        <li>The loop only has value if it actually closes &mdash; that gap is exactly what DevOps practice exists to close.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Seven stages: commit, build, test, package, deploy, operate, feedback.</li>
+        <li>It's a loop, not a line &mdash; feedback routes signals from production back into what gets built next.</li>
+        <li>An unclosed loop is half a system: automated forward path, manual or missing feedback path.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="where-devops-intervenes">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Where DevOps Practice Intervenes</h2>
+
+    <div class="what-is">
+      <span class="label">The idea worth sitting with</span>
+      DevOps isn't a stage. It isn't &ldquo;the deploy step&rdquo; or
+      &ldquo;the team that manages the servers.&rdquo; It's a set of practices
+      layered onto <em>every</em> stage of the loop, changing what happens at
+      each one. The clearest way to see this: compare the same stage with and
+      without DevOps practice applied.
+    </div>
+
+    <p><strong>Testing: shifted left vs. bolted on at the end.</strong></p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">testing-stage.diff</span>
+      </div>
+      <pre><code>Without DevOps practice:
+  - Testing is a separate phase, owned by a separate team, starting after
+    development is "done"
+  - A QA team spends days manually testing before release is cleared
+  - Bugs found this late are expensive -- the author has moved on, context
+    is cold
+
+With DevOps practice:
+  - Automated tests run the moment code is committed, in the same pipeline
+    that builds it
+  - Developers write and maintain tests for their own code
+  - A broken test fails the build in minutes, while the change is still
+    fresh in the author's head</code></pre>
+    </div>
+    <p>
+      This doesn't eliminate manual or exploratory testing; it moves the
+      cheap, repeatable checks as early as they can go, so human attention
+      gets spent on what automation genuinely can't catch.
+    </p>
+
+    <p><strong>Infrastructure: a ticket to another team vs. code alongside the app.</strong></p>
+    <p>
+      Without DevOps practice, a developer who needs a new queue or a bigger
+      database files a ticket to an infrastructure team &mdash; it sits in a
+      queue for days, picked up by someone with no context, and the loop
+      stalls on a handoff. With DevOps practice, infrastructure is defined as
+      code, versioned alongside the application it supports, and reviewed the
+      same way application code is reviewed &mdash; the developer who needs
+      the new queue writes the Terraform or Kubernetes manifest change
+      themselves, and it goes through the same commit-build-test-deploy loop
+      as everything else. Week 7 covers Infrastructure as Code in depth; the
+      point here is narrower &mdash; infrastructure changes stop being a
+      separate, slower process and become one more kind of change moving
+      through the same loop.
+    </p>
+
+    <p><strong>Production: &ldquo;ops problem&rdquo; vs. shared, observable, owned collaboratively.</strong></p>
+    <p>
+      Without DevOps practice, once code deploys it becomes someone else's
+      problem &mdash; a separate operations team fields pages and tries to
+      reconstruct what a system is doing from the outside, and something
+      breaking creates an incentive to find whose &ldquo;side&rdquo; the bug
+      belongs to before fixing it. With DevOps practice, the people who build
+      a feature help define what &ldquo;healthy&rdquo; looks like for it,
+      instrument it with metrics and logs that make sense to whoever's
+      debugging it at 2&nbsp;a.m., and &mdash; on teams practicing this fully
+      &mdash; carry a pager for the systems they build. Week 10 goes deep on
+      the mechanics (metrics, logs, traces, SLOs); here, the point is that
+      this is a <em>practice</em> choice, not an unavoidable feature of how
+      software works.
+    </p>
+
+    <div class="real-world">
+      <span class="label">One team vs. ten teams sharing this pipeline</span>
+      <ul>
+        <li>For one team, "shift testing left" might mean a shared CI config and a norm that nobody merges without a green build.</li>
+        <li>Once ten teams share the same pipeline, the same practice needs guardrails: who owns the shared test infrastructure when it's flaky, how a slow team's tests don't block a fast team's deploy, and who's paged when a shared staging environment breaks. The practice doesn't change; the coordination cost around it does &mdash; and that's exactly the kind of question an architect ends up owning as the org scales past a single team.</li>
+      </ul>
+    </div>
+
+    <p>
+      None of this means every team must do all of this maximally on day one.
+      DevOps practice is a set of decisions made repeatedly, at each stage,
+      about how much automation, ownership, and feedback to build into the
+      loop &mdash; not a department, and not a stage you can point at on the
+      diagram.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why doesn't "hire a DevOps team" solve this?</summary>
+      <p>
+        Hiring a team and naming it "DevOps" without changing where testing,
+        infrastructure ownership, and production observability actually live
+        just recreates the old dev/ops wall with a new label on it. The
+        practices above only work if they're embedded at the stage they
+        belong to &mdash; a "DevOps team" that becomes the new bottleneck
+        everyone throws tickets over is the exact failure mode Session 1.1
+        warned about.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>DevOps practice is layered onto every stage, not concentrated in one.</li>
+        <li>Testing shifts left, infrastructure becomes code reviewed like code, and production ownership becomes shared &mdash; three concrete examples of the same underlying shift.</li>
+        <li>The coordination question changes with scale (one team vs. ten teams sharing a pipeline), even when the underlying practice doesn't.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="a-change-traced-end-to-end">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. A Change, Traced End to End</h2>
+
+    <p>
+      Abstractions are easier to hold onto with a concrete story attached.
+      Here's one: a checkout page has a bug where a discount code with a
+      trailing space (a user pastes <code>SAVE10 </code> instead of
+      <code>SAVE10</code>) silently fails to apply, and a support-ticket
+      volume spike traces back to it.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the-fix.txt</span>
+      </div>
+      <pre><code>Commit    -- engineer trims whitespace before validating the code, adds a
+             unit test asserting "SAVE10 " and "SAVE10" behave identically.
+             Responsible: the engineer + a PR reviewer.
+
+Build     -- CI triggers automatically on PR open, pulls the branch,
+             installs dependencies, compiles the app.
+             Responsible: the CI system, via webhook.
+
+Test      -- unit suite runs in seconds, then an integration suite
+             exercises checkout against a test DB + stubbed payment
+             provider, confirming a legitimate trailing-space input
+             (screen-reader users) still works.
+             Responsible: the CI pipeline.
+
+Package   -- on merge to trunk, CI builds a versioned container image
+             tagged with the commit hash, pushes it to the registry.
+             Responsible: the CI/CD system.
+
+Deploy    -- pipeline rolls the image to staging (smoke test passes),
+             then production via a gradual rollout -- a slice of traffic
+             first, watched, then the rest.
+             Responsible: the deployment pipeline + an engineer watching
+             the rollout dashboard.
+
+Operate   -- fix is live. Checkout success rate and discount-code
+             redemption rate recover within the hour. No page fires.
+             Responsible: the observability stack + on-call as backstop.
+
+Feedback  -- support ticket volume drops to baseline the next day. A
+             short retro flags trailing-whitespace validation as worth
+             checking on other input fields -- the next commit this loop
+             produces.
+             Responsible: the support team + the engineering team's retro.</code></pre>
+    </div>
+
+    <p>
+      Every stage here had both a human and a system involved, and the work
+      never stalled waiting for a ticket to be picked up by an unrelated
+      team. That's DevOps practice at every stage, working.
+    </p>
+
+    <div class="real-world">
+      <span class="label">What changes for one team vs. ten teams</span>
+      <ul>
+        <li>For a single team, this whole trace might run inside one shared pipeline and one shared on-call rotation &mdash; simple to reason about.</li>
+        <li>Once ten teams share this pipeline, the same fix has to answer questions this single-team version doesn't: whose staging environment did the smoke test run against, does the gradual rollout affect other teams' traffic on the same cluster, and who gets paged if the checkout-service dashboard the fix touches is shared across three teams' features. The stages are identical; the ownership boundaries at each one get sharper as scale increases.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A traced real change touches all seven stages, with a clear human-plus-system owner at each one.</li>
+        <li>A well-built pipeline moves a one-line fix through the entire loop without a manual handoff stalling it.</li>
+        <li>Scale doesn't add new stages &mdash; it sharpens who owns what at each existing one.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="measuring-the-loop">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Measuring the Loop: DORA Metrics</h2>
+
+    <p>
+      &ldquo;We ship pretty fast&rdquo; and &ldquo;our pipeline works
+      well&rdquo; are opinions. The DevOps Research and Assessment (DORA)
+      program &mdash; originally an independent research effort, now part of
+      Google Cloud &mdash; spent years studying what actually separates
+      high-performing software teams from the rest, and converged on four
+      measurable indicators, now the industry-standard way teams benchmark
+      their delivery loop.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the DORA metrics?</span>
+      <ul>
+        <li><strong>Deployment frequency</strong> &mdash; how often an organization successfully releases to production. Elite performers deploy on demand, multiple times a day; low performers might deploy once every few months.</li>
+        <li><strong>Lead time for changes</strong> &mdash; the time from a commit landing to that change running successfully in production. This is "how fast can we safely ship a one-line change" made literal and measurable.</li>
+        <li><strong>Change failure rate</strong> &mdash; the percentage of deployments that cause a failure in production requiring remediation (an incident, a rollback, a hotfix).</li>
+        <li><strong>Time to restore service</strong> &mdash; how long it takes to recover once a production failure happens.</li>
+      </ul>
+    </div>
+
+    <p>
+      Notice what these four measure together: the first two describe
+      <em>speed</em> (how fast can we ship), the last two describe
+      <em>stability</em> (how safely, and how quickly we recover if we're
+      wrong). DORA's research finding &mdash; replicated across years of the
+      <em>State of DevOps Report</em> &mdash; is that these aren't in tension
+      the way intuition suggests. The highest-performing teams are fast
+      <em>and</em> stable at once, because the practices that make deployment
+      safe (small changes, strong automated testing, fast rollback) are the
+      same ones that make it fast.
+    </p>
+
+    <p>
+      For the checkout bug traced above: lead time is the clock from commit
+      to the fix reaching 100% of production traffic &mdash; on a well-built
+      pipeline, minutes to hours, not days. Deployment frequency is a property
+      of the <em>team</em>, not this one change: how often this pipeline runs,
+      across all changes, in a given week. Had this deploy triggered a
+      rollback, it would count against that week's change failure rate; the
+      time from noticing the problem to rolling back cleanly would be that
+      incident's time to restore service.
+    </p>
+
+    <div class="playground">
+      <div class="playground-bar">
+        <span class="filename">lead_time_demo.py</span>
+        <button class="playground-run-btn" data-playground-run>&#9654; Run Code</button>
+      </div>
+      <textarea class="playground-code" data-playground-code rows="14">from datetime import datetime
+
+commit_time = datetime.strptime("2026-07-14 10:00", "%Y-%m-%d %H:%M")
+deploy_time = datetime.strptime("2026-07-14 10:25", "%Y-%m-%d %H:%M")
+
+lead_time_hours = (deploy_time - commit_time).total_seconds() / 3600
+print(f"Lead time for this change: {lead_time_hours:.2f} hours")
+
+# Try changing deploy_time to the next morning and re-running --
+# see how much a single overnight review queue changes the number.</textarea>
+      <div class="playground-output" data-playground-output>Click "Run Code" &mdash; then edit deploy_time and re-run.</div>
+    </div>
+
+    <p>
+      You don't need elaborate tooling to start tracking these. A shared log
+      of every deployment with a timestamp, and every incident with a start
+      and resolution timestamp, is enough to compute all four by hand &mdash;
+      exactly what this session's exercise has you do.
+    </p>
+
+    <div class="real-world">
+      <span class="label">One team's dashboard vs. ten teams' aggregate</span>
+      <ul>
+        <li>For one team, these four numbers usually live on a single dashboard everyone glances at.</li>
+        <li>Once ten teams share a deployment pipeline, an architect has to decide whether these metrics get measured per-team, per-service, or org-wide &mdash; a org-wide average can hide one team with a 40% change failure rate behind nine teams with none, which is exactly the kind of aggregation trap that matters once the numbers are used to make real decisions about where to invest.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: when what's shipping is a model, not just code</summary>
+      <p>
+        Everything above assumes the artifact moving through the loop is
+        application code &mdash; deterministic, testable with an assert
+        statement, behaving the same way today as next Tuesday. Session 1.4
+        covers, in real depth, what changes when the artifact is a trained
+        model or a prompt template instead: training data has its own version
+        history alongside the code, "testing" means evaluating against a
+        dataset rather than asserting exact outputs, and the same model can
+        behave differently on inputs it's never seen. The seven-stage loop
+        still exists &mdash; a model still gets built, tested, packaged,
+        deployed, and observed &mdash; but several stages need different
+        tools and judgment calls. Worth knowing the difference exists now;
+        the full treatment is two sessions away.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>DORA's four metrics: deployment frequency, lead time for changes, change failure rate, time to restore service.</li>
+        <li>Two speed metrics, two stability metrics &mdash; and DORA's research finds they aren't in tension.</li>
+        <li>A shared timestamp log of deployments and incidents is enough to compute all four by hand.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>The lifecycle is a loop, not a line:</strong> commit &rarr; build &rarr; test &rarr; package &rarr; deploy &rarr; operate &rarr; feedback, and the feedback stage is what closes the loop &mdash; signals from production route back into what gets built next.</li>
+      <li><strong>DevOps practice isn't a stage &mdash; it's embedded at every stage:</strong> shift-left testing, infrastructure-as-code, and shared production ownership are three concrete examples of the same underlying shift.</li>
+      <li><strong>A single traced change touches every stage,</strong> with both a human and an automated system responsible at each one &mdash; a well-built pipeline moves a one-line fix through all seven stages without a manual handoff stalling it.</li>
+      <li><strong>Lead time for changes and deployment frequency are real, measurable engineering metrics,</strong> not vibes &mdash; and DORA's four metrics are the industry-standard way teams benchmark this.</li>
+      <li><strong>Speed and stability aren't in tension</strong> &mdash; the practices that make deployment safe are the same ones that make it fast.</li>
+      <li><strong>Shipping a model or a prompt changes several of these stages,</strong> a difference Session 1.4 covers in depth.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has a
+    Check button, so you'll know instantly if you've got it. Then the Trace a
+    Change exercise puts the seven-stage mapping and DORA math into practice.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.3 Version Control at Scale — DevOps for Everyone</title>
+<meta name="description" content="GitFlow vs. trunk-based development, a real worked comparison of the same feature under both models, and monorepo vs. polyrepo trade-offs — with a decision framework for architects.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.3</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Version Control at Scale</h1>
+  <p><em>A branching model isn't a matter of taste. It's an organizational-design decision wearing a Git costume — and it determines how painful your merges are before you've written a single line of code.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#org-decision">1. Version Control Strategy Is an Organizational Decision</a>
+    <a href="#gitflow">2. GitFlow: The Long-Lived-Branch Model</a>
+    <a href="#trunk-based">3. Trunk-Based Development</a>
+    <a href="#worked-comparison">4. A Worked Comparison</a>
+    <a href="#monorepo-polyrepo">5. Monorepo vs. Polyrepo</a>
+  </nav>
+
+  <div class="hook">
+    Every developer has an opinion about branching strategies, and most of those
+    opinions were formed by whatever their first team happened to do. That's a
+    problem, because a branching model isn't a matter of taste &mdash; it's an
+    organizational-design decision wearing a Git costume. The model a team picks
+    determines how often engineers integrate their work with everyone else's, how
+    long a piece of code sits unmerged and drifting from reality, and how painful
+    the eventual merge is when it finally happens. Session 1.1's First Way &mdash;
+    Flow, the smooth left-to-right movement of work into production &mdash; is
+    exactly what's at stake here. This chapter works through GitFlow and
+    trunk-based development, traces the <em>same feature</em> through both, and
+    then does the same for monorepo vs. polyrepo &mdash; ending with a real
+    decision framework, not "it depends" as a shrug.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="org-decision">
+    <span class="subtopic-label">Sub-topic 1 of 5</span>
+    <h2>1. Version Control Strategy Is an Organizational Decision</h2>
+
+    <p>
+      It's tempting to think of "which branching model should we use" as roughly
+      the same category of decision as "tabs or spaces" &mdash; a style preference
+      settled once in an onboarding doc and mostly forgotten. That framing misses
+      what's actually happening. A branching model encodes an answer to a much
+      bigger question: <strong>how does this team want change to enter the shared
+      codebase?</strong>
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... actually being decided?</span>
+      Every branching decision bundles together three things: <strong>integration
+      frequency</strong> (how often does someone's work merge into what everyone
+      else builds on?), <strong>batch size</strong> (how much work accumulates in
+      one branch before it merges?), and <strong>isolation duration</strong> (how
+      long does code live disconnected from what actually ships, silently going
+      stale while everyone else keeps moving?).
+    </div>
+
+    <p>
+      These three numbers are correlated, and they compound. A model that
+      encourages long-lived branches doesn't just create "some merge pain" &mdash;
+      it creates merge pain that grows faster than linearly, because the longer
+      two branches diverge, the more surface area exists for a conflicting change
+      to land on both sides. Two engineers editing the same file two days apart is
+      an annoyance. Two engineers editing the same file after each has spent three
+      weeks on a feature branch is often a multi-hour reconciliation project
+      &mdash; and worse, one where nobody fully remembers <em>why</em> either side
+      made the changes it made.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why this is a people problem before it's a tools problem</span>
+      <ul>
+        <li>If a team's process makes integrating early feel expensive or scary (a rigid release-branch gate, a review queue that takes a week, a CI pipeline nobody trusts), engineers rationally respond by avoiding integration &mdash; batching more work into fewer, bigger merges.</li>
+        <li>Less-frequent, bigger merges is precisely the thing that makes each merge more painful, which reinforces the avoidance next time. That's a vicious cycle.</li>
+        <li>It doesn't get fixed by telling people to "just merge more often" &mdash; it gets fixed by choosing a model whose incentives make frequent integration the path of least resistance.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A branching model bundles integration frequency, batch size, and isolation duration into one decision.</li>
+        <li>These three factors compound &mdash; longer isolation doesn't scale merge pain linearly, it scales it faster.</li>
+        <li>The right lens for the rest of this chapter: which model's incentives point behavior the direction you actually want it to go.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="gitflow">
+    <span class="subtopic-label">Sub-topic 2 of 5</span>
+    <h2>2. GitFlow: The Long-Lived-Branch Model</h2>
+
+    <div class="what-is">
+      <span class="label">What is... GitFlow?</span>
+      Popularized by Vincent Driessen in a widely-read 2010 blog post, GitFlow
+      organizes a repository around several branch types: <strong>main/master</strong>
+      (always reflects production), <strong>develop</strong> (the integration
+      branch where features accumulate between releases), <strong>feature/*</strong>
+      (cut from develop, one per feature), <strong>release/*</strong> (cut from
+      develop to stabilize a release, merges into both main and develop), and
+      <strong>hotfix/*</strong> (cut directly from main for urgent production
+      fixes, merges into both main and develop).
+    </div>
+
+    <p>
+      This is a genuinely coherent model, and it was popular for good reasons. It
+      gives a clean answer to "what's in production right now" (main, always), a
+      clean place for release-stabilization work without freezing ongoing feature
+      development (release branches), and a clear emergency path for production
+      fixes that doesn't require untangling in-progress feature work (hotfix
+      branches). For a team shipping on a quarterly or monthly release train, with
+      a real, discrete "release" event, this maps naturally onto how the
+      organization already thinks about shipping software.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">gitflow-branches.txt</span>
+      </div>
+      <pre><code>main       -----o----------------------------o------------->  (production)
+                   \                          / \
+release/2.14        \                        o   \             (stabilize, then merge both ways)
+                      \                      /     \
+develop      ---o------o----o----o----o----o--------o-------->  (integration branch)
+                  \        /    \        /
+feature/csv-export o------o      \      /
+                                   \    /
+hotfix/urgent-fix                  o--o                        (cut from main, merges both ways)</code></pre>
+    </div>
+
+    <p>
+      The trouble starts when deployment frequency increases &mdash; exactly the
+      direction Session 1.1's DORA metrics discussion says high-performing
+      organizations are trying to move. GitFlow's structure assumes releases are
+      periodic, deliberate events, and multiple long-lived branch types generate
+      the exact pain described in Part 1:
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why it causes real problems at high deployment frequency</span>
+      <ul>
+        <li><strong>Feature branches live for days or weeks,</strong> silently diverging from develop the entire time other feature branches merge in around them.</li>
+        <li><strong>Develop and main drift significantly between releases,</strong> especially if release-branch stabilization commits need to be back-merged into develop &mdash; an easy step to forget, and a common source of "wait, why did that bug come back."</li>
+        <li><strong>The release branch adds an entire extra integration event</strong> &mdash; merge develop into release, stabilize, then merge release into both main and develop. Three merge events per release, on top of every feature branch's own merge into develop.</li>
+        <li><strong>None of this maps onto continuous delivery.</strong> An integration model built around infrequent release <em>events</em> is structurally the wrong shape for deploying several times a day.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: is GitFlow "wrong"?</summary>
+      <p>
+        No &mdash; it's optimized for a release cadence many organizations are
+        actively trying to move away from. This is the direct tension with Flow
+        from Session 1.1: GitFlow works well in a world of periodic releases, but
+        it actively resists the frequent, small, continuous integration the Three
+        Ways describes as the goal. A team that genuinely ships on a slow,
+        deliberate quarterly cadence, with real value in a formal
+        release-stabilization phase, may still find GitFlow's structure fits how
+        it actually operates.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>GitFlow: main, develop, feature/*, release/*, hotfix/* &mdash; each with a clear, coherent job.</li>
+        <li>It fits periodic release trains well but concentrates integration risk into large, infrequent events.</li>
+        <li>At high deployment frequency, long-lived branches and release-branch merges directly work against Flow.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="trunk-based">
+    <span class="subtopic-label">Sub-topic 3 of 5</span>
+    <h2>3. Trunk-Based Development</h2>
+
+    <div class="what-is">
+      <span class="label">What is... trunk-based development?</span>
+      One long-lived branch &mdash; the trunk, usually main &mdash; kept always
+      releasable while many people commit to it constantly. In practice:
+      <strong>short-lived feature branches</strong> (hours, rarely more than a day
+      or two) or commits made directly to trunk, <strong>small, frequent
+      merges</strong> as soon as the current small increment passes CI (not when
+      the whole feature is "finished"), and <strong>feature flags</strong> to keep
+      incomplete work invisible to users while it's already integrated and tested.
+    </div>
+
+    <p>
+      Because trunk is always close to releasable, deploying it is a low-stakes,
+      routine event rather than a special occasion requiring its own branch and
+      stabilization ritual. The organizational effect mirrors Part 1 in reverse:
+      small, frequent merges mean each individual merge is genuinely low-risk
+      (little code, short divergence window, easy to review) &mdash; which makes
+      engineers want to merge again soon rather than let work pile up. A virtuous
+      cycle instead of GitFlow's vicious one.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">trunk-based-branches.txt</span>
+      </div>
+      <pre><code>main (trunk)  --o--o--o--o--o--o--o--o--o--o--o--o-------->  (always deployable)
+                 \/  \/  \/  \/  \/  \/
+                 short-lived branches, each merged within hours,
+                 each landing behind a feature flag if incomplete</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">What discipline it requires to work safely</span>
+      <ul>
+        <li><strong>A CI pipeline the team actually trusts,</strong> run on every commit to trunk, fast enough that people wait for it rather than skip it &mdash; if trunk can silently break, "always releasable" is a fiction.</li>
+        <li><strong>Feature flags treated as real infrastructure,</strong> with a naming convention, visibility into which flags exist and who owns them, and a process for retiring flags once a feature ships &mdash; a real operational cost trunk-based teams actively manage.</li>
+        <li><strong>Small pull requests as a cultural norm,</strong> because the safety case for merging frequently depends on each merge being small enough to review carefully and reason about quickly.</li>
+        <li><strong>Strong automated test coverage,</strong> since trunk-based development trades "a human stabilizes a release branch for a week" for "the test suite has to catch what a reviewer of a five-line diff would miss."</li>
+      </ul>
+    </div>
+
+    <div class="what-is">
+      <span class="label">The trade-off in one sentence</span>
+      GitFlow buys safety through isolation (long-lived branches keep unfinished
+      work away from main); trunk-based development buys safety through speed and
+      small batches (nothing stays isolated long enough to diverge dangerously,
+      and CI catches problems within minutes). Neither is "less rigorous" &mdash;
+      they're different theories of where the risk actually lives.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Trunk-based development: short-lived branches, small frequent merges, feature flags for incomplete work.</li>
+        <li>It enables continuous delivery by spreading integration risk across many small events instead of a few large ones.</li>
+        <li>It requires trustworthy CI, managed feature flags, small PRs, and strong test coverage &mdash; a different discipline, not less discipline.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="worked-comparison">
+    <span class="subtopic-label">Sub-topic 4 of 5</span>
+    <h2>4. A Worked Comparison</h2>
+
+    <p>
+      Consider the same feature under both models: a team needs to add a new
+      <strong>"export to CSV" button</strong> to a reports dashboard &mdash; new
+      UI, a new backend endpoint, some data-formatting logic. Reasonably a week of
+      work for one developer.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">under-gitflow.txt</span>
+      </div>
+      <pre><code>Day 1     Cut feature/csv-export from develop.
+Days 1-5  Work in isolation. Meanwhile develop absorbs 11 other merged
+          features from the rest of the team.
+Day 5     "Done." Merge develop into feature branch first to catch up --
+          3 conflicts (2 features touched the same layout file, 1 touched
+          the shared API serializer). Half a day resolving, partly spent
+          reconstructing WHY the conflicting changes were made.
+Day 5.5   feature/csv-export merges into develop. First real integration
+          with the team's work all week.
++2 weeks  release/2.14 cut from develop. QA finds a bug interacting with a
+          different feature from that window; fix committed to release
+          branch directly.
+Release   release/2.14 merges into main (ships) AND back into develop.
+          Forget that second merge -> the exact same bug resurfaces next
+          release.
+
+Total: ~2-3 weeks from "feature complete" to production. Real
+integration happened exactly twice.</code></pre>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">under-trunk-based.txt</span>
+      </div>
+      <pre><code>Day 1  Backend endpoint lands behind csv_export_enabled flag (off).
+       Small PR, merged same day, deployed that afternoon -- exists in
+       production, invisible.
+Day 2  Export button UI lands, also flag-gated. Small PR, same day.
+Day 3  CSV-formatting logic lands, same pattern. Each merge landed
+       within a day of being written -- almost no window for conflict.
+Day 4  Flag flipped on for internal users. Verified against real traffic
+       patterns; a formatting edge case found and fixed same-day.
+Day 5  Flag flipped on for everyone. Fully live.
+
+Total: the feature was already in production, piece by piece, all week.
+No separate "integration event" at the end.</code></pre>
+    </div>
+
+    <p>
+      The contrast isn't about developer skill &mdash; it's structural. GitFlow
+      concentrates all the integration risk into two big, infrequent events, each
+      absorbing weeks of accumulated divergence at once. Trunk-based development
+      spreads that same total risk across many small, frequent events, each
+      individually almost too small to be risky. The total "integration work" is
+      similar either way &mdash; the question is whether you pay it in five small
+      installments or two large ones.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Same feature, same total scope &mdash; GitFlow pays integration cost in large, rare installments; trunk-based pays it in small, frequent ones.</li>
+        <li>Under GitFlow, "in production" and "feature complete" are separated by weeks; under trunk-based, they're nearly the same moment, controlled by a flag.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 5 ============ -->
+  <div class="subtopic" id="monorepo-polyrepo">
+    <span class="subtopic-label">Sub-topic 5 of 5</span>
+    <h2>5. Monorepo vs. Polyrepo</h2>
+
+    <div class="what-is">
+      <span class="label">What is... the actual distinction?</span>
+      Repository topology is separate from branching model: not "how does code
+      merge," but "how many Git repositories does an organization's code live in
+      at all." A <strong>monorepo</strong> holds many projects &mdash; sometimes an
+      entire company's codebase &mdash; in one repository. A <strong>polyrepo</strong>
+      gives each project, service, or team its own separate repository. Neither is
+      about total code volume, only about how many independent version-control
+      histories that code is split across.
+    </div>
+
+    <div class="real-world">
+      <span class="label">Monorepo: advantages and costs</span>
+      <ul>
+        <li><strong>+ Atomic cross-project changes:</strong> a shared library's API change and all forty call sites can update, test, and merge together in one commit. In polyrepo, that's forty separate PRs across forty repos, each on its own review schedule.</li>
+        <li><strong>+ Shared tooling and consistent standards:</strong> one CI config, one linter, one dependency policy applies uniformly.</li>
+        <li><strong>+ Visibility:</strong> the entire codebase's history and current state in one place.</li>
+        <li><strong>&minus; Build/CI scaling gets genuinely hard:</strong> running the full test suite on every commit stops being feasible past a certain size. Google's famously massive single monorepo is the most-cited real example &mdash; it requires heavy investment in custom build systems with fine-grained dependency tracking so only affected parts of the graph rebuild and retest.</li>
+        <li><strong>&minus; Access control gets harder:</strong> giving one team narrow access to only their slice, without exposing everything, needs substantial custom tooling.</li>
+      </ul>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Polyrepo: advantages and costs</span>
+      <ul>
+        <li><strong>+ Clean ownership boundaries:</strong> a repo per service maps onto a team owning that service, its own access control, release cadence, and CI &mdash; nothing to negotiate with unrelated teams.</li>
+        <li><strong>+ Independent versioning:</strong> the natural fit for microservice architectures, where the entire point is that services deploy and evolve independently &mdash; most true microservice organizations use one-repo-per-service for exactly this reason.</li>
+        <li><strong>&minus; Cross-repo changes become a coordination exercise:</strong> the same shared-library-change scenario becomes publish a new version, then open/review/merge a PR in every dependent repo on its own schedule &mdash; painful when a change (like a security fix) needs to land everywhere at once.</li>
+        <li><strong>&minus; Duplicated tooling, drifting standards:</strong> without deliberate shared tooling (internal package registries, shared CI templates), teams reinvent conventions independently.</li>
+      </ul>
+    </div>
+
+    <div class="what-is">
+      <span class="label">The judgment call: how do you actually decide?</span>
+      Weigh three factors together. <strong>Team size and structure:</strong> a
+      small team (or one team covering multiple services) has little to lose and
+      a lot to gain from a monorepo; as an organization grows into many autonomous
+      teams, polyrepo's ownership boundaries start mattering more.
+      <strong>Deployment frequency and independence needs:</strong> genuinely
+      independent deploy schedules favor polyrepo; changes that tend to span
+      multiple services anyway favor a monorepo's atomic commits.
+      <strong>Cross-team dependency patterns</strong> &mdash; the crux: mostly
+      independent teams with narrow, stable interfaces make polyrepo's isolation a
+      feature; frequent coordinated cross-boundary changes make a monorepo remove
+      real friction.
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: what do organizations actually do at real scale?</summary>
+      <p>
+        Neither choice, taken to scale, stays free of its own downsides without
+        deliberate investment. Large monorepo organizations invest heavily in
+        tooling that makes the monorepo behave, from an individual team's daily
+        experience, almost like independent polyrepos &mdash; fine-grained CI
+        scoping, path-based ownership and review requirements, independent
+        deployability per package. Large polyrepo organizations invest heavily in
+        tooling to counter the coordination cost &mdash; internal package
+        registries, shared CI templates, automated cross-repo dependency-bump
+        tooling. The topology decision is real, but so is the fact that either
+        choice requires ongoing investment to keep its downsides from dominating.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Monorepo: atomic cross-project changes and shared tooling, at the cost of harder CI scaling and access control.</li>
+        <li>Polyrepo: clean ownership and independent versioning (the natural fit for microservices), at the cost of cross-repo changes becoming multi-PR coordination.</li>
+        <li>Decide using team size/structure, deployment-independence needs, and cross-team dependency patterns &mdash; together, not any one alone.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>DORA's State of DevOps research consistently finds elite performers deploy far more frequently than low performers with far lower change-failure rates &mdash; a branching model that structurally caps integration frequency caps that outcome by construction, regardless of individual engineer skill.</li>
+      <li>Feature flags used for trunk-based development are the same underlying mechanism used later in this program (Week 8) for canary rollout and progressive delivery &mdash; a runtime switch deciding what's visible, decoupled from what's deployed.</li>
+      <li>Google's monorepo and the typical microservices-polyrepo pattern are both real, mature, load-bearing choices at massive scale &mdash; the "right answer" genuinely differs by organization, which is exactly why Part 5's decision framework asks about your specific team, not a universal best practice.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A branching model is an organizational-design decision,</strong> not a style preference &mdash; it determines integration frequency, batch size, and isolation duration, and those factors compound into merge pain.</li>
+      <li><strong>GitFlow</strong> (develop/feature/release/hotfix) fits periodic, deliberate releases well, but its long-lived branches and multiple merge events work directly against high deployment frequency.</li>
+      <li><strong>Trunk-based development</strong> (short-lived branches, feature flags, frequent small merges) enables continuous delivery by spreading integration risk across many small events &mdash; but requires trustworthy CI, managed flags, and small PRs as real discipline.</li>
+      <li><strong>The same feature traced through both models</strong> shows the difference is structural: GitFlow pays integration cost in large, rare installments; trunk-based pays it in small, frequent ones.</li>
+      <li><strong>Monorepo vs. polyrepo</strong> trades atomic cross-project changes and shared tooling against clean ownership and independent versioning &mdash; decide using team size, deployment-independence needs, and cross-team dependency patterns together.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has a
+    Check button. Then the trunk-based-workflow exercise puts the feature-flag
+    pattern into practice with real git commands you run yourself.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.1 What DevOps Actually Is (and Isn't) — DevOps for Everyone</title>
+<meta name="description" content="What DevOps actually is (and isn't): the wall of confusion between Dev and Ops, the Three Ways — Flow, Feedback, Continual Learning — myths vs. reality, and where the AI era changes the picture.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>What DevOps Actually Is (and Isn't)</h1>
+  <p><em>"DevOps" gets printed on job titles, stapled to tool categories, and used as a synonym for "whoever handles deployments." This chapter is about what it actually is: a set of practices built to collapse a very real, very old organizational wall &mdash; and why that same wall is now getting a new wing built onto it in the AI era.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#wall-of-confusion">1. The Wall of Confusion</a>
+    <a href="#the-three-ways">2. The Three Ways</a>
+    <a href="#myths-vs-reality">3. Myths vs. Reality</a>
+    <a href="#where-ai-changes-the-picture">4. Where the AI Era Changes the Picture</a>
+  </nav>
+
+  <div class="hook">
+    Picture a mid-sized company before any of this had a name. A development team
+    is rewarded for shipping change &mdash; new features, faster releases. An
+    operations team is rewarded for stability &mdash; uptime, predictability, no
+    2 a.m. pages. Every deployment is, from Ops' point of view, a foreign object
+    entering a system they're responsible for. Every delay is, from Dev's point of
+    view, a business opportunity slipping away. Neither team is behaving
+    irrationally &mdash; they're both responding sensibly to the incentives they
+    were actually given. That structural tension, and the movement that grew up to
+    fix it, is what this entire 13-week program is really about. Everything else
+    you'll learn &mdash; Kubernetes, Terraform, CI/CD, observability &mdash; is an
+    implementation detail sitting on top of the ideas in this one chapter.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="wall-of-confusion">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. The Wall of Confusion</h2>
+
+    <p>
+      These two incentive structures &mdash; ship change, preserve stability
+      &mdash; are not subtly different. They are, in a very real sense, opposed.
+      Neither team is wrong to want what it wants; the dysfunction is structural,
+      not personal.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the wall of confusion?</span>
+      The <strong>wall of confusion</strong> is the practical effect of splitting
+      "build it" and "run it" into separate teams with separate goals, separate
+      tooling, separate on-call rotations, and often separate reporting chains,
+      then handing work over the wall between them with minimal shared context. Dev
+      throws a build over the wall with a ticket that says "deploy this." Ops
+      &mdash; who wasn't in the room when the feature was designed &mdash; doesn't
+      know what "normal" looks like for this new code, or what a broken version of
+      it looks like under real load. When it breaks in production, the postmortem
+      (if there even is one) tends to degenerate into a blame contest instead of a
+      systems problem.
+    </div>
+
+    <p>
+      This is not a hypothetical framing &mdash; it's documented history. In 2009,
+      Patrick Debois, a Belgian IT consultant who had bounced between development
+      and operations roles and was frustrated by exactly this wall, organized a
+      conference called "DevOpsDays" in Ghent, Belgium, after being unable to
+      attend an Agile conference talk on a similar theme by John Allspaw and Paul
+      Hammond at Flickr, titled "10+ Deploys Per Day: Dev and Ops Cooperation."
+      That Flickr talk is widely credited as the moment the industry saw a
+      concrete answer to the wall of confusion: instead of separating Dev and Ops,
+      treat deployment frequency and system stability as <em>the same goal</em>,
+      pursued jointly, with shared tooling and shared responsibility. "DevOps"
+      &mdash; the portmanteau, and the movement &mdash; grew out of the
+      DevOpsDays conference series and the community around it.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">before-and-after.txt</span>
+      </div>
+      <pre><code>Before (over the wall):
+  Dev:  writes feature -> opens a ticket -> "deploy this" -> done, moves on
+  Ops:  receives ticket -> no context on what "normal" looks like for this code
+        -> deploys it -> pages fire at 2am -> "engineering shipped bad code"
+
+After (DevOps practice):
+  Shared team / shared incentives -> same people write it, deploy it, and
+  carry the pager for it -> feedback loop is short because there's no wall
+  to hand work across in the first place</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Core-scale vs. org-scale, right from here</span>
+      <ul>
+        <li><strong>Small-team scale:</strong> the wall of confusion doesn't need an org chart to exist &mdash; it can exist inside a single person's head, between "the feature I want to ship today" and "the system I'll be paged about tonight." DevOps practice there is often just: the same person writes the code, the deploy script, and carries the pager, so the feedback loop stays short.</li>
+        <li><strong>Organization scale:</strong> the wall doesn't disappear just because everyone agrees DevOps is good &mdash; it re-forms constantly across new team boundaries unless someone deliberately designs against it: shared on-call, shared dashboards, platform teams that make "the right way to deploy" the easy way, and blameless review processes (Session 1.5 covers this in full). The architect's job isn't to personally close the wall &mdash; it's to engineer the conditions so it doesn't re-form as the company grows.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The wall of confusion is a structural, not personal, consequence of splitting "build it" and "run it" into teams with opposed incentives.</li>
+        <li>DevOps traces to a real, documented 2009 origin (Debois's DevOpsDays, inspired by Allspaw and Hammond's Flickr talk) &mdash; not an abstract buzzword with no history.</li>
+        <li>DevOps was never a job title, a team, or a tool &mdash; it's practices and culture aimed at collapsing that wall.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="the-three-ways">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The Three Ways</h2>
+
+    <p>
+      The most durable framing of what DevOps actually asks of an organization
+      comes from Gene Kim, Kevin Behr, and George Spafford's <em>The Phoenix
+      Project</em> (2013), later formalized alongside Jez Humble and John Willis
+      in <em>The DevOps Handbook</em> (2016): three underlying principles that
+      everything else &mdash; CI/CD, monitoring, blameless postmortems,
+      infrastructure as code &mdash; exists to serve.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the First Way (Flow)?</span>
+      Optimize the performance of the <strong>entire</strong> system &mdash; from a
+      developer writing code to that change running safely in production and
+      delivering value &mdash; rather than optimizing any single team or stage in
+      isolation. A team whose QA process takes two weeks to regression-test a
+      release, while Dev produces shippable work every two days, doesn't get
+      faster by making Dev code faster &mdash; it just piles more unreleased work
+      in front of QA and makes each eventual release riskier. Flow asks: what is
+      the actual constraint on the whole value stream, and how do you widen
+      <em>that</em>?
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... the Second Way (Feedback)?</span>
+      Build fast, constant feedback loops running in both directions &mdash; from
+      production back to development &mdash; so problems are caught as close as
+      possible, in time and information, to the change that introduced them. A
+      subtly inefficient database query might be invisible until it causes a
+      production incident weeks later. Strong feedback catches the same problem
+      via a CI load test before merge, or a representative staging environment
+      within hours, or an SLO-tied production alert within minutes of the bad
+      query first running &mdash; each pushing the signal closer to the source.
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... the Third Way (Continual Learning &amp; Experimentation)?</span>
+      Build a culture where failure is treated as an input to learning, not an
+      event to assign blame for &mdash; the only way an organization actually gets
+      better at avoiding the <em>next</em> failure, rather than punishing whoever
+      was unlucky enough to be holding the change when this one happened.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">knight-capital-1-way.txt</span>
+      </div>
+      <pre><code>2012 -- Knight Capital deploys new order-execution code to 8 servers.
+An old, dormant feature flag is left enabled on one server that wasn't
+fully updated -- a deployment inconsistency, not a bug in the new logic.
+
+Within 45 minutes: that one server executes unintended trades,
+losing ~$440M and ending the firm as an independent entity.
+
+The lesson isn't "one engineer made a mistake" -- any org shipping
+frequent change will have engineers make mistakes. The lesson is:
+there was no fast, reliable way to detect and reverse a bad state
+across a fleet, and no verification all 8 servers ran the same code
+before traffic hit them. That's a systemic gap to fix for everyone.</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">The Third Way, built into infrastructure</span>
+      <ul>
+        <li>Netflix's <strong>Chaos Monkey</strong> deliberately kills random production instances during business hours, on the theory that a failure survived a hundred times on a Tuesday afternoon is a failure your team already knows how to handle at 3 a.m. during a real incident.</li>
+        <li>That's Continual Learning made concrete: instead of waiting for real failures to teach the organization something, manufacture survivable ones on purpose and learn from those.</li>
+      </ul>
+    </div>
+
+    <p>
+      Each Way scales differently depending on team size. On a five-person team,
+      Flow often just means not letting one person's habits (a single required
+      reviewer) become the whole team's bottleneck. At organization scale, Flow
+      becomes architectural: are there structural handoffs &mdash; separate
+      ticketing systems between teams, a centralized change-approval board, a
+      shared database only one team may touch &mdash; capping the speed of the
+      <em>entire company's</em> delivery? Feedback, similarly, might be a
+      five-minute personal habit on a small team (the person who deployed it
+      watches the dashboard afterward) versus a genuine platform investment at
+      scale &mdash; standardized logging, SLO-tied alerting, a single pane of
+      glass an on-call engineer can actually use. And Continual Learning goes from
+      a team's informal instinct ("do we look for a cause or a culprit?") to a
+      designed process with a consistent postmortem template and psychological
+      safety norms actively enforced by leadership &mdash; which Session 1.5 goes
+      deep on.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why these three, specifically, and not some other list?</summary>
+      <p>
+        Kim, Behr, and Spafford derived the Three Ways from studying what
+        high-performing technology organizations actually did differently from
+        low performers, not from first-principles theorizing. Flow, Feedback, and
+        Continual Learning map onto three distinct failure modes an organization
+        can have even if it's competent at the other two: you can have great
+        local team execution and terrible Flow (each team is excellent, the
+        system as a whole is slow); great Flow and terrible Feedback (fast
+        releases, but problems surface far from their cause); and great Flow and
+        Feedback but terrible Continual Learning (fast, well-monitored releases,
+        but the same category of incident keeps recurring because nobody's
+        allowed to talk honestly about why). All three have to hold together.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><strong>Flow:</strong> optimize the whole value stream, not one team's local metric.</li>
+        <li><strong>Feedback:</strong> catch problems as close as possible, in time and information, to their source.</li>
+        <li><strong>Continual Learning:</strong> treat failure as a systemic learning input via blameless review, not a blame event &mdash; Knight Capital and Chaos Monkey are the real-world illustration of what happens without and with this, respectively.</li>
+        <li>All three scale from an individual habit at small-team size to a deliberately engineered process at organization size.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="myths-vs-reality">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Myths vs. Reality</h2>
+
+    <p>
+      Given how the word gets used in job postings and marketing copy, it's worth
+      being explicit about what DevOps is <em>not</em> &mdash; each myth quietly
+      reinforces the exact wall-of-confusion pattern the movement exists to break
+      down.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Myth: "DevOps" is a job title</span>
+      <ul>
+        <li><strong>Reality:</strong> DevOps describes practices and a cultural orientation, not a role one person occupies. A "DevOps Engineer" posting usually describes real, valuable platform- or release-engineering work &mdash; but naming one person "the DevOps person" can quietly recreate the wall, just with a new team boundary drawn around them, and everyone else treating "DevOps" as someone else's job again.</li>
+      </ul>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Myth: DevOps means using Kubernetes, Docker, and a CI/CD tool</span>
+      <ul>
+        <li><strong>Reality:</strong> those are common <em>implementations</em> of DevOps practices, not the practice itself. You can run Kubernetes with a rigid, siloed change-approval process and a blame-oriented culture and have adopted the tools while missing the Three Ways entirely. A team with none of that tooling but genuinely fast feedback loops and shared ownership is closer to practicing DevOps than the first team is.</li>
+      </ul>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Myth: DevOps means developers now do all the ops work, with none of the ops expertise</span>
+      <ul>
+        <li><strong>Reality:</strong> arguably the most damaging myth in practice, since it's often used to justify eliminating operations expertise rather than integrating it. The actual model is <em>shared</em> ownership and context &mdash; developers gaining operational awareness, and operations expertise getting embedded earlier (a platform team building paved-road tooling, an SRE reviewing a design before it ships) &mdash; not operations knowledge evaporating while developers get handed pagers with no support.</li>
+      </ul>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Myth: DevOps is only relevant to "ops-heavy" companies running their own infrastructure</span>
+      <ul>
+        <li><strong>Reality:</strong> the Three Ways apply to any organization shipping software other people depend on being available and correct &mdash; cloud-native and serverless included. "We're serverless, so we don't need DevOps practice" confuses <em>who manages the servers</em> with <em>whether Flow, Feedback, and Continual Learning matter</em>. They still do.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>DevOps is not a job title, not a specific toolchain, and not "developers doing ops with no ops expertise involved."</li>
+        <li>Every one of these myths, if believed and acted on, quietly recreates the wall of confusion under a new name.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="where-ai-changes-the-picture">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Where the AI Era Changes the Picture</h2>
+
+    <p>
+      Everything above describes DevOps as it emerged for conventional software:
+      deterministic code, where the same input reliably produces the same output,
+      and where "did this change work" is usually a yes-or-no question a test
+      suite can answer.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What changes with AI/ML workloads?</span>
+      A model isn't just code &mdash; it's code <strong>plus</strong> a training
+      dataset <strong>plus</strong> learned weights <strong>plus</strong> an
+      evaluation methodology, and any of those four can independently change the
+      system's behavior. A data scientist changing a training dataset, or a slow
+      drift in the distribution of real-world input data months after a model
+      shipped, can silently break production behavior in a way no code diff would
+      ever reveal &mdash; there's no line in a <code>git diff</code> that says
+      "the input distribution has shifted." And "did this change work" stops
+      being a clean pass/fail: output quality is graded on a spectrum, using
+      metrics that themselves require ongoing judgment calls about what "good"
+      means for this use case.
+    </div>
+
+    <p>
+      This means the wall of confusion gets a <strong>third</strong> wall drawn
+      next to it: not just Dev vs. Ops, but a Data Science / ML team whose
+      incentives (accuracy on a benchmark, experimentation velocity) can be just
+      as disconnected from Ops' incentives (stability, predictable resource usage,
+      defined rollback paths) as classic Dev's ever were &mdash; and disconnected
+      from classic Dev's incentives too, since a data scientist's notebook-driven
+      workflow often looks nothing like a software engineer's tested, versioned,
+      code-reviewed one.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Same wall, a new set of actors</span>
+      <ul>
+        <li>This course treats that expansion as DevOps's <strong>natural next chapter</strong>, not a separate discipline bolted on alongside it &mdash; which is why this program is called <em>DevOps for Everyone</em>, scoped as AI-era infrastructure practice, rather than a separate "MLOps for Everyone" track.</li>
+        <li><strong>Flow</strong> means optimizing the whole path from a data scientist's experiment to a served model in production, not just experiment velocity in isolation.</li>
+        <li><strong>Feedback</strong> means catching data drift and model-quality regressions as close to their source as possible &mdash; the same instinct as catching a bad code change early, applied to a different kind of change.</li>
+        <li><strong>Continual Learning</strong> means treating a model that quietly degrades in production the same blameless, systemic way a classic incident gets reviewed &mdash; not as one data scientist's fault for training a model that didn't hold up six months later.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: a preview of Session 1.4</summary>
+      <p>
+        This chapter is deliberately planting a seed, not fully growing it &mdash;
+        Session 1.4, "The ML/AI Lifecycle vs. the Software Lifecycle," walks
+        through exactly where the ML lifecycle diverges from the classic software
+        lifecycle, stage by stage: what "testing" means when the artifact is a
+        model instead of a binary, what "deployment" means when the thing you're
+        rolling back is a set of weights, and what new categories of monitoring
+        (drift detection, evaluation-metric tracking) don't have a clean classic
+        DevOps analogue at all. For now, the point to hold onto is just that it's
+        the same underlying wall, wearing a new set of actors.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A model's behavior depends on code, data, weights, and evaluation together &mdash; any of the four can silently change production behavior with no code diff to show for it.</li>
+        <li>AI/ML workloads add a third wall (Data Science vs. Dev vs. Ops), not a separate discipline replacing classic DevOps.</li>
+        <li>The Three Ways still apply directly; Session 1.4 covers the full divergence in depth.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: The Feature That Broke in Production</span>
+    <p>
+      A team ships a new checkout feature, tested thoroughly against staging, with
+      QA sign-off after a week of manual testing. It deploys cleanly. Within two
+      hours, it's rolled back &mdash; under real production load, at 4x the
+      concurrency staging ever saw, the feature's calls to an inventory service
+      start timing out, and the retry logic the developers wrote (reasonably, in
+      isolation) turns those timeouts into a retry storm that takes the inventory
+      service down for everyone, not just checkout.
+    </p>
+    <ul>
+      <li><strong>Flow was broken well before the incident:</strong> the developers optimized their own team's velocity and code quality, but nobody upstream owned the question of whether staging's traffic profile actually resembled production's, and nobody was accountable for the whole path from "code merged" to "safely serving real traffic."</li>
+      <li><strong>Feedback arrived too late and in the wrong shape:</strong> confidence came entirely from a staging pass &mdash; the wrong kind of feedback for this failure. Real feedback that would have caught this earlier: a CI load test approximating realistic peak concurrency, a canary release exposing the new path to 5% of traffic first with alerting on inventory-service error rate, and a shared dashboard visible to both teams.</li>
+      <li><strong>Continual Learning determines what happens next:</strong> a blame-oriented postmortem centers on "who approved this deploy" and teaches the organization to fear deploys more. A Third Way postmortem is blameless and systemic &mdash; it asks why staging didn't resemble production, why there was no load-test gate, why the inventory service had no circuit breaker, and why nobody outside checkout had visibility into inventory-service health before this incident.</li>
+    </ul>
+    <p>
+      Notice that nothing in the better version required a specific tool. It
+      required a team that had actually internalized Flow, Feedback, and
+      Continual Learning as decisions to make deliberately &mdash; which is the
+      lens the rest of this program builds on.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>DevOps is a set of cultural practices and technical disciplines,</strong> not a job title or specific toolchain &mdash; it emerged to collapse the "wall of confusion" between Dev (wants to ship change) and Ops (wants stability), two teams with structurally opposed incentives.</li>
+      <li><strong>The First Way, Flow,</strong> means optimizing the entire value stream from commit to production, not any single team or stage in isolation.</li>
+      <li><strong>The Second Way, Feedback,</strong> means building fast feedback loops so problems surface as close as possible, in time and information, to the change that caused them.</li>
+      <li><strong>The Third Way, Continual Learning and Experimentation,</strong> means treating failure as a systemic learning input via blameless review, not an event to assign individual blame for &mdash; Knight Capital's 2012 trading loss and Netflix's Chaos Monkey illustrate what happens without and with this discipline, respectively.</li>
+      <li><strong>Common myths</strong> &mdash; DevOps as a job title, as "just Kubernetes and CI tools," or as "developers now do ops with none of the ops expertise" &mdash; all quietly recreate the wall of confusion they're meant to eliminate.</li>
+      <li><strong>AI/ML workloads add a new wall</strong> (data science vs. ops vs. classic dev) on top of the classic one, because a model's behavior depends on code, data, weights, and evaluation together &mdash; this course treats that as DevOps's natural next expansion, covered in depth in Session 1.4.</li>
+      <li><strong>The Core/Pro framing applies inside this chapter too:</strong> the Three Ways hold at both small-team and organization scale &mdash; what changes with scale is how much deliberate engineering it takes to keep the wall from re-forming.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has a
+    Check button, so you'll know instantly if you've got it. Then the Blameless
+    Postmortem Worksheet exercise puts the Three Ways into practice on a real
+    incident scenario.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

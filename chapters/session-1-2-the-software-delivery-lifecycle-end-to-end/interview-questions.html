@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 1.2: the software delivery lifecycle end to end — strong-answer, red-flag, and follow-up breakdowns, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-2" data-chapter-id="session-1-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: The Software Delivery Lifecycle</h1>
+  <p>
+    "Walk me through what happens after you commit a change" is one of the
+    most common ways an interviewer probes whether a candidate actually
+    understands delivery, versus having memorized the names of some tools.
+    These questions test whether you can talk about the lifecycle as a loop
+    with practice embedded at every stage, not just recite the stage names in
+    order. Each question below includes what a strong answer sounds like,
+    common red flags, and a natural follow-up. Click any question to expand
+    it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through the software delivery lifecycle, end to end. Where specifically does "DevOps" show up in that walkthrough, rather than being a separate stage?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Commit, build, test, package, deploy, operate, feedback — and feedback is what makes it a loop, since signals from production (incidents, performance data) route back into what gets built next. A strong candidate then names concrete DevOps interventions at specific stages rather than treating DevOps as its own stage: shift-left testing at the test stage, infrastructure-as-code blurring the line between the build and deploy stages, and shared production ownership at the operate stage. The key framing: DevOps is a set of practices layered onto every stage, not a department or a phase you can point at on the diagram.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the lifecycle as a straight line ending at "deploy," or answering "where does DevOps show up" with "it's the team that handles the servers" — that's exactly the dev/ops wall the practice exists to break down.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give me one concrete example of something that changes at a specific stage when a team adopts this practice versus when they don't." (Strong answer: something specific and stage-anchored — e.g. tests run automatically at commit time instead of a separate QA phase starting after development is "done.")</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What's the difference between deployment frequency and lead time for changes, and why do teams track both instead of just one?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Deployment frequency measures how often the organization releases to production — a property of the team's overall cadence. Lead time for changes measures how long one specific change takes from commit to running successfully in production — "how fast can we safely ship a one-line change," made measurable. A team could deploy frequently just by batching many pre-approved changes together on a schedule, without lead time for any individual change actually being fast; tracking both catches that gap. A strong candidate also notes both are two of DORA's four metrics, alongside change failure rate and time to restore service.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating the two as interchangeable, or being unable to name that DORA has four metrics total, not just these two.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A team deploys 30 times a day but lead time for changes is still 3 days on average. How is that possible?" (Strong answer: most of those 30 deploys are probably small, low-risk, automatically-approved changes moving fast, while a smaller set of changes — ones needing extra review, or touching riskier code — drag the average up; median vs. mean, and looking at the distribution rather than just an aggregate, is the sharper answer.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A team ships fast but has a high change failure rate. What does that suggest about their pipeline, and what would you look at first?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>High deployment frequency with a high change failure rate suggests the pipeline is optimized for speed without enough safety built in — insufficient automated test coverage, weak review discipline, or an all-or-nothing deployment strategy instead of a gradual rollout that would catch problems before they hit all users. A strong candidate would first look at which specific changes are failing (are they concentrated in a particular risk category — infra migrations, large refactors — versus routine small changes?) rather than treating the aggregate percentage as the whole story, and would point out that DORA's research shows speed and stability aren't inherently in tension, so this is a fixable gap, not a necessary trade-off.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Recommending "just deploy less often" as the fix — that treats the symptom (frequency) instead of the cause (insufficient safety practice), and throws away a real strength.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Their time to restore service is also fast — under two hours. Does that change your recommendation?" (Strong answer: yes — it means the team already has strong rollback/incident-response practice, so the fix should focus specifically on preventing the failures in the first place, e.g. staged rollout for risky changes, without touching what's already working.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why is "feedback" considered part of the delivery lifecycle instead of a separate, later activity?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Because the entire value of watching production — dashboards, incident reports, support tickets — is that it generates information the next commit needs. If feedback is treated as separate and later, teams end up with a system that's fully automated from commit through deploy, but manual, slow, or nonexistent on the path back to the next decision about what to build — meaning production observations don't reliably turn into fixes. Calling it part of the lifecycle, and drawing the stages as a loop rather than a line, keeps that path honest and visible instead of implicit.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing production monitoring purely as "making sure things don't break," with no mention of it informing what gets built next.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give me a concrete example of a production signal that should turn directly into a commit." (e.g. a spike in checkout errors after a release becoming a rollback or hotfix commit; a slow query under real load becoming a refactor; a dependency scanner flag becoming a version-bump commit.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> What changes about this lifecycle when what's being shipped is a model instead of application code?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The seven-stage shape still holds — a model still gets built, tested, packaged, deployed, and observed — but several stages need different tools and judgment calls. Training data has its own version history that has to travel alongside the code. "Testing" shifts from asserting exact outputs to evaluating against a representative dataset, since the same model can behave differently on inputs it hasn't seen — a unit test's pass/fail binary doesn't map cleanly onto that. A strong candidate correctly scopes their answer here — this session only needs to flag that the difference exists; the full treatment (data/experiment versioning, non-determinism, evaluation as a first-class pipeline stage) belongs to a later, dedicated session.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming there's no meaningful difference ("it's just another artifact"), or conversely, claiming the entire lifecycle has to be thrown out and replaced — both overstate the case in opposite directions.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Which of the seven stages do you think changes the least between shipping code and shipping a model?" (A reasonable answer: Deploy and Package change the least in shape — you're still producing a versioned artifact and rolling it out somewhere — even though what's inside that artifact and how you validate it beforehand differ a lot.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> The lifecycle is a loop because the <code>____</code> stage routes production signals back into what gets built next.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="feedback" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Running automated tests at commit time instead of a later, separate QA phase is called shifting <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="left" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The four DORA metrics: deployment frequency, lead time for changes, change failure rate, and time to <code>____</code> service.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="restore" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> DORA's research finding is that speed and <code>____</code> are not in tension — the practices that make deploys safe are the same ones that make them fast.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="stability" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Shipping a <code>____</code> instead of application code changes what "testing" and "deploying" mean, covered fully in Session 1.4.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="model,model or prompt" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about the delivery lifecycle in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for a concrete, stage-anchored example of what changes with DevOps practice, not textbook recall of the seven stage names.</li>
+    <li>Pair this set with Session 1.1's questions for a more realistic mixed-topic mock interview later in the program.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-1-3-version-control-at-scale/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

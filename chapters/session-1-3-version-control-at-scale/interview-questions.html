@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 1.3: version control at scale — strong-answer, red-flag, and follow-up breakdowns on GitFlow vs. trunk-based development and monorepo vs. polyrepo, plus a rapid-fire recall review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-3" data-chapter-id="session-1-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.3 Interview Prep</span>
+    <span class="reading-time">10 min read</span>
+  </div>
+  <h1>Interview Questions: Version Control at Scale</h1>
+  <p>
+    Branching strategy and repo topology are recurring architect-track interview
+    topics precisely because they force a candidate to reason about
+    organizational trade-offs, not just Git mechanics &mdash; anyone can recite
+    what <code>git merge --ff-only</code> does; fewer candidates can explain why a
+    300-person org's repo topology should differ from a 10-person startup's. Each
+    question below includes what a strong answer sounds like, common red flags,
+    and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through how GitFlow and trunk-based development would each handle the same medium-sized feature — where does the risk and pain actually show up in each?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong candidate traces an actual sequence of events rather than describing both models in the abstract: under GitFlow, a feature branch lives for days-to-weeks, diverging from develop the whole time, and all the integration risk concentrates into one or two large merge events (the feature-branch merge into develop, then the release-branch stabilization). Under trunk-based development, the same total feature lands in several small, flag-gated increments, each merged within a day, so the same total integration work happens continuously in small, low-risk pieces instead of a few large, high-risk ones. The key insight to listen for: it's the same total amount of integration work either way — the difference is batching.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing GitFlow and trunk-based development as competing definitions without ever tracing a concrete sequence of events, or claiming trunk-based development has "no risk" (it has real risk — it's just distributed differently and caught earlier by CI).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What specifically would go wrong if a team adopted trunk-based development's small-PR habit without also building the CI investment it depends on?" (Strong answer: trunk stops being reliably releasable — small merges without trustworthy CI just means broken code lands on everyone's trunk more often, in smaller but more frequent doses.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> When would you recommend GitFlow over trunk-based development, if ever?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>When a team genuinely operates on a periodic, deliberate release cadence where a formal stabilization phase and a documented release event have real value — regulated or audited software with a required sign-off trail per release is the clearest case (this chapter's compliance-module example). A strong candidate notes that GitFlow isn't "outdated" in some absolute sense; it's optimized for a release cadence many organizations are moving away from, but not all organizations should move away from it, because not all of them are actually trying to deploy multiple times a day.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating GitFlow as simply wrong or obsolete with no scenario where it's the right call, or conversely defending GitFlow as universally safer without acknowledging its long-lived-branch costs.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Could a single organization run both models at once, for different teams?" (Yes — and a strong answer points out this isn't inconsistency, it's matching each team's process to what that team is actually optimizing for, same as this chapter's NorthPeak project scenario.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A company with 200 engineers across 15 teams is trying to decide between a monorepo and a polyrepo. What would you actually ask them before recommending one?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Questions mapped to the three decision-framework factors: how autonomous are these 15 teams really (do they have separate release cadences and ownership boundaries, or a lot of shared surface area)? Do teams need genuinely independent deploy schedules, or does most work end up spanning more than one team's code anyway? And critically — when a shared library or internal API changes, how often does that change need to fan out to many teams at once versus staying behind a narrow, stable, versioned interface? A strong candidate explicitly connects each answer to a resulting recommendation, rather than just listing generic discovery questions.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Recommending one option immediately without asking anything, or asking questions that don't map to any of the three concrete factors (team size/structure, deployment independence, cross-team dependency patterns).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What if the answer is genuinely mixed — some teams tightly coupled, others fully independent?" (Strong answer: a hybrid is legitimate — group the tightly-coupled teams in a shared repo, keep genuinely independent ones separate, same reasoning as the worked NorthPeak scenario in this session's project.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What does "trunk always stays releasable" actually require operationally — what breaks if a team adopts trunk-based development without the supporting discipline?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>It requires a CI pipeline fast and trustworthy enough that people don't route around it, feature flags actively managed as real infrastructure (owned, named, and retired — not left to accumulate indefinitely), and small PRs as a cultural norm so each merge is genuinely reviewable. Without these, "trunk-based development" in name only just means everyone commits directly to a branch that regularly breaks — the small-batch, frequent-merge pattern doesn't create safety on its own; it creates safety only in combination with the CI and flag discipline that catches problems within the small window each merge represents.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing trunk-based development as simply "less process" or "move fast and skip the ceremony" without naming what discipline replaces the ceremony GitFlow provided.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you know, as an outside auditor, whether a team's 'trunk-based development' is the real thing or just committing directly to main with no safety net?" (Look at whether CI actually blocks merges, whether flags have owners and expiry, and whether PR sizes are actually small in practice, not just in the team's stated policy.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> How do large organizations that use a monorepo keep CI from becoming impossibly slow?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>By not running the entire test suite on every commit — instead investing in fine-grained dependency tracking so a build/test system can determine exactly which parts of the dependency graph a given change actually affects, and only rebuild/retest that subset. Google's large-scale monorepo is the most commonly cited real example of this kind of investment being necessary at scale. A strong candidate frames this as a genuine, ongoing engineering cost of the monorepo choice, not a one-time setup task — it's the trade-off you accept in exchange for atomic cross-project commits.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming monorepo CI scaling is "just a matter of buying more CI compute" without mentioning dependency-graph-aware test selection, or claiming this problem doesn't exist at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"At what team/codebase size would you start worrying about this, if you were advising a growing startup on a monorepo?" (A reasonable answer: well before it becomes a daily complaint — budgeting for path-based CI scoping as soon as full-suite CI runtime starts meaningfully slowing down the team's actual merge cadence, not after.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> In GitFlow, a <code>____</code> branch is cut directly from main for an urgent production fix.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="hotfix" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Trunk-based development relies on <code>____</code> to keep incomplete work merged to trunk but invisible to users.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="feature flags,feature flag" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A <code>____</code> repository holds many projects in one Git repository, enabling atomic cross-project commits.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="monorepo" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A <code>____</code> setup gives each service independent versioning, the natural fit for microservice architectures.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="polyrepo" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> The three factors in the monorepo/polyrepo decision framework are team size/structure, deployment-independence needs, and cross-team <code>____</code> patterns.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="dependency,dependency patterns" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk branching and repo strategy in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for a traced, concrete sequence of events (like this session's worked GitFlow-vs-trunk comparison) and named trade-offs, not textbook definitions.</li>
+    <li>Pair this set with Session 1.1's questions on the Three Ways for a more realistic mixed-topic mock interview later in the program.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-1-4-the-ml-ai-lifecycle-vs-the-software-lifecycle/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

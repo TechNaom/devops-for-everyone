@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 1.4: The ML/AI Lifecycle vs. the Software Lifecycle — build a Drift Detector that makes distribution drift a concrete, measurable signal instead of an abstract idea.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-4" data-chapter-id="session-1-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.4 Exercises</span>
+    <span class="reading-time">20 min, hands-on</span>
+  </div>
+  <h1>Exercises: Drift Detector</h1>
+  <p>
+    Make "drift" a concrete, measurable thing instead of an abstract idea.
+    You'll compute a basic drift signal between a baseline dataset (what a
+    system was evaluated against) and a "current" dataset (a sample of what
+    it's actually seeing in production now), and flag when that signal
+    crosses a threshold. This is a pure statistics-on-strings exercise: no
+    API calls, no paid keys, no third-party libraries &mdash; just plain
+    Python that runs anywhere.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to run these</span>
+    You'll need Python 3 installed (check with <code>python --version</code>).
+    Download <code>starter.py</code> below, then run it from a terminal with
+    <code>python starter.py</code>. It computes the drift signal between the
+    provided baseline and current ticket datasets and prints a full
+    breakdown, plus a DRIFT DETECTED / no significant drift verdict.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>The task</h2>
+  <p>
+    Open <code>starter.py</code>. Two sample datasets are already provided
+    &mdash; <code>BASELINE_TICKETS</code> (a support-triage system's launch-time
+    traffic) and <code>CURRENT_TICKETS</code> (a sample from three months
+    later, after a pricing and policy change shipped on the product side,
+    with nobody updating the triage system). Four functions are left for you
+    to implement.
+  </p>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Compute average ticket length</h3>
+    <p>Implement <code>average_word_length(tickets)</code>: return the average number of words per ticket in a list, using <code>len(text.split())</code> per ticket. Return <code>0.0</code> for an empty list instead of dividing by zero.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Compute keyword frequency</h3>
+    <p>Implement <code>keyword_frequency(tickets, keywords)</code>: return the fraction (0.0&ndash;1.0) of tickets that contain at least one of the given keywords, matched case-insensitively as a substring.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Combine into one drift signal</h3>
+    <p>Implement <code>compute_drift_signal(baseline, current, keywords)</code>: compute a <em>relative</em> shift in average length, an <em>absolute</em> shift in keyword frequency, and average the two into a <code>combined_signal</code>. Return a dict with all the intermediate values too &mdash; see the docstring in <code>starter.py</code> for the exact keys expected.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Flag drift against a threshold</h3>
+    <p>Implement <code>flag_drift(signal, threshold)</code>: return <code>True</code> if <code>signal["combined_signal"]</code> is at or above <code>threshold</code>, else <code>False</code>.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>A teammate says: "our drift detector didn't fire, so the model's outputs must still be fine." Explain what's wrong with that inference &mdash; specifically, name one real degradation mode this two-signal detector (length + a fixed keyword list) would <em>not</em> catch, even though the model's actual output quality had meaningfully dropped.</p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">reasoning-gap.txt</span>
+      </div>
+      <pre><code>What this detector watches: length shift + a FIXED keyword list's frequency shift.
+
+What it can miss:
+  - New vocabulary the keyword list wasn't written to expect (a completely
+    different product change than the one this list was designed around).
+  - A quality drop with no length or vocabulary signature at all -- e.g. the
+    model starts giving confidently wrong answers using the SAME words and
+    SAME sentence lengths it always used.
+
+The lesson: a drift signal only measures what you told it to measure. A
+detector that isn't firing means "the signals we're tracking haven't moved,"
+not "nothing about output quality has changed." This is exactly why the
+project extension tracks several independent signals instead of trusting
+just one.</code></pre>
+    </div>
+  </div>
+
+  <h2>Starter code, at a glance</h2>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">starter.py</span>
+    </div>
+    <pre><code>DRIFT_KEYWORDS = ["tier", "subscription", "refund window"]
+DRIFT_THRESHOLD = 0.3
+
+def average_word_length(tickets):
+    &#35; TODO: average number of words per ticket. Return 0.0 for empty list.
+    return None
+
+def keyword_frequency(tickets, keywords):
+    &#35; TODO: fraction of tickets containing at least one keyword (case-insensitive).
+    return None
+
+def compute_drift_signal(baseline, current, keywords):
+    &#35; TODO: combine a length-shift signal and a keyword-shift signal into one dict.
+    return None
+
+def flag_drift(signal, threshold=DRIFT_THRESHOLD):
+    &#35; TODO: True if signal["combined_signal"] &gt;= threshold.
+    return None</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader, but there's a strong sanity check: run your
+    finished <code>compute_drift_signal</code> against
+    <code>BASELINE_TICKETS</code> compared with itself &mdash; the
+    <code>combined_signal</code> should come out at <code>0.0</code> (no
+    drift against yourself). Then run it against <code>CURRENT_TICKETS</code>
+    &mdash; the combined signal should come out well above the
+    <code>0.3</code> threshold, since that dataset represents three months of
+    real product change the triage system was never told about. Compare
+    your output against <code>solution.py</code> (run it with
+    <code>python solution.py</code>) once you've made a genuine attempt.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

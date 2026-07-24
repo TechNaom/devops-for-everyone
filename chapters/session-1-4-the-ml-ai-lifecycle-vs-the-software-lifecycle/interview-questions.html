@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 1.4: the ML/AI lifecycle vs. the software lifecycle — strong-answer, red-flag, and follow-up breakdowns, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: The ML/AI Lifecycle vs. the Software Lifecycle</h1>
+  <p>
+    This is one of the most common places an "AI infrastructure" interview
+    separates candidates who've only worked on ordinary services from those
+    who've actually operated something with a model or a prompt in the loop.
+    Interviewers use this topic specifically to check whether you understand
+    <em>why</em> AI systems need different practices, not just that they do.
+    Each question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> How is the ML/AI lifecycle genuinely different in shape from the standard software delivery lifecycle, not just longer?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The software delivery lifecycle is fundamentally linear and event-driven &mdash; commit, build, test, deploy, operate &mdash; and a shipped artifact is inert until the next deliberate deploy. The ML/AI lifecycle adds genuinely new stages (data collection/curation, prompt/context design or training, evaluation against a golden dataset, drift monitoring) and, critically, is cyclical: a model or prompt's behavior can degrade with zero code changes, purely because the data or the real-world input distribution shifted underneath it. A strong candidate names that cyclical property specifically, not just "there are more steps."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the ML/AI lifecycle as "the same lifecycle with an ML step added," or being unable to explain why a model's behavior can change without a deploy.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does that mean the standard software lifecycle stages don't matter for an ML/AI system?" (Strong answer: no &mdash; something still gets built, tested, and deployed; the new stages get inserted on top, they don't replace the old ones.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why doesn't traditional CI's exact-match assertion style work for testing an LLM-powered feature, and what replaces it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Traditional testing assumes "same input, same output," which is exactly what non-determinism breaks &mdash; the same prompt can produce differently-worded, equally valid answers across runs, and a silent model-version update can shift behavior on inputs that used to work with no code diff to point to. What replaces exact-match assertions is golden-dataset evaluation: a curated, representative set of inputs checked with acceptable-range or property-based comparisons (similarity thresholds, required content present, forbidden content absent) instead of string equality.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming LLM output can't be tested at all, or proposing looser exact-match assertions (e.g. lowercase-and-trim comparison) as a real fix rather than naming the actual paradigm shift to property-based evaluation.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a rollback restores the previous prompt version exactly, does that guarantee the previous behavior comes back?" (Strong answer: not necessarily &mdash; if the underlying model API has moved on, or the real world has already shifted since that version last served traffic, the same prompt can behave differently than it did before.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why is data considered a "first-class dependency" for ML/AI systems, and how is that different from how software manages library dependencies?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Traditional software dependencies are code libraries pinned to specific versions in a lockfile, changed deliberately via a commit visible in a diff and a changelog. ML/AI systems also depend on data &mdash; training data, fine-tuning sets, or documents retrieved for RAG &mdash; that shapes behavior just as much as code but changes continuously, on its own schedule, with no cheap equivalent of <code>git diff</code> for a multi-gigabyte dataset. A strong candidate gives a concrete failure mode: a RAG document store accumulating stale or duplicate documents degrades retrieval quality with zero code changes, so a standard code review finds nothing wrong.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "data as a dependency" as just a vague platitude without naming a specific consequence, or conflating it with ordinary configuration management.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you even begin versioning a multi-terabyte training set the way you'd version code?" (A reasonable answer gestures at dataset snapshots/hashes, tracked provenance, and sampling-based diffing rather than literal line-by-line diffs &mdash; full mechanics come in Week 3.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> An AI feature passes every test in staging, ships, and then silently gets worse three months later with no code changes. Walk through what likely happened and how you'd detect it.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Most likely explanation: drift &mdash; the real-world input distribution shifted (a product change, new customer vocabulary, a policy update) while the system stayed frozen, so the golden dataset it was evaluated against no longer represents current reality. Detection: periodically sample live production inputs and compare their statistical profile against the golden dataset's launch-time profile, flagging divergence past a threshold; track a proxy quality signal over time (e.g. human override/correction rate) and alert on upward creep; and re-run the golden-dataset evaluation periodically rather than only at launch, since the dataset itself can go stale.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "must be a code bug" or "the model provider broke something" without considering drift, or being unable to name a concrete detection method beyond "check the logs more often."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why wouldn't the team's existing uptime/latency/error-rate dashboards have caught this?" (Strong answer: those signals measure infrastructure health, not output quality &mdash; the service can be perfectly healthy by every one of those metrics while the actual usefulness of its answers quietly erodes.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A colleague says "our model hasn't been retrained and our prompt hasn't changed, so nothing about our AI feature could have gotten worse." What's wrong with that reasoning?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>That reasoning applies the software lifecycle's assumption &mdash; behavior only changes on deploy &mdash; to a system where it doesn't hold. An ML/AI system's behavior depends on code <em>plus</em> data and the real-world input distribution, neither of which is frozen just because the code and prompt are unchanged. Concept drift (what counts as a correct answer changes) or data drift (the statistical properties of incoming inputs change) can degrade real-world performance with zero code or prompt changes at all &mdash; "nothing changed on our side" and "nothing changed" are not the same claim.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Agreeing with the colleague's reasoning, or being unable to distinguish "we didn't change anything" from "the system's inputs/world didn't change."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you ask this colleague to check before ruling out a real problem?" (Strong answer: has the profile of incoming inputs shifted recently; has any proxy quality signal, like override/correction rate, moved; when was the golden dataset last refreshed against current real-world traffic.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> The software delivery lifecycle is <code>____</code> and event-driven; the ML/AI lifecycle is cyclical.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="linear" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Traditional testing assumes "same input, same output" &mdash; <code>____</code> is the property of LLM/ML systems that breaks that assumption.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="non-determinism" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Exact-match assertions are typically replaced by evaluation against a <code>____</code> dataset with acceptable-range checks.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="golden" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Unlike code libraries, <code>____</code> has no cheap, easy-to-read equivalent of a line-by-line diff.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="data,training data" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> <code>____</code> is a model or prompt degrading in production purely because the real-world input distribution shifted, with no code change involved.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="Drift,drift" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about the ML/AI lifecycle divergence in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for a concrete mechanism (why does this actually happen), not a definition recited from memory &mdash; always be ready to name a specific failure mode, not just "AI systems are different."</li>
+    <li>Pair this set with Week 1's other sessions for a more realistic mixed-topic mock interview later in the program.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-1-5-blameless-postmortems-and-the-devops-culture-shift/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

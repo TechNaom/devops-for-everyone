@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.1 Project: Multi-Team Incident Analysis — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 1.1 — apply the postmortem worksheet to a harder, multi-team incident and identify where Flow, Feedback, and Continual Learning broke down per team, plus the architect-level fix.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.1 Project</span>
+    <span class="reading-time">40&ndash;50 min, written</span>
+  </div>
+  <h1>Multi-Team Incident Analysis</h1>
+  <p>
+    The Pro-path build for this session &mdash; the same postmortem discipline
+    from the exercise, applied to a harder incident that crosses four teams
+    instead of one, where no single team did anything clearly "wrong" in
+    isolation. Your job is to diagnose where Flow, Feedback, and Continual
+    Learning broke down <strong>per team</strong>, then propose the fix an
+    architect &mdash; not any single team &mdash; would actually own.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  1 team, 1 clear technical trigger, fixes a single team can own
+This project:   4 teams, no single "at-fault" decision, fixes require an
+                architect-level investment none of the four teams alone
+                could have made happen</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>multi-team-incident-scenario.md</code> and read it in full
+    &mdash; it deliberately builds on the Core exercise's incident (the
+    Checkout Team's schema change was a follow-up from that earlier outage).
+    Then download <code>architect-worksheet-template.md</code> and fill in
+    every section.
+  </div>
+
+  <div class="download-links">
+    <a href="multi-team-incident-scenario.md">multi-team-incident-scenario.md</a>
+    <a href="architect-worksheet-template.md">architect-worksheet-template.md</a>
+    <a href="architect-worksheet-solution.md">architect-worksheet-solution.md (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <ul>
+    <li><strong>Section 1</strong> &mdash; a per-team breakdown: what each of the four teams did that was locally reasonable, and what they lacked visibility into that made it unreasonable in the context of the whole system.</li>
+    <li><strong>Sections 2&ndash;4</strong> &mdash; the same Flow / Feedback / Continual Learning analysis as the Core exercise, but tracing the full multi-team signal delay (not just the first gap you notice) and explicitly addressing whether this was a new risk or one that was already privately known and unaddressed.</li>
+    <li><strong>Section 5</strong> &mdash; the section that distinguishes this from the Core exercise: for each proposed fix, name which team or role would own it, and explain why the fix needs to sit above any single involved team.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Try writing Section 1's four per-team breakdowns as if you were that team's engineering manager defending your team in the leadership review &mdash; then check whether your Section 5 fixes still hold up against that defense. A good architect-level fix survives every team's honest self-defense.</li>
+    <li>Consider what a shared event-schema registry (Section 5's first fix) would need to include to actually get used voluntarily by busy teams, not just exist as an unenforced policy document &mdash; this is the same "paved road, not a mandate" instinct that shows up throughout platform engineering later in this program (Week 9).</li>
+    <li>Compare this incident's Continual Learning gap (a privately known, unpriced risk with no surfacing mechanism) against the Core exercise's incident (a repeated, narrowly-fixed risk) &mdash; they're two different failure modes of the same underlying Third Way principle, worth being able to tell apart.</li>
+  </ul>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>Most real organizational incidents, once you get past the first few weeks of a program like this one, look far more like this project than like the Core exercise's single-team scenario: several teams, each locally reasonable, with the actual gap sitting in the seams between them that no one team owns. Recognizing that a fix needs to be owned <em>above</em> any single team involved &mdash; and being able to name specifically why &mdash; is the difference between a developer's postmortem and an architect's.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

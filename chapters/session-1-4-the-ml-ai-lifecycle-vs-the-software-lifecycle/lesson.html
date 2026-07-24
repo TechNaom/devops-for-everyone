@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.4 The ML/AI Lifecycle vs. the Software Lifecycle — DevOps for Everyone</title>
+<meta name="description" content="Where MLOps diverges from DevOps: two different lifecycle shapes, why non-determinism breaks traditional testing, data as a first-class dependency, and drift — the operational reality unique to AI systems.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.4</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>The ML/AI Lifecycle vs. the Software Lifecycle</h1>
+  <p><em>This is the session that explains why this program is called "DevOps for Everyone" and not just "DevOps." Everything from here forward keeps the real fundamentals &mdash; but layers in what changes once a model, a prompt, or a retrieval pipeline is part of what you're shipping and operating.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#two-shapes">1. Two Different Shapes of Lifecycle</a>
+    <a href="#non-determinism">2. Non-Determinism Breaks Traditional Testing</a>
+    <a href="#data-dependency">3. Data as a First-Class Dependency</a>
+    <a href="#drift">4. Drift: Behavior Changes Without a Deploy</a>
+  </nav>
+
+  <div class="hook">
+    Session 1.2 walked through the software delivery lifecycle &mdash; commit,
+    build, test, deploy, operate &mdash; as a loop DevOps practice tightens and
+    speeds up. That loop is real, it works, and it's the backbone of how
+    software has been built for two decades. The uncomfortable fact this
+    chapter has to establish is that an AI-powered feature doesn't just plug
+    into that same loop with an extra step added. Parts of it have a
+    genuinely different shape, and if you monitor, test, and deploy an ML/AI
+    system as if it were an ordinary software service, it will pass every
+    check you know how to write and then quietly fail in production anyway.
+    Understanding exactly where and why that happens is the foundation the
+    rest of this course's AI-specific content builds on &mdash; Week 3's CI for
+    ML, Week 6's model serving patterns, Week 10's AI observability, and Week
+    12's full MLOps/LLMOps lifecycle all exist to answer the gaps this
+    session identifies.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="two-shapes">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Two Different Shapes of Lifecycle</h2>
+
+    <p>
+      Session 1.2 laid out the shape of ordinary software delivery: a
+      developer commits code, a build turns that code into a runnable
+      artifact, a test suite validates the artifact against a fixed set of
+      expectations, a deploy puts the artifact in front of real users, and an
+      operate phase keeps it healthy &mdash; feeding incidents and metrics back
+      to inform the next commit. The defining property of this loop is that
+      it's fundamentally <strong>linear and event-driven</strong>: nothing
+      happens to the running system unless someone commits a change. Ship
+      version 1.4.0, and it behaves identically on day one and day ninety,
+      until a developer deliberately ships version 1.4.1.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the ML/AI lifecycle?</span>
+      The ML/AI lifecycle covers the same territory &mdash; get something built
+      and keep it running &mdash; but its stages are different in kind, not
+      just in name: <strong>data collection and curation</strong>,
+      <strong>feature engineering or prompt/context design</strong>,
+      <strong>training or fine-tuning</strong> (or, for a large fraction of the
+      systems you'll build in this course, no training step at all &mdash; just
+      prompting a pretrained model, retrieving context for it, or wiring it
+      into an agent), <strong>evaluation</strong> against a held-out or curated
+      dataset, <strong>deployment and serving</strong>, <strong>monitoring for
+      drift and degradation</strong>, and <strong>retraining or
+      re-prompting</strong> &mdash; but the trigger for that last step is
+      different: it fires not only when a developer decides to ship something
+      new, but when evidence shows the existing model or prompt has quietly
+      stopped working well.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two-lifecycles.txt</span>
+      </div>
+      <pre><code>Software delivery lifecycle (linear, event-driven):
+  commit -> build -> test -> deploy -> operate -> (wait for next commit)
+
+ML/AI lifecycle (cyclical, world-driven):
+  data collection/curation -> feature/prompt design -> train/fine-tune (or no
+  training at all) -> evaluation -> deploy/serve -> monitor for drift ->
+  retrain/re-prompt -> (triggered by DATA, not just by a developer's decision)</code></pre>
+    </div>
+
+    <p>
+      Notice what's missing from the ML/AI list compared to the software
+      lifecycle: there's no clean equivalent of "ship it and it stays the way
+      you shipped it." Traditional software has a build-once, ship,
+      iterate-on-the-next-release cadence &mdash; the artifact is inert between
+      deploys. An ML/AI system's behavior is not fully determined by its
+      code; it's determined by the code <em>plus</em> the data it was trained
+      on, or the context/documents it retrieves, or the specific version of a
+      third-party model API it's calling &mdash; none of which are frozen the
+      way a compiled binary is. That means an ML/AI system has a
+      <strong>cyclical</strong> problem software mostly doesn't: it can
+      degrade on its own, with zero commits, zero deploys, and zero code
+      changes, purely because the world it operates in changed.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why this justifies the whole program</span>
+      <ul>
+        <li>Every stage of the software lifecycle still has to happen for an AI-powered feature &mdash; something still gets built, tested, and deployed. Nothing about Weeks 2&ndash;9's Linux, CI, containers, Kubernetes, and IaC content becomes optional.</li>
+        <li>But two or three genuinely new stages get inserted, and the operate phase has to watch for a failure mode &mdash; quality drift with no code change &mdash; that a standard software dashboard was never built to see.</li>
+        <li>This is exactly why "DevOps for Everyone" treats MLOps/LLMOps as a layer <em>on top of</em> DevOps, not a separate discipline replacing it.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Software delivery is <strong>linear and event-driven</strong> &mdash; behavior only changes on deploy.</li>
+        <li>The ML/AI lifecycle adds data collection, prompt/context design or training, evaluation, and drift monitoring &mdash; and is <strong>cyclical</strong>: it can degrade with zero code changes.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="non-determinism">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Non-Determinism Breaks Traditional Testing</h2>
+
+    <div class="what-is">
+      <span class="label">What is... non-determinism, in this context?</span>
+      Traditional software testing rests on an assumption so basic it's
+      rarely stated out loud: <strong>same input, same output.</strong> A
+      unit test that asserts <code>add(2, 2) == 4</code> is trustworthy
+      precisely because that function will return <code>4</code> every single
+      time, forever, unless someone edits the code. LLM-based systems break
+      that assumption directly &mdash; the same prompt can produce
+      differently-worded (and occasionally differently-substanced) answers
+      across runs, and behavior can shift on inputs that used to work
+      reliably after a silent model-provider version update, with no
+      changelog and no code diff on your side to point to.
+    </div>
+
+    <p>
+      Traditional ML models are somewhat more deterministic at inference time
+      than LLMs are, but they carry a related version of the same problem: a
+      model retrained on new data can change its predictions on inputs that
+      used to be handled correctly, even though nothing about the
+      <em>serving code</em> changed at all.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what_breaks.txt</span>
+      </div>
+      <pre><code>Traditional CI assertion (assumes same input -> same output):
+  assert triage_reply(ticket) == "Thanks for reaching out about your order..."
+  -> fails constantly on genuinely good, differently-worded output
+
+Traditional rollback assumption (assumes reverting = restoring old behavior):
+  "just revert to the previous prompt version" -- doesn't fully hold if the
+  underlying model API has already moved on, or if the world the system
+  serves has already shifted since that version last handled real traffic</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">What this breaks, concretely</span>
+      <ul>
+        <li><strong>CI test assertions</strong> &mdash; a suite full of exact-match checks is worthless against a system that legitimately produces different valid phrasings of a correct answer on different runs. Either you get constant false-positive failures on fine output, or someone loosens the test until it accepts almost anything.</li>
+        <li><strong>Rollback assumptions</strong> &mdash; reverting to a previous artifact restores previous behavior exactly for a container image. It does not fully hold for "revert to the previous prompt" or "revert to the previous model" once the underlying API or the real world has already moved on.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: so what replaces exact-match testing?</summary>
+      <p>
+        Not "stop testing" &mdash; a change in what a passing test <em>means</em>.
+        ML/AI evaluation typically runs the system against a <strong>golden
+        dataset</strong>: a curated, representative set of inputs with
+        known-good expected characteristics, checked with acceptable-range or
+        property-based comparisons rather than string equality &mdash;
+        similarity scores above a threshold, required facts present,
+        forbidden content absent, format and latency constraints satisfied.
+        This is a genuinely different testing philosophy, and Week 3's "CI
+        for Machine Learning" session builds out the full mechanics of
+        running that kind of evaluation as a CI gate. For now, the key idea
+        is narrower: once output legitimately varies run to run, "did it
+        match exactly" stops being a meaningful question, and "did it stay
+        within an acceptable range on a representative set of cases" becomes
+        the one you actually need answered.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Traditional testing assumes <strong>same input, same output</strong> &mdash; LLM/ML output breaks that assumption.</li>
+        <li>This breaks exact-match CI assertions and simple rollback assumptions.</li>
+        <li><strong>Golden-dataset evaluation</strong> with acceptable-range checks replaces exact-match testing (full depth in Week 3).</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="data-dependency">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Data as a First-Class Dependency</h2>
+
+    <p>
+      Ordinary software has a mature, well-understood model of dependencies:
+      code libraries, pinned to specific versions in a lockfile, changed
+      deliberately via a commit that shows up in a diff and a changelog. If a
+      library upgrade breaks something, <code>git blame</code> and the
+      dependency diff tell you exactly what changed and when. This is a
+      solved problem, and most of Weeks 3 through 8 of this course assume you
+      already trust it.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... data as a dependency?</span>
+      ML/AI systems have a second, parallel category of dependency that
+      traditional software mostly doesn't: <strong>data</strong>. Training
+      data, fine-tuning datasets, and &mdash; for RAG-based systems &mdash; the
+      documents retrieved at inference time are all inputs that shape system
+      behavior every bit as much as code does, but they don't live in a code
+      repository and don't show up in a pull request diff.
+    </div>
+
+    <div class="real-world">
+      <span class="label">Problems traditional dependency management doesn't have to solve</span>
+      <ul>
+        <li><strong>Data changes continuously</strong>, often on its own schedule, disconnected from any code release &mdash; a document store backing a RAG system gets new documents added and old ones removed constantly, entirely outside the application's deploy cycle.</li>
+        <li><strong>Data versioning is a genuinely harder problem than code versioning.</strong> A codebase is a few megabytes of text with a clean line-by-line diff. A training set or a document corpus can be gigabytes to terabytes, with no cheap, easy-to-read equivalent of <code>git diff</code>.</li>
+        <li><strong>Data can silently degrade system behavior in ways a code diff would never surface.</strong> A RAG system's document store accumulating outdated, duplicate, or low-quality documents degrades retrieval quality &mdash; and nothing about the application's code changed, so a code review or a standard deploy audit finds nothing wrong.</li>
+      </ul>
+    </div>
+
+    <p>
+      Treating data with the same seriousness as code &mdash; versioning it,
+      reviewing changes to it, tracking its provenance &mdash; is not optional
+      cleanliness for ML/AI systems the way it might feel like for a script's
+      config file. It's the only way to answer "why did this system's
+      behavior change" when the answer isn't in the code. This is exactly the
+      problem Week 3 addresses head-on with data and model versioning as CI
+      gates.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Software dependencies are code libraries with pinned versions and clean diffs; ML/AI dependencies also include <strong>data</strong>, which has neither.</li>
+        <li>Data changes continuously, on its own schedule, with no cheap diff and no pull request to review.</li>
+        <li>"What changed" for an AI system requires checking <strong>two</strong> histories &mdash; the code's and the data's &mdash; instead of one.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="drift">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Drift: Behavior Changes Without a Deploy</h2>
+
+    <div class="what-is">
+      <span class="label">What is... drift?</span>
+      Drift is the phenomenon where a model or prompt that performed well at
+      launch degrades in production <em>purely because the real-world input
+      distribution shifted</em> &mdash; with no code change, no redeploy, and
+      often no data change on your side at all. The world the system operates
+      in moved; the system didn't move with it. <strong>Data drift</strong>
+      (also called covariate shift) is when the statistical properties of
+      incoming inputs change &mdash; user queries start using different
+      vocabulary, a customer base shifts demographically.
+      <strong>Concept drift</strong> is when the actual relationship between
+      inputs and correct outputs changes &mdash; what counted as a "good"
+      answer a year ago no longer reflects the product's current features or
+      pricing. Both produce the same symptom: a system that used to perform
+      well starts performing worse, with nobody touching a line of code.
+    </div>
+
+    <p>
+      Contrast this directly with traditional software: an ordinary web
+      service's behavior does not spontaneously change on its own. If a
+      checkout flow worked correctly last Tuesday, it will work exactly the
+      same way this Tuesday, unless someone deployed a change in between
+      &mdash; and if it broke, that deploy is the first place anyone looks. A
+      traditional DevOps monitoring stack is built entirely around this
+      assumption: dashboards track uptime, latency, error rates, and
+      CPU/memory &mdash; signals that flag <em>infrastructure</em> problems and
+      correlate cleanly with deploys. None of those signals are built to
+      notice that a model's answers have gotten quietly less accurate while
+      every server stays green the whole time.
+    </p>
+
+    <div class="real-world">
+      <span class="label">In the Real World</span>
+      <ul>
+        <li>This gap &mdash; infrastructure health looking perfect while output quality silently erodes &mdash; is precisely what Week 10's "Observability for AI Systems" session exists to close, adding drift monitoring and quality-focused signals on top of the standard three pillars (metrics, logs, traces).</li>
+        <li>Week 6's model serving patterns and Week 12's full MLOps/LLMOps lifecycle both assume drift as a baseline operational fact, not an edge case &mdash; that's why re-evaluation and retraining/re-prompting triggers are built into the lifecycle from the start.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><strong>Drift</strong> = quality degradation caused by a shifting real world, not a code change.</li>
+        <li>Traditional software doesn't spontaneously change behavior without a deploy; ML/AI systems can and regularly do.</li>
+        <li>Standard infrastructure monitoring (uptime, latency, error rate) cannot see drift &mdash; it needs quality-focused, AI-aware monitoring (Week 10).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">Worked Scenario: The Feature That Passed Every Test and Broke Anyway</span>
+    <p>
+      A team ships an LLM-powered support-ticket triage feature: it reads an
+      incoming customer message and drafts a suggested category and a
+      first-pass reply for a human agent to review. In staging, it's
+      evaluated against a golden dataset of 200 representative tickets, and
+      it clears the bar. It ships. Every standard DevOps signal looks great
+      after launch: the service is up, latency is normal, error rates are
+      near zero.
+    </p>
+    <p>
+      Three months later, agents start quietly complaining that the
+      suggested categories and drafts feel "off" more often than they used
+      to. Nobody shipped a code change. Nobody touched the prompt. The model
+      API version is the same. So what happened? The company's product
+      changed in that window &mdash; two new subscription tiers launched, a
+      policy change shortened the return window, and a wave of new customers
+      described a since-fixed bug that no longer exists. None of that shows
+      up as a deploy. It shows up as <strong>drift</strong>: the real-world
+      distribution of incoming tickets shifted, and the golden dataset the
+      system was evaluated against three months ago no longer reflects the
+      tickets it's actually seeing today.
+    </p>
+    <p>
+      Traditional DevOps monitoring wouldn't catch this because nothing it
+      watches for is wrong &mdash; the service is healthy by every
+      infrastructure metric that exists. What would catch it: sampling live
+      production inputs and periodically comparing their statistical profile
+      against the golden dataset's launch-time profile, flagging when they
+      diverge past a threshold; tracking a proxy quality signal over time,
+      like the rate at which human agents override the suggested category;
+      and re-running the golden-dataset evaluation periodically, not just at
+      launch, to catch cases where the golden dataset itself has gone stale.
+      That's the specific combination Week 10 builds out in full &mdash; the
+      exercise for this session gives you a hands-on, simplified version of
+      exactly this detection logic.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>The ML/AI lifecycle inserts genuinely new stages</strong> &mdash; data collection/curation, prompt/context design or training, evaluation against golden datasets, and drift monitoring &mdash; that the standard commit-build-test-deploy-operate loop doesn't have an equivalent for.</li>
+      <li><strong>Software is linear and event-driven; ML/AI systems are cyclical</strong> &mdash; an ML/AI system's behavior can degrade with zero code changes, purely because data or the real world shifted underneath it.</li>
+      <li><strong>Non-determinism breaks exact-match testing and simple rollback assumptions</strong> &mdash; golden-dataset evaluation with acceptable-range checks replaces exact-match assertions (Week 3 goes deep here).</li>
+      <li><strong>Data is a first-class dependency with no equivalent of a lockfile diff</strong> &mdash; training data, fine-tuning sets, and retrieved documents shape behavior as much as code does, but rarely show up in a code review.</li>
+      <li><strong>Drift is the operational reality unique to this lifecycle</strong> &mdash; a model or prompt that worked at launch can silently degrade as the real-world input distribution shifts (Week 10 covers detection in depth).</li>
+      <li><strong>This session is the "why" behind the rest of the AI content in this course</strong> &mdash; Week 3, Week 6, Week 10, and Week 12 each close one specific gap this chapter identifies.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has a
+    Check button, so you'll know instantly if you've got it. Then the Drift
+    Detector exercise makes "drift" a concrete, measurable thing you compute
+    yourself, instead of an abstract idea.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

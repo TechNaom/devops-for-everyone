@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 1.5: Blameless Postmortems & the DevOps Culture Shift — write a complete blameless postmortem for a realistic incident scenario using a provided template.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-5" data-chapter-id="session-1-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.5 Exercises</span>
+    <span class="reading-time">30&ndash;40 min, writing</span>
+  </div>
+  <h1>Exercises: Write a Blameless Postmortem</h1>
+  <p>
+    This is a writing exercise, not a coding one &mdash; postmortems are documents,
+    not scripts, and the skill this session builds is document discipline, not
+    syntax. You'll take a realistic incident scenario and write a complete,
+    well-structured blameless postmortem for it: timeline, root cause analysis,
+    contributing factors (plural), and action items with owners and due dates.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>incident-scenario.md</code> and read it carefully &mdash; it's
+    deliberately dense with detail. Then copy <code>postmortem-template.md</code>
+    and fill it in section by section. No installation, no code, no API keys.
+  </div>
+
+  <div class="download-links">
+    <a href="incident-scenario.md">incident-scenario.md</a>
+    <a href="postmortem-template.md">postmortem-template.md</a>
+    <a href="postmortem-solution.md">postmortem-solution.md (reference)</a>
+  </div>
+
+  <h2>The task</h2>
+  <p>
+    Read <code>incident-scenario.md</code>: a routine search-index rebuild job
+    quietly skips its warm-up step after a config key silently changed name during
+    a library upgrade, cutting production search traffic over to a cold index
+    &mdash; while a synthetic monitoring check that's supposed to catch exactly
+    this kind of failure is itself serving a cached response and never notices.
+    Your job is to pull the details in that scenario apart into the right
+    postmortem sections, rather than compress them back into one vague narrative.
+  </p>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Reconstruct the timeline</h3>
+    <p>The scenario gives you enough sequencing detail ("no alert fired for the first 20 minutes," "the team only found out because customer support forwarded complaints") to build a real, specific timeline. Invent plausible exact clock times &mdash; a real timeline is specific, not vague, and stays free of judgment language.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Write the root cause analysis</h3>
+    <p>Explain the technical mechanism &mdash; the config-key change plus the cold cutover. Don't name a person. If you find yourself writing "the engineer should have..." anywhere in this section, that's a sign you've drifted from mechanism into blame &mdash; rewrite it as a description of what condition made the failure possible instead.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> List the contributing factors &mdash; plural</h3>
+    <p>The scenario contains at least three genuinely separate contributing factors: a config default that silently changed after a library upgrade, an index-rebuild job that treats a skipped warm-up as a soft warning instead of a hard stop, and a monitoring check that was itself broken in a way that masked the real outage. Find and list them separately &mdash; don't collapse them into one story.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Write owned, dated action items</h3>
+    <p>Write at least three action items, each with a specific owner (invent a plausible role or name) and a specific due date. An action item without both isn't a real action item &mdash; it's a wish.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Postmortem</h3>
+    <p>A teammate's draft root-cause section for this incident reads: <em>"Root cause: the on-call engineer didn't check the index-rebuild logs quickly enough, which delayed the fix."</em> Explain what's wrong with this sentence as a root-cause statement, and rewrite it so it describes mechanism instead of individual performance.</p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">bad-root-cause.md</span>
+      </div>
+      <pre><code>&#35; Bug: this identifies a PERSON's response speed as the "root cause,"
+&#35; not a technical/process mechanism. It also assumes the on-call
+&#35; engineer's investigation order (checking deploys before the
+&#35; migrations log) was a mistake, when it was a locally reasonable
+&#35; first guess given no dashboard correlated the two event streams.
+&#35; The real, fixable mechanism is: no dashboard surfaces index-rebuild
+&#35; events alongside deploy events, so ANY on-call engineer would have
+&#35; had to guess where to look first.</code></pre>
+    </div>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for a writing exercise like this one. What
+    matters: does your timeline stay factual and free of judgment language; does
+    your root cause section explain mechanism with zero individual names attached
+    to fault; do you have more than one contributing factor, each independently
+    necessary; and does every action item have both an owner and a due date.
+    Compare your attempt against <code>postmortem-solution.md</code> once you've
+    made a genuine first pass &mdash; yours doesn't need to match it word for
+    word, just hit the same structural marks.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

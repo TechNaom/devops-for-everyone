@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 1.1: What DevOps Actually Is (and Isn't) — strong-answer, red-flag, and follow-up breakdowns on the Three Ways and the wall of confusion, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-1" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: What DevOps Actually Is (and Isn't)</h1>
+  <p>
+    Interviewers use "what is DevOps to you?" as a filter question more often
+    than candidates expect &mdash; it's a fast way to tell whether someone has
+    internalized the practice or just memorized the tool names associated with
+    it. These questions probe exactly that gap. Each includes what a strong
+    answer sounds like, common red flags, and a natural follow-up. Click any
+    question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> How would you explain DevOps to someone who thinks it's just a job title or a toolchain?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>DevOps is a set of cultural practices and technical disciplines aimed at collapsing the "wall of confusion" between a team that wants to ship change and a team that wants to preserve stability &mdash; two historically opposed incentive structures. It traces to a real, documented origin (Patrick Debois's 2009 DevOpsDays conference, inspired by Allspaw and Hammond's Flickr talk on Dev/Ops cooperation), not an abstract buzzword. A strong candidate can name that tools like Kubernetes or CI/CD are common <em>implementations</em> of DevOps practices, but you can adopt every one of those tools and still miss the underlying point if the culture around them stays siloed and blame-oriented.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Defining DevOps purely as a toolchain ("it's CI/CD and containers"), or describing it as a job one specific person on the team holds.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Can a team with none of the modern DevOps tooling still be 'doing DevOps'?" (Strong answer: yes, if they have genuinely fast feedback loops, shared ownership across the whole delivery pipeline, and a blameless learning culture &mdash; the discipline matters more than any specific tool.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Walk me through the Three Ways and give a concrete example of each &mdash; not the textbook definition.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Flow: optimizing the whole value stream, not one team's local metric &mdash; e.g., speeding up code review doesn't help if QA's unchanged two-week regression process is the real bottleneck; the fix is investing in the actual constraint (often automated testing), not pep-talking the team that isn't the bottleneck. Feedback: catching problems as close as possible, in time and information, to their source &mdash; e.g., a CI load test catching a slow query before merge instead of an outage revealing it weeks later. Continual Learning: treating failure as a systemic input via blameless review, not a blame event &mdash; e.g., Knight Capital's 2012 trading-code incident, where the real lesson was a systemic gap in fleet-wide deployment verification, not "one engineer made a mistake."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Reciting the three names with no concrete example for any of them, or being unable to distinguish Feedback (signal speed and proximity) from Continual Learning (what the org does with failure once it happens) &mdash; these get conflated often and it's worth probing the difference directly.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Which of the Three Ways is hardest to retrofit into an organization that doesn't already have it, and why?" (A thoughtful answer usually lands on Continual Learning &mdash; it's cultural, not technical, and existing blame incentives, promotion structures, and management habits actively resist it in a way tooling gaps for Flow or Feedback don't.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Describe a time (real or hypothetical) where a feature worked in staging but failed in production. What would a DevOps-practicing team have done differently?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong candidate names the actual gap between staging and production (traffic volume, concurrency, data shape, or a downstream dependency's real-world behavior) and maps the fix to specific Three Ways changes: representative load testing in CI or canary rollout (Flow and Feedback, catching the mismatch before or during a limited-blast-radius release, rather than a 100% rollout), and a blameless review afterward that fixes the systemic gap (why didn't staging resemble production; why wasn't there a circuit breaker on the dependency) rather than assigning fault to whoever approved the deploy.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>An answer that stops at "we should test more" without naming what specifically was untested (the traffic pattern, the concurrency, the dependency's failure mode) &mdash; vague answers here usually mean the candidate hasn't actually internalized the Feedback principle, just the vocabulary.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Whose job is it to make sure staging resembles production closely enough to catch this?" (Good answers recognize this is often nobody's explicit job by default, and that's exactly the kind of ownership gap a platform team or SRE function should close — connecting forward to Week 9's platform-engineering content.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> How does the arrival of AI/ML workloads change the classic dev/ops wall of confusion?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A model's behavior depends on code, training data, learned weights, and evaluation methodology together &mdash; any of those four can independently and silently change production behavior with no line in a code diff to show for it (e.g., real-world input drift months after a model ships). This adds a third set of actors and incentives (a data science / ML team, whose velocity metrics like experimentation speed can be just as disconnected from Ops' stability goals as classic Dev's ever were) on top of the existing dev/ops wall, rather than replacing it. A strong candidate frames this as DevOps's natural next expansion &mdash; the Three Ways still apply, just to a new kind of "change" (data and model drift, not only code) &mdash; not a wholly separate discipline.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming MLOps is "completely different from DevOps" with no connection back to Flow/Feedback/Continual Learning, or being unable to name any concrete example of what makes ML workloads harder to reason about than deterministic code (drift, non-determinism, and the code+data+weights+eval combination are all acceptable answers).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a model's output quality degrades and no code changed, what does that tell you, and who should be paged?" (Strong answer: most likely data or concept drift, not a code regression &mdash; and it should page whoever owns model monitoring/evaluation, which may be a different rotation than the classic on-call software engineer, previewing Session 1.4's territory.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> What's the difference between a blame-oriented postmortem and a blameless one, and why does that difference actually matter for future incidents, not just team morale?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A blame-oriented postmortem identifies which individual caused an incident and treats the fix as a lesson for that person; a blameless one identifies the systemic conditions that allowed a normal, human-scale mistake to become an incident, and fixes those conditions for everyone. The practical consequence, not just a morale one: a blame-oriented process teaches everyone else on the team to hide, minimize, or avoid reporting near-misses and early warning signs, because doing so now carries personal risk &mdash; which directly starves both Feedback (people stop surfacing problems early) and Continual Learning (the organization loses its most honest source of information about what's actually going wrong) of the raw material they need to function.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as purely a "be nice to people" morale issue with no connection to why it degrades the organization's actual ability to detect and prevent future incidents.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your CEO wants to know who's accountable if nobody's being blamed. What do you tell them?" (Strong answer: accountability shifts from "who do we punish" to "which systemic gaps get closed, by when, and who owns closing them" &mdash; blameless doesn't mean consequence-free, it means the consequence is a fix, not a punishment.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> The wall of confusion is the practical effect of splitting "build it" and "run it" into separate teams with separate <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="incentives,goals" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The First Way, Flow, means optimizing the entire <code>____</code>, not any single team or stage in isolation.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="value stream,system,pipeline" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The Third Way treats failure as an input to <code>____</code>, not an event to assign blame for.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="learning" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> "DevOps means using Kubernetes and CI/CD tools" is a myth because those are <code>____</code> of DevOps practices, not the practice itself.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="implementations" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> AI/ML workloads add a new tension point because a model's behavior depends on code, data, weights, and <code>____</code> together.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="evaluation,evaluation methodology" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about DevOps foundations in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for concrete examples and named trade-offs, not textbook recall &mdash; always be ready to name a real (or specific hypothetical) incident, not just the definition of Flow, Feedback, or Continual Learning.</li>
+    <li>Pair this set with Session 1.5's blameless-postmortem questions for a more complete picture of DevOps culture by the end of Week 1.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-1-2-the-software-delivery-lifecycle-end-to-end/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

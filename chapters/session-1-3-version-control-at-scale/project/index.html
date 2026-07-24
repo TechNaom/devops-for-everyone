@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.3 Project: Branching + Repo Strategy Recommendation — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 1.3: design and justify a branching-model and repository-topology recommendation for a hypothetical 8-team, multi-deployment-frequency organization.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.3 Project</span>
+    <span class="reading-time">30&ndash;40 min build</span>
+  </div>
+  <h1>Branching + Repo Strategy Recommendation</h1>
+  <p>
+    The Pro-path build for this session &mdash; you'll play architect for a
+    hypothetical 8-team, 40-engineer organization with a real, asymmetric set of
+    constraints, and write a justified branching-model and repository-topology
+    recommendation using the decision framework from Part 5 of the lesson. This is
+    a writing/reasoning project, not a code build: the skill being exercised is
+    turning "it depends" into a specific, defensible answer.
+  </p>
+
+  <h2>The scenario, in brief</h2>
+  <div class="output-block">
+    <span class="output-label">NorthPeak Analytics</span>
+    <pre><code>8 teams, ~40 engineers total:
+  - 5 product teams   -> want multiple deploys/day/team
+  - 1 platform team   -> owns a shared data-processing library,
+                          depended on by 6 of 8 teams, API historically
+                          too unstable for consumers to pin old versions
+  - 1 data-science team -> consumes the platform library
+  - 1 compliance team  -> regulated module, ~zero other teams depend on
+                          it, must ship on an audited monthly cadence
+
+Current pain: half-day merge conflicts, 2+ week feature branches,
+compliance team nervous about fast-moving changes near their code.</code></pre>
+  </div>
+
+  <p>Full scenario detail: <a href="scenario.md">scenario.md</a>.</p>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="recommendation-template.md">recommendation-template.md (worksheet)</a>
+    <a href="solution.md">solution.md (reference recommendation)</a>
+  </div>
+
+  <h2>What to build</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Branching model, product + platform teams</h3>
+    <p>Recommend a model for the 5 product teams and the platform team, and justify it specifically against their stated multiple-deploys-per-day goal and their current 2+ week feature-branch habit &mdash; not against a generic "best practice."</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Branching model, compliance team</h3>
+    <p>Decide whether the compliance team should run the same model or a different one, and reconcile it with the rest of the org's approach without either violating their audit requirement or slowing everyone else down to match them.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Repository topology</h3>
+    <p>Recommend one repo, several, or a specific hybrid &mdash; naming exactly which teams share a repo with which others if not uniform &mdash; and walk through how your choice affects the platform library's specific pain point (unstable API, 6 dependent teams).</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Decision framework check</h3>
+    <p>For each of the three framework factors (team size/structure, deployment frequency/independence needs, cross-team dependency patterns), state what the scenario's facts imply and which direction that factor pushes your recommendation.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Name the trade-off</h3>
+    <p>No recommendation here is free. State plainly what gets <em>harder</em> under your recommendation, and one concrete step (not "we'll be careful") you'd take to manage that cost. If you can't name a real cost, that's a signal you haven't stress-tested your own recommendation yet.</p>
+  </div>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Argue for a different topology than the reference recommendation &mdash; e.g., full polyrepo with heavy internal package-registry tooling &mdash; as long as you can defend it against the specific platform-library pain point in the scenario.</li>
+    <li>Extend the scenario: what changes about your recommendation if the platform library's API were stable and consumers <em>could</em> comfortably pin old versions?</li>
+    <li>Write the one-paragraph version you'd actually say out loud in a design-review meeting, not just the full worksheet &mdash; architects have to defend these calls verbally, not just on paper.</li>
+  </ul>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>Real organizations are never uniform the way a textbook example is &mdash; NorthPeak's 8 teams have genuinely different constraints (fast-moving product teams, a tightly-coupled shared library, an isolated regulated module), and a single one-size-fits-all answer serves none of them well. The architect-level skill isn't picking "trunk-based, always" or "monorepo, always" &mdash; it's reading a specific dependency graph and a specific set of goals, then making (and defending) a recommendation shaped to fit them, using the same three factors every time: team size/structure, deployment-frequency/independence needs, and cross-team dependency patterns.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

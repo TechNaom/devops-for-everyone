@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.4 Project: Multi-Signal Weighted Drift Alert — DevOps for Everyone</title>
+<meta name="description" content="Extend the drift detector to track multiple signals at once — length, two keyword groups, and a question-mark rate — combined into a single weighted alert score, applied to a more realistic synthetic dataset.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-1-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 1.4 Project</span>
+    <span class="reading-time">25 min build</span>
+  </div>
+  <h1>Multi-Signal Weighted Drift Alert</h1>
+  <p>The Pro-path build for this session &mdash; extend the exercise's single-signal drift detector into something closer to what a real team would actually run: several independent signals tracked at once, combined into one weighted alert score, applied to a slightly more realistic synthetic support-ticket dataset.</p>
+
+  <h2>Example run</h2>
+  <div class="output-block">
+    <span class="output-label">Output</span>
+    <pre><code>=== Multi-Signal Weighted Drift Alert ===
+Baseline tickets: 20   Current tickets: 20
+
+Signal                               Shift   Weight  Contribution
+length_shift                        32.9%     0.15        0.049
+policy_keyword_shift                55.0%     0.30        0.165
+negative_sentiment_keyword_shift    20.0%     0.35        0.070
+question_mark_shift                 10.0%     0.20        0.020
+-----------------------------------------------------------------
+Weighted alert score                                       0.304
+Alert threshold: 0.15
+
+ALERT: weighted drift score crossed the threshold.
+-> The biggest individual contributor is worth checking first --
+   see the per-signal breakdown above before assuming it's all one cause.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run</span>
+    No installation and no API key needed. Download <code>starter.py</code>
+    below and run <code>python starter.py</code>. Everything runs offline
+    against the synthetic ticket datasets built into the file &mdash; the
+    point of this project is the <strong>weighting and aggregation
+    logic</strong>, not live model output.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <p>Fill in the three <code># TODO</code> functions in <code>starter.py</code>:</p>
+  <ul>
+    <li><strong>TODO 1</strong> &mdash; <code>compute_signals</code>: call the three provided helper functions (<code>average_word_length</code>, <code>keyword_frequency</code>, <code>question_mark_rate</code>) and assemble their results into one flat dict keyed by signal name &mdash; the same keys used in <code>SIGNAL_WEIGHTS</code>.</li>
+    <li><strong>TODO 2</strong> &mdash; <code>weighted_alert_score</code>: multiply each signal's shift by its configured weight and sum the results. Raise a clear <code>KeyError</code> if a signal has no matching weight.</li>
+    <li><strong>TODO 3</strong> &mdash; <code>flag_alert</code>: return whether the combined score is at or above <code>ALERT_THRESHOLD</code>.</li>
+  </ul>
+
+  <div class="real-world">
+    <span class="label">Why four signals instead of one</span>
+    <ul>
+      <li>The core exercise's single averaged signal blurs distinctions &mdash; a mild shift in one dimension and a severe shift in another end up looking like one moderate number.</li>
+      <li>This project's dataset is deliberately noisier: the four signals genuinely disagree (10% to 55% shift), which is exactly the situation where a weighted breakdown earns its keep over a single blended score.</li>
+      <li>Weighting lets a team encode "this signal matters more to us" &mdash; e.g. weighting negative-sentiment language higher than raw length change, since length alone rarely indicates a real quality problem.</li>
+    </ul>
+  </div>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Add a fifth signal (e.g. the frequency of a specific product name, or the rate of ALL-CAPS words as a crude urgency proxy) and give it its own weight.</li>
+    <li>Instead of one flat threshold, try alerting at two levels &mdash; a lower "watch" threshold that just logs, and a higher "page someone" threshold &mdash; and reason about what score would actually justify waking someone up.</li>
+    <li>Write down, in a comment, how you'd actually pick the weights in <code>SIGNAL_WEIGHTS</code> for a real team: tuned against a history of past incidents, or against how expensive each signal is to compute? There's no single right answer &mdash; the exercise is in being able to defend a specific choice.</li>
+  </ul>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>A real production system rarely drifts along just one axis at once &mdash; length, vocabulary, and sentiment can all shift independently, by different amounts, for different underlying reasons. A monitor that only tracks one blended number either over-alerts (treating a mild shift in one signal as equivalent to a severe shift in another) or under-alerts (a severe shift in one signal gets diluted by three calm ones). Weighting signals by how much they actually matter, and keeping the per-signal breakdown visible instead of collapsing it into a single mystery number, is the difference between an alert a team trusts and one they learn to ignore &mdash; exactly the judgment call Week 10's AI observability content and Week 12's full MLOps/LLMOps lifecycle both return to in more depth.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>
