@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Guided build for Session 2.6 — build a Bash+Python host-readiness audit tool checking a Linux host's readiness for both a standard web service and a GPU workload.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.6 Exercises</span>
+    <span class="reading-time">45&ndash;60 min, hands-on</span>
+  </div>
+  <h1>Exercises: Build a Host-Readiness Audit Tool (Bash + Python)</h1>
+  <p>
+    There's no <code>project/</code> folder for this session &mdash; this build <em>is</em> the
+    week's capstone. You'll build a two-file tool: a Bash entry point that checks whether a host
+    is ready to run a standard web service, calling out to a Python component that checks whether
+    the same host is ready to run a GPU workload &mdash; the exact combination described in this
+    week's curriculum thread.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why two files, on purpose</span>
+    Every check in this tool could technically be written in either language. The point of this
+    exercise isn't "learn to write shell scripts" or "learn to write Python scripts" in
+    isolation &mdash; it's choosing, once per check, which language actually fits the job: Bash
+    for quick OS-level one-liners against real commands, Python for the GPU check's heavier
+    argument-parsing and output-parsing needs. That decision, and the clean exit-code contract
+    that lets the two halves compose, is the real subject of today's build.
+  </div>
+
+  <div class="download-links">
+    <a href="check_host_readiness.sh">check_host_readiness.sh</a>
+    <a href="check_gpu_readiness.py">check_gpu_readiness.py</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Run it end to end in simulate mode</h3>
+    <p>Make both files executable and run the full audit with the GPU sub-check simulated: <code>./check_host_readiness.sh --simulate-gpu --dir /tmp --min-disk-gb 1</code>. Read every line of output and confirm you understand which checks are actually inspecting this machine and which one (the GPU sub-check) is fabricated for testability, and exactly where that boundary is drawn in the code.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Make a real check fail, on purpose</h3>
+    <p>Pick one OS-level check and force it to fail so you can watch the report change. Start a listener on the target port (<code>python3 -m http.server 8080</code> in another terminal) and re-run against port 8080 to see the port check FAIL. Then run with <code>--packages "git curl definitely-not-a-real-binary"</code> and confirm the missing package is named explicitly. Then run with <code>--dir /root</code> (or another directory you can't write to) and confirm a clean FAIL, not a crash.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Trace the Bash &rarr; Python hand-off</h3>
+    <p>Open <code>check_host_readiness.sh</code>, find the <code>check_gpu_readiness</code> function, and identify exactly which line captures the Python script's exit code. Confirm the Bash script never parses the Python script's printed text to decide pass/fail. Then temporarily edit <code>check_gpu_readiness.py</code> to always <code>sys.exit(0)</code>, re-run the audit, and watch the Bash script wrongly report the GPU check as PASS. Undo the edit afterward.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Extend it with a new OS-level check</h3>
+    <p>Add one more OS-level check of your own to <code>check_host_readiness.sh</code> &mdash; for example, confirming the audit isn't being run unnecessarily as <code>root</code>, or confirming a specific config file exists at a given path. Follow the existing pattern: call <code>record &lt;name&gt; &lt;PASS|FAIL&gt; &lt;message&gt;</code> so it appears in the report automatically.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Read the GPU component's argument handling</h3>
+    <p>Open <code>check_gpu_readiness.py</code> and find where <code>--simulate</code> changes behavior in both <code>check_nvidia_smi</code> and <code>check_disk_space</code>. Notice it never calls <code>subprocess.run</code> or <code>shutil.disk_usage</code> in simulate mode at all &mdash; it isn't "run the real check and pretend the result differs," it's "skip the real check entirely and fabricate a plausible result." Write one sentence explaining why that distinction matters for a CI runner with no GPU and limited disk.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 6 — Debug the Hand-Off</h3>
+    <p>This version of the GPU check function is meant to make the Bash script correctly report failure whenever a real GPU problem exists &mdash; but as written, the Bash side always reports the GPU check as passing, no matter what Python actually found.</p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">buggy-snippet.sh</span>
+      </div>
+      <pre><code>gpu_output=$(python3 "$GPU_SCRIPT" "${gpu_args[@]}" 2>&amp;1)
+
+if echo "$gpu_output" | grep -q "PASS"; then
+  record "GPU workload readiness" "PASS" "check_gpu_readiness.py reported all sub-checks passed"
+else
+  record "GPU workload readiness" "FAIL" "check_gpu_readiness.py reported a failure -- see details below"
+fi</code></pre>
+    </div>
+    <p><em>Hint:</em> the bug is checking for the literal substring <code>"PASS"</code> in the printed output instead of checking the process's actual exit code. <code>check_gpu_readiness.py</code> prints a <code>[PASS]</code> line for the disk-space check even when the <code>nvidia-smi</code> check fails &mdash; so <code>grep -q "PASS"</code> matches and the whole GPU check is wrongly reported as passing, even though the script's real exit code is 1. The fix is <code>gpu_status=$?</code> immediately after the command substitution, then checking <code>[ "$gpu_status" -eq 0 ]</code> &mdash; the exit code, never the printed text, is the real contract between the two scripts.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your extended script against the polished version in
+    <a href="../../../codebase/solutions/week-02/session-2.6/">codebase/solutions/week-02/session-2.6/</a>,
+    which groups the report by category (standard-service vs. GPU-workload readiness) and has a
+    cleaner, more scannable output format &mdash; the "done well vs. done technically" gap from
+    the lesson, made concrete. Your Task 4 check won't match anything in the solution, and
+    shouldn't &mdash; what matters is whether it follows the same <code>record()</code> pattern
+    and shows up correctly in the final report.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    Design and add a third readiness profile of your own &mdash; for example, "network-service
+    readiness" using Session 2.2's material (DNS resolution works, a specific outbound port
+    isn't blocked) &mdash; then write a short paragraph justifying which file (Bash or Python)
+    the new check belongs in, and why. This is the same tool-selection judgment from the build
+    itself, applied to a check you designed rather than one this exercise handed you.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

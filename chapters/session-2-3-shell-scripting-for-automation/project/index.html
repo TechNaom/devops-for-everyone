@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.3 Project: Idempotent Service Deployment Script — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 2.3 — write an idempotent deployment-style script from scratch that provisions a directory structure, writes a config file only when it needs to, and safely survives a simulated partial failure.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.3 Project</span>
+    <span class="reading-time">40&ndash;50 min, hands-on</span>
+  </div>
+  <h1>Idempotent Service Deployment Script</h1>
+  <p>
+    The Core exercise handed you a broken script and asked you to fix four
+    specific bugs. This Pro-path project is the harder, architect-facing
+    version of the same discipline: <strong>write an idempotent deployment
+    script from scratch</strong> that provisions a directory structure for a
+    service, writes its config file only when the content actually needs to
+    change, and safely survives being re-run right after a simulated partial
+    failure &mdash; applying every principle from the lesson together, not one
+    at a time.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  find 4 pre-planted bugs in an existing script
+This project:   design the safe behavior yourself, from a spec, including
+                a failure mode (a killed mid-run process) the Core
+                exercise never had to simulate</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>deploy-service-starter.sh</code> &mdash; a skeleton with
+    9 labeled TODOs walking through exactly what each section needs to do.
+    Fill in every TODO yourself using the spec below, then compare against
+    <code>deploy-service-solution.sh</code> once you've made a genuine
+    attempt.
+  </div>
+
+  <div class="download-links">
+    <a href="deploy-service-starter.sh">deploy-service-starter.sh</a>
+    <a href="deploy-service-solution.sh">deploy-service-solution.sh (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <p>
+    A script <code>deploy-service.sh &lt;service-name&gt; &lt;port&gt;
+    &lt;environment&gt;</code> that, under <code>./services/&lt;service-name&gt;/</code>:
+  </p>
+  <ul>
+    <li><strong>Provisions <code>config/</code> and <code>logs/</code> directories</strong> idempotently &mdash; safe whether this is the first deploy or the hundredth re-run.</li>
+    <li><strong>Writes <code>config/service.conf</code></strong> containing <code>service_name</code>, <code>port</code>, and <code>environment</code> &mdash; but only actually touches the file if its content would change. Re-running with identical arguments should report "already up to date" and modify nothing.</li>
+    <li><strong>Validates its own input</strong> &mdash; exactly 3 arguments, and a <code>port</code> that's actually numeric &mdash; failing fast with a clear message on stderr and a non-zero exit code otherwise.</li>
+    <li><strong>Uses a private staging file</strong> (via <code>mktemp</code>) to build the config content before ever touching the real config path, and moves it into place atomically with <code>mv</code> rather than writing into the final file directly.</li>
+    <li><strong>Registers a <code>trap ... EXIT</code> cleanup handler</strong> that removes the staging file and a per-service lock file on every exit path &mdash; success, a validation failure, or an error caught by <code>set -e</code>.</li>
+  </ul>
+
+  <h2>The failure mode you have to survive</h2>
+  <p>
+    Once your script works end to end, simulate a run that was killed
+    before it could clean up after itself &mdash; a lock file left on disk
+    with none of the actual provisioning finished:
+  </p>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">simulate-partial-failure.sh</span>
+    </div>
+    <pre><code>mkdir -p services/billing-api/config services/billing-api/logs
+: &gt; services/billing-api/.deploy.lock
+&#35; ^ pretend a previous run got killed (kill -9) right after creating
+&#35;   the lock file, before it could write the config or clean up
+
+./deploy-service.sh billing-api 9090 staging
+&#35; this run should notice the stale lock, say so, and still succeed --
+&#35; NOT treat the leftover lock as a fatal "another deploy is in progress"</code></pre>
+    </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Prove idempotency</h3>
+    <p>Run your script twice in a row with identical arguments. The second run must report no changes to the config file &mdash; check this with <code>cmp</code> or by diffing the file's modification time, not just by reading the printed message.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Prove the partial-failure recovery</h3>
+    <p>Run the <code>simulate-partial-failure.sh</code> steps above, then confirm your script completes successfully afterward and the stale lock file is gone once it finishes.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Prove cleanup happens on failure too</h3>
+    <p>Run your script with a non-numeric port and confirm it exits non-zero with a clear stderr message, and that no staging file is left behind in <code>/tmp</code> afterward.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 4 &mdash; Defend a design choice</h3>
+    <p>A reviewer asks: "Why does your script treat a leftover lock file as a warning and proceed, instead of refusing to run until someone manually confirms no other deploy is actually in progress?" Write two or three sentences defending (or revising) your design &mdash; and connect your answer back to why idempotent, check-before-you-act scripts are specifically safer for <em>automated</em> retries (a CI system re-triggering after a timeout) than a design that requires a human to manually clear state before every re-run.</p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>Most real deployment tooling looks far more like this project than like a script run once by hand: it gets invoked by CI systems, cron schedulers, and retry logic that will absolutely run it again after a timeout, a network blip, or a killed process, with nobody in the room to notice the special case. A script that only works correctly the first time isn't a deployment script yet &mdash; it's a demo. The discipline this project asks for &mdash; validate input, stage before you write, check before you act, clean up on every exit path &mdash; is what turns the first into the second.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

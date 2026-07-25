@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.5 Project: GPU Utilization Trend Tracker — DevOps for Everyone</title>
+<meta name="description" content="Extend the GPU health checker to track utilization across multiple simulated snapshots and flag a sustained-but-low utilization pattern — a real cost signal for a FinOps-conscious architect.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.5 Project</span>
+    <span class="reading-time">25 min build</span>
+  </div>
+  <h1>GPU Utilization Trend Tracker</h1>
+  <p>The Pro-path build for this session &mdash; extend the exercise's single-snapshot GPU health checker into something that tracks utilization <strong>across multiple snapshots over time</strong> and flags a sustained-but-low utilization pattern: a GPU that never crashes, never falls back to CPU, and never trips a memory alert, but sits mostly idle for a long stretch &mdash; a real signal of wasted spend, not a correctness bug.</p>
+
+  <h2>Example run</h2>
+  <div class="output-block">
+    <span class="output-label">Output</span>
+    <pre><code>=== GPU Utilization Trend Tracker ===
+Snapshots analyzed: 8 (5-minute intervals)
+
+Time      Utilization
+00:00     8%
+00:05     12%
+00:10     6%
+00:15     9%
+00:20     11%
+00:25     7%
+00:30     10%
+00:35     8%
+
+Average utilization: 8.9%
+Longest sustained low-utilization streak: 8 consecutive snapshots below 15%
+
+ALERT: sustained low GPU utilization detected.
+-> This GPU has been running below 15% utilization for 8 consecutive
+   samples (~40 minutes), starting at 00:00.
+   That's a cost signal, not a correctness bug -- the job isn't crashing or
+   falling back to CPU, it's just not using the hardware it's allocated.
+   Worth a look before assuming this instance size is justified (Week 11's
+   FinOps content covers this trade-off in full).</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run</span>
+    No installation and no API key needed, and no GPU required &mdash;
+    everything runs against simulated multi-snapshot data built into the
+    file. Download <code>starter.py</code> below and run
+    <code>python starter.py --scenario underutilized</code> or
+    <code>python starter.py --scenario healthy</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <p>Fill in the two <code># TODO</code> functions in <code>starter.py</code>:</p>
+  <ul>
+    <li><strong>TODO 1</strong> &mdash; <code>compute_utilization_series</code>: render each simulated snapshot with the provided <code>build_snapshot_text</code> helper, parse its utilization with <code>parse_utilization</code>, and return a list of <code>(label, utilization_pct)</code> pairs in order.</li>
+    <li><strong>TODO 2</strong> &mdash; <code>detect_sustained_low_utilization</code>: walk the series once, tracking a running streak of consecutive snapshots at or below the low-utilization threshold, and return the longest streak found (plus where it started, plus whether it crosses the minimum-consecutive-snapshots bar to count as an alert).</li>
+  </ul>
+
+  <div class="real-world">
+    <span class="label">Why a single snapshot can't see this</span>
+    <ul>
+      <li>The exercise's GPU Health Checker looks at one moment in time &mdash; it can tell you memory usage is fine and no rogue process is running <em>right now</em>, but it has no concept of "over the last 40 minutes."</li>
+      <li>A GPU that's idle 90% of the time but briefly spikes during the exact second you happen to run <code>nvidia-smi</code> will look perfectly healthy in a single snapshot &mdash; the waste only shows up as a pattern across many samples.</li>
+      <li>This is exactly the kind of signal a cost-conscious architect cares about that a correctness-focused health check doesn't: the job isn't broken, it's just an expensive way to do very little work.</li>
+    </ul>
+  </div>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Add a third scenario representing a "bursty but legitimate" workload (e.g. a job that's idle while loading a large dataset shard, then spikes) and confirm your streak detector doesn't falsely flag it if the idle periods are short and non-consecutive.</li>
+    <li>Instead of one flat streak-length threshold, try scoring severity by <em>both</em> streak length and how far below the threshold the average utilization sits during that streak &mdash; a GPU at 14% for 5 snapshots is a different story than one at 2% for 5 snapshots.</li>
+    <li>Write down, in a comment, how you'd translate "sustained low utilization" into an actual dollar figure for a real team &mdash; what would you need to know (instance hourly cost, how many hours per week this pattern repeats) to turn this alert into a cost estimate instead of just a flag?</li>
+  </ul>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>Expensive GPU hardware being technically "not broken" and being "worth what you're paying for it" are two completely different claims, and most monitoring stops at the first one. A job that never errors, never falls back to CPU, and never crosses a memory threshold can still be quietly wasting a meaningful fraction of an expensive instance's capacity, and that waste is invisible to any check that only looks at a single point in time. Tracking utilization as a trend &mdash; not just a snapshot &mdash; is the first step toward the kind of GPU cost accountability Week 11's FinOps content builds out in full, including showback/chargeback models for exactly this kind of underused, shared, expensive resource.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

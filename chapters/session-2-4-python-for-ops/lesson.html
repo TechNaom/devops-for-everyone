@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.4 Python for Ops — DevOps for Everyone</title>
+<meta name="description" content="Python for Ops: why Python earns a place next to Bash, building a real CLI with argparse, error handling that doesn't hand an on-call engineer a stack trace, and calling subprocess safely — with a real disk-usage checker.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.4</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Python for Ops</h1>
+  <p><em>Bash orchestrates commands beautifully and fights you the moment a script needs real data structures or granular error handling. This chapter is about the moment to switch: a real CLI tool built with <code>argparse</code>, error handling that doesn't hand an on-call engineer a stack trace at 3 a.m., and <code>subprocess</code> used safely instead of the shortcut that quietly opens a security hole.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#why-python-earns-a-seat">1. Why Python Earns a Seat Next to Bash</a>
+    <a href="#building-a-cli-with-argparse">2. Building a Real CLI with argparse</a>
+    <a href="#error-handling-and-exit-codes">3. Error Handling That Doesn't Page You a Stack Trace</a>
+    <a href="#subprocess-safely">4. subprocess: Calling Out to Shell Commands Safely</a>
+  </nav>
+
+  <div class="hook">
+    Every operations engineer eventually writes a script that starts as
+    fifteen lines of Bash and, six months later, is four hundred lines of
+    nested <code>if</code> blocks, string-parsed JSON, and a comment reading
+    <code># TODO: this is fragile</code>. That script needed to be Python
+    from line one. This chapter covers why, then builds a real, working
+    operational CLI tool &mdash; not a toy &mdash; using nothing but the
+    Python standard library: a proper command-line interface, error
+    handling that produces messages a human can act on, and a subprocess
+    call that doesn't quietly open a security hole. By the end you'll have
+    a disk-usage checker you could run against a real fleet tomorrow.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="why-python-earns-a-seat">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Why Python Earns a Seat Next to Bash</h2>
+
+    <p>
+      Session 2.3 covered Bash patterns that don't quietly break in
+      production. That session earned Bash a real place in your toolbox:
+      for chaining commands, moving files around, gluing together three
+      other CLI tools, and running something on a schedule, Bash is still
+      the fastest thing to reach for on almost any Linux box, because it's
+      already there and it's built for exactly that job.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... Bash's actual design center?</span>
+      Run a program, connect its output to another program's input, check
+      its exit code, repeat. For orchestrating other tools, nothing beats
+      Bash for speed of writing or ubiquity of availability.
+      <code>for f in *.log; do gzip "$f"; done</code> is not an inferior
+      Python program &mdash; it's simply the right tool, already correctly
+      used.
+    </div>
+
+    <p>
+      Bash was never designed to be a general-purpose programming language,
+      and it shows the moment a script needs any of the following: a data
+      structure more complex than an array of strings, error handling with
+      real granularity (not just &ldquo;did the last command exit
+      non-zero&rdquo;), or logic with more than two or three branches.
+    </p>
+
+    <div class="real-world">
+      <span class="label">A real "this should have been Python, not Bash" example</span>
+      <p>
+        Picture a script that reads a JSON file of service definitions
+        (name, port, health endpoint), checks each service's
+        <code>/health</code> endpoint, and produces a summary: how many are
+        healthy, which failed, and why. In Bash, this typically turns into
+        <code>jq</code> calls piped through <code>grep</code> and
+        <code>awk</code>, results captured into string variables,
+        &ldquo;arrays&rdquo; that are really just space-joined strings
+        hoping none of your service names ever contain a space, and error
+        handling that amounts to checking <code>$?</code> after every
+        external call and hoping you didn't forget one.
+      </p>
+      <p>
+        It's not that this is <em>impossible</em> in Bash &mdash; plenty of
+        production systems run exactly this kind of script &mdash; it's
+        that every one of those decisions is Bash <em>fighting its own
+        grain</em> to do something a general-purpose language does
+        natively. The same script in Python is <code>json.load()</code>, a
+        <code>for</code> loop over a list of dicts, a
+        <code>try/except</code> around the network call, and a dict
+        tracking pass/fail counts &mdash; readable by someone who didn't
+        write it, six months later, without re-deriving what the
+        <code>awk</code> pattern was matching.
+      </p>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... the actual dividing line?</span>
+      There's no line-count or complexity score that cleanly separates
+      &ldquo;still Bash&rdquo; from &ldquo;should be Python&rdquo; &mdash;
+      but a useful gut check: if you're tracking more than one or two
+      pieces of related data per item (not just a list of filenames, but a
+      list of <em>records</em>, each with several fields), or your error
+      handling needs to distinguish more than two failure modes, or you're
+      reaching for <code>jq</code>/<code>awk</code>/<code>sed</code> to
+      parse structured data with a real schema, that's usually the point
+      where Python's standard library &mdash; <code>json</code>,
+      <code>csv</code>, real <code>try/except</code> &mdash; costs less
+      than fighting Bash's string-and-array model. Readability compounds
+      too: Python's named functions make a script's structure visible at a
+      glance in a way a wall of piped shell commands doesn't.
+    </div>
+
+    <div class="real-world">
+      <span class="label">Core path vs. Pro path in this chapter</span>
+      <ul>
+        <li><strong>Core path:</strong> read a well-structured <code>argparse</code> script, and write one from scratch for a task you understand.</li>
+        <li><strong>Pro path:</strong> design that same tool so it survives being handed to a team, not just run by the person who wrote it &mdash; hardcoded thresholds and paths move into a config file, and logging gets a verbosity an on-call engineer can dial up mid-incident without redeploying the tool. This session's project builds exactly that.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Bash is the right tool for orchestrating other commands &mdash; that's its actual design center, and it's genuinely good at it.</li>
+        <li>Python earns its place once a script needs real data structures, granular error handling, or logic beyond simple control flow.</li>
+        <li>A JSON-parsing, multi-condition health-check script is a textbook case of Bash fighting its own grain.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="building-a-cli-with-argparse">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Building a Real CLI with <code>argparse</code></h2>
+
+    <p>
+      Third-party libraries like <strong>Click</strong> and
+      <strong>Typer</strong> are genuinely nicer to write than
+      <code>argparse</code> &mdash; decorator-based, less boilerplate,
+      better defaults for common patterns. If you're starting a new
+      internal CLI tool from scratch and can add a dependency, they're
+      worth evaluating. But <code>argparse</code> is in the Python standard
+      library on every Python 3 installation, with no <code>pip
+      install</code> and no dependency to pin, audit, or have break on you
+      during an incident. For an operational script that might get copied
+      onto a bare server with no internet access, that
+      &ldquo;always available&rdquo; property is worth knowing
+      <code>argparse</code> cold, even if you reach for <code>click</code>
+      on a bigger, longer-lived project.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the difference between positional and optional arguments?</span>
+      A <strong>positional argument</strong> is required and identified
+      purely by its position on the command line (no <code>--name</code>
+      prefix) &mdash; the &ldquo;main subject&rdquo; of the command, the
+      input the tool genuinely can't run without. An <strong>optional
+      argument (flag)</strong>, declared with a <code>-x</code>/
+      <code>--name</code> prefix, usually has a sensible default and
+      modifies behavior rather than supplying the tool's core input. Rule
+      of thumb: if the tool is meaningless without this value, make it
+      positional; if there's a reasonable default most invocations won't
+      change, make it a flag.
+    </div>
+
+    <p>Here's a minimal but real tool that checks whether a list of paths exist and reports their disk usage:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">diskcheck_cli.py</span>
+      </div>
+      <pre><code>import argparse
+
+parser = argparse.ArgumentParser(
+    prog="diskcheck",
+    description="Check disk usage across one or more paths.",
+)
+parser.add_argument(
+    "paths",
+    nargs="+",
+    help="One or more filesystem paths to check (e.g. / /var /home).",
+)
+parser.add_argument(
+    "-t", "--threshold",
+    type=int,
+    default=90,
+    help="Usage percentage (0-100) at which to flag a path. Default: 90.",
+)
+parser.add_argument(
+    "-v", "--verbose",
+    action="store_true",
+    help="Print per-path details even when nothing is over threshold.",
+)
+
+args = parser.parse_args()</code></pre>
+    </div>
+
+    <p>A few things worth being precise about, because <code>argparse</code>'s behavior here is exact, not approximate:</p>
+
+    <div class="real-world">
+      <span class="label">What each piece actually does</span>
+      <ul>
+        <li><strong><code>paths</code></strong> is positional &mdash; no <code>--</code> prefix, and <code>nargs="+"</code> means &ldquo;one or more values, collected into a list,&rdquo; so <code>diskcheck / /var /home</code> gives <code>args.paths == ["/", "/var", "/home"]</code>. Omit it entirely and <code>argparse</code> exits with status 2 and prints a usage error to stderr automatically &mdash; you get that validation for free.</li>
+        <li><strong><code>--threshold</code></strong> is optional with a typed default. <code>type=int</code> means <code>argparse</code> converts the string from the command line and raises its own clean error (exit code 2, message to stderr) if someone passes <code>--threshold abc</code>. You never write that validation yourself.</li>
+        <li><strong><code>--verbose</code></strong> with <code>action="store_true"</code> is the standard pattern for a boolean flag: present means <code>True</code>, absent means <code>False</code>.</li>
+        <li><strong>Help text is not optional polish.</strong> Every <code>add_argument</code> call includes a <code>help=</code> string, and <code>argparse</code> builds <code>--help</code>/<code>-h</code> output from them automatically, with zero extra code.</li>
+      </ul>
+    </div>
+
+    <p>
+      This is the actual, current behavior of <code>argparse</code> in
+      Python 3 &mdash; not an approximation. <code>-h</code>/<code>--help</code>
+      is added automatically to every parser unless you explicitly disable
+      it, argument abbreviation (<code>--thresh</code> matching
+      <code>--threshold</code> if unambiguous) works by default, and
+      <code>parser.parse_args()</code> with no arguments reads from
+      <code>sys.argv[1:]</code> automatically.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>argparse</code> is worth knowing cold &mdash; it's always available, with no dependency to install or pin, even if <code>click</code>/<code>typer</code> are nicer for a bigger project.</li>
+        <li>Positional arguments are required and identified by position; optional flags have defaults and are identified by name.</li>
+        <li>Typed arguments (<code>type=int</code>) and <code>--help</code> output are both generated for free &mdash; no extra validation or documentation code required.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="error-handling-and-exit-codes">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Error Handling That Doesn't Page You a Stack Trace</h2>
+
+    <p>
+      An unhandled Python exception prints a full traceback to stderr and
+      exits with status 1. That's correct behavior for a script you're
+      personally debugging in your editor. It's a bad experience for an
+      on-call engineer who gets paged because a monitoring job's exit code
+      went non-zero, opens the log, and is handed forty lines of internal
+      call-stack frames instead of one sentence telling them what actually
+      went wrong.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual fix?</span>
+      Not &ldquo;never let exceptions happen&rdquo; &mdash; it's catching
+      the exceptions you can reasonably anticipate, at the point where you
+      have enough context to say something useful, and translating them
+      into a short, specific message.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">error_handling.py</span>
+      </div>
+      <pre><code>import sys
+
+def check_path(path):
+    try:
+        usage = shutil.disk_usage(path)
+    except FileNotFoundError:
+        print(f"ERROR: path does not exist: {path}", file=sys.stderr)
+        return None
+    except PermissionError:
+        print(f"ERROR: permission denied reading: {path}", file=sys.stderr)
+        return None
+    return usage</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Two details worth being deliberate about</span>
+      <ul>
+        <li><strong>Catch specific exception types, not bare <code>except:</code>.</strong> <code>FileNotFoundError</code> and <code>PermissionError</code> are both subclasses of <code>OSError</code>, and <code>shutil.disk_usage</code> genuinely raises exactly these for exactly these situations. A bare <code>except:</code> (or even <code>except Exception:</code>) would also swallow a genuine bug elsewhere in the function, hiding problems you'd actually want surfaced.</li>
+        <li><strong>Write the message for the reader, not for yourself.</strong> &ldquo;permission denied reading: /var/log/secure&rdquo; tells an on-call engineer exactly what to check next. A raw <code>PermissionError: [Errno 13] Permission denied</code> traceback tells them the same fact, buried under twenty lines of stack frames they have to read past first.</li>
+      </ul>
+    </div>
+
+    <p>
+      <code>sys.exit(n)</code> sets the process's exit code &mdash; the
+      number every shell, monitoring system, and CI pipeline checks to
+      decide &ldquo;did this succeed.&rdquo; Zero means success; any
+      nonzero integer means failure, and by convention different nonzero
+      codes can mean <em>different kinds</em> of failure:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">exit_codes.py</span>
+      </div>
+      <pre><code>EXIT_OK = 0
+EXIT_THRESHOLD_EXCEEDED = 1
+EXIT_INVALID_ARGS = 2
+EXIT_PATH_ERROR = 3</code></pre>
+    </div>
+
+    <p>
+      A monitoring system alerting on this script can distinguish
+      &ldquo;a disk is actually full&rdquo; (1 &mdash; page someone) from
+      &ldquo;this script was misconfigured with a bad path&rdquo; (3 &mdash;
+      file a ticket, don't page anyone) &mdash; a distinction a single
+      generic nonzero exit code can't express at all.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the stdout vs. stderr rule, and why does it matter?</span>
+      This is a real, load-bearing Unix convention, not decoration:
+      <strong>stdout is for a program's actual output</strong> &mdash; the
+      data another program or a human cares about &mdash; <strong>and
+      stderr is for diagnostics</strong> &mdash; errors, warnings, progress
+      messages, anything about <em>how the program is running</em> rather
+      than <em>what it produced</em>. <code>diskcheck / /var --threshold
+      80 &gt; results.txt</code> should capture only the real results in
+      <code>results.txt</code>, with error and warning messages still
+      visible on the terminal, not silently mixed into the same file as
+      data a downstream script might try to parse. Python's <code>print(msg,
+      file=sys.stderr)</code> and the standard library's <code>logging</code>
+      module (which writes to stderr by default) both respect this
+      convention; mixing diagnostics into stdout is one of the most common
+      ways an operational script quietly breaks the moment someone tries to
+      pipe its output somewhere.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Catch specific exceptions and translate them into short, actionable messages &mdash; not a bare <code>except:</code> and not a raw traceback.</li>
+        <li><code>sys.exit(n)</code> is part of a script's interface &mdash; distinct nonzero codes let a caller distinguish failure categories, not just "it broke."</li>
+        <li>stdout is for output; stderr is for diagnostics &mdash; a real Unix convention that keeps piped/redirected output clean.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="subprocess-safely">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. <code>subprocess</code>: Calling Out to Shell Commands Safely</h2>
+
+    <p>
+      Sometimes a Python ops script genuinely needs to run another program
+      &mdash; <code>systemctl status some-service</code>, <code>docker
+      ps</code>, <code>du -sh /some/path</code>. Python's
+      <code>subprocess</code> module is the standard way to do that, and it
+      has two very different calling conventions with very different safety
+      properties.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the_dangerous_pattern.py</span>
+      </div>
+      <pre><code>import subprocess
+path = get_path_from_somewhere()  # e.g. a CLI arg, a config value, user input
+subprocess.run(f"du -sh {path}", shell=True)</code></pre>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the_safe_pattern.py</span>
+      </div>
+      <pre><code>import subprocess
+path = get_path_from_somewhere()
+result = subprocess.run(["du", "-sh", path], capture_output=True, text=True)</code></pre>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... why this difference is a real security issue, not a style nitpick?</span>
+      <code>shell=True</code> hands your entire command string to
+      <code>/bin/sh</code> for interpretation &mdash; which means shell
+      metacharacters inside that string (<code>;</code>, <code>|</code>,
+      <code>&amp;&amp;</code>, backticks, <code>$(...)</code>) are
+      <strong>interpreted by the shell</strong>, not treated as literal
+      text. If <code>path</code> ever comes from anything outside your own
+      hardcoded source and contains <code>/tmp; rm -rf /</code>, the
+      <code>shell=True</code> version doesn't run <code>du -sh</code> on a
+      weirdly named directory &mdash; it runs <code>du -sh /tmp</code>
+      <strong>and then separately runs <code>rm -rf /</code></strong>,
+      because the shell sees a command separator, not a directory name.
+      This is a real, well-documented vulnerability class &mdash; OS
+      command injection &mdash; and it's exactly as dangerous in an
+      internal ops script as in a public-facing web app, because ops
+      scripts routinely run with elevated privileges (<code>sudo</code>,
+      root cron jobs, service accounts with broad permissions) precisely
+      because they need to inspect or manage the whole system.
+    </div>
+
+    <p>
+      The safe pattern &mdash; passing a <strong>list</strong> of the
+      program name and its arguments &mdash; never invokes a shell at all.
+      <code>subprocess.run(["du", "-sh", path])</code> runs the
+      <code>du</code> binary directly with <code>path</code> as a single,
+      literal argument, no matter what characters it contains. There is no
+      shell to interpret <code>;</code> or <code>|</code> as anything other
+      than literal characters inside that one argument string. This should
+      be your default even when you're confident the input is
+      &ldquo;safe today&rdquo; &mdash; inputs that start out hardcoded have
+      a way of becoming configurable, and the moment they do, a
+      <code>shell=True</code> call is one config change away from a
+      vulnerability.
+    </p>
+
+    <p>
+      <code>capture_output=True, text=True</code> captures the subprocess's
+      stdout/stderr as Python strings (rather than letting them print
+      directly to the terminal or raw bytes) so your script can inspect
+      <code>result.stdout</code>, check <code>result.returncode</code>, and
+      decide what to do next.
+    </p>
+
+    <div class="real-world">
+      <span class="label">A Worked Example: A Real Disk-Usage Checker</span>
+      <p>Here's the complete tool this chapter has been building toward &mdash; genuinely useful, not a toy. It checks disk usage across a list of paths using only the standard library, and exits non-zero with a specific, actionable message if any path exceeds a threshold.</p>
+    </div>
+
+    <div class="playground">
+      <div class="playground-bar">
+        <span class="filename">diskcheck.py</span>
+        <button class="playground-run-btn" data-playground-run>&#9654; Run Code</button>
+      </div>
+      <textarea class="playground-code" data-playground-code rows="26">import shutil
+import sys
+
+EXIT_OK = 0
+EXIT_THRESHOLD_EXCEEDED = 1
+EXIT_PATH_ERROR = 3
+
+
+def check_path(path, threshold):
+    """Return (percent_used, over_threshold) for `path`, or None on error."""
+    try:
+        usage = shutil.disk_usage(path)
+    except FileNotFoundError:
+        print(f"ERROR: path does not exist: {path}", file=sys.stderr)
+        return None
+    except PermissionError:
+        print(f"ERROR: permission denied reading: {path}", file=sys.stderr)
+        return None
+
+    percent_used = (usage.used / usage.total) * 100
+    return percent_used, percent_used >= threshold
+
+
+# Simulating a fleet check across a few paths, with a low threshold
+# so you can see the CRITICAL path fire without needing a nearly-full disk.
+paths = ["/", "/tmp"]
+threshold = 1  # percent -- deliberately low so this demo actually flags something
+
+any_over = False
+for path in paths:
+    result = check_path(path, threshold)
+    if result is None:
+        continue
+    percent_used, is_over = result
+    if is_over:
+        any_over = True
+        print(f"CRITICAL: {path} is {percent_used:.1f}% full (threshold: {threshold}%)")
+    else:
+        print(f"OK: {path} is {percent_used:.1f}% full")
+
+sys.exit(EXIT_THRESHOLD_EXCEEDED if any_over else EXIT_OK)
+
+# Try raising `threshold` to 99 and re-running -- see the CRITICAL line
+# disappear once nothing crosses it.</textarea>
+      <div class="playground-output" data-playground-output>Click "Run Code" &mdash; then edit threshold and re-run.</div>
+    </div>
+
+    <p>
+      Run <code>python diskcheck.py / /var --threshold 50</code> (full
+      version with <code>argparse</code>, shown in full in this session's
+      exercise and project files) and it prints a clean, one-line-per-
+      flagged-path summary and exits 1 if anything's over 50% full &mdash;
+      exactly the contract a cron job or CI health check needs: something
+      it can run unattended, whose exit code alone tells it whether to page
+      someone, and whose stdout is clean enough to also pipe into a log
+      file or a Slack-notification script without extra parsing. This
+      session's exercise extends this exact pattern to log files instead
+      of disks; this session's project takes this exact script and gives
+      it a config file and real logging, so it survives being handed to a
+      team instead of just the person who wrote it.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>subprocess.run([...])</code> with a list of arguments never invokes a shell and is immune to command injection.</li>
+        <li><code>subprocess.run(f"...", shell=True)</code> hands your whole string to <code>/bin/sh</code>, where shell metacharacters in untrusted input become executable commands, not literal text.</li>
+        <li>The worked disk-usage checker ties together every piece of this chapter: <code>argparse</code> for the interface, specific exception handling for actionable errors, and meaningful exit codes for automated callers.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why Pyodide (this page's playground) skips subprocess and argparse</summary>
+      <p>
+        The playground above runs real Python in your browser via Pyodide,
+        a genuine Python interpreter compiled to WebAssembly &mdash; but it
+        has no shell and no <code>sys.argv</code> in the way a real
+        terminal invocation would, so the interactive demo above simulates
+        the disk-check logic directly with a hardcoded <code>paths</code>
+        list instead of parsing command-line arguments, and this chapter's
+        <code>subprocess</code> examples are shown as read-only code windows
+        rather than runnable ones. Download this session's exercise and
+        project files and run them from an actual terminal to see the full
+        <code>argparse</code> interface and exit codes in action.
+      </p>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Bash is genuinely the right tool for orchestrating other commands</strong> &mdash; Python earns its place once a script needs real data structures, granular error handling, or logic with more than two or three branches; a JSON-parsing, multi-condition health-check script is a textbook "should have been Python" case.</li>
+      <li><strong><code>argparse</code> is worth knowing cold</strong> even though <code>click</code>/<code>typer</code> are nicer to write, because it's in the standard library on every Python 3 install &mdash; no dependency to pin or have break during an incident. Positional args are required and identified by position; optional flags have defaults and are identified by name; <code>--help</code> output is generated automatically from your <code>help=</code> strings.</li>
+      <li><strong>Catch specific exceptions</strong> (<code>FileNotFoundError</code>, <code>PermissionError</code>), not bare <code>except:</code>, and translate them into short, specific messages an on-call engineer can act on instead of a raw traceback.</li>
+      <li><strong><code>sys.exit(n)</code> is part of your script's interface</strong>, not an afterthought &mdash; different nonzero codes let a caller distinguish different failure categories, not just "it broke."</li>
+      <li><strong>stdout is for output, stderr is for diagnostics</strong> &mdash; a real Unix convention; mixing the two is one of the most common ways an operational script breaks the moment someone pipes its output somewhere.</li>
+      <li><strong><code>subprocess.run([...])</code> with a list of arguments never invokes a shell</strong> and is immune to command injection; <code>subprocess.run(f"...", shell=True)</code> hands your whole string to <code>/bin/sh</code>, where shell metacharacters in any untrusted input become executable commands &mdash; a real, well-documented vulnerability class, not a nitpick.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> Core is writing a correct, well-structured single-purpose CLI tool; Pro is designing that same tool so it survives being handed to a team &mdash; externalized config instead of hardcoded thresholds, and logging with a verbosity an on-call engineer can dial up without redeploying anything.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    Log-File Scanner exercise has you build a second CLI tool from the same
+    pattern, and the project extends this chapter's own disk-usage checker
+    with a config file and real logging.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

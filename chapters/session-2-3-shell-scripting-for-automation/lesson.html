@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.3 Shell Scripting for Automation — DevOps for Everyone</title>
+<meta name="description" content="Bash patterns that don't quietly break in production: set -euo pipefail explained flag by flag, quoting discipline, idempotency, trap-based cleanup, and a naive script hardened line by line.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.3</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Shell Scripting for Automation</h1>
+  <p><em>Almost everyone who's touched a terminal has written a Bash script. Far fewer have written one that's safe to hand to a cron daemon, a CI runner, or a teammate who'll run it at 3&nbsp;a.m. without you in the room. This chapter is about the small number of habits that close that gap &mdash; bash patterns that don't quietly break in production.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#why-discipline-matters">1. Why Discipline Matters More in Unattended Automation</a>
+    <a href="#set-euo-pipefail">2. <code>set -euo pipefail</code>, Flag by Flag</a>
+    <a href="#quoting-discipline">3. Quoting Discipline</a>
+    <a href="#idempotency-and-cleanup">4. Idempotency, Cleanup &amp; Meaningful Exit Codes</a>
+  </nav>
+
+  <div class="hook">
+    A human running commands interactively is a built-in safety net. If a
+    <code>cp</code> fails, a person sees the error and stops. If a
+    variable is empty, a person notices the output looks wrong before
+    doing anything destructive. An unattended script &mdash; a cron job,
+    a CI step, a deployment tool &mdash; has none of that. It has only
+    whatever discipline you built into it in advance. Every pattern in
+    this chapter exists to replace the judgment a human would exercise in
+    the moment with something the script itself checks for, every time,
+    without fail.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="why-discipline-matters">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Why Discipline Matters More in Unattended Automation</h2>
+
+    <p>
+      When you run a command interactively, you watch the output scroll
+      past. You notice when <code>rm -rf</code> is about to touch more
+      than expected, because you can see the path before hitting Enter.
+      You notice a failed <code>cd</code> because your prompt didn't
+      change the way you expected. None of that is written down anywhere
+      &mdash; it's tacit, in-the-moment judgment, and it's exactly why
+      interactive shell use tolerates a level of sloppiness that would be
+      dangerous in a script.
+    </p>
+
+    <p>
+      The moment that same sequence of commands gets saved into a
+      <code>.sh</code> file and handed to a cron job, a CI pipeline step,
+      or a deployment tool, the safety net is gone. Nobody is watching
+      the output in real time. Nobody notices that <code>cd
+      $DEPLOY_DIR</code> silently failed and the next ten commands just
+      ran in the wrong directory. The script's behavior <em>is</em> the
+      judgment now &mdash; whatever isn't explicitly checked for, isn't
+      checked at all.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... "production-grade" automation, concretely?</span>
+      A script meant to run unattended needs to do four things a quick
+      interactive one-liner doesn't: <strong>fail loudly and
+      immediately</strong> when something goes wrong instead of plowing
+      ahead with bad state; <strong>treat missing input as an
+      error</strong>, not an empty string that quietly propagates
+      everywhere; <strong>be safe to run more than once</strong>, because
+      retries and re-runs after a partial failure are the normal case in
+      automation, not an edge case; and <strong>clean up after
+      itself</strong>, on both success and failure, so a crashed run
+      doesn't leave debris that corrupts the next one.
+    </div>
+
+    <div class="real-world">
+      <span class="label">The same wall, a smaller scale</span>
+      <ul>
+        <li>This is the exact theme Session 1.1 opened with: a wall of confusion forms wherever a system's behavior depends on context that isn't actually present in the system. A script that assumes "the directory will exist" or "the variable will be set" is making the same mistake as a team that assumes "ops will just know what normal looks like for this deploy" &mdash; substituting an assumption for a check.</li>
+        <li>The fix is the same instinct in both cases: make the assumption an explicit, verified fact instead of a hope.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Interactive shell use has a human safety net; unattended automation has only what the script itself checks for.</li>
+        <li>Production scripts need to fail fast, treat missing input as an error, be safe to re-run, and clean up after themselves.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="set-euo-pipefail">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. <code>set -euo pipefail</code>, Flag by Flag</h2>
+
+    <p>
+      Nearly every hardened Bash script starts with one line, right after
+      the shebang. It's tempting to treat it as a copy-pasted incantation
+      &mdash; it's worth knowing exactly what each of the three pieces
+      catches.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">header.sh</span>
+      </div>
+      <pre><code>#!/usr/bin/env bash
+set -euo pipefail</code></pre>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... <code>-e</code>?</span>
+      By default, Bash does <strong>not</strong> stop when a command
+      fails &mdash; it prints whatever error the command produced (if
+      any) and moves to the next line. <code>-e</code> exits the shell
+      immediately the moment any command returns a non-zero status
+      (with well-known exceptions: a command inside an
+      <code>if</code>/<code>while</code> condition, or before
+      <code>&amp;&amp;</code>/<code>||</code>, is allowed to fail without
+      ending the script).
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">before-e.sh</span>
+      </div>
+      <pre><code>cd /opt/releases/myapp
+rm -rf ./*
+cp -r /tmp/new-build/* .</code></pre>
+    </div>
+    <p>
+      If <code>cd /opt/releases/myapp</code> fails &mdash; the directory
+      doesn't exist, a mount hasn't come up yet &mdash; without
+      <code>set -e</code> the script does <strong>not</strong> stop. It
+      stays in whatever directory it was already in and runs <code>rm -rf
+      ./*</code> there. With <code>-e</code>, the failed <code>cd</code>
+      ends the script on the spot, before <code>rm -rf</code> ever runs.
+      One flag turns "a directory that doesn't exist" from a
+      data-destroying bug into a script that simply stops.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... <code>-u</code>?</span>
+      By default, referencing a variable that was never set silently
+      expands to an empty string. <code>-u</code> (<code>set -o
+      nounset</code>) makes that a fatal error instead: any attempt to
+      expand an unset variable (with <code>$@</code>/<code>$*</code> as
+      documented exceptions) prints an error and exits.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">before-u.sh</span>
+      </div>
+      <pre><code>echo "Deploying to $TARGET_ENV"
+aws s3 sync ./build "s3://my-app-releases/$TARGET_ENV/"</code></pre>
+    </div>
+    <p>
+      If <code>TARGET_ENV</code> was never actually exported &mdash; a
+      typo in CI's environment configuration &mdash; without
+      <code>-u</code> this prints <code>Deploying to </code> with nothing
+      after it, then happily syncs the build to
+      <code>s3://my-app-releases//</code>, a real, different prefix
+      nobody intended. With <code>-u</code> on, the very first reference
+      to <code>$TARGET_ENV</code> aborts with <code>TARGET_ENV: unbound
+      variable</code> before a single file uploads anywhere.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... <code>-o pipefail</code>?</span>
+      By default, a pipeline's exit status is the exit status of its
+      <strong>last</strong> command only &mdash; a failure earlier in the
+      pipe is invisible as long as the last stage succeeds.
+      <code>pipefail</code> makes the pipeline's exit status the status
+      of the right-most command that failed, or zero only if every stage
+      succeeded.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">before-pipefail.sh</span>
+      </div>
+      <pre><code>curl -sf https://internal-service/health | tee -a health.log</code></pre>
+    </div>
+    <p>
+      If <code>curl</code> fails outright, it exits non-zero and prints
+      nothing &mdash; but <code>tee</code> happily accepts zero bytes of
+      input and exits <code>0</code> anyway, so the overall pipeline
+      reports success even though the health check never actually
+      happened. <code>pipefail</code> closes exactly this gap: a failed
+      <code>curl</code> anywhere upstream makes the whole pipeline's exit
+      status non-zero, regardless of what the last command does with the
+      empty input it receives.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: this isn't a checklist to memorize, it's a substitution</summary>
+      <p>
+        Put together, <code>set -euo pipefail</code> converts a script
+        from "keeps running no matter what happens, and only the final
+        command's fate is checked" into "stops the instant anything goes
+        wrong, anywhere in the chain." An unattended script's default
+        behavior should be to fail fast and visibly, not improvise past a
+        problem it has no way to reason about &mdash; the same instinct
+        that motivates fast Feedback loops at the organizational level in
+        Session 1.1's Second Way, just applied inside a single script.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>-e</code>: exit immediately on any command failure (with well-known exceptions).</li>
+        <li><code>-u</code>: treat any unset-variable reference as a fatal error instead of an empty string.</li>
+        <li><code>-o pipefail</code>: a pipeline's exit status reflects a failure anywhere in the pipe, not just its last stage.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="quoting-discipline">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Quoting Discipline</h2>
+
+    <p>
+      Even a script with <code>set -euo pipefail</code> at the top can
+      silently do the wrong thing if it doesn't quote its variables
+      &mdash; because unquoted expansion isn't primarily an
+      error-handling problem, it's a problem of the shell reinterpreting
+      one value as multiple words.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... word splitting and globbing?</span>
+      When Bash expands an unquoted <code>$variable</code>, the result
+      goes through <strong>word splitting</strong> (breaking on
+      whitespace by default) and <strong>filename
+      expansion/globbing</strong> (<code>*</code>, <code>?</code>,
+      <code>[...]</code> expanded against files on disk) before the
+      command ever sees it. A value that was semantically one path can
+      silently become several separate arguments.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">unquoted-vs-quoted.sh</span>
+      </div>
+      <pre><code>&#35; PROJECT_DIR="/opt/projects/internal tools"
+
+mkdir $PROJECT_DIR    &#35; two args: /opt/projects/internal  and  tools
+                       &#35; -> creates TWO wrong directories, no error raised
+
+mkdir "$PROJECT_DIR"  &#35; one arg, spaces preserved
+                       &#35; -> creates the ONE directory actually intended</code></pre>
+    </div>
+
+    <p>
+      If <code>PROJECT_DIR</code> holds <code>/opt/projects/internal
+      tools</code> &mdash; a perfectly ordinary directory name typed by a
+      human somewhere upstream &mdash; the unquoted expansion hands
+      <code>mkdir</code> two separate arguments. <code>mkdir</code>
+      obligingly creates two directories, neither of which is the one the
+      script meant to create. No error is raised; both calls succeed
+      individually. Every later step that assumes the single directory
+      exists then fails against a path that was never created &mdash; and
+      the person debugging it later has no reason to suspect a
+      <em>space in a name</em> is the root cause, because the bug hides
+      in a completely different symptom, several steps downstream.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The rule of thumb</span>
+      <ul>
+        <li>Quote every variable expansion unless you have a specific, deliberate reason not to &mdash; the rare exception is when you actually want word splitting (e.g., expanding an array of separate flags).</li>
+        <li>Double quotes still allow variable and command substitution to happen (<code>"$HOME"</code>, <code>"$(date)"</code> both still expand) &mdash; they only suppress the splitting and globbing that turns one value into several.</li>
+        <li>This isn't a hypothetical edge case: it's the single most common way a script tested against <code>myapp</code> breaks the first time it meets a real-world input with a space, an asterisk, or a value starting with a dash.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Unquoted expansion undergoes word splitting and globbing, silently turning one value into multiple arguments.</li>
+        <li>Quote by default; the failure mode is silent and shows up several steps downstream, not at the line that actually caused it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="idempotency-and-cleanup">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Idempotency, Cleanup &amp; Meaningful Exit Codes</h2>
+
+    <div class="what-is">
+      <span class="label">What is... idempotency?</span>
+      An <strong>idempotent</strong> script is one where running it a
+      second time (or a tenth time) with the same inputs produces the
+      same end state as running it once &mdash; regardless of whether the
+      previous run succeeded, failed halfway through, or was never
+      attempted at all. This matters far more in automation than
+      interactive use, because retries are the <em>normal</em> case: a
+      cron job that failed on a network blip fires again on its own
+      schedule; a CI step gets re-triggered without anyone first auditing
+      how far the previous attempt got.
+    </div>
+
+    <p>
+      The discipline that makes idempotency possible is simple to state
+      and easy to skip under time pressure: <strong>check before you
+      act.</strong> Don't unconditionally <code>mkdir</code> a directory
+      &mdash; check whether it exists, or use <code>mkdir -p</code>, which
+      is idempotent by construction. Don't unconditionally overwrite a
+      config file &mdash; compare what you're about to write against
+      what's already there, so a file a human has since hand-edited for a
+      good reason isn't silently clobbered by a routine re-run.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Tying back to Session 1.1's Third Way</span>
+      <ul>
+        <li>A script that assumes a clean starting state, run a second time after a first attempt died halfway through, doesn't just fail to finish &mdash; it can actively make things worse: doubling log entries, clobbering a file a later step depended on.</li>
+        <li>An idempotent script treats "this might be a re-run after a partial failure" as the default assumption, not a special case someone remembers to handle only after the first incident &mdash; the same Continual Learning instinct of designing the system so an ordinary failure doesn't get punished with a worse outcome.</li>
+      </ul>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... <code>trap ... EXIT</code>?</span>
+      Bash's <code>trap</code> command registers a function or command to
+      run when a specified signal or shell event occurs.
+      <code>trap cleanup EXIT</code> runs <code>cleanup</code> when the
+      script exits <strong>for any reason</strong> &mdash; a normal
+      fall-through, an explicit <code>exit</code>, or an early exit
+      triggered by <code>set -e</code> &mdash; which makes it the correct
+      place for teardown logic instead of duplicating it at every
+      possible exit point.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">trap-cleanup.sh</span>
+      </div>
+      <pre><code>tmp_stage=$(mktemp -d)
+
+cleanup() {
+  rm -rf -- "$tmp_stage"
+}
+trap cleanup EXIT
+
+&#35; ... do work using $tmp_stage ...
+&#35; if anything above fails, set -e triggers exit, and cleanup() still runs</code></pre>
+    </div>
+
+    <p>
+      Without the trap, a mid-script failure leaves <code>$tmp_stage</code>
+      sitting on disk forever &mdash; exactly the kind of disk-filling
+      cruft that eventually causes a <em>second</em>, unrelated incident
+      weeks later. With it, cleanup happens on every exit path, success or
+      failure, without the author remembering to duplicate <code>rm
+      -rf</code> everywhere.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Two smaller habits that round this out</span>
+      <ul>
+        <li><strong>Errors to stderr</strong> (<code>&gt;&amp;2</code>), not stdout, so a caller can separate real output from a message about something going wrong, and piping the script's output elsewhere doesn't also swallow its errors.</li>
+        <li><strong>Meaningful, distinct exit codes</strong> &mdash; not just "0 for whatever worked, 1 for everything else." Reserving <code>1</code> for bad usage, <code>2</code> for a missing precondition, etc. lets an automated caller branch on <em>what kind</em> of failure occurred without parsing a log message.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Idempotent: check before you act (existence, content) so a re-run converges instead of clobbering.</li>
+        <li><code>trap cleanup EXIT</code> guarantees teardown on every exit path, not just the happy one.</li>
+        <li>Errors on stderr; distinct exit codes so a caller can tell what kind of failure happened.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Example: Hardening a Naive Provisioning Script</span>
+    <p>
+      Here's a small, realistic script &mdash; the kind an engineer writes
+      in five minutes to spin up a new project workspace on a shared
+      server &mdash; with every bug this chapter has covered.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">provision-project.sh (naive)</span>
+      </div>
+      <pre><code>#!/bin/bash
+PROJECT_NAME=$1
+SOURCE_DIR=$2
+PROJECT_DIR=/opt/projects/$PROJECT_NAME
+TMP_STAGE=/tmp/provision-stage-$PROJECT_NAME
+
+mkdir $TMP_STAGE
+cp -r $SOURCE_DIR/* $TMP_STAGE
+
+mkdir $PROJECT_DIR
+cp -r $TMP_STAGE/* $PROJECT_DIR
+
+echo "name=$PROJECT_NAME" > $PROJECT_DIR/project.conf
+echo "provisioned by $(whoami)" >> $PROJECT_DIR/setup.log
+
+rm -rf $TMP_STAGE
+echo "Project $PROJECT_NAME provisioned at $PROJECT_DIR"</code></pre>
+    </div>
+    <p>
+      Run this once against a clean server with a simple one-word input
+      and it looks like it works &mdash; that's exactly what makes it
+      dangerous. With no <code>set -euo pipefail</code>, a missing
+      <code>$SOURCE_DIR</code> makes <code>cp</code> fail and the script
+      still prints "provisioned" and exits <code>0</code>. Give it a
+      project name with a space (<code>"internal tools"</code>) and every
+      unquoted reference word-splits, scattering directories nobody
+      intended. Run it twice and the unconditional <code>cp -r</code>
+      silently overwrites any hand-customized file, while
+      <code>setup.log</code> gains a duplicate line every run. And if it
+      dies partway through, <code>$TMP_STAGE</code> is left on disk
+      forever, since the cleanup line at the bottom only runs on success.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">provision-project.sh (hardened)</span>
+      </div>
+      <pre><code>#!/usr/bin/env bash
+set -euo pipefail                                    &#35; Fix 1: fail fast, everywhere
+
+readonly BASE_DIR="/opt/projects"
+
+if [[ $# -ne 2 ]]; then
+  echo "Usage: $0 &lt;project-name&gt; &lt;source-template-dir&gt;" &gt;&amp;2
+  exit 1
+fi
+
+project_name=$1
+source_dir=$2
+project_dir="$BASE_DIR/$project_name"                &#35; Fix 2: quoted throughout
+tmp_stage=$(mktemp -d "/tmp/provision-stage-XXXXXX")
+
+cleanup() {
+  rm -rf -- "$tmp_stage"
+}
+trap cleanup EXIT                                     &#35; Fix 4: cleanup on every exit path
+
+if [[ ! -d "$source_dir" ]]; then
+  echo "Error: source template directory '$source_dir' does not exist." &gt;&amp;2
+  exit 1
+fi
+
+cp -r -- "$source_dir"/. "$tmp_stage"/                &#35; Fix 2: quoted
+
+if [[ -d "$project_dir" ]]; then
+  echo "Project directory already exists -- re-run detected, syncing template only."
+else
+  mkdir -p -- "$project_dir"                          &#35; Fix 3: idempotent creation
+fi
+
+cp -rn -- "$tmp_stage"/. "$project_dir"/              &#35; Fix 3: no-clobber, preserves edits
+
+conf_file="$project_dir/project.conf"
+if [[ -f "$conf_file" ]] &amp;&amp; grep -q "^name=$project_name\$" "$conf_file"; then
+  echo "project.conf already correct -- leaving it untouched."   &#35; Fix 3: check before writing
+else
+  echo "name=$project_name" &gt; "$conf_file"
+fi
+
+echo "provisioned by $(whoami) at $(date -u +%Y-%m-%dT%H:%M:%SZ)" &gt;&gt; "$project_dir/setup.log"
+echo "Project '$project_name' provisioned at $project_dir"</code></pre>
+    </div>
+    <p>
+      Every fix maps directly to a principle from this chapter, and none
+      of them require exotic Bash features &mdash; the entire before/after
+      difference is discipline, applied consistently, everywhere a naive
+      script cuts a corner. Both scripts above were actually run,
+      including the space-in-project-name case and the
+      killed-partway-through case, to confirm each behaves exactly as
+      described.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A human running commands interactively is a safety net an unattended script doesn't have</strong> &mdash; every check a person would make in the moment has to be written into the script explicitly, or it doesn't happen.</li>
+      <li><strong><code>set -euo pipefail</code></strong> should open nearly every production Bash script: <code>-e</code> exits on any command failure, <code>-u</code> turns unset-variable references into an immediate error, and <code>-o pipefail</code> makes a pipeline's exit status reflect a failure anywhere in the pipe.</li>
+      <li><strong>Unquoted variable expansions undergo word splitting and globbing</strong> &mdash; quote every expansion by default, since a single path with a space can silently become multiple arguments.</li>
+      <li><strong>Idempotency &mdash; check before you act</strong> &mdash; is what makes a script safe to re-run after a partial failure, which is the normal case in automation, not an edge case.</li>
+      <li><strong><code>trap cleanup EXIT</code></strong> guarantees teardown logic runs on every exit path, not just when the script reaches its last line.</li>
+      <li><strong>Errors belong on stderr, and exit codes should be distinct and meaningful</strong>, so an automated caller can tell what kind of failure happened without parsing log text.</li>
+      <li><strong>Core/Pro framing:</strong> the Core path is writing one hardened script correctly; the Pro path is designing a script that stays safe to re-run at scale, across teams, after any kind of partial failure.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button. Then the Find-and-Fix-the-Bugs exercise hands you a
+    naive script with these exact bugs to hunt down yourself.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

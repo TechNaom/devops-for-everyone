@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 2.4: Python for Ops — build a real log-file scanner CLI tool with argparse, specific error handling, and meaningful exit codes.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-4" data-chapter-id="session-2-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.4 Exercises</span>
+    <span class="reading-time">30&ndash;40 min, hands-on</span>
+  </div>
+  <h1>Exercise: Log-File Scanner CLI</h1>
+  <p>
+    Build a real ops CLI tool, the same shape as this chapter's
+    <code>diskcheck.py</code> worked example, but pointed at log files
+    instead of disks. <code>starter.py</code> should scan one or more log
+    files, count lines at or above a given severity, and exit non-zero if
+    the total count crosses a threshold &mdash; exactly the kind of check a
+    CI job or a monitoring system would run against fresh application logs.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>starter.py</code> and the <code>sample_logs/</code>
+    folder into the same directory. Fill in the two <code>TODO</code>
+    functions, then run it from a terminal &mdash; no third-party
+    libraries, no API key, pure standard library.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="sample_logs/app.log">sample_logs/app.log</a>
+    <a href="sample_logs/db.log">sample_logs/db.log</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>The task</h2>
+  <p>
+    Fill in the two <code>TODO</code> functions in <code>starter.py</code>,
+    then run it against the provided sample logs.
+  </p>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Build the parser</h3>
+    <p><code>build_parser()</code> &mdash; construct the <code>argparse.ArgumentParser</code>: a positional <code>log_files</code> (one or more paths, <code>nargs="+"</code>), an optional <code>-l</code>/<code>--level</code> (default <code>"ERROR"</code>, restricted via <code>choices=</code>), an optional <code>-m</code>/<code>--max-errors</code> (type <code>int</code>, default <code>5</code>), and an optional <code>-v</code>/<code>--verbose</code> flag. Every argument needs a <code>help=</code> string &mdash; that's what makes <code>--help</code> actually useful with zero extra code.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Count matching lines, safely</h3>
+    <p><code>count_matching_lines(path, min_level, verbose=False)</code> &mdash; scan the file and count lines at or above <code>min_level</code>'s severity. Handle <code>FileNotFoundError</code> and <code>PermissionError</code> specifically, each with a clear, actionable stderr message &mdash; never let either crash the script with a raw traceback.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Run it against the sample logs</h3>
+    <pre><code>python starter.py sample_logs/app.log
+python starter.py sample_logs/app.log sample_logs/db.log --level WARNING --max-errors 3
+python starter.py sample_logs/app.log --verbose
+python starter.py sample_logs/does-not-exist.log</code></pre>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 4 &mdash; Debug the Reasoning</h3>
+    <p>A teammate's first draft of <code>count_matching_lines</code> wraps the entire function body &mdash; the file open <em>and</em> the line-counting loop &mdash; in one <code>try: ... except Exception: return 0</code>. Explain what's wrong with this as error handling: what real bug does it risk hiding, and why does "return 0" specifically make that worse than letting the exception propagate would? Then describe how you'd rewrite it to only catch the two exceptions this exercise actually asks for.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">What "done well" looks like</span>
+    <ul style="margin:0;padding-left:1.2em;">
+      <li><code>python starter.py sample_logs/app.log</code> (default level <code>ERROR</code>, default threshold <code>5</code>) should report <strong>5</strong> matching lines (4 <code>ERROR</code> + 1 <code>CRITICAL</code>, since <code>CRITICAL</code> is "at or above" <code>ERROR</code>) and exit non-zero (<code>1</code>), since 5 meets the default threshold of 5.</li>
+      <li><code>python starter.py sample_logs/app.log --max-errors 10</code> should report the same 5 matches but exit <code>0</code>, since 5 &lt; 10.</li>
+      <li><code>python starter.py sample_logs/does-not-exist.log</code> should print one clear line to stderr and exit <code>3</code> &mdash; never a Python traceback.</li>
+    </ul>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Run <code>python solution.py</code> against the same sample logs and
+    confirm your output and exit codes match. If they don't, check first
+    whether your <code>--level</code> matching is genuinely "at or above"
+    (a common bug is matching only the exact level given, which silently
+    drops <code>CRITICAL</code> lines when checking at <code>ERROR</code>).
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

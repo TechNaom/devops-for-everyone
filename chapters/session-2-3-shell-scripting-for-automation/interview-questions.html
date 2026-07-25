@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 2.3: Shell Scripting for Automation — strong-answer, red-flag, and follow-up breakdowns on set -euo pipefail, quoting, idempotency, and trap-based cleanup, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-3" data-chapter-id="session-2-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.3 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Shell Scripting for Automation</h1>
+  <p>
+    Bash questions in interviews are rarely about syntax trivia &mdash;
+    they're a fast way to tell whether a candidate has actually been burned
+    by an unattended script before, or has only ever run commands
+    interactively at a prompt. These questions probe exactly that gap. Each
+    includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What exactly does each of <code>-e</code>, <code>-u</code>, and <code>-o pipefail</code> do, and can you give an example of a bug each one specifically would have caught?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>-e</code> exits the shell immediately when any command returns a non-zero status (except in specific, well-known contexts like an <code>if</code> condition or before <code>&amp;&amp;</code>/<code>||</code>) &mdash; it would have caught a failed <code>cd</code> into a nonexistent release directory before a subsequent <code>rm -rf ./*</code> ran in the wrong place. <code>-u</code> makes referencing an unset variable a fatal error instead of a silent empty string &mdash; it would have caught a typo'd environment variable name that turned <code>s3://bucket/$TARGET_ENV/</code> into <code>s3://bucket//</code>, silently uploading to the wrong prefix. <code>-o pipefail</code> makes a pipeline's exit status reflect a failure anywhere in the pipe, not just its last command &mdash; it would have caught a failed <code>curl</code> whose empty output was quietly accepted and forwarded on by a downstream <code>tee</code>, which itself exits 0 regardless of what it received.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Reciting "it makes the script stricter" with no example, or confusing what each individual flag catches (e.g., claiming <code>-e</code> catches unset variables, or that <code>-u</code> has anything to do with pipelines).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Can you think of a case where `set -e` doesn't actually stop the script, even though a command inside it failed?" (Strong answer: a command that's part of an `if`/`while` condition, or one that appears before `&&`/`||` in a list where it isn't the last element &mdash; `set -e`'s exceptions are well-documented and worth knowing, not just the headline behavior.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why does an unquoted variable expansion break on filenames or paths with spaces? Walk me through what the shell actually does with it.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An unquoted <code>$variable</code> expansion goes through word splitting (breaking on IFS whitespace by default) and filename expansion/globbing (expanding <code>*</code>, <code>?</code>, <code>[...]</code> against files on disk) before the command receives it. If the variable holds <code>/opt/projects/internal tools</code>, an unquoted <code>mkdir $PROJECT_DIR</code> doesn't pass one argument to <code>mkdir</code> &mdash; it passes two: <code>/opt/projects/internal</code> and <code>tools</code>, and <code>mkdir</code> happily creates both, neither of which is the directory anyone intended, with no error raised. Quoting (<code>mkdir "$PROJECT_DIR"</code>) suppresses both word splitting and globbing on that expansion, so the whole value is passed as one argument, spaces and all &mdash; while still allowing variable and command substitution inside the double quotes to happen normally.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Vague answers like "it can break things" with no mechanism named, or claiming quoting is only needed for filenames "with spaces in them specifically" rather than understanding the general word-splitting/globbing mechanism (which also bites on wildcards, and on values a script didn't control the origin of).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Is there ever a legitimate reason to leave a variable expansion unquoted?" (Strong answer: yes &mdash; when you deliberately want word splitting, such as expanding a variable holding several separate flags meant to become several separate arguments; but this should be a rare, deliberate exception, not the default, and an array is usually the cleaner way to express "multiple separate arguments" in modern Bash.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What does it mean for a shell script to be idempotent, and why does that matter more for a script run by cron or CI than for one you run by hand?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An idempotent script produces the same end state whether it's run once, twice, or after a previous attempt failed halfway through &mdash; it achieves this by checking existing state before acting (does this directory already exist, does this file already have the desired content) instead of assuming a clean starting point every time. This matters far more for unattended automation because retries are the <em>normal</em> case there, not an edge case: a cron job that failed on a transient network error fires again on its own schedule; a CI step gets re-triggered by a human or a retry policy without anyone first auditing exactly how far the previous attempt got. A non-idempotent script, re-run in that situation, doesn't just fail to finish the job &mdash; it can actively make things worse (duplicate log entries, a clobbered hand-edited config file, a `mkdir` erroring out because the directory now exists).</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Defining idempotency only as "doesn't crash if run twice" without the deeper point that it should also avoid making unnecessary or destructive changes on a re-run &mdash; a script that errors out cleanly on a re-run is safer than a naive one, but a script that silently clobbers a hand-made fix is not idempotent even if it doesn't crash.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give a one-line example of a non-idempotent command and its idempotent replacement." (Good answers: `mkdir "$dir"` -&gt; `mkdir -p "$dir"`; `cp -r "$src"/* "$dst"/` -&gt; the same with `-n`/no-clobber, or an explicit content comparison before overwriting.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> How does <code>trap ... EXIT</code> work, and why is it better than putting cleanup code at the bottom of the script?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>trap cleanup EXIT</code> registers the <code>cleanup</code> function to run automatically whenever the script exits, for any reason &mdash; a normal fall-through to the last line, an explicit <code>exit</code> call anywhere in the script, or an early exit triggered by <code>set -e</code> catching a failed command partway through. Cleanup code placed at the bottom of a script only runs on that one specific "everything succeeded and execution reached the last line" path; with `set -e` in particular, a failure anywhere above that point means the bottom of the script is never reached at all, so a temp directory or lock file created earlier is left behind. A trap-registered handler runs on every one of those paths uniformly, without the author needing to duplicate teardown logic at every possible exit point in the script.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Believing `trap ... EXIT` only fires on a "clean," successful exit &mdash; missing that its entire value is firing on failure paths too, which is the case that actually matters for cleanup.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does `trap ... EXIT` fire if the script is killed with `kill -9`?" (Strong answer: no &mdash; `SIGKILL` cannot be caught or trapped by any process, so a script killed that way leaves cleanup unrun; this is exactly why a well-designed automation script should also be idempotent on re-run, as a second line of defense for exactly the failure mode a trap can't cover.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> You inherit a deployment script with no error handling that "mostly works." What's your first-pass checklist for hardening it before you trust it in production?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>In order: add <code>set -euo pipefail</code> at the top and re-test, since this alone will surface commands that were silently failing before; audit every variable expansion and quote it, since this is the single most common source of a "works for me" script breaking on a real-world input; identify every mutating step (directory creation, file writes, appends) and make each one check existing state before acting, so the script is safe to re-run; and add a <code>trap ... EXIT</code> cleanup handler for any temp files, staging directories, or lock files the script creates along the way. A strong candidate also mentions actually testing the hardened version against the failure modes it's meant to survive &mdash; a missing input directory, a name with a space, a second consecutive run &mdash; rather than assuming the fixes work because they look right.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>A checklist that's only ever "add error handling" in the abstract with no concrete, ordered steps, or one that stops at `set -e` without mentioning quoting and idempotency at all &mdash; `set -euo pipefail` catches a real and important class of bug, but it does nothing for a script that clobbers a hand-edited file on every re-run.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Which of these fixes would you prioritize if you only had time for one before an urgent production use?" (Reasonable answers vary, but a thoughtful one usually leads with `set -euo pipefail` since it's the highest-leverage, lowest-effort change, while flagging that quoting and idempotency still need to follow soon after, not be left indefinitely.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> <code>set -u</code> causes the shell to treat a reference to an <code>____</code> variable as an immediate, fatal error.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="unset,unbound" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Without <code>pipefail</code>, a pipeline's exit status reflects only its <code>____</code> command's exit status.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="last,final" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Unquoted expansion undergoes word splitting and <code>____</code>, which is why a value with a space can become multiple arguments.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="globbing,filename expansion" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A script safe to run more than once with the same end result is called <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="idempotent" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> <code>trap cleanup EXIT</code> runs the cleanup function on every exit path, but it cannot be caught if the process receives <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="SIGKILL,kill -9,sigkill" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about production-grade Bash in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listen for a concrete failure mode per flag/pattern, not textbook recall &mdash; always be ready to name a specific bug each fix would have caught, not just the definition.</li>
+    <li>If asked to live-code a hardening pass on a script, narrate your checklist out loud in order (flags, quoting, idempotency, cleanup) &mdash; that ordering itself signals you've internalized which fixes matter most and why.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-2-4-python-for-ops/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.5 GPU &amp; CUDA Environment Basics — DevOps for Everyone</title>
+<meta name="description" content="What AI infra adds on top of standard Linux ops: the driver/CUDA/framework version-alignment problem, reading nvidia-smi like an operator, why containers need a GPU-aware bridge, and the silent CPU-fallback failure mode that makes all of this matter.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.5</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>GPU &amp; CUDA Environment Basics</h1>
+  <p><em>Sessions 2.1&ndash;2.4 gave you the standard operational toolbox &mdash; processes, systemd, permissions, networking, shell, Python. A GPU-hosting box is still a Linux box, and every one of those skills still applies. But it also carries a second operational surface a CPU-only host doesn't have, and this session is your first real look at it: drivers, CUDA versioning, and the specific failure mode &mdash; a silent, error-free fallback to the CPU &mdash; that makes getting this wrong so easy to miss.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#gpu-mental-model">1. A GPU Is Not Just a Faster CPU</a>
+    <a href="#nvidia-smi">2. nvidia-smi: Reading the One Tool That Tells You the Truth</a>
+    <a href="#version-alignment">3. The Version-Alignment Problem, and the Silent Fallback</a>
+    <a href="#containers-gpu">4. Containers Add a Layer</a>
+  </nav>
+
+  <div class="hook">
+    For every workload you've operated so far in this course, "the code runs"
+    has been close to the whole story: a script either has its interpreter
+    and libraries installed or it doesn't, and if the dependencies are
+    satisfied, execution is fairly uniform. GPU workloads break that
+    assumption in a way that costs real teams real time: a training or
+    inference job can run, finish, and produce entirely correct output, while
+    quietly never touching the GPU at all &mdash; no error, no warning, just a
+    job that's mysteriously, dramatically slower than it should be. Getting
+    comfortable with the driver/CUDA/framework stack, and with
+    <code>nvidia-smi</code> as the tool that tells you the truth about it, is
+    the entire point of this session. Week 4 packages model artifacts into
+    containers, Week 5 schedules GPU workloads in Kubernetes, and Week 6
+    covers model serving at scale &mdash; all three assume this chapter's
+    foundation.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="gpu-mental-model">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. A GPU Is Not Just a Faster CPU</h2>
+
+    <p>
+      A GPU is not a peripheral the CPU merely talks to, the way a disk or a
+      network card is. It's a second, largely independent processor, with its
+      own memory &mdash; VRAM, physically separate from system RAM &mdash; and its
+      own execution model. Code that wants to run <em>on</em> the GPU, rather
+      than just alongside it, has to go through a completely separate stack:
+      a low-level driver that lets the operating system talk to the physical
+      card at all, and a parallel computing platform &mdash; CUDA, for NVIDIA
+      hardware &mdash; that sits on top of the driver and gives frameworks like
+      PyTorch or TensorFlow a way to actually schedule work onto the GPU's
+      thousands of cores.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the driver/CUDA/framework stack?</span>
+      Three layers, each with its own version number, each depending on the
+      one below it: <strong>the NVIDIA driver</strong> (kernel-level software
+      that lets Linux see the physical GPU, allocate its memory, and schedule
+      work on it &mdash; the layer closest to the hardware), <strong>the CUDA
+      toolkit</strong> (NVIDIA's parallel computing platform, built on top of
+      the driver, exposing a programming interface for general-purpose GPU
+      compute &mdash; a given driver version supports CUDA only up to some
+      maximum version), and <strong>the framework build</strong> (PyTorch,
+      TensorFlow, JAX and similar libraries ship pre-compiled binary wheels,
+      each compiled against a <em>specific</em> CUDA version &mdash; a wheel
+      built for one CUDA version doesn't automatically work correctly against
+      a different one just because "CUDA is installed somewhere on the box").
+    </div>
+
+    <p>
+      For all three layers to work together, they don't just need to
+      individually be <em>present</em> &mdash; they need to be mutually
+      compatible, and the compatibility runs in one direction: the framework
+      build needs a CUDA version at or below what the installed driver
+      supports. NVIDIA publishes a compatibility matrix mapping driver
+      versions to supported CUDA versions; the specific numbers change over
+      time as new hardware and toolkit versions ship, so the operational
+      habit that matters is <strong>checking that matrix for the versions
+      actually in play in front of you</strong>, not memorizing a pinned set
+      of numbers that will go stale.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the-stack.txt</span>
+      </div>
+      <pre><code>Layer 3: Framework build (PyTorch/TF/JAX wheel)
+         -- compiled against a SPECIFIC CUDA version
+                     |
+                     v  must be <= what the driver supports
+Layer 2: CUDA toolkit
+         -- the parallel-compute platform the framework calls into
+                     |
+                     v  driver sets the ceiling
+Layer 1: NVIDIA driver
+         -- kernel-level; lets the OS see the physical GPU at all
+
+A mismatch anywhere in this stack is NOT guaranteed to fail loudly.
+That's the whole problem this session exists to explain.</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Why this produces confusing failures</span>
+      <ul>
+        <li>"The code runs" is not sufficient evidence anything is configured correctly &mdash; a framework can import successfully, initialize successfully, and still be wrong underneath.</li>
+        <li>A mismatch can produce a generic-sounding CUDA error that doesn't point at the real cause &mdash; or, worse, no error at all, just a silent fallback to CPU (Part 3 covers exactly this).</li>
+        <li>A CPU-only mental model has no equivalent of this failure shape: ordinary software either has its dependencies or it doesn't, and if it doesn't, it fails immediately and loudly. GPU workloads can fail <em>quietly</em>, and that single fact is the reason this session exists.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A GPU is a <strong>separate processor with its own memory (VRAM)</strong>, not a faster CPU.</li>
+        <li>Three layers &mdash; <strong>driver, CUDA toolkit, framework build</strong> &mdash; must stay mutually compatible; check NVIDIA's compatibility matrix for the versions actually in play, don't assume a specific pairing is permanent.</li>
+        <li>A version mismatch does not reliably fail loudly &mdash; that's the operational trap this whole session is built around.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="nvidia-smi">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. nvidia-smi: Reading the One Tool That Tells You the Truth</h2>
+
+    <div class="what-is">
+      <span class="label">What is... nvidia-smi?</span>
+      <code>nvidia-smi</code> (NVIDIA System Management Interface) is the
+      command-line tool that ships with the NVIDIA driver and reports the
+      state of every GPU the driver can see: installed driver and CUDA
+      version, per-GPU utilization, memory used/total, and which processes
+      are using it. It's the closest thing GPU operations has to
+      <code>top</code> or <code>htop</code> &mdash; except it also answers a
+      question <code>top</code> never could: whether the thing you
+      <em>think</em> is using the GPU actually is.
+    </div>
+
+    <p>
+      Running <code>nvidia-smi</code> with no arguments prints a summary
+      table. The header block reports the installed driver version and the
+      maximum CUDA version that driver supports &mdash; the first thing worth
+      checking any time something GPU-related misbehaves, since it's the
+      ceiling everything else in the stack has to fit under.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">nvidia-smi (annotated excerpt)</span>
+      </div>
+      <pre><code>| NVIDIA-SMI 535.104.05   Driver Version: 535.104.05   CUDA Version: 12.2   |
+&#8203;                          ^^^^^^^^^^^^^^^^^^^^^^^^^   ^^^^^^^^^^^^^^^^^^^
+&#8203;                          installed driver           MAX CUDA this driver supports
+
+|   0  NVIDIA A100-SXM4-40GB          On  | 00000000:00:1E.0 Off |          0 |
+| N/A   45C    P0             68W / 400W |   9200MiB / 40960MiB |     41%    |
+&#8203;                                          ^^^^^^^^^^^^^^^^^^^^^   ^^^^
+&#8203;                                          memory used / total    GPU utilization %
+
+Processes:
+|  GPU        PID   Type   Process name                        GPU Memory   |
+|    0      12345      C   python3                                 9200MiB  |
+&#8203;              ^^^^^         ^^^^^^^                              ^^^^^^^^
+&#8203;              PID           what's actually holding this memory  how much</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">What each field actually tells you</span>
+      <ul>
+        <li><strong>GPU utilization (%)</strong> &mdash; how busy the GPU's compute cores are right now, sampled over a short recent window. Easy to misread: a GPU can sit at 0% utilization while a process is actively holding memory on it, a completely different problem from a genuinely idle GPU.</li>
+        <li><strong>Memory used / total</strong> &mdash; frameworks like PyTorch often allocate a large chunk of VRAM up front and hold it between batches, so high usage alone isn't automatically a problem &mdash; but usage that only ever climbs and never comes back down across multiple jobs is the classic signature of a leak.</li>
+        <li><strong>The process list</strong> &mdash; arguably the more operationally useful half of the output. It maps every process holding GPU memory to its PID and memory footprint. A process can disappear from <code>ps</code> and still be holding VRAM if it crashed uncleanly &mdash; the process list is the only place that shows up.</li>
+      </ul>
+    </div>
+
+    <p>
+      Put together, <code>nvidia-smi</code> answers three questions no other
+      standard Linux tool can:
+    </p>
+
+    <div class="real-world">
+      <span class="label">Three real questions, answered</span>
+      <ul>
+        <li><strong>Is the GPU actually being used?</strong> Check utilization over a few samples (<code>nvidia-smi -l 2</code> loops every 2 seconds) rather than a single snapshot &mdash; utilization is bursty for most real workloads.</li>
+        <li><strong>Is a process leaking GPU memory?</strong> Compare memory-used across runs of the same job; memory that keeps climbing and never releases between iterations is a leak, not normal variation.</li>
+        <li><strong>Which process is hogging the card?</strong> Cross-reference the process list's PID column against <code>ps</code> to find out what that PID actually is &mdash; especially useful on a shared, multi-tenant GPU box (Week 6 covers this pattern in depth).</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>nvidia-smi</code>'s header shows <strong>driver version and its max supported CUDA version</strong>.</li>
+        <li>Its body shows <strong>per-GPU utilization %, memory used/total, and a process list</strong> mapping PIDs to memory footprint.</li>
+        <li>It's the only standard tool that can confirm whether a job is <em>actually</em> using the GPU, not just running.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="version-alignment">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Version-Alignment Problem, and the Silent Fallback</h2>
+
+    <p>
+      When the driver/CUDA/framework stack is misaligned, there are really
+      two distinct outcomes, and they have very different levels of danger.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the clean failure vs. the silent fallback?</span>
+      The <strong>clean failure</strong>: a framework detects it cannot use
+      the GPU at all and raises an explicit error &mdash; something like "CUDA
+      not available," or a library-load failure at import time. This is the
+      <em>good</em> outcome, in the sense that it's loud: someone notices
+      immediately. The <strong>silent fallback</strong> is the outcome worth
+      genuinely worrying about: many frameworks are written defensively, and
+      if they can't successfully initialize GPU execution, they fall back to
+      running on the CPU instead of crashing, because a working &mdash; if
+      slow &mdash; result is often preferred over a hard failure. The job runs.
+      It produces correct output. There's no exception, no stack trace, no
+      red line in any log. It's just running on the CPU the entire time, at a
+      fraction of the expected throughput, and every symptom looks identical
+      to "this workload is just slow."
+    </div>
+
+    <p>
+      The most common concrete trigger: someone installs a framework build
+      compiled against one CUDA version onto a machine whose driver only
+      supports an older, incompatible CUDA version &mdash; or, just as
+      commonly, a container image baked with one CUDA version gets scheduled
+      onto a host with a mismatched driver. Depending on exactly which layer
+      fails, you land in either the clean-failure or the silent-fallback
+      bucket.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two_outcomes.txt</span>
+      </div>
+      <pre><code>Clean failure (loud, gets fixed fast):
+  RuntimeError: CUDA not available -- check your driver/CUDA/framework versions.
+  -> someone notices immediately, checks nvidia-smi, fixes it before shipping
+
+Silent fallback (quiet, ships to production):
+  [training completes normally]
+  [output is correct]
+  [zero errors, zero warnings, zero log lines]
+  -> job just took 15x longer than usual, and nobody thinks to ask why</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: what's the actual discipline here?</summary>
+      <p>
+        Never treat "the job finished and produced output" as proof a
+        GPU-dependent workload actually used the GPU. The only trustworthy
+        confirmation is checking utilization in <code>nvidia-smi</code>
+        <em>while the job is running</em>, and separately confirming from
+        within the framework itself that it sees the device it expects &mdash;
+        most frameworks expose some form of "is a GPU device available"
+        check at runtime. This habit is worth building now, because the
+        worked scenario at the end of this chapter is exactly this failure
+        mode, start to finish.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A version mismatch fails <strong>two ways</strong>: a loud clean failure, or a <strong>silent fallback to CPU</strong> with zero errors raised.</li>
+        <li>The silent case is dangerous specifically because nothing about it looks like a bug &mdash; it looks like ordinary slowness.</li>
+        <li>"The job finished" is never proof the GPU was used &mdash; only live utilization monitoring and the framework's own device-visibility check confirm it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="containers-gpu">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Containers Add a Layer</h2>
+
+    <p>
+      Week 4 goes deep on packaging model artifacts into containers, and
+      Week 6 goes deep on GPU scheduling in Kubernetes &mdash; this section is
+      deliberately just a preview of <em>why</em> GPU containers are a
+      different problem, not the full mechanics.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the GPU container problem?</span>
+      An ordinary container shares the host kernel and gets isolated views of
+      processes, network, and filesystem &mdash; nothing about that isolation
+      model has any awareness of a GPU at all, because containers were
+      designed years before GPU compute was a mainstream container workload.
+      By default, a container has <strong>no path to the host's GPU</strong>:
+      the device files and driver libraries the container would need aren't
+      exposed inside it, so code that would happily use a GPU on the bare
+      host silently has nothing to talk to once it's inside an unmodified
+      container &mdash; another variant of the same silent-CPU-fallback problem
+      from Part 3, just introduced by containerization instead of a version
+      mismatch.
+    </div>
+
+    <div class="real-world">
+      <span class="label">The fix, conceptually</span>
+      <ul>
+        <li>The <strong>NVIDIA Container Toolkit</strong> (or an equivalent GPU-aware container runtime configuration) wires the container runtime up to expose the host's GPU devices and matching driver libraries inside the container.</li>
+        <li>Conceptually, that's the whole idea: a runtime-level bridge between an isolated container and hardware that isolation would otherwise hide.</li>
+        <li>What changes in practice &mdash; which flags to pass, how Kubernetes device plugins expose GPUs to scheduled pods, how to avoid oversubscribing a shared card &mdash; is real depth this session isn't trying to cover. File it away as "containers need an explicit bridge to reach a GPU, ordinary containers don't have one by default," and Weeks 4&ndash;6 build the rest.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Container isolation has <strong>no built-in awareness of GPUs</strong> &mdash; a plain container can't see the host's GPU by default.</li>
+        <li>The <strong>NVIDIA Container Toolkit</strong> (or equivalent) bridges that gap by exposing GPU devices and driver libraries inside the container.</li>
+        <li>Full scheduling and multi-tenancy mechanics come in Weeks 4&ndash;6 &mdash; this is the "why," not the "how."</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">Worked Scenario: The Training Job That Finished On Time and Meant Nothing</span>
+    <p>
+      A team kicks off a fine-tuning job on a GPU-equipped host. It completes
+      without a single error. Loss goes down. The output model file is the
+      expected size and loads correctly. Everything about the run
+      <em>looks</em> successful &mdash; except it took eleven hours, and the
+      same job on the same hardware took forty minutes the last time anyone
+      ran it. The team's first instinct is to suspect the data. That's a
+      reasonable guess, and it's wrong.
+    </p>
+    <p>
+      <strong>Step one:</strong> they re-run a short version of the job and
+      watch <code>nvidia-smi -l 2</code> in a second terminal. GPU utilization
+      sits at 0% the entire time. That's the smoking gun &mdash; not "the GPU
+      is slow," but "the GPU was never doing anything at all."
+    </p>
+    <p>
+      <strong>Step two:</strong> inside the training script, they query the
+      framework's own device visibility &mdash; most frameworks expose a simple
+      call reporting whether a CUDA-capable device is visible and being used.
+      It reports none. The framework silently decided there was nothing to
+      use and fell back to CPU, exactly as described in Part 3, with zero
+      errors raised.
+    </p>
+    <p>
+      <strong>Step three:</strong> they check the installed driver's
+      supported CUDA ceiling from <code>nvidia-smi</code>'s header, then
+      separately check which CUDA version the installed framework build was
+      actually compiled against. The two don't line up &mdash; the framework
+      wheel was built against a CUDA version newer than what the currently
+      installed driver supports. Somewhere between when this environment was
+      set up and now, either the framework got upgraded to a newer CUDA
+      build, or the driver on this particular host was never brought up to
+      the version the rest of the fleet runs &mdash; and nobody noticed, because
+      the job "worked" every time. It just worked eleven hours instead of
+      forty minutes.
+    </p>
+    <p>
+      <strong>Step four:</strong> they bring the driver and framework build
+      back into alignment &mdash; checked against NVIDIA's current
+      compatibility matrix for the exact versions involved, not a number
+      memorized from a year-old blog post. After the fix,
+      <code>nvidia-smi -l 2</code> during a re-run shows utilization jumping
+      to the high double digits within seconds, and the same job that took
+      eleven hours finishes in well under one.
+    </p>
+    <p>
+      The lesson: "the job finished successfully" is not evidence a GPU
+      workload used the GPU. Only checking utilization <em>during</em> the
+      run, and cross-checking the framework's own reported device visibility
+      against the driver's actual capability, tells you the truth &mdash; and
+      this exact diagnostic sequence, run against fixture data instead of a
+      real GPU, is what this session's exercise has you build.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A GPU is a separate processor with its own memory (VRAM) and its own driver stack</strong> &mdash; "the code runs" is not sufficient evidence anything is configured correctly.</li>
+      <li><strong>Three layers must stay mutually compatible</strong> &mdash; the NVIDIA driver (sets a max supported CUDA version), the CUDA toolkit, and the framework build (compiled against a specific CUDA version). Check NVIDIA's compatibility matrix for the versions in play; don't assume a specific pairing is permanently true.</li>
+      <li><strong><code>nvidia-smi</code> is the essential diagnostic tool</strong> &mdash; header shows driver/CUDA version, body shows per-GPU utilization %, memory used/total, and a process list mapping PIDs to GPU memory usage.</li>
+      <li><strong>A version mismatch fails two ways</strong> &mdash; a clean, loud failure, or a silent fallback to CPU that produces correct output at a fraction of expected speed with zero errors. The silent case is the genuinely dangerous one.</li>
+      <li><strong>"The job finished" is never proof the GPU was used</strong> &mdash; only checking utilization during the run, and the framework's own reported device visibility, actually confirms it.</li>
+      <li><strong>Containers need an explicit bridge (the NVIDIA Container Toolkit or equivalent) to reach the host's GPU</strong> &mdash; ordinary container isolation hides the GPU by default; full mechanics come in Weeks 4&ndash;6.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has a
+    Check button, so you'll know instantly if you've got it. Then the GPU
+    Health Checker exercise makes reading <code>nvidia-smi</code> output a
+    scripted skill instead of something you eyeball.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

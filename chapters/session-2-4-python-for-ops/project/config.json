@@ -1,0 +1,4 @@
+{
+  "paths": ["/", "/var", "/home"],
+  "threshold": 85
+}

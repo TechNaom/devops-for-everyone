@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 2.5: GPU & CUDA Environment Basics — strong-answer, red-flag, and follow-up breakdowns, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-5" data-chapter-id="session-2-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: GPU &amp; CUDA Environment Basics</h1>
+  <p>
+    GPU/CUDA version-alignment questions show up constantly in AI-infra
+    interviews, precisely because so many candidates have only ever run
+    <code>pip install torch</code> and hoped for the best. Interviewers use
+    this topic to check whether you understand the actual mechanism behind
+    "it's slow for no reason," not just that GPUs exist. Each question below
+    includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why does a version mismatch anywhere in the driver/CUDA/framework stack sometimes produce no error at all, just bad performance?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Many ML/AI frameworks are written defensively: if they can't successfully initialize GPU execution, they fall back to running on the CPU instead of raising a hard error, because a working (if slow) result is often preferred over a crash. That defensiveness is exactly what turns a driver/CUDA/framework version mismatch into a silent problem &mdash; the job runs, produces correct output, and the only symptom is a large, unexplained slowdown that looks identical to "this workload is just slow." A strong candidate names the fallback behavior specifically as the mechanism, not just "sometimes GPUs are flaky."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming a misconfigured GPU always throws an error, or being unable to name any concrete mechanism beyond "computers are unpredictable."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you actually confirm that's what happened, after the fact?" (Strong answer: re-run the job while watching <code>nvidia-smi</code> utilization live, and separately check the framework's own reported device visibility &mdash; both should show the GPU wasn't touched.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Walk me through what you'd check in <code>nvidia-smi</code>'s output to determine whether a running job is actually using the GPU.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Run <code>nvidia-smi</code> (ideally on a loop, e.g. <code>nvidia-smi -l 2</code>) while the job is running, and look at the GPU utilization percentage over several samples, not a single snapshot, since real workloads are bursty. Utilization sitting near 0% while the job is supposedly doing GPU work is the clearest signal something is wrong. Separately, check the process list to confirm the job's actual PID shows up there holding GPU memory &mdash; a process can be running on the CPU and still show up in <code>ps</code> without ever appearing in <code>nvidia-smi</code>'s process list at all.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "the job is in <code>ps</code>" or "the job hasn't crashed" as sufficient evidence of GPU usage, or not knowing that a single utilization snapshot can be misleading for bursty workloads.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What if utilization looks fine but memory usage keeps climbing across multiple runs of the same job and never comes back down?" (Strong answer: that's the signature of a GPU memory leak, distinct from a device-visibility problem &mdash; worth checking if something is failing to release memory between iterations or after the process should have exited.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What's the difference between high GPU memory usage being normal versus being a leak, and how would you tell them apart?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Frameworks like PyTorch often allocate a large chunk of VRAM up front as a memory pool and hold onto it between batches for efficiency, so high memory usage by itself is not automatically a problem &mdash; it can just be normal framework behavior. The distinguishing test is trend across multiple runs or over time: memory usage that climbs and plateaus within a single run is likely normal allocation; memory usage that keeps climbing run after run, or that never drops back down after a job should have exited and released its memory, is the actual signature of a leak. A strong candidate also mentions checking <code>nvidia-smi</code>'s process list for a PID that no longer corresponds to a running process but is still holding memory &mdash; a classic sign of an uncleanly crashed process.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating any high memory number as inherently a problem, or having no concrete method to distinguish normal allocation behavior from an actual leak beyond "it looks like a lot."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a process crashed and disappeared from <code>ps</code> but its GPU memory is still shown as used, what would you actually do about it?" (Reasonable answer: identify the PID from <code>nvidia-smi</code>'s process list, confirm it's genuinely orphaned, and in the worst case a driver/GPU reset may be needed to reclaim the memory if it can't be released cleanly.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why doesn't a container automatically get access to the host's GPU the way it gets access to the host's CPU?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Container isolation (namespaces, cgroups) was designed years before GPU compute was a mainstream container workload, so it has no built-in concept of a GPU at all &mdash; by default, the device files and driver libraries a process would need to reach the physical card simply aren't exposed inside the container. A GPU-aware runtime bridge, like the NVIDIA Container Toolkit, is what wires the container runtime up to expose the host's GPU devices and matching driver libraries inside the container. Without that bridge, code that would happily use a GPU on the bare host silently has nothing to talk to inside an unmodified container &mdash; another variant of the same silent-fallback problem, just introduced by containerization instead of a version mismatch.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Assuming GPU access "just works" in any container the same way CPU access does, or being unable to name why containerization specifically breaks GPU visibility.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does installing the NVIDIA Container Toolkit on the host mean every container image automatically has the right CUDA libraries inside it?" (Strong answer: no &mdash; the toolkit bridges device/driver access, but the image itself still needs to be built with a CUDA version compatible with what the host driver supports; the two problems are related but separate.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A training job finishes successfully but takes far longer than expected, with no errors anywhere in the logs. What's your diagnostic path?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>First, resist the instinct to blame the data or the model size, and check whether the GPU was actually used: re-run a short version of the job while watching <code>nvidia-smi -l 2</code>, and look at utilization. If it sits near 0% the whole time, the GPU wasn't doing the work at all. Next, check the framework's own reported device visibility from inside the script &mdash; most frameworks expose a call that reports whether a CUDA device is visible and in use; if it reports none, the framework silently fell back to CPU. Finally, compare the driver's supported CUDA ceiling (from <code>nvidia-smi</code>'s header) against the CUDA version the installed framework build was actually compiled against &mdash; a mismatch there is the most likely root cause, and the fix is bringing them back into alignment per NVIDIA's current compatibility matrix for those specific versions.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "the data must have changed" or "the hardware must be degrading" without first confirming whether the GPU was even used, or being unable to name a specific check beyond "look at the logs more."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why didn't this show up as an error anywhere?" (Strong answer: because the framework's defensive CPU fallback behavior is designed specifically to avoid raising an error in this situation &mdash; it treats "run slow on CPU" as more useful than "crash," which is exactly why this failure mode requires an active check rather than passively waiting for an alert.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A GPU's physically separate on-card memory is called <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="VRAM" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The command <code>____</code> is the single most important diagnostic tool for GPU operations.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="nvidia-smi" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The NVIDIA driver version sets the maximum <code>____</code> version a framework build can use.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="CUDA" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> When a framework can't use the GPU and quietly runs on the CPU instead with no error raised, that's called a <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="silent fallback,silent CPU fallback,silent fallback to CPU" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A container needs the NVIDIA <code>____</code> (or equivalent) to see the host's GPU at all.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="Container Toolkit,NVIDIA Container Toolkit" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about GPU/CUDA version alignment in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual mechanism (why does the silent fallback happen, specifically), not a definition recited from memory &mdash; always be ready to name the concrete diagnostic steps, not just "check nvidia-smi."</li>
+    <li>Pair this set with Week 2's other sessions for a more realistic mixed-topic mock interview later in the program.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-2-6-week-2-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

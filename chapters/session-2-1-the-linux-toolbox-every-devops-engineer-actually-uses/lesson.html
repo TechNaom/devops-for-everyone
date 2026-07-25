@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.1 The Linux Toolbox Every DevOps Engineer Actually Uses — DevOps for Everyone</title>
+<meta name="description" content="Processes, systemd, file permissions, and package management — the four Linux fundamentals a DevOps engineer reaches for constantly, with a full worked production-debugging scenario.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>The Linux Toolbox Every DevOps Engineer Actually Uses</h1>
+  <p><em>Almost every system you'll touch in this program &mdash; a Kubernetes node, a CI runner, a GPU training host &mdash; is, underneath everything else, a Linux machine running processes, supervised by an init system, governed by a permission model, with its software installed by a package manager. This chapter is about the four things you reach for constantly, in the order you actually debug in, so you can walk up to almost any Linux box and figure out what's wrong with it in minutes.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#processes">1. Processes</a>
+    <a href="#systemd">2. systemd</a>
+    <a href="#file-permissions">3. File Permissions</a>
+    <a href="#package-management">4. Package Management</a>
+  </nav>
+
+  <div class="hook">
+    An alert fires: a service is down. There's no stack trace on your
+    screen, no code diff to review &mdash; just a box, and a service on it
+    that isn't doing what it's supposed to. Before you can reason about
+    anything higher up the stack &mdash; a broken deploy, a bad config, a
+    dependency outage &mdash; you need four answers, fast: is the thing
+    even running, is it being supervised properly, can it actually read
+    what it needs to read, and did the right software get installed in the
+    first place. Kubernetes, Docker, and every platform you'll learn later
+    in this program sit on top of exactly this layer, and it leaks through
+    constantly &mdash; a pod stuck in <code>CrashLoopBackOff</code> is a
+    restart-policy story one layer down from what you're about to learn
+    here. Get fluent in this toolbox and a huge fraction of "mystery"
+    production incidents stop being mysteries.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="processes">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Processes</h2>
+
+    <p>
+      A <strong>process</strong> is a running instance of a program &mdash;
+      code loaded into memory, with its own address space, its own open
+      file descriptors, and its own execution state. Nothing on Linux comes
+      into existence spontaneously: every process is created by another
+      process that already existed.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a PID, and where does a process actually come from?</span>
+      Every process is identified by a <strong>PID</strong> (process ID), a
+      small positive integer assigned at creation and never reused while
+      that process is alive. Every process except one has a
+      <strong>parent</strong>, identified by its <strong>PPID</strong>. When
+      your shell runs a command, it <strong>forks</strong> (clones itself)
+      and the child process <strong>execs</strong> (replaces its own memory
+      image with the new program) &mdash; fork-then-exec is how essentially
+      every process on the system is spawned. The one process with no
+      parent at all is <strong>PID 1</strong>, started directly by the
+      kernel at boot; on a modern Linux distribution, PID 1 is
+      <strong>systemd</strong> (Part 2 covers exactly what that means). If a
+      process's parent exits first, the child is <strong>orphaned</strong>
+      and gets reparented &mdash; historically straight to PID 1 &mdash; so
+      something is always responsible for eventually cleaning up after every
+      process.
+    </div>
+
+    <p>
+      A process moves through a small set of states: <strong>Running</strong>
+      (executing or waiting for CPU time), <strong>Sleeping</strong> (blocked
+      on I/O or a resource &mdash; where most processes spend most of their
+      life), <strong>Stopped</strong> (paused, usually by a signal like
+      <code>SIGSTOP</code>), and <strong>Zombie</strong> (<code>Z</code> state
+      &mdash; the process has finished executing, but its parent hasn't yet
+      called <code>wait()</code> to collect its exit status, so the kernel
+      keeps a small record of it around). A zombie appearing briefly is
+      normal. A <em>pile</em> of zombies means a parent process is failing to
+      reap its children &mdash; a real, diagnosable bug, and one you'll see
+      flagged in <code>ps</code> output as <code>&lt;defunct&gt;</code>.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">ps-eo.sh</span>
+      </div>
+      <pre><code>$ ps -eo pid,ppid,user,stat,%cpu,%mem,cmd --sort=-%cpu | head -5
+    PID   PPID USER     STAT  %CPU %MEM CMD
+   4821      1 invoicesvc S    12.3  2.1 /opt/invoice-worker/bin/invoice-worker --config /etc/invoice-worker/config.yml
+      1      0 root     Ss    0.0  0.1 /sbin/init
+    892      1 root     Ssl   0.4  0.3 /usr/lib/systemd/systemd-journald</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">ps / top / htop, and the three questions they actually answer</span>
+      <ul>
+        <li><code>ps aux</code> (BSD-style) or <code>ps -ef</code> (POSIX-style) gives a snapshot of every running process. The columns that matter in an incident: <code>PID</code>/<code>PPID</code>, <code>USER</code> (who it runs as &mdash; critical for Part 3), <code>%CPU</code>/<code>%MEM</code>, <code>STAT</code>, and <code>CMD</code> (the full invocation &mdash; often the fastest way to spot the wrong flag or wrong config path).</li>
+        <li><code>top</code>/<code>htop</code> give the same information live, sorted by resource usage &mdash; the first tool to reach for when someone says "the box is slow." <code>htop</code>'s tree view (<code>t</code>) shows parent/child relationships visually, which is how you notice a "hung" service actually forked forty stuck children instead of one.</li>
+        <li>Most "it's not working" reports collapse into: <strong>not running at all</strong> (missing from <code>ps</code> &mdash; crashed or never started), <strong>running but stuck</strong> (present, but <code>STAT</code> or <code>%CPU</code> show it's not making progress), or <strong>running as the wrong thing</strong> (right PID, but <code>USER</code> or <code>CMD</code> shows it isn't the configuration you think it is). All three are answered in seconds, before touching a log file.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A process has a PID and a parent (PPID); fork-then-exec is how new processes are created, and PID 1 (systemd) is the one process with no parent.</li>
+        <li>Zombie (<code>Z</code>) means finished-but-unreaped &mdash; normal briefly, a real bug if it piles up.</li>
+        <li><code>ps</code>/<code>top</code>/<code>htop</code> answer "is it running, is it stuck, or is it running as the wrong thing" in seconds &mdash; almost always the first move when a service "isn't working."</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="systemd">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. systemd</h2>
+
+    <p>
+      An <strong>init system</strong> is the first userspace program the
+      kernel hands control to at boot (PID 1), and it never exits for the
+      life of the machine. Its two jobs: bring the rest of userspace up in
+      the right order, and <strong>supervise</strong> long-running processes
+      for as long as the system is up &mdash; noticing when they die and
+      deciding what to do about it. Modern distributions (Ubuntu, Debian,
+      RHEL/CentOS, Fedora, Amazon Linux 2+) use <strong>systemd</strong>,
+      which replaced older SysV-style init scripts specifically because it
+      handles supervision, parallel startup, and dependency management in
+      ways plain shell scripts never did well.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a unit file, section by section?</span>
+      systemd manages services through <strong>unit files</strong> &mdash;
+      plain-text configuration under <code>/etc/systemd/system/</code> for
+      locally managed services. <code>[Unit]</code> describes the unit's
+      identity and relationship to other units (<code>Description=</code>,
+      and ordering/dependency directives like <code>After=</code> and
+      <code>Wants=</code>). <code>[Service]</code> is the operational core:
+      <code>Type=</code> (how systemd should interpret the main process),
+      <code>ExecStart=</code> (the actual command), <code>User=</code>/<code>Group=</code>
+      (which account it runs as), and restart behavior
+      (<code>Restart=</code>, <code>RestartSec=</code>). <code>[Install]</code>
+      only matters for <code>systemctl enable</code>/<code>disable</code> &mdash;
+      a unit with no <code>[Install]</code> section starts and stops fine
+      manually, but <code>enable</code> has nothing to link it into, so it
+      silently won't come back up on the next reboot.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">invoice-worker.service</span>
+      </div>
+      <pre><code># /etc/systemd/system/invoice-worker.service
+[Unit]
+Description=Invoice processing worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=invoicesvc
+Group=invoicesvc
+ExecStart=/opt/invoice-worker/bin/invoice-worker --config /etc/invoice-worker/config.yml
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+    </div>
+
+    <p>
+      <code>Type=simple</code> tells systemd the process in
+      <code>ExecStart</code> <em>is</em> the main process and stays in the
+      foreground (versus <code>Type=forking</code> for older daemons that
+      fork and exit immediately, or <code>Type=oneshot</code> for a command
+      meant to run once). <code>Restart=on-failure</code> restarts the
+      service automatically on a non-zero exit; <code>RestartSec=5</code>
+      waits 5 seconds between attempts. <code>StartLimitIntervalSec=60</code>
+      / <code>StartLimitBurst=3</code> caps it at 3 attempts inside any
+      60-second window &mdash; without that cap, a fast crash loop would
+      hammer the box restarting itself dozens of times a second; once the
+      burst limit is hit, systemd gives up and marks the unit
+      <strong>failed</strong> until someone intervenes.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The commands you'll actually run, daily</span>
+      <ul>
+        <li><code>systemctl start / stop / restart &lt;unit&gt;</code> &mdash; control it now.</li>
+        <li><code>systemctl status &lt;unit&gt;</code> &mdash; current state (<code>active (running)</code>, <code>activating (auto-restart)</code>, <code>failed</code>), main PID, memory, and the last few log lines inline. Almost always the first command when something's wrong.</li>
+        <li><code>systemctl enable &lt;unit&gt;</code> &mdash; start automatically on future boots (requires <code>[Install]</code>).</li>
+        <li><code>systemctl daemon-reload</code> &mdash; re-read unit files after editing one.</li>
+        <li><code>journalctl -u &lt;unit&gt; -f</code> and <code>journalctl -u &lt;unit&gt; --since "10 min ago"</code> &mdash; the full timestamped story: everything the service wrote to stdout/stderr plus systemd's own lifecycle messages (start, stop, restart, exit code), filterable by unit, time, or priority (<code>-p err</code>).</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why does systemd bother with a start-limit at all?</summary>
+      <p>
+        Without <code>StartLimitIntervalSec=</code>/<code>StartLimitBurst=</code>,
+        a service crashing due to a genuine, unresolved bug would restart
+        forever &mdash; consuming CPU and I/O on every failed startup
+        attempt, filling logs, and making the unit <em>look</em> like it's
+        still trying instead of surfacing a clear, actionable failure. The
+        start-limit forces a decision point: after a bounded number of
+        attempts in a bounded window, systemd stops trying and marks the
+        unit <code>failed (Result: start-limit-hit)</code> &mdash; loud,
+        visible, and requiring <code>systemctl reset-failed</code> before it
+        will try again, which is exactly the behavior this session's worked
+        scenario runs into.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>systemd is PID 1 on modern Linux &mdash; it boots userspace in order and supervises services for the life of the machine.</li>
+        <li><code>[Unit]</code> = relationships to other units, <code>[Service]</code> = how to run/supervise the process, <code>[Install]</code> = only affects <code>systemctl enable</code>.</li>
+        <li><code>systemctl status</code> and <code>journalctl -u</code> are the first two commands against any misbehaving service.</li>
+        <li><code>StartLimitBurst</code>/<code>StartLimitIntervalSec</code> stop an infinite crash loop by eventually marking the unit <code>failed</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="file-permissions">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. File Permissions</h2>
+
+    <p>
+      Every file and directory has an <strong>owner</strong> (a user) and a
+      <strong>group</strong>, and three permission classes apply to each:
+      what the <strong>owner</strong> can do, what the <strong>group</strong>
+      can do, and what <strong>other</strong> (everyone else) can do. Within
+      each class, three bits: <strong>read</strong> (<code>r</code>),
+      <strong>write</strong> (<code>w</code>), and <strong>execute</strong>
+      (<code>x</code>).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... octal notation, concretely?</span>
+      <code>ls -l</code> shows permissions as a 10-character string: file
+      type, then three <code>rwx</code> triplets for owner, group, other.
+      Each triplet maps to a digit 0&ndash;7 (<code>r</code>=4,
+      <code>w</code>=2, <code>x</code>=1, summed) &mdash; so
+      <code>rw-------</code> is <code>600</code>, <code>rwxr-xr-x</code> is
+      <code>755</code>, and <code>rw-r-----</code> is <code>640</code>.
+      <code>chmod 640 file</code> and <code>chmod u+rw,g+r,o-rwx file</code>
+      do the same thing; <code>chown user:group file</code> changes
+      ownership, <code>chgrp group file</code> changes just the group.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">ls-l.sh</span>
+      </div>
+      <pre><code>$ ls -l /etc/invoice-worker/tls/server.key
+-rw------- 1 root root 1704 Jul 20 09:14 /etc/invoice-worker/tls/server.key</code></pre>
+    </div>
+
+    <p>
+      Owner <code>root</code> with read+write, group <code>root</code> with
+      nothing, other with nothing &mdash; mode <code>600</code>. This model
+      is also the security model for anything running as a daemon. A
+      service running <strong>as root</strong> can read, write, and execute
+      anything on the box, which means any vulnerability in that service
+      (a bug in a parsing library, an unpatched dependency) is a
+      vulnerability in <em>everything the box can do</em>, not just the
+      service itself.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Least-privilege service accounts, in practice</span>
+      <ul>
+        <li>The standard mitigation is a dedicated, least-privilege system account, created specifically for one service, with no login shell and no home directory: <code>useradd --system --no-create-home --shell /usr/sbin/nologin invoicesvc</code>.</li>
+        <li>That account should own (or have group access to) exactly the files the service needs, nothing more &mdash; a config file or TLS key the service needs to read gets <code>chown root:invoicesvc</code> and <code>chmod 640</code>, not world-readable, and definitely not "just run it as root so nothing has to think about permissions."</li>
+      </ul>
+    </div>
+
+    <div class="real-world">
+      <span class="label">A misconfiguration that actually breaks production</span>
+      <ul>
+        <li>A deploy pipeline rotates a TLS certificate into <code>/etc/invoice-worker/tls/server.key</code>, running the copy step <strong>as root</strong> (it needs root to write into <code>/etc</code>). The default result of a root-run <code>cp</code> is a file owned <code>root:root</code>, mode <code>600</code> &mdash; readable only by root.</li>
+        <li>The service, correctly, runs as the unprivileged <code>invoicesvc</code> account. The moment it tries to open that key, it gets <code>EACCES</code> &mdash; not because the service's code changed, but because a routine, "successful" deploy step silently broke a permission dependency nobody was tracking.</li>
+        <li>This is one of the most common real-world causes of "it was working yesterday and I didn't touch the service, but it's down today" &mdash; and it only shows up when you check <code>ls -l</code> against <code>id</code>/<code>whoami</code> for the account the service actually runs as, not by staring at application code.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Owner/group/other &times; read/write/execute, compactly written as octal (<code>640</code>, <code>755</code>, <code>600</code>).</li>
+        <li>Dedicated least-privilege service accounts contain the blast radius of a service-level bug &mdash; running as root doesn't.</li>
+        <li>A routine deploy step that resets file ownership/mode is one of the most common real causes of a service silently breaking with no code changes.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="package-management">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Package Management</h2>
+
+    <p>
+      Installing software by hand &mdash; download a tarball, compile it,
+      copy binaries into place &mdash; doesn't track what else that
+      software depends on, doesn't know what version is installed, and
+      leaves no clean way to remove it later. A <strong>package manager</strong>
+      solves three problems at once.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a package manager actually solving?</span>
+      <strong>Dependency resolution</strong> &mdash; installing package X
+      automatically pulls in the exact library versions X needs, and
+      refuses the install if that can't be satisfied without breaking
+      something already on the system. <strong>Versioning</strong> &mdash;
+      the system always knows precisely what's installed, so you can query,
+      downgrade, or reproduce it elsewhere. <strong>Reproducible installs</strong>
+      &mdash; the same package name and version installs the same bits on
+      any machine, instead of "whatever the tarball happened to contain
+      that day."
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">apt-and-yum.sh</span>
+      </div>
+      <pre><code># Debian-family (Ubuntu, Debian) -- dpkg underneath, apt on top
+apt update
+apt install nginx=1.24.0-2
+apt list --installed | grep nginx
+apt-mark hold nginx            # prevent auto-upgrade
+
+# RHEL-family (RHEL, CentOS, Fedora, Amazon Linux) -- rpm underneath, yum/dnf on top
+yum install nginx-1.24.0
+yum list installed | grep nginx
+yum versionlock nginx          # the RHEL-family equivalent of apt-mark hold</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Pro path: pin exact versions, or always take latest?</span>
+      <ul>
+        <li><strong>Pinning</strong> guarantees reproducibility &mdash; production always runs exactly what was tested, and two machines provisioned weeks apart are identical. The cost: pinned software doesn't get security patches automatically; someone has to actively track CVEs and schedule the upgrade.</li>
+        <li><strong>Always-latest</strong> gets security fixes with no manual tracking, at the cost of reproducibility &mdash; two hosts provisioned days apart can diverge, and an upstream release can break production with zero code change on your side to point to, which is exactly the non-deterministic failure mode this whole chapter is training you to recognize quickly.</li>
+        <li>The real-world answer most mature organizations land on: pin exact versions anywhere reproducibility matters (container base images, IaC-provisioned hosts), paired with an active, scheduled process for rolling pinned versions forward &mdash; automated dependency-update tooling opening a PR for a new pinned version, tested through the normal CI/CD pipeline, rather than freezing forever or floating unpinned.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Package managers solve dependency resolution, versioning, and reproducibility &mdash; <code>apt</code>/<code>dpkg</code> on Debian-family systems, <code>yum</code>/<code>dnf</code>/<code>rpm</code> on RHEL-family systems.</li>
+        <li>Pinning without a renewal process becomes technical debt; always-latest without pinning becomes unreproducible &mdash; the mature middle ground is pinned-plus-actively-rolled-forward.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: The Deploy That "Worked" and Then Didn't</span>
+    <p>
+      A team ships a routine release of <code>invoice-worker</code>. The
+      deploy pipeline installs the new package version, rotates the TLS
+      certificate the service uses to talk to a downstream payment gateway,
+      and runs <code>systemctl restart invoice-worker</code>. The pipeline
+      reports success. Ninety seconds later, an alert fires: the service is
+      down.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-1-status.sh</span>
+      </div>
+      <pre><code>$ systemctl status invoice-worker
+&#9679; invoice-worker.service - Invoice processing worker
+     Loaded: loaded (/etc/systemd/system/invoice-worker.service; enabled)
+     Active: failed (Result: start-limit-hit) since Mon 2026-07-20 09:15:41 UTC
+    Process: 5510 ExecStart=/opt/invoice-worker/bin/invoice-worker --config /etc/invoice-worker/config.yml (code=exited, status=1/FAILURE)
+   Main PID: 5510 (code=exited, status=1/FAILURE)</code></pre>
+    </div>
+    <p>
+      <code>Active: failed (Result: start-limit-hit)</code> is the first
+      real clue: this isn't a one-time crash, it's the
+      <code>StartLimitBurst</code> from Part 2's unit file kicking in &mdash;
+      the service tried to start, failed, restarted per
+      <code>Restart=on-failure</code>, repeated that fast enough to hit the
+      60-second/3-attempt cap, and then systemd gave up. That already tells
+      the engineer this is a <em>startup-time</em> failure, not something
+      that broke after running fine for a while.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-2-journalctl.sh</span>
+      </div>
+      <pre><code>$ journalctl -u invoice-worker --since "5 min ago"
+Jul 20 09:15:38 invoice-worker[5502]: FATAL: cannot open TLS key /etc/invoice-worker/tls/server.key: Permission denied
+Jul 20 09:15:38 systemd[1]: invoice-worker.service: Main process exited, code=exited, status=1/FAILURE
+Jul 20 09:15:41 systemd[1]: invoice-worker.service: Failed with result 'start-limit-hit'.</code></pre>
+    </div>
+    <p>
+      Not a code bug, not a missing binary &mdash; a permissions problem,
+      exactly the shape Part 3 described. Confirm it directly instead of
+      guessing:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-3-confirm.sh</span>
+      </div>
+      <pre><code>$ ls -l /etc/invoice-worker/tls/server.key
+-rw------- 1 root root 1704 Jul 20 09:15 /etc/invoice-worker/tls/server.key
+$ grep '^User=' /etc/systemd/system/invoice-worker.service
+User=invoicesvc</code></pre>
+    </div>
+    <p>
+      Mode <code>600</code>, owner <code>root:root</code> &mdash; readable
+      only by root. The unit file, correctly, runs the service as
+      <code>invoicesvc</code>. The pipeline's certificate-rotation step ran
+      as root and its <code>cp</code>/<code>install</code> left the new key
+      root-only, overwriting whatever correct group ownership the
+      <em>previous</em> key had. Nobody edited the unit file or the
+      application code, and the package upgrade itself installed cleanly;
+      the actual root cause is a single automated step in the deploy
+      pipeline that silently reset a permission dependency it didn't know it
+      owned.
+    </p>
+    <p>
+      The immediate fix is one command:
+      <code>chown root:invoicesvc /etc/invoice-worker/tls/server.key &amp;&amp; chmod 640 /etc/invoice-worker/tls/server.key</code>,
+      followed by <code>systemctl reset-failed invoice-worker &amp;&amp; systemctl start invoice-worker</code>
+      (<code>reset-failed</code> matters &mdash; systemd refuses to start a
+      unit that hit its start-limit until that failed state is explicitly
+      cleared). The <strong>systemic</strong> fix is making the
+      certificate-rotation step itself set <code>root:invoicesvc</code>
+      ownership and <code>640</code> permissions every time it writes the
+      file, so the next rotation can't silently regress this again.
+    </p>
+    <p>
+      Notice how the four topics chained together in a completely realistic
+      order: systemd's status and restart-limit behavior said this was a
+      startup failure and where to look; <code>journalctl</code> gave the
+      exact error text; file permissions explained precisely why it
+      happened; and the package/deploy pipeline was the actual origin of
+      the regression. That's what "know your Linux toolbox" buys you: a
+      fast, deterministic path from "it's down" to "here's exactly why, and
+      here's the one-line fix," in under five minutes.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A process is a running program instance identified by a PID,</strong> with a parent (PPID) it was forked from; <code>ps</code>/<code>top</code>/<code>htop</code> show you what's running, as whom, and in what state (including the real technical state <code>Z</code> for zombie) &mdash; almost always your first move when a service "isn't working."</li>
+      <li><strong>systemd is PID 1</strong> on modern Linux &mdash; it boots the rest of userspace in dependency order and supervises long-running services, restarting them per policy (<code>Restart=</code>, <code>RestartSec=</code>, <code>StartLimitBurst=</code>) rather than just leaving them dead.</li>
+      <li><strong>A unit file's three sections do distinct jobs:</strong> <code>[Unit]</code> for relationships to other units, <code>[Service]</code> for how to run and supervise the process, and <code>[Install]</code> only for <code>systemctl enable</code> &mdash; a unit missing <code>[Install]</code> starts fine manually but silently fails to wire itself into boot.</li>
+      <li><strong><code>systemctl status</code> and <code>journalctl -u &lt;unit&gt;</code></strong> are the first two commands to run against any misbehaving service.</li>
+      <li><strong>The permission model is owner/group/other &times; read/write/execute,</strong> compactly written as octal (<code>640</code>, <code>755</code>, <code>600</code>); running a service as a dedicated least-privilege account instead of root is the standard mitigation against turning one bug into a full-host compromise &mdash; and a routine deploy step resetting file ownership is one of the most common real causes of "it broke and nobody touched it."</li>
+      <li><strong>Package managers solve dependency resolution, versioning, and reproducibility</strong> &mdash; the architect-level trade-off is pinning exact versions (with a scheduled process to roll them forward) versus always-latest for automatic patches at the cost of reproducibility.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing the four commands (<code>ps</code>, <code>systemctl status</code>, <code>ls -l</code>, <code>apt</code>/<code>yum</code>) is Core-path fluency every developer needs; designing restart policy, resource limits, and version-pinning strategy for a whole fleet is the Pro-path, architect-owned extension.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    Debug the Broken Unit File exercise puts everything in this chapter to
+    work against a real, misconfigured systemd service.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

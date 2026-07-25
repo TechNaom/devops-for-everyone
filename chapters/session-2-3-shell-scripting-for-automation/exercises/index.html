@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 2.3: Shell Scripting for Automation — find and fix four real, intentional bugs in a naive project-provisioning script.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-3" data-chapter-id="session-2-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.3 Exercises</span>
+    <span class="reading-time">25&ndash;30 min, hands-on</span>
+  </div>
+  <h1>Exercise: Find and Fix the Bugs</h1>
+  <p>
+    <code>provision-project.sh</code> sets up a new project workspace: it
+    stages a copy of a template directory, moves it into place, and writes a
+    small <code>project.conf</code> and <code>setup.log</code>. It "works" the
+    first time you try it with a simple, single-word project name on a clean
+    directory &mdash; and that's exactly what makes it dangerous. It has four
+    real, intentional bugs, one from each category this session covers.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to run these</span>
+    You'll need Bash &mdash; Linux, macOS, WSL, or Git Bash on Windows all
+    work fine, no other tools required. Download <code>provision-project.sh</code>
+    and <code>template/welcome.txt</code> into the same folder (keeping
+    <code>template/</code> as a subfolder), then run the script from your
+    terminal.
+  </div>
+
+  <div class="download-links">
+    <a href="provision-project.sh">provision-project.sh</a>
+    <a href="template/welcome.txt">template/welcome.txt</a>
+    <a href="solution/provision-project.sh">solution/provision-project.sh (reference)</a>
+  </div>
+
+  <h2>The task</h2>
+  <p>
+    Run the script a few different ways, observe what actually happens (not
+    just what it prints), and fix each bug you find. Don't just patch the
+    symptom &mdash; name which principle from the lesson each fix restores.
+  </p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">baseline-run.sh</span>
+    </div>
+    <pre><code>chmod +x provision-project.sh
+mkdir -p demo-projects
+./provision-project.sh billing template
+cat demo-projects/billing/project.conf</code></pre>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Give it a project name with a space</h3>
+    <p>Run <code>./provision-project.sh "internal tools" template</code>, then <code>ls demo-projects</code>. Is there one directory afterward, or more than one? Why?</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Point it at a source directory that doesn't exist</h3>
+    <p>Run <code>./provision-project.sh some-project no-such-directory</code> and check <code>echo $?</code> afterward. Does the script report failure? Should it have?</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Run it twice against the same project</h3>
+    <p>Provision <code>billing</code>, hand-add a line to <code>demo-projects/billing/welcome.txt</code>, then provision <code>billing</code> again. What happened to your hand-added line? What happened to <code>setup.log</code> across the two runs?</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 4 &mdash; Find and fix all four bugs</h3>
+    <p>In <code>provision-project.sh</code> itself, find and fix each of the following. For each fix, add a one-line comment naming which principle from the lesson it restores:</p>
+    <ul>
+      <li><strong>No <code>set -euo pipefail</code>.</strong> A failed <code>cp</code> or <code>mkdir</code> is printed and ignored, and the script still reports success.</li>
+      <li><strong>Unquoted variables.</strong> Every <code>$PROJECT_NAME</code>/<code>$SOURCE_DIR</code>/<code>$PROJECT_DIR</code>/<code>$TMP_STAGE</code> reference is unquoted.</li>
+      <li><strong>Not idempotent.</strong> Re-running against an existing project overwrites any hand-customized file and appends a duplicate line to <code>setup.log</code> every time.</li>
+      <li><strong>No cleanup on failure.</strong> The staging directory is only removed if every earlier line succeeds.</li>
+    </ul>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader &mdash; verify by re-running the three failure
+    scenarios above and confirming they no longer misbehave. Once you've made
+    a genuine attempt, compare against
+    <a href="solution/README.md">solution/README.md</a>, which documents each
+    fix inline and includes a full verification transcript.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

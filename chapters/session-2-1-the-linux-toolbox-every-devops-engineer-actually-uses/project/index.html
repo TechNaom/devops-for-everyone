@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.1 Project: The Flaky Sync Agent — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 2.1 — design a systemd unit file with a restart policy and resource limits for a service with two real, unfixed failure modes, and reason about the trade-offs.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.1 Project</span>
+    <span class="reading-time">40&ndash;50 min, written + a unit file</span>
+  </div>
+  <h1>The Flaky Sync Agent</h1>
+  <p>
+    The Pro-path build for this session: design a systemd unit file for a
+    real service with two known, <strong>unfixed</strong> application-level
+    problems &mdash; and instead of waiting for someone to fix the code, use
+    restart policy and resource limits to contain the operational damage as
+    well as a unit file reasonably can. This is the exact kind of trade-off
+    an architect owns that a Core-path "just make it start" unit file never
+    has to think about.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  1 clear bug (wrong User=), one correct fix, done
+This project:   2 real, un-fixable-today application problems (an
+                unbounded hang, an occasional memory spike) -- your unit
+                file has to contain both without ever touching application
+                code, and you have to name exactly what you're trading
+                away to do it</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it describes
+    <code>sync-agent</code>, a partner-API polling service with two
+    real, known problems nobody has fixed at the code level yet. Then open
+    <a href="unit-template.service">unit-template.service</a> and fill in
+    the three <code>TODO</code> sections. Compare against
+    <a href="solution.md">solution.md</a> once you've made a genuine
+    attempt &mdash; it includes the full reasoning, not just the finished
+    file.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="unit-template.service">unit-template.service</a>
+    <a href="solution.md">solution.md (reference)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A restart policy</strong> &mdash; <code>Restart=</code>, <code>RestartSec=</code>, and a start-limit (<code>StartLimitIntervalSec=</code>/<code>StartLimitBurst=</code>) &mdash; plus an explicit answer to why plain <code>Restart=on-failure</code> alone does nothing for a process that's alive but hung.</li>
+    <li><strong>A memory limit</strong> (<code>MemoryMax=</code> and/or <code>MemoryHigh=</code>) sized against the batch-spike behavior in the scenario, with an explicit statement of what a hard kill mid-batch actually costs you.</li>
+    <li><strong>A mitigation for the unbounded-hang problem specifically</strong> &mdash; name the systemd directive that can bound the damage even without an application-level timeout, and be explicit, in writing, that it's a stopgap and not a substitute for the real fix.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Try arguing the opposite restart-window choice from the reference solution (a tight 60-second/3-attempt limit instead of a generous 5-minute/5-attempt one) and see what breaks in your own reasoning &mdash; does a tighter window handle a real partner-API outage gracefully, or does it just make the unit go silent (<code>failed</code>) exactly when you'd want it retrying?</li>
+    <li>Consider what would need to be true about <code>sync-agent</code>'s own batch-processing logic for a hard <code>MemoryMax=</code> kill to be genuinely safe (not just "acceptable, we'll deal with it") &mdash; and write down the one question you'd actually ask the team that owns the application code before shipping this unit file to production.</li>
+    <li>Compare this project's stopgap (<code>RuntimeMaxSec=</code>, working around a missing app-level timeout) to the Core exercise's bug (a unit file simply misconfigured) &mdash; one is "the unit file is wrong," the other is "the unit file is correct, but it's covering for a real gap in code that isn't going to close today." Being able to tell those two situations apart is a real architect skill.</li>
+  </ul>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Most real production unit files look far more like this project than
+      like the Core exercise's single clean bug: a service with a couple of
+      known rough edges nobody has time to fix this sprint, where the actual
+      job is designing supervision that keeps the damage contained and
+      bounded while that real fix waits in a backlog. Knowing the
+      directives (<code>Restart=</code>, <code>MemoryMax=</code>,
+      <code>RuntimeMaxSec=</code>) is Core-path knowledge; knowing which
+      trade-off you're making, saying it out loud, and writing it down for
+      whoever's on call next is the difference between a script kiddie's
+      unit file and an architect's.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

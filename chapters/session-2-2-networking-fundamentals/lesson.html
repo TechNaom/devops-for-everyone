@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.2 Networking Fundamentals — DevOps for Everyone</title>
+<meta name="description" content="Networking Fundamentals: TCP/IP, DNS, and load balancers from a systems-operations perspective — subnets, ports, the recursive DNS lookup chain, TTLs, health checks, and the real debugging path for 'it's up but nobody can reach it.'">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Networking Fundamentals</h1>
+  <p><em>Every "the service is down" page eventually turns into a networking question. This chapter is the subset of TCP/IP, DNS, and load-balancer mechanics that actually shows up in an on-call rotation &mdash; not an OSI-model recitation &mdash; so that "it's up, but nobody can reach it" stops being a mystery and starts being a five-step checklist.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#tcp-ip-fundamentals">1. TCP/IP Fundamentals from an Ops Lens</a>
+    <a href="#dns-resolution">2. DNS &mdash; How Resolution Actually Works</a>
+    <a href="#load-balancers">3. Load Balancers &mdash; Distribution, Health Checks, and Zero-Downtime Deploys</a>
+    <a href="#worked-scenario">4. A Worked Scenario &mdash; "It's Up, But Nobody Can Reach It"</a>
+  </nav>
+
+  <div class="hook">
+    "Is the process running?" is the easy 20% of a real outage investigation.
+    The other 80% &mdash; can traffic actually get from a user's browser to
+    that process, through DNS, through a load balancer, through a firewall
+    rule, onto the right port &mdash; is where most real incidents actually
+    live, and it's the part most developers were never taught to reason
+    about, because application code mostly hides it from you. This chapter
+    hands you the specific, minimal networking literacy that turns "I have
+    no idea why this is broken" into a five-step checklist you can walk in
+    under a minute.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="tcp-ip-fundamentals">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. TCP/IP Fundamentals from an Ops Lens</h2>
+
+    <p>
+      The full OSI model has seven layers; day-to-day ops work really lives
+      in three of them. The <strong>network layer</strong> (IP) gets a
+      packet from one machine to another across networks, using addresses.
+      The <strong>transport layer</strong> (TCP or UDP) gets that data
+      reliably (or not) from one <em>process</em> on a machine to another,
+      using ports. The <strong>application layer</strong> is whatever
+      protocol your service actually speaks &mdash; HTTP, gRPC, DNS itself.
+      Almost every "why can't this reach that" investigation is really the
+      question: at which of these three layers did the packet stop getting
+      where it was going?
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a private IP range?</span>
+      Blocks of addresses (<code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>,
+      <code>192.168.0.0/16</code>) reserved by RFC 1918 for use inside private
+      networks &mdash; never routable on the public internet, which is
+      exactly why cloud VPCs are built on top of them. The <strong>subnet
+      mask</strong>, or its CIDR shorthand (<code>/24</code>, <code>/16</code>),
+      determines which addresses can talk to each other directly versus
+      needing a router in between: <code>10.0.4.17/24</code> means the first
+      24 bits (<code>10.0.4</code>) identify the network, leaving 8 bits
+      (256 addresses, minus a few reserved by convention) for hosts inside
+      it. When you design a VPC in Week 7/9 with public and private
+      subnets, you're really just deciding which CIDR ranges get a route to
+      the internet gateway and which don't &mdash; a private subnet with no
+      such route can't be reached from the internet even if a security
+      group rule is misconfigured, because there's no path at the routing
+      layer at all. That's defense in depth: the firewall rule is one
+      layer, the subnet's routing table is a layer underneath it that fails
+      safe even when the rule above it is wrong.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">tcp-vs-udp.txt</span>
+      </div>
+      <pre><code>TCP (connection-oriented):
+  1. SYN      client -> server   "let's talk"
+  2. SYN-ACK  server -> client   "okay, let's talk"
+  3. ACK      client -> server   "confirmed"
+  -- guarantees delivery, order, retransmission of lost packets
+  -- small handshake cost per connection
+  -- used by: HTTP, database connections, SSH
+
+UDP (connectionless):
+  1. packet sent, no handshake, no delivery guarantee
+  -- lower latency, lower overhead, no connection state to maintain
+  -- used by: DNS queries (small, needs to be fast, cheap to retry)</code></pre>
+    </div>
+
+    <p>
+      TCP and UDP are both transport-layer protocols, and the difference
+      between them directly shapes how you design a service, not just a
+      trivia fact. TCP's three-way handshake buys guaranteed, ordered
+      delivery at a small latency cost &mdash; worth it for HTTP responses
+      and database connections, where losing or reordering a chunk of data
+      silently would be far worse than the handshake's overhead. UDP skips
+      the handshake entirely, accepting that packets can be lost or
+      reordered, in exchange for speed and lower overhead &mdash; exactly
+      why DNS defaults to UDP: a lookup is small, needs to be fast, and if a
+      reply is lost, the client just retries the whole query a moment
+      later, which is cheaper than paying TCP's connection setup for a
+      message that's often a single small packet. (DNS does fall back to
+      TCP for unusually large responses, like zone transfers &mdash; but the
+      common case, "what's the A record for this name," is UDP.)
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why a health check and a DNS query behave so differently under stress</span>
+      <ul>
+        <li>A load balancer health check is usually a small TCP connection attempt (or a full HTTP request), run on a short, strict interval, specifically because TCP's handshake gives an unambiguous signal &mdash; either it completes and the backend is reachable, or it doesn't and the backend gets marked unhealthy.</li>
+        <li>A DNS query over UDP has no such handshake to fail cleanly; a lost UDP packet just times out, and the resolver has to guess whether that meant "no answer exists" or "the answer got lost in transit" &mdash; part of why DNS problems feel murkier to debug than a load balancer cleanly marking a backend down.</li>
+      </ul>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... the "service is up but nothing can reach it" pattern?</span>
+      The single most common false alarm in an on-call rotation. A
+      <strong>port</strong> is a 16-bit number (0&ndash;65535) letting a
+      single IP host many independent conversations at once &mdash; port 443
+      for HTTPS, 22 for SSH, and so on &mdash; and a process "listens" on a
+      port by binding a socket to it. "The process is running" and "the
+      service is reachable" are checked by completely different mechanisms:
+      a process can be alive and listening correctly on
+      <code>127.0.0.1:8080</code> (localhost only) while nothing external
+      can reach it, because it never bound to the interface facing the
+      network. It can bind the right interface and port and still be
+      unreachable because a security group or firewall rule blocks that
+      port from the caller's IP range. It can pass both checks and still be
+      unreachable because a load balancer or router has no route configured
+      to that subnet at all. "Up" is a process-level fact; "reachable" is a
+      chain of independent facts about interfaces, ports, firewall rules,
+      and routes &mdash; and a failure at any single link produces the
+      identical symptom from the user's side: nothing happens.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>CIDR notation describes a routing boundary &mdash; which addresses can reach each other directly, and which need a gateway in between.</li>
+        <li>TCP trades a handshake for guaranteed, ordered delivery; UDP skips it for speed &mdash; why DNS defaults to UDP and load-balancer health checks lean on TCP's unambiguous connect/fail signal.</li>
+        <li>A port is what lets one IP host many services; "up" and "reachable" are different claims, checked at different layers, that almost never fail for the same reason.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="dns-resolution">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. DNS &mdash; How Resolution Actually Works</h2>
+
+    <p>
+      DNS translates a human-readable name (<code>app.example.com</code>)
+      into the IP address a client actually needs to open a connection to.
+      That translation is not a single lookup &mdash; it's a chain, and
+      understanding the chain is what makes "why isn't my DNS change showing
+      up yet" answerable instead of mysterious.
+    </p>
+
+    <p>
+      When your laptop resolves <code>app.example.com</code>, it typically
+      asks a <strong>recursive resolver</strong> (your ISP's, your
+      company's internal DNS server, or a public one like
+      <code>8.8.8.8</code> or <code>1.1.1.1</code>) to do the work on its
+      behalf. That resolver, if it doesn't already have the answer cached,
+      walks the hierarchy: it asks a <strong>root server</strong> which
+      server is authoritative for <code>.com</code>; it asks that
+      <strong>TLD server</strong> which server is authoritative for
+      <code>example.com</code>; and it finally asks that
+      <strong>authoritative name server</strong> for the actual
+      <code>A</code> record of <code>app.example.com</code>. The recursive
+      resolver caches the answer for a period of time and hands it back to
+      your laptop, which also caches it locally.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">recursive-lookup-chain.txt</span>
+      </div>
+      <pre><code>your laptop
+   |  "what's app.example.com?"
+   v
+recursive resolver (ISP / 1.1.1.1 / 8.8.8.8)
+   |  cached? -> answer immediately
+   |  not cached ->
+   v
+root server        -- "who handles .com?"
+   v
+.com TLD server    -- "who handles example.com?"
+   v
+authoritative NS   -- "here's the current A record"
+   ^
+   |  answer cached at the resolver for TTL seconds,
+   |  then handed back and cached at your laptop too</code></pre>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... a TTL, concretely?</span>
+      Every DNS record is published with a <strong>TTL</strong> (time to
+      live), in seconds, telling every resolver and client that caches it
+      how long they're allowed to keep using that cached answer before
+      asking again. This is the single most important operational fact
+      about DNS: a DNS "change" doesn't push anywhere. If
+      <code>app.example.com</code>'s <code>A</code> record has a TTL of
+      3600 (one hour), and you change the record's value at 2:00 p.m., any
+      resolver that looked it up at 1:50 p.m. is entitled to keep serving
+      the <em>old</em> value until roughly 2:50 p.m., even though the
+      authoritative record already changed. "It's not propagating yet" is
+      technically a misleading phrase &mdash; nothing is propagating in the
+      sense of actively spreading; old answers are simply still valid, by
+      design, until they expire from wherever they were cached. The
+      practical fix, when a change is coming, is to lower the TTL well in
+      advance &mdash; hours or a day before, not five minutes before &mdash;
+      so the short TTL has already flushed out long-lived cached copies
+      across the internet by the time you actually flip the record.
+    </div>
+
+    <p>Three record types show up constantly in real operations work:</p>
+    <ul>
+      <li><strong>A record</strong> &mdash; maps a name directly to an IPv4 address. <code>app.example.com A 203.0.113.10</code> says "this name is this IPv4 address, full stop."</li>
+      <li><strong>CNAME record</strong> &mdash; maps a name to <em>another name</em>, which then gets resolved itself. <code>www.example.com CNAME app.example.com</code> says "look up <code>app.example.com</code> instead, and use whatever it resolves to" &mdash; commonly used so a managed load balancer or CDN's ever-changing IP only has to be tracked in one place, while everything pointing at it uses a stable name.</li>
+      <li><strong>TXT record</strong> &mdash; an arbitrary text value attached to a name: domain-ownership verification, and SPF/DKIM records that tell receiving mail servers which servers may send email on your domain's behalf, as an anti-spoofing measure.</li>
+    </ul>
+
+    <div class="real-world">
+      <span class="label">A realistic DNS production incident</span>
+      A team decommissions an old application server and cuts over
+      <code>app.example.com</code> to a new one. The old <code>A</code>
+      record has a TTL of 24 hours &mdash; never touched since launch.
+      Someone updates the record to the new IP at 9:00 a.m., checks
+      <code>dig app.example.com</code> from their own laptop (which shows
+      the new IP instantly), declares the migration done, and decommissions
+      the old server at 9:30 a.m. By 11:00 a.m., some users are getting
+      connection failures. The engineer's laptop had a fresh, empty cache
+      and got the new answer straight from the authoritative server &mdash;
+      that's why their check looked clean. A meaningful share of the user
+      base sits behind corporate or ISP resolvers that had cached the
+      <em>old</em> <code>A</code> record earlier that morning, with roughly
+      24 hours left on its TTL, and those resolvers are correctly, faithfully
+      still serving an IP with nothing listening at it anymore. DNS worked
+      exactly as specified &mdash; the mistake was decommissioning before
+      the <em>old</em> record's full TTL window had elapsed since the
+      change. The fix: drop the TTL well before a planned cutover, wait out
+      the old TTL first, make the change, and only decommission after the
+      new short TTL's window has fully elapsed with monitoring confirming
+      traffic has moved.
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why lowering the TTL in advance actually works</summary>
+      <p>
+        A TTL only controls how long an answer already cached stays valid
+        &mdash; it can't retroactively shrink a TTL a resolver already
+        cached under the old, longer value. If you lower a record's TTL
+        from 86400 to 60 seconds at the same moment you change its value,
+        resolvers that cached the record minutes earlier are still
+        following the *old* 86400-second TTL they cached it under, not your
+        new 60-second one. The sequence that actually works: lower the TTL
+        first, with the record's value unchanged, and wait at least as long
+        as the <em>old</em> TTL before changing the value &mdash; that way,
+        by the time you make the real change, every resolver on the
+        internet has re-fetched the record at least once and is now
+        respecting the new, short TTL, so the actual value change
+        propagates in seconds instead of a full day.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Resolution is a chain &mdash; recursive resolver &rarr; root &rarr; TLD &rarr; authoritative server &mdash; with caching at multiple points, not a single lookup.</li>
+        <li>A TTL controls how long a cached answer stays valid; "propagation delay" really means old, still-valid cached answers being served correctly until they expire.</li>
+        <li>A, CNAME, and TXT records serve distinct purposes: direct address, alias-to-another-name, and arbitrary text.</li>
+        <li>The real risk isn't changing a DNS record &mdash; it's changing what it points to before accounting for how long old answers can still legitimately be cached elsewhere.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="load-balancers">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Load Balancers &mdash; Distribution, Health Checks, and Zero-Downtime Deploys</h2>
+
+    <p>
+      A load balancer sits in front of a pool of backend servers and does
+      two jobs at once: it <strong>distributes</strong> incoming traffic
+      across that pool (round robin, least-connections, or another
+      algorithm), and it continuously <strong>health-checks</strong> each
+      backend so it only sends traffic to ones actually able to serve it.
+      Distribution without health checking is just a traffic splitter that
+      happily keeps sending a fifth of your traffic to a dead server;
+      health checking is what makes a load balancer an actual reliability
+      mechanism rather than a naive multiplexer.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... L4 vs. L7 load balancing?</span>
+      An <strong>L4 (transport-layer)</strong> load balancer makes its
+      routing decision using only IP and port information &mdash; it
+      doesn't parse the application protocol at all, which makes it fast
+      and protocol-agnostic, but limited to decisions like "which backend
+      gets this TCP connection." An <strong>L7 (application-layer)</strong>
+      load balancer actually terminates and reads the application protocol
+      (typically HTTP), which means it can route based on the request's
+      path, host header, or cookies (<code>/api/*</code> to one backend
+      pool, <code>/static/*</code> to another), and can perform much more
+      meaningful health checks, since it can send an actual HTTP request
+      and inspect the response, not just check whether a TCP connection
+      opens.
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... a load balancer health check?</span>
+      A small, repeated probe &mdash; a TCP connection attempt, or an HTTP
+      request to a defined path like <code>/healthz</code> expecting a
+      <code>200</code> response &mdash; that the load balancer runs against
+      every backend on a short interval (often every few seconds), with a
+      small number of consecutive failures required before it marks a
+      backend "unhealthy," and a small number of consecutive successes
+      required before a recovering backend is marked "healthy" again. That
+      threshold behavior exists specifically to avoid flapping a backend in
+      and out of rotation over one slow response.
+    </div>
+
+    <p>
+      This mechanism is the actual engine behind a zero-downtime rolling
+      deploy, not any special magic in the deploy tooling itself. During a
+      rolling deploy, each backend gets taken out of rotation, updated,
+      restarted, and only put back once its health check starts passing
+      again &mdash; the load balancer simply never sends live traffic to an
+      instance that's mid-restart or still booting, because that instance
+      is failing its health check the entire time. Remove the health check
+      from the picture, and a rolling deploy becomes a rolling outage.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">health-check-catches-bad-deploy.txt</span>
+      </div>
+      <pre><code>4 backends behind a load balancer, rolling deploy, one at a time:
+
+instance 1: taken out of rotation -> new version deployed -> restarts
+            -> new version's DB connection pool fails to init
+            -> /healthz returns 503 instead of 200
+            -> load balancer NEVER returns instance 1 to rotation
+            -> deploy pipeline sees health check never go green -> HALTS
+
+instances 2-4: still running the OLD, working version the entire time
+               -> serve 100% of production traffic, untouched
+
+Result: the bad version served exactly zero real user requests.
+Nobody outside the deploy pipeline noticed anything happened.</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">A worked example: the health check catching a bad deploy</span>
+      A team deploys a new version behind a load balancer fronting four
+      instances, one at a time. Instance 1 comes back up and starts
+      listening on its port &mdash; but the new version has a bug in its
+      startup sequence that fails to establish its database connection
+      pool, so its <code>/healthz</code> endpoint (which checks database
+      connectivity, not just "is the process alive") returns
+      <code>503</code>. The load balancer's health check sees
+      <code>503</code> instead of <code>200</code> and never returns
+      instance 1 to rotation. Instances 2 through 4, still on the old
+      version, keep serving 100% of production traffic untouched. The
+      deploy pipeline itself, watching for the health check to go green
+      within a timeout, sees instance 1 never come healthy and halts the
+      rollout instead of continuing on to break the other three instances
+      too. That's the entire value proposition of health-check-gated
+      rolling deploys: the bad version existed in production for one
+      restart cycle, on one of four instances, and served zero real
+      requests.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A load balancer distributes traffic and continuously health-checks backends; the health-check half is what makes it a reliability mechanism, not a naive splitter.</li>
+        <li>L4 decides by IP/port only; L7 actually reads the application protocol, enabling path/host-based routing and far more meaningful health checks.</li>
+        <li>Health checks &mdash; not the deploy tool &mdash; are the mechanism that keeps a rolling deploy from ever sending live traffic to a broken, mid-restart instance.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="worked-scenario">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. A Worked Scenario &mdash; "It's Up, But Nobody Can Reach It"</h2>
+
+    <p>
+      This is the exact chain a real on-call engineer walks, in roughly
+      this order, because each step is cheaper and faster to check than the
+      next, and each one rules out an entire category of cause. A support
+      ticket says users can't reach <code>app.example.com</code>. The
+      engineer confirms the process is running and listening
+      (<code>ps</code>, <code>systemctl status</code>,
+      <code>ss -tlnp</code> all look fine) &mdash; which, per Part 1, tells
+      you almost nothing about reachability on its own.
+    </p>
+
+    <div class="task-card">
+      <h3><span class="task-num">1</span> DNS resolution</h3>
+      <p><code>dig app.example.com</code> (or <code>nslookup</code>) from outside the affected network. Does it resolve at all? Does it resolve to the IP you expect &mdash; the load balancer's IP &mdash; or to something stale, like a decommissioned server's old address (Part 2's incident)? If DNS is returning the wrong answer, nothing downstream matters yet.</p>
+    </div>
+
+    <div class="task-card">
+      <h3><span class="task-num">2</span> Routing to that IP</h3>
+      <p>Assuming DNS resolves correctly, can a packet actually get there? A basic reachability check &mdash; a TCP connection attempt to the resolved IP and port, since ICMP/ping is frequently blocked and proves less than an actual port check &mdash; tells you whether the network path exists at all. This is where a subnet with no route to the internet gateway (Part 1) or a misconfigured route table would show up.</p>
+    </div>
+
+    <div class="task-card">
+      <h3><span class="task-num">3</span> Load balancer health-check status</h3>
+      <p>If the network path to the load balancer is fine, check the load balancer's own view of its backend pool. Are any backends marked healthy? If all backends are unhealthy, the load balancer has nothing to send traffic to regardless of how correct DNS and routing are &mdash; often the fastest single check to explain a total outage, since most load balancer dashboards show backend health directly.</p>
+    </div>
+
+    <div class="task-card">
+      <h3><span class="task-num">4</span> Firewall / security group rules</h3>
+      <p>If backends show healthy to the load balancer but external clients still can't connect, check whether a security group or firewall rule allows traffic from the load balancer to the backend, and separately whether it allows traffic from the actual client population to the load balancer itself &mdash; two different rules, and it's common for one to be correct and the other missed in a recent change.</p>
+    </div>
+
+    <div class="debug-card">
+      <h3>🐞 The mistake most investigations make</h3>
+      <p>Only once DNS, routing, load-balancer health, and firewall rules are all confirmed correct does it make sense to dig into application-level logs &mdash; a slow query, an exhausted connection pool, an unhandled exception on a specific code path. Starting here first, before ruling out the four layers above it, is the single most common way an on-call investigation wastes its first twenty minutes.</p>
+    </div>
+
+    <p>
+      Notice the ordering isn't arbitrary: it moves from "does the request
+      even find the right place" (DNS) to "can it physically get there"
+      (routing) to "is anything willing to accept it" (load balancer
+      health) to "is it specifically allowed to" (firewall) to "does the
+      code actually work" (application) &mdash; each layer gating the ones
+      below it, and each one quick enough to check in under a minute once
+      you know to look.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The debugging order is DNS resolution &rarr; routing &rarr; load balancer health-check status &rarr; firewall/security group rules &rarr; the application itself, because each layer gates the ones beneath it.</li>
+        <li>"The process is running" only rules out the very last link in that chain &mdash; it's rarely where a real unreachability incident turns out to live.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>IP addressing and subnets (CIDR notation) define routing boundaries</strong> &mdash; which addresses can reach each other directly and which need a gateway &mdash; the exact literacy needed to read a VPC design in Week 7/9.</li>
+      <li><strong>TCP trades a handshake for guaranteed, ordered delivery; UDP skips it for speed</strong> &mdash; why DNS defaults to UDP and load-balancer health checks lean on TCP's unambiguous connect/fail signal.</li>
+      <li><strong>"The process is up" and "the service is reachable" are different claims</strong> checked at different layers (interface binding, port, firewall, routing) &mdash; a failure at any one link produces the identical symptom to a user.</li>
+      <li><strong>DNS resolution is a cached chain</strong>, not a single lookup, and a <strong>TTL</strong> is what actually controls how long a stale answer keeps being served after a record changes &mdash; "it's not propagating" almost always means "old cached answers haven't expired yet."</li>
+      <li><strong>A, CNAME, and TXT records serve distinct purposes</strong>: direct address, alias-to-another-name, and arbitrary text (ownership verification, anti-spoofing).</li>
+      <li><strong>Load balancer health checks are the actual mechanism behind zero-downtime deploys</strong> &mdash; not special deploy-tool magic &mdash; because a load balancer simply never routes live traffic to a backend that's failing its health check.</li>
+      <li><strong>The real on-call debugging order for "it's up but unreachable"</strong> is DNS &rarr; routing &rarr; load-balancer health &rarr; firewall/security group &rarr; the application itself, because each layer gates the ones below it.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    Connectivity Health-Check Tool exercise puts the debugging chain into
+    actual runnable code.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 2.4: Python for Ops — strong-answer, red-flag, and follow-up breakdowns on argparse, error handling, exit codes, and subprocess safety, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-4" data-chapter-id="session-2-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Python for Ops</h1>
+  <p>
+    Interviewers reach for "when would you use Python instead of Bash" and
+    "walk me through subprocess safety" more than candidates expect &mdash;
+    both are fast ways to tell whether someone has actually written
+    production ops tooling or just knows the syntax. These questions probe
+    exactly that gap. Each includes what a strong answer sounds like,
+    common red flags, and a natural follow-up. Click any question to expand
+    it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> When would you reach for Python over Bash for an operational script, and when is Bash still the right call?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Bash's actual design center is orchestrating other commands &mdash; chaining programs, checking exit codes, moving files &mdash; and for that job it's still the fastest thing to reach for, because it's already installed everywhere and built for exactly that. Python earns its place once a script needs real data structures (not just an array of filenames, but records with multiple fields), error handling with more than "did the last command exit non-zero," or logic with more than two or three branches. A concrete example: a script that parses a JSON file of service definitions, hits each one's health endpoint, and produces a structured pass/fail summary distinguishing several failure types &mdash; that's `jq`/`grep`/`awk` fighting Bash's string-and-array model in Bash, versus `json.load()` plus a `for` loop plus `try/except` in Python, which is native to the language instead of a workaround.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>"Always use Python" or "always use Bash" as a blanket rule, with no acknowledgment that the right choice depends on what the script actually needs to do. Also a red flag: claiming Bash "can't" do something it genuinely can (make HTTP calls via `curl`, use arrays) &mdash; the real argument is about fit and maintainability, not raw capability.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"You inherited a 400-line Bash script that's become hard to maintain. How do you decide whether it's worth rewriting in Python?" (Strong answer: weigh the rewrite cost against how often the script actually breaks or gets modified — a rewrite pays off fastest for scripts touched often or that fail in ways that are hard to debug in Bash, not automatically for every long script.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Walk me through the difference between <code>subprocess.run(["cmd", arg])</code> and <code>subprocess.run(f"cmd {arg}", shell=True)</code> — why does that difference matter?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The list form never invokes a shell at all — it runs the named program directly, passing each list element as one literal argument, no matter what characters it contains. The `shell=True` string form hands the entire string to `/bin/sh` for interpretation, meaning shell metacharacters embedded in it (`;`, `|`, `&&`, backticks, `$(...)`) get executed as separate commands or substitutions rather than treated as literal text. Concretely: if `arg` contains `/tmp; rm -rf /` and you're using `shell=True`, the shell doesn't try to operate on a weirdly named path — it runs your intended command on `/tmp` and then separately executes `rm -rf /`. This is a real, well-documented vulnerability class (OS command injection), and it's just as dangerous in an internal ops script as in a public web app, because ops scripts often run with elevated privileges specifically because they need to manage the whole system.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as a style preference ("I just like shell=True, it's shorter") with no mention of the security implication, or claiming it's only a concern for user-facing web applications and not "internal" scripts.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your script hardcodes the argument today, so shell=True feels safe right now. Why might that reasoning still be a bad idea?" (Strong answer: inputs that start out hardcoded frequently become configurable later — read from a config file, a CLI arg, an API response — and at that point a shell=True call is one config change away from being exploitable. Defaulting to the list form costs nothing today and removes that entire future risk.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> How do you design error handling in an operational script so an on-call engineer at 3 a.m. isn't decoding a raw stack trace?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Catch the specific exceptions you can reasonably anticipate (`FileNotFoundError`, `PermissionError`, not a bare `except:`) at the point where you have enough context to say something useful, and translate them into one short, specific line describing what went wrong and, ideally, what to check next — e.g. "permission denied reading: /var/log/secure" instead of letting a raw `PermissionError` traceback propagate. Pair that with meaningful exit codes via `sys.exit(n)`: distinct nonzero codes for distinct failure categories (a real threshold breach vs. a config/path problem) so a monitoring system can decide whether to page someone or just file a ticket, not just detect "something broke." And keep diagnostics on stderr, actual output on stdout, so redirected/piped output stays clean.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>"Wrap everything in try/except and log it" with no distinction between exception types, or "just don't let it crash" with no mention of exit codes at all — an operational script that always exits 0 regardless of what happened is arguably worse than one that crashes loudly, because it actively hides failures from whatever's monitoring it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why catch specific exception types instead of a bare `except Exception:` that logs and continues?" (Strong answer: a bare except also swallows genuine bugs in your own code that you'd want to know about — it can mask a real defect as if it were an expected, handled condition, and by the time anyone notices, the underlying bug may have been silently happening for a long time.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What's the difference between a positional argument and an optional flag in <code>argparse</code>, and when would you choose one over the other for a given tool?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A positional argument is required and identified purely by its position on the command line, with no `--name` prefix — it's the "main subject" of the command, the input the tool is meaningless without (e.g. the paths a disk-usage checker checks). An optional argument (flag), declared with a `-x`/`--name` prefix, usually carries a sensible default and modifies behavior rather than supplying the tool's core input (e.g. `--threshold`, `--verbose`). The practical rule: if most invocations of the tool need this value and there's no reasonable default, make it positional; if there's a sensible default most runs won't touch, make it a flag. Getting this wrong in either direction makes a CLI awkward — forcing users to type a `--threshold=90` they'd almost always leave at the default, or making a genuinely required input an easy-to-forget flag instead of an unmissable positional argument.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Confusing the two entirely, or being unable to say why a specific value in a real tool (like a disk-checker's target paths) belongs in one category and not the other.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What does argparse do automatically if a required positional argument is missing, and why is that useful?" (Strong answer: argparse exits with status 2 and prints a usage error to stderr on its own, with no extra code required — free input validation that a hand-rolled `sys.argv` parser wouldn't get without deliberate extra work.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why does stdout vs. stderr matter for a script that might get piped into another tool or a monitoring system?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>stdout is, by Unix convention, reserved for a program's actual output — the data a human or downstream tool consuming this script cares about. stderr is for diagnostics: errors, warnings, progress messages, anything about how the run went rather than what it produced. If a script mixes diagnostic text into stdout, redirecting stdout to a file (or piping it into another program expecting clean data) captures that noise right alongside the real results, corrupting anything downstream that tries to parse it. Keeping diagnostics on stderr means a caller can redirect or pipe stdout alone and still get clean, predictable data, while error/warning text stays visible on the terminal (or gets captured separately) regardless of where stdout went.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as a cosmetic detail ("it all shows up in the terminal anyway, so what's the difference") with no recognition that terminal display and redirection/piping behave completely differently for the two streams.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A teammate's script prints both its results and its error messages with plain `print()`, no `file=sys.stderr`. What's the first thing that breaks once someone tries to automate it?" (Strong answer: the moment someone redirects stdout to a file or pipes it into a parser expecting only clean results — e.g. `diskcheck ... | grep CRITICAL` or `diskcheck ... > results.txt` — diagnostic lines show up mixed into data the downstream consumer never expected to see there, breaking whatever's parsing it.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A CLI argument identified by its position on the command line, with no <code>--</code> prefix, is called a <code>____</code> argument.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="positional" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> An operational script's diagnostics (errors, warnings) should go to <code>____</code>, keeping stdout clean for actual output.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="stderr" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Passing a <code>____</code> of arguments to <code>subprocess.run</code>, instead of a single string with <code>shell=True</code>, avoids invoking a shell at all.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="list" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> <code>sys.exit(n)</code> with different nonzero values for different failure categories lets a caller distinguish them, instead of only knowing "it <code>____</code>."</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="broke,failed" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Catching specific exceptions like <code>FileNotFoundError</code>, instead of a bare <code>except:</code>, avoids swallowing genuine <code>____</code> you'd actually want surfaced.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="bugs,errors,exceptions" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about Python-for-ops fundamentals in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listen for concrete mechanics (what argparse actually does, what shell=True actually hands to the shell), not vocabulary recall &mdash; be ready to trace through a real example, not just name the concept.</li>
+    <li>Pair this set with Session 2.3's Bash-scripting questions for a complete picture of this week's scripting-for-ops content, and revisit it again after Session 2.6's mini build day, which has you apply both languages together.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-2-5-gpu-and-cuda-environment-basics/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

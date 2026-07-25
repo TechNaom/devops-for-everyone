@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.4 Project: Configurable Disk-Usage Checker — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 2.4 — extend the chapter's own diskcheck.py with a JSON config file for paths/thresholds and real logging with configurable verbosity.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-4" data-chapter-id="session-2-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.4 Project</span>
+    <span class="reading-time">40&ndash;50 min, hands-on</span>
+  </div>
+  <h1>Configurable Disk-Usage Checker</h1>
+  <p>
+    The Pro-path build for this session &mdash; take the chapter's own
+    <code>diskcheck.py</code> worked example and give it the two things
+    that separate a script one person runs from a tool a team can actually
+    adopt: a <strong>JSON config file</strong> for paths and threshold
+    instead of only command-line arguments, and <strong>real
+    <code>logging</code>-module output with a <code>-v</code>/<code>-vv</code>
+    verbosity flag</strong> instead of ad hoc prints.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  a self-contained CLI tool, CLI arguments only, one run at a time
+This project:   the same tool, but configuration lives in a file a team can
+                check into version control, with logging detail an on-call
+                engineer can dial up per-run without touching the script</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>starter.py</code> and <code>config.json</code> into the
+    same directory. Fill in the three <code>TODO</code> functions, then run
+    it with and without <code>--config</code> to see both paths through the
+    tool.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="config.json">config.json</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <ul>
+    <li><strong><code>configure_logging(verbosity)</code></strong> &mdash; map a <code>-v</code> count (0, 1, 2+) to a logging level (<code>WARNING</code>, <code>INFO</code>, <code>DEBUG</code>) via <code>logging.basicConfig</code>, writing to stderr &mdash; the same stdout/stderr discipline from Part 3 of the lesson, now applied through the standard library's actual logging tooling instead of ad hoc <code>print()</code> calls.</li>
+    <li><strong><code>load_config(path)</code></strong> &mdash; load a JSON config file, handling <code>FileNotFoundError</code>, <code>PermissionError</code>, and <code>json.JSONDecodeError</code> specifically, each with a clear <code>log.error(...)</code> message instead of a raw traceback.</li>
+    <li><strong><code>resolve_settings(args, config)</code></strong> &mdash; merge CLI arguments and a config dict into final <code>(paths, threshold)</code> settings, with CLI values always winning when both are supplied.</li>
+  </ul>
+  <p>
+    <code>build_parser()</code>, <code>check_path()</code>, and
+    <code>main()</code> are already complete and wire everything together
+    &mdash; your job is the config/logging layer, not the CLI or the
+    disk-usage check itself (that part is this chapter's own worked
+    example, unchanged).
+  </p>
+
+  <h2>Example run, once complete</h2>
+  <p>A sample config is provided at <code>config.json</code>:</p>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">config.json</span>
+    </div>
+    <pre><code>{
+  "paths": ["/", "/var", "/home"],
+  "threshold": 85
+}</code></pre>
+  </div>
+
+  <pre><code>python solution.py --config config.json
+python solution.py --config config.json --threshold 95
+python solution.py /tmp --config config.json
+python solution.py --config config.json -v
+python solution.py --config config.json -vv</code></pre>
+
+  <p>
+    <code>-v</code> prints an <code>INFO</code> line per path as it's
+    checked; <code>-vv</code> additionally prints <code>DEBUG</code> lines
+    showing the resolved settings and every path check as it starts &mdash;
+    both on stderr, so they never contaminate the CRITICAL/OK result lines
+    on stdout.
+  </p>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Add a <code>per_path_thresholds</code> key to the config format (e.g. <code>{"paths": {"/": 90, "/var": 70}}</code>) so a noisy log volume and a stable root partition can have different tolerances instead of one blanket threshold &mdash; reason about what <code>resolve_settings</code> needs to change to support both the old flat-list format and this richer one.</li>
+    <li>Add a <code>--dry-run</code> flag that loads and prints the fully resolved settings without actually calling <code>shutil.disk_usage</code> &mdash; genuinely useful for verifying a config file parses the way you expect before trusting it in a cron job.</li>
+    <li>Consider what should happen if <code>--config</code> is given but a path inside it no longer exists on this host (a config written for one server, copied to another). Does silently skipping it hide a real problem, or is failing loudly the safer default for an ops tool? There's a real trade-off here, not a single right answer.</li>
+  </ul>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>This is the actual gap between a script and a tool. The Core-path exercise proves you can write a correct, well-structured CLI from scratch. This project asks a harder, more architect-shaped question: what does this same tool need so a team of five engineers, running it against a dozen different hosts with different tolerances, can actually adopt it without everyone hand-editing the script itself? Externalized configuration and real, level-based logging are two of the most common answers to that question in production tooling &mdash; and they're the same two answers that show up again and again once you start writing operational tooling that outlives the person who wrote it.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

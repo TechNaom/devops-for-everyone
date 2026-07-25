@@ -1,0 +1,3 @@
+Welcome to your new project workspace.
+
+This file was copied in from the template directory during provisioning.

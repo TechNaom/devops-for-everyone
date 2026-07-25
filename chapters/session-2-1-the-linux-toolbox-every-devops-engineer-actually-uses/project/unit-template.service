@@ -1,0 +1,29 @@
+[Unit]
+Description=Partner order sync agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=syncagent
+Group=syncagent
+ExecStart=/opt/sync-agent/bin/sync-agent --config /etc/sync-agent/config.yml
+
+# TODO 1: Restart policy.
+# Restart=
+# RestartSec=
+# StartLimitIntervalSec=
+# StartLimitBurst=
+
+# TODO 2: Memory limit(s). Consider MemoryHigh= (soft throttle) vs.
+# MemoryMax= (hard kill) and what each one actually does under a batch spike.
+# MemoryMax=
+# MemoryHigh=
+
+# TODO 3: A bound on Problem 1 (the unbounded hang) that doesn't require an
+# application code change. Think about what happens to a service that has
+# been running far longer than any real batch cycle should ever take.
+# RuntimeMaxSec=
+
+[Install]
+WantedBy=multi-user.target

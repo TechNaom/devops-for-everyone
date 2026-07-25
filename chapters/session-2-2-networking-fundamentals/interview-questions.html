@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 2.2: Networking Fundamentals — strong-answer, red-flag, and follow-up breakdowns on TCP/IP, DNS, and load balancers, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-2" data-chapter-id="session-2-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Networking Fundamentals</h1>
+  <p>
+    Networking questions in an interview are usually a filter for whether a
+    candidate has actually debugged a production reachability problem, or
+    only knows the OSI model as a diagram from a textbook. These questions
+    probe exactly that gap. Each includes what a strong answer sounds like,
+    common red flags, and a natural follow-up. Click any question to expand
+    it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> A colleague says "the service is up, I can see the process running" but users still can't reach it. Walk me through how you'd actually debug that.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>"Process is running" only confirms one link in a much longer chain. A strong candidate walks the chain in order, explaining why each step comes before the next: DNS resolution first (does the name resolve at all, and to the IP you expect?), then routing (can a TCP connection actually reach that IP and port &mdash; ping isn't reliable evidence since ICMP is often blocked), then the load balancer's own health-check status for its backend pool (if it thinks everything's unhealthy, nothing else matters), then firewall/security group rules in both directions (client&rarr;LB and LB&rarr;backend are separate rules), and only then application logs. The reasoning for the order matters as much as the list: each step is cheap to check and rules out an entire category of cause before you invest time in the next one.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to application logs or code review because "the process is up, so it must be a code bug" &mdash; this is the single most common way a real on-call investigation wastes its first twenty minutes, and it's worth probing directly if a candidate does this.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Which of those checks can you usually do in under a minute, and which one is the fastest way to explain a *total* outage specifically?" (Strong answer: load-balancer health-check status is often the fastest single check for a total outage, since most dashboards show backend health directly, and if every backend is unhealthy, nothing downstream needs checking.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain why DNS defaults to UDP while most application traffic runs over TCP, in terms an engineer who's never thought about it would understand.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>TCP requires a three-way handshake (SYN, SYN-ACK, ACK) before any data moves, which guarantees ordered, reliable delivery at a small latency/overhead cost per connection &mdash; worth it for HTTP or a database connection, where silently losing or reordering data would be far worse than the setup cost. UDP skips the handshake entirely and just sends the packet, accepting it might be lost or arrive out of order, in exchange for lower latency and no connection state to maintain. DNS queries are small and need to be fast, and if a reply is lost, the client can just retry cheaply &mdash; so UDP's trade-off favors DNS, while TCP's favors most everything else that isn't a single small, retriable request.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>"UDP is just worse/less reliable than TCP" with no mention of what UDP buys back (speed, lower overhead) &mdash; treating this as a strict hierarchy rather than a trade-off suggests the candidate hasn't reasoned about why any protocol would deliberately choose UDP.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why does a load balancer health check lean on TCP specifically?" (Strong answer: TCP's handshake gives an unambiguous connect/fail signal &mdash; either it completes or it doesn't &mdash; which is exactly the clean binary a health check needs; a lost UDP packet just times out with no way to tell "no answer" from "answer got lost.")</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A DNS record was just changed to point at a new server, and the old server was decommissioned an hour later. What could go wrong, and why?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>If the old record had a long TTL (say, 24 hours) that was never lowered in advance, resolvers around the internet that cached the old record before the change are entitled to keep serving it, correctly, until their cached copy expires &mdash; potentially close to the full 24 hours. Decommissioning the old server an hour later means any client stuck behind one of those still-valid caches gets connection failures to a server that no longer exists, even though DNS is behaving exactly per specification. The engineer's own laptop showing the new IP immediately after the change doesn't prove the migration is "done" globally &mdash; it just proves their own resolver had no stale cached copy to serve. The fix: lower the TTL well before a planned cutover, wait out the *old* TTL, then make the change, then wait out the *new* (short) TTL with monitoring before decommissioning anything.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Calling this "a DNS propagation problem" without being able to explain that nothing is actually "propagating" &mdash; it's just cached answers being correctly served until they expire. Vague answers here usually mean the candidate has memorized the phrase "DNS propagation" without understanding TTL mechanics underneath it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you have to migrate a service today and the current TTL is 24 hours, what's your actual sequence of steps?" (Strong answer: lower the TTL first with the value unchanged, wait at least the old TTL's duration, then change the value, then wait the new short TTL's duration with monitoring before touching the old server.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What's the actual difference between L4 and L7 load balancing, and why would you pick one over the other?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>L4 (transport-layer) load balancing decides purely on IP and port &mdash; it never parses the application protocol, which makes it fast and protocol-agnostic but limited to "which backend gets this connection." L7 (application-layer) load balancing actually terminates and reads the protocol (typically HTTP), enabling routing decisions based on path, host header, or cookies, and much richer health checks (an actual request/response, not just a TCP connect). You'd pick L4 when you need raw throughput or need to support a non-HTTP protocol the load balancer doesn't understand; you'd pick L7 when you need content-based routing (different backend pools for `/api` vs `/static`) or want health checks that actually verify application-level correctness, not just "a socket opened."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming L4 is "worse" or L7 is "always the better choice" &mdash; this misses that L4's speed and protocol-agnosticism are genuine advantages for some workloads, not a limitation to be embarrassed about.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Can an L7 health check catch a failure an L4 one would miss? Give a concrete example." (Strong answer: yes &mdash; a backend whose process is up and accepting TCP connections but whose database connection pool failed to initialize would pass an L4 TCP-connect health check while failing an L7 check hitting `/healthz` and expecting a `200`, since `/healthz` can check dependency health, not just socket-level liveness.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> How does a load balancer health check make a zero-downtime deploy possible? What would break without it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>During a rolling deploy, each backend is taken out of the load balancer's rotation, updated, restarted, and only returned to rotation once its health check starts passing again. The load balancer simply never routes live traffic to an instance currently failing its health check &mdash; that's the entire mechanism, not something the deploy tool manufactures separately. Without health checks, the load balancer has no signal that an instance is mid-restart or still booting, and would keep sending a share of live traffic to it regardless &mdash; turning a rolling deploy into a rolling outage, since some fraction of requests would hit a broken or not-yet-ready instance the entire time it's restarting.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Attributing zero-downtime behavior to "the deploy tool is smart about it" without naming the load balancer's health check as the actual mechanism &mdash; this usually means the candidate has used rolling deploys without understanding what makes them safe.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a new version has a bug that only shows up under production load (not caught by the health check), how does health-check-gated deployment limit the damage even if it doesn't fully prevent it?" (Strong answer: it still limits blast radius &mdash; only one backend runs the bad version at a time during the rollout, so the bug affects at most 1/N of traffic briefly, rather than 100% of traffic in a big-bang deploy; canary rollouts and gradual traffic shifting extend this same idea further.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> CIDR notation like <code>/24</code> describes how many bits of an address identify the <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="network" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> TCP guarantees ordered, reliable delivery via a three-way <code>____</code> before any data moves.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="handshake" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A DNS record's <code>____</code> controls how long cached answers keep being served after the record changes.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="ttl" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> An L7 load balancer can route by HTTP path or <code>____</code> header because it actually reads the application protocol.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="host" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> The real on-call debugging order for "up but unreachable" starts with DNS, then routing, then load-balancer health, then <code>____</code> rules, then the application.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="firewall,security group,firewall/security group" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about networking fundamentals in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for networking depth almost always want to hear the *order* and *reasoning* of a debugging chain, not just a list of the right terms &mdash; always narrate why one check comes before another, not just what the checks are.</li>
+    <li>Pair this set with Session 2.1's Linux fundamentals questions (processes, `ss`, `systemctl`) for the full picture of what "the service is up" actually means before you even get to the network layer.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-2-3-shell-scripting-for-automation/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.6 Week 2 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 2's lab day: build a Bash+Python host-readiness audit tool that checks a Linux host's readiness for both a standard web service and a GPU workload.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 2 · Session 2.6</span>
+    <span class="badge-difficulty">Foundations</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 2 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of Linux, networking, scripting, Python, and GPU basics, tied into one small real tool.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, you've picked up a real Linux toolbox (processes, systemd, permissions,
+    packages), a working mental model of TCP/IP, DNS, and load balancers, a set of Bash patterns
+    that don't quietly break in production, enough Python to write operational tooling instead
+    of application code, and the basics of a GPU/CUDA environment on top of standard Linux ops.
+    Today, <strong>none of that is new information</strong> &mdash; today is about proving to
+    yourself it connects, by building one small, real tool: a host-readiness auditor a DevOps
+    engineer would actually write and run before onboarding a new machine into a fleet. Every
+    real infrastructure team eventually gets burned by the same story &mdash; a new host looks
+    ready because it looks like the others, and three weeks later someone discovers the required
+    package was never installed, or the port the service needs is already taken, or the box has
+    a GPU with no working driver. Nobody checked before the fact. Today you build the boring,
+    unglamorous artifact that turns "we assume this box is ready" into "we know it is, because a
+    script just told us so."
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Before touching a keyboard, look at what "done" is supposed to look like. The finished
+      tool audits a host against two separate readiness profiles, because a host being ready to
+      run a standard web service and a host being ready to run a GPU workload are genuinely
+      different claims, checked by genuinely different means.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">Two readiness profiles, one report</span>
+      <p class="diagram-note">Every check reports its own pass/fail &mdash; the tool never collapses six different questions into one ambiguous "OK/not OK."</p>
+      <pre><code>Standard-service readiness              GPU-workload readiness
+├── target port is free                 ├── nvidia-smi exists and runs
+├── required packages installed         └── sufficient free disk space
+├── target directory permissions            for model artifacts
+└── systemd available to manage it
+
+               check_host_readiness.sh (Bash)
+                         │
+                         └── calls ──▶ check_gpu_readiness.py (Python)</code></pre>
+    </div>
+
+    <p>
+      <strong>Standard-service readiness</strong> &mdash; the questions you'd ask about any
+      Linux box before putting a normal application on it: is the target port free (something
+      already listening there is an onboarding-day surprise that should be caught before the
+      service ever tries to start), are the required packages actually installed (not "probably,
+      because this box looks like the others" &mdash; actually checked, per package), does the
+      target directory have correct permissions (the service needs somewhere to write logs and
+      state, and a directory that exists but isn't writable fails in a way that's maddening to
+      debug afterward), and is a systemd-manageable service concept present (is
+      <code>systemctl</code> even available, so the service can be installed and supervised as a
+      real unit rather than a stray background process nobody restarts after a reboot).
+    </p>
+
+    <p>
+      <strong>GPU-workload readiness</strong> &mdash; the questions specific to a box also
+      expected to run GPU work, layered on top of everything above: does <code>nvidia-smi</code>
+      exist and run successfully (Session 2.5 established this as the front door to "does this
+      box actually have a working GPU stack" &mdash; a driver that's installed but broken shows
+      up here immediately), and is there enough free disk space for model artifacts (model
+      weights are large, and "the box has disk space" is not the same claim as "the box has
+      enough disk space for the specific thing about to be copied onto it" &mdash; this check
+      takes an explicit minimum, not a vague eyeball).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a "readiness audit," concretely?</span>
+      A readiness audit is not a monitoring tool and not a test suite. It runs once, at
+      onboarding time, against a specific host, and answers one question: is this machine
+      currently in a state where it's safe to hand it a workload? It's deliberately narrow &mdash;
+      it doesn't check application logic, it doesn't check the network beyond "is this port
+      free," and it doesn't try to fix anything it finds. It reports. A human (or a follow-up
+      automation step) decides what to do with a FAIL.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Two profiles: standard-service readiness and GPU-workload readiness &mdash; different claims, different checks.</li>
+        <li>Every check reports its own pass/fail, independently &mdash; never one ambiguous overall status.</li>
+        <li>A readiness audit reports; it doesn't fix anything it finds.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      The build has two files that call each other, and the fact that there are two files
+      &mdash; not one &mdash; is itself the design decision this session is teaching.
+    </p>
+
+    <ol>
+      <li><strong>Decide the split, and defend it out loud.</strong> Bash owns
+        <code>check_host_readiness.sh</code>: the OS-level checks (port, packages, directory
+        permissions, systemd, general disk space) &mdash; all things Bash is genuinely good at,
+        one-liners against <code>ss</code>, <code>command -v</code>, <code>test -w</code>, and
+        <code>df</code>. Python owns <code>check_gpu_readiness.py</code>: the GPU-readiness
+        check, because it needs more structure &mdash; parsing <code>nvidia-smi</code>'s output,
+        comparing numeric thresholds cleanly, and supporting a real <code>--simulate</code> flag.
+        Neither choice is about one language being "better" &mdash; it's about which tool fits
+        the shape of the specific sub-problem.</li>
+      <li><strong>Build the GPU-readiness component first,</strong> since Bash will depend on
+        it. It runs two checks &mdash; does <code>nvidia-smi</code> exist and respond, and is
+        there enough free disk space at a given path &mdash; and reuses exactly the
+        simulate-mode pattern from Session 2.5's exercise, so the whole tool is testable on a
+        laptop with no GPU at all.</li>
+      <li><strong>Build the Bash entry point, calling Python as one more check.</strong> The
+        Bash script runs its own OS-level checks the same way &mdash; each recorded as a name, a
+        PASS/FAIL, and a message &mdash; then shells out to the Python script and treats its
+        exit code exactly like any other check's result.</li>
+      <li><strong>Wire <code>--simulate-gpu</code> through the Bash entry point,</strong> passing
+        <code>--simulate</code> straight to the Python call, so the entire tool &mdash; both
+        languages, both readiness profiles &mdash; can be exercised end to end with one command
+        on a machine with no GPU.</li>
+      <li><strong>Build the report, not just the checks.</strong> Running every check is
+        necessary but not sufficient &mdash; Part 3 covers why the report format is where most
+        of the actual engineering judgment in this lab lives.</li>
+    </ol>
+
+    <p>
+      Here's the GPU check's core function &mdash; notice simulate mode never touches the real
+      binary at all:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">check_gpu_readiness.py</span>
+      </div>
+      <pre><code>def check_nvidia_smi(simulate: bool):
+    if simulate:
+        return True, "nvidia-smi found and responding (simulated: 1x GPU, driver 535.104.05)"
+
+    nvidia_smi_path = shutil.which("nvidia-smi")
+    if not nvidia_smi_path:
+        return False, "nvidia-smi not found on PATH -- no NVIDIA driver appears to be installed"
+
+    result = subprocess.run(
+        ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"],
+        capture_output=True, text=True, timeout=10,
+    )
+    if result.returncode != 0:
+        return False, f"nvidia-smi exited with code {result.returncode}: {result.stderr.strip()}"
+    return True, f"nvidia-smi found and responding ({result.stdout.strip().splitlines()[0]})"</code></pre>
+    </div>
+
+    <p>
+      And here's the hand-off on the Bash side &mdash; the whole point of the split, made
+      concrete: from the Bash script's perspective, the Python component is just another check
+      that returns pass or fail.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">check_host_readiness.sh</span>
+      </div>
+      <pre><code>gpu_output=$(python3 "$GPU_SCRIPT" "${gpu_args[@]}" 2>&amp;1)
+gpu_status=$?
+
+if [ "$gpu_status" -eq 0 ]; then
+  record "GPU workload readiness" "PASS" "check_gpu_readiness.py reported all sub-checks passed"
+else
+  record "GPU workload readiness" "FAIL" "check_gpu_readiness.py reported a failure -- see details below"
+fi</code></pre>
+    </div>
+
+    <div class="output-block">
+      <span class="output-label">Sample output &mdash; full audit, GPU sub-check simulated</span>
+      <pre><code>=== Host Readiness Report ===
+
+-- Standard-service readiness --
+  [PASS] port 8080 is free                             no listener found on port 8080
+  [PASS] required packages installed                   all of: git curl python3
+  [PASS] target directory ready (/tmp)                 exists and is writable by current user
+  [FAIL] systemd available to manage the service       systemctl not found
+  [PASS] sufficient free disk space (1 GB)             67 GB free at /tmp
+
+-- GPU-workload readiness --
+  [PASS] GPU workload readiness                        check_gpu_readiness.py reported all sub-checks passed
+
+==============================================
+Summary: 5/6 checks passed
+Result:  NOT READY -- fix the FAIL items above before onboarding this host.</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why exit codes, not just printed text, are the real contract</summary>
+      <p>
+        A shell script that only prints "FAIL" somewhere in its output is invisible to any
+        automation wrapped around it &mdash; a CI job, a fleet-onboarding pipeline, a cron job
+        emailing an on-call channel &mdash; unless something parses its text output, which is
+        fragile and eventually breaks when the wording changes. A non-zero exit code is a stable,
+        machine-checkable signal that doesn't care about wording at all. Building
+        <code>check_gpu_readiness.py</code> to exit 1 on any failure is what lets
+        <code>check_host_readiness.sh</code> treat it as "just another check" with a one-line
+        <code>if [ "$gpu_status" -eq 0 ]</code>, and it's what would let a future CI job treat the
+        whole audit the same way with <code>./check_host_readiness.sh || fail_the_pipeline</code>.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Bash owns OS-level checks; Python owns the more structured GPU check &mdash; chosen per sub-problem, not by preference.</li>
+        <li>Bash treats the Python script's exit code exactly like any other check's PASS/FAIL result.</li>
+        <li><code>--simulate-gpu</code> makes the entire tool testable end to end with no real GPU present.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to write a script that technically runs every check described in
+      Part 1 and still produces something nobody would actually want to run before onboarding a
+      host.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      The script runs all six checks and prints a line of text for each one, in whatever order
+      they happened to execute, with no visual distinction between a pass and a failure beyond
+      reading the sentence carefully. There's no summary line at the end &mdash; to find out
+      whether the host is ready, a human has to read every line and mentally tally the failures
+      themselves. The script always exits 0, regardless of what it found, because nobody thought
+      about the exit code as part of the deliverable. Buried in the middle of forty lines of
+      output, a single <code>FAIL</code> on the port check is exactly as visually loud as every
+      <code>PASS</code> around it &mdash; exactly the kind of thing a tired on-call engineer
+      skims past at 2 a.m.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      Every check reports a clear <code>[PASS]</code> or <code>[FAIL]</code> tag, grouped by what
+      it's actually checking for (standard-service readiness vs. GPU-workload readiness) rather
+      than dumped in arbitrary execution order, so a reader can jump straight to the section they
+      care about. There's one summary line at the very end &mdash;
+      <code>Summary: 5/6 checks passed</code> &mdash; and one final verdict &mdash;
+      <code>READY</code> or <code>NOT READY</code> &mdash; so a reader in a hurry can get the
+      entire answer from the last two lines. And critically, the script's exit code matches that
+      verdict: a genuine failure makes the whole tool exit non-zero, so it can be dropped
+      straight into a CI job or an onboarding pipeline as a real gate, not just a report a human
+      has to remember to read.
+    </div>
+
+    <p>
+      The gap between these two versions isn't more checks or cleverer detection logic &mdash;
+      every check in both versions can be functionally identical. The difference is entirely in
+      whether the <em>output</em> was designed as something a real engineer would want to read
+      under time pressure, and whether the <em>exit code</em> was designed as something a real
+      pipeline could depend on. A script that runs every check correctly but reports them as a
+      wall of undifferentiated text has all the substance of a good audit and none of the
+      usability &mdash; which, in practice, means it gets run once, ignored, and never trusted
+      again.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Running every check is necessary but not sufficient &mdash; the report format is part of the deliverable.</li>
+        <li>A scannable report groups by category and ends in one summary line and one verdict.</li>
+        <li>The exit code has to match the verdict, or nothing automated can trust the tool.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before moving into Week 3, take five honest minutes (genuinely worth doing, not a
+      suggested platitude) to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, <em>why</em> the GPU-readiness
+        check lives in Python while the port and package checks live in Bash &mdash; not as
+        "Python is better," but as a specific claim about what each sub-check needs? If this
+        feels shaky, re-read Part 2's Step 1.</li>
+      <li>When you ran the tool with <code>--simulate-gpu</code> versus without it on a machine
+        with no real GPU, did the difference in output make sense to you immediately? If it
+        didn't, that's worth tracing &mdash; it usually means the boundary between "what the
+        tool checked" and "what the tool fabricated for testability" isn't as clear in your head
+        as it needs to be before you'd trust this pattern on a real fleet.</li>
+      <li>Did building the report format feel like the "easy part" you rushed through, or did you
+        actually stop and ask what a tired on-call engineer would want to see first? That
+        instinct &mdash; treating output design as real engineering work, not an afterthought
+        &mdash; is exactly what Part 3 is testing, and it's a genuinely common blind spot.</li>
+    </ul>
+    <p>
+      This isn't busywork. The single best predictor of struggling with CI pipeline design
+      (Week 3) is carrying forward an unexamined assumption that "the script ran" and "the
+      script's output can be trusted by something else automatically" are the same claim. They
+      aren't, and this lab is the first place in the program where that gap becomes concrete and
+      checkable.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Shaky on the Bash/Python split &rarr; re-read Part 2, Step 1. Shaky on simulate mode &rarr; Session 2.5.</li>
+        <li>"The script ran" and "the script's output can be trusted by automation" are different claims.</li>
+        <li>Output design is real engineering work, not an afterthought.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Fleet-onboarding checks like this one are exactly the kind of small internal tool that quietly becomes load-bearing infrastructure &mdash; teams that skip writing one tend to rediscover the same missing-package or blocked-port incident repeatedly, with a different hostname each time.</li>
+      <li>The "does this box have a working GPU stack" check is one of the single highest-value pre-onboarding gates in AI infrastructure specifically, because a broken driver or mismatched CUDA version is often invisible until the exact moment a training or inference job tries to actually use the GPU.</li>
+      <li>Real host-readiness tooling almost always ends up being a Bash-and-Python (or Bash-and-something) combination in practice, not a single-language purity project &mdash; the "one language for everything" instinct usually loses to "the right tool for each sub-check" once a tool has more than a couple of checks in it.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A host-readiness audit answers one narrow question well</strong> &mdash; is this specific machine safe to hand a specific workload, right now &mdash; rather than trying to be a general-purpose monitoring tool.</li>
+      <li><strong>Standard-service readiness and GPU-workload readiness are different claims</strong>, checked by different means.</li>
+      <li><strong>Choosing Bash vs. Python per sub-check is a real engineering decision</strong>, made once per check based on what that check actually needs &mdash; not a stylistic preference applied uniformly.</li>
+      <li><strong>A clean process-boundary contract (exit code + printed detail) is what lets two languages compose safely.</strong></li>
+      <li><strong>The report format is part of the deliverable, not an afterthought.</strong> Grouped output, a single summary line, and an exit code that matches the verdict separate a script that technically works from a tool a real engineer would actually run.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since
+    today was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../session-2-5-gpu-and-cuda-environment-basics/lesson.html">&larr; Session 2.5</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

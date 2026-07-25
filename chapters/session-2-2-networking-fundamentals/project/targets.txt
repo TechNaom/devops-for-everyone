@@ -1,0 +1,8 @@
+# Sample targets for dns_healthcheck.py -- one host:port per line.
+# Lines starting with # and blank lines are ignored.
+
+example.com:80
+example.com:443
+example.com:9999
+127.0.0.1:22
+this-host-should-not-resolve.invalid:80

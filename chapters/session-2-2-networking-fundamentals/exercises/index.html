@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 2.2: Networking Fundamentals — build a Python, standard-library-only TCP connectivity health-check tool that reports up/down status for a list of host:port targets.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-2" data-chapter-id="session-2-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.2 Exercises</span>
+    <span class="reading-time">30&ndash;40 min, hands-on</span>
+  </div>
+  <h1>Exercise: Connectivity Health-Check Tool</h1>
+  <p>
+    Part 4 of the lesson walked through the real debugging order for "it's up
+    but nobody can reach it": DNS &rarr; routing &rarr; load-balancer health
+    &rarr; firewall &rarr; the application itself. The very first practical
+    check in that chain &mdash; before you even open a browser &mdash; is
+    almost always "can I get a raw TCP connection to this host and port at
+    all?" That's exactly what a load balancer's own health check does
+    continuously, and it's exactly what you're building here: a small, real
+    diagnostic tool, not a toy.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>healthcheck.py</code> and open it in an editor. The CLI
+    parsing, target-file loader, and report printer are already written
+    &mdash; four TODOs are left for you to fill in, all inside
+    <code>parse_target</code> and <code>check_tcp</code>. Download
+    <code>targets.txt</code> too; it's a ready-made list of targets to test
+    against once your implementation runs. Standard library only &mdash;
+    <code>socket</code>, <code>argparse</code>, <code>time</code>,
+    <code>sys</code>, and <code>dataclasses</code> are all you need.
+  </div>
+
+  <div class="download-links">
+    <a href="healthcheck.py">healthcheck.py</a>
+    <a href="targets.txt">targets.txt</a>
+    <a href="healthcheck_solution.py">healthcheck_solution.py (reference)</a>
+  </div>
+
+  <h2>The task</h2>
+  <p>
+    Fill in the four TODOs in <code>healthcheck.py</code>, then run it
+    against real targets and confirm the output correctly distinguishes
+    <code>UP</code>, a connection timeout, a refused connection, and a DNS
+    resolution failure &mdash; four genuinely different failure modes that a
+    real on-call engineer needs to be able to tell apart at a glance.
+  </p>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Parse and validate <code>host:port</code> targets</h3>
+    <p>Implement <code>parse_target</code>: split on the last colon (<code>str.rpartition(":")</code>), and raise a clear <code>ValueError</code> for an empty string, a missing colon, an empty host, a non-numeric port, or a port outside 1&ndash;65535. This is a diagnostic tool &mdash; a confusing crash on bad input defeats the entire point of a tool meant to make debugging easier.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Attempt the TCP connection and time it</h3>
+    <p>Implement the connection attempt in <code>check_tcp</code> using <code>socket.create_connection((host, port), timeout=timeout)</code> as a context manager, timed with <code>time.monotonic()</code> so you can report latency in milliseconds. A successful connect means the TCP three-way handshake completed &mdash; that's your <code>UP</code> signal, the same unambiguous signal a real load balancer health check relies on.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Distinguish DNS failures from connection failures</h3>
+    <p>Catch <code>socket.gaierror</code> separately from <code>socket.timeout</code>/<code>ConnectionRefusedError</code>/<code>OSError</code>. A DNS failure means the name itself didn't resolve &mdash; don't retry it. A connection failure should retry up to the configured attempt count, with a short sleep between attempts, mirroring the "don't flap on one bad probe" logic a real load balancer's health-check threshold uses.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 4 &mdash; Make the failure reason honest</h3>
+    <p>On final failure (retries exhausted, or a DNS failure), return a <code>CheckResult</code> with <code>up=False</code>, <code>latency_ms=None</code>, and a specific, human-readable <code>error</code> string. Then verify by running against <code>targets.txt</code>: the entry <code>this-host-should-not-resolve.invalid:80</code> should be reported as a <strong>DNS</strong> failure, visibly distinct from a target that resolves fine but times out or gets refused. If your tool reports both the same way ("DOWN," no further detail), that's the bug to fix &mdash; the whole point of Part 4's debugging chain is that these are different failure categories requiring different fixes.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Try it against something real</span>
+    <code>python healthcheck.py 127.0.0.1:22</code> (or whatever port your
+    local SSH/dev server listens on) should report <code>UP</code> if
+    something's actually listening there. <code>python healthcheck.py
+    example.com:80 example.com:443 example.com:9999</code> should show two
+    <code>UP</code> results and one <code>DOWN</code> (port 9999 isn't a
+    service example.com runs) &mdash; a good way to confirm your
+    retry/timeout logic behaves sensibly against a real host, not just a
+    fictional one.
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your implementation against <code>healthcheck_solution.py</code>
+    once you've made a genuine attempt. Your code doesn't need to match
+    exactly &mdash; what matters is that DNS failures, timeouts, and refused
+    connections are all handled and reported distinctly, and that a single
+    transient failure doesn't get reported as <code>DOWN</code> without
+    honoring the <code>--retries</code> setting.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

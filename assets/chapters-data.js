@@ -63,12 +63,42 @@ window.GFE_MODULES = [
     title: "Week 2 — Linux, Networking & Scripting for DevOps",
     examPath: "assessments/written-exams/week-02-exam.md",
     chapters: [
-      { id: "session-2-1", num: "2.1", title: "The Linux Toolbox Every DevOps Engineer Actually Uses", path: null, subtopics: [] },
-      { id: "session-2-2", num: "2.2", title: "Networking Fundamentals", path: null, subtopics: [] },
-      { id: "session-2-3", num: "2.3", title: "Shell Scripting for Automation", path: null, subtopics: [] },
-      { id: "session-2-4", num: "2.4", title: "Python for Ops", path: null, subtopics: [] },
-      { id: "session-2-5", num: "2.5", title: "GPU & CUDA Environment Basics", path: null, subtopics: [] },
-      { id: "session-2-6", num: "2.6", title: "Week 2 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-2-1", num: "2.1", title: "The Linux Toolbox Every DevOps Engineer Actually Uses", path: "chapters/session-2-1-the-linux-toolbox-every-devops-engineer-actually-uses/lesson.html", subtopics: [
+        { id: "processes", title: "Processes" },
+        { id: "systemd", title: "systemd" },
+        { id: "file-permissions", title: "File Permissions" },
+        { id: "package-management", title: "Package Management" }
+      ] },
+      { id: "session-2-2", num: "2.2", title: "Networking Fundamentals", path: "chapters/session-2-2-networking-fundamentals/lesson.html", subtopics: [
+        { id: "tcp-ip-fundamentals", title: "TCP/IP Fundamentals from an Ops Lens" },
+        { id: "dns-resolution", title: "DNS — How Resolution Actually Works" },
+        { id: "load-balancers", title: "Load Balancers — Distribution, Health Checks, and Zero-Downtime Deploys" },
+        { id: "worked-scenario", title: "A Worked Scenario — \"It's Up, But Nobody Can Reach It\"" }
+      ] },
+      { id: "session-2-3", num: "2.3", title: "Shell Scripting for Automation", path: "chapters/session-2-3-shell-scripting-for-automation/lesson.html", subtopics: [
+        { id: "why-discipline-matters", title: "Why Discipline Matters More in Unattended Automation" },
+        { id: "set-euo-pipefail", title: "set -euo pipefail, Flag by Flag" },
+        { id: "quoting-discipline", title: "Quoting Discipline" },
+        { id: "idempotency-and-cleanup", title: "Idempotency, Cleanup & Meaningful Exit Codes" }
+      ] },
+      { id: "session-2-4", num: "2.4", title: "Python for Ops", path: "chapters/session-2-4-python-for-ops/lesson.html", subtopics: [
+        { id: "why-python-earns-a-seat", title: "Why Python Earns a Seat Next to Bash" },
+        { id: "building-a-cli-with-argparse", title: "Building a Real CLI with argparse" },
+        { id: "error-handling-and-exit-codes", title: "Error Handling That Doesn't Page You a Stack Trace" },
+        { id: "subprocess-safely", title: "subprocess: Calling Out to Shell Commands Safely" }
+      ] },
+      { id: "session-2-5", num: "2.5", title: "GPU & CUDA Environment Basics", path: "chapters/session-2-5-gpu-and-cuda-environment-basics/lesson.html", subtopics: [
+        { id: "gpu-mental-model", title: "A GPU Is Not Just a Faster CPU" },
+        { id: "nvidia-smi", title: "nvidia-smi: Reading the One Tool That Tells You the Truth" },
+        { id: "version-alignment", title: "The Version-Alignment Problem, and the Silent Fallback" },
+        { id: "containers-gpu", title: "Containers Add a Layer" }
+      ] },
+      { id: "session-2-6", num: "2.6", title: "Week 2 Lab — Mini Build Day", path: "chapters/session-2-6-week-2-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

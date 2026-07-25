@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.6 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Synthesis interview prep for all of Week 2 — the Linux toolbox, networking fundamentals, shell scripting, Python for ops, and GPU/CUDA environment basics.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-6" data-chapter-id="session-2-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.6 Interview Prep</span>
+    <span class="reading-time">10 min read</span>
+  </div>
+  <h1>Interview Questions: Synthesizing Week 2</h1>
+  <p>
+    These are scenario-based questions that pull together everything from Week 2 &mdash; Linux
+    fundamentals, networking, shell scripting, Python for ops, and GPU/CUDA basics &mdash; the
+    kind an interviewer uses to check whether you can actually reason about tool design and
+    language choice together, not just define each topic in isolation. Each question includes
+    what a strong answer sounds like, common red flags, and a natural follow-up. Click any
+    question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through how you'd decide, for a new operational check, whether it belongs in a Bash script or a Python script.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Start from what the check actually needs, not a language preference. If it's "run one existing command and interpret its exit code or a line of its output" (is this port free, is this package installed, is this file writable), Bash's native command-substitution and exit-code idioms do that in one line with no ceremony. If it needs structured argument parsing, numeric threshold comparisons, parsing multi-field output, or a testable simulate/mock mode with real flags, Python's standard library (`argparse`, `subprocess`, `shutil`) handles that far more cleanly than shell case statements and string-matching. A strong answer names this week's host-readiness tool as the concrete example: OS-level checks (port, packages, permissions, systemd) in Bash, the GPU-readiness check (parsing `nvidia-smi` output, supporting `--simulate`) in Python &mdash; and notes the two compose cleanly because the Bash side only ever depends on the Python side's exit code, never its internals.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering with a blanket rule ("always use Python, it's more readable" or "always use Bash for ops scripts") instead of reasoning about the specific check's needs, or being unable to name a concrete criterion beyond personal preference.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give me an example of a check that started reasonable in Bash but that you'd eventually want to migrate to Python as it grew more complex &mdash; what's the tipping point?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Your host-readiness tool passes every check but the on-call engineer says they don't trust it. What's most likely wrong, and how would you find out?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Distrust in a tool that's technically passing usually traces to one of two things: the report itself is unreadable (an undifferentiated wall of text with no summary, so the reader can't quickly confirm the tool actually checked what they think it checked), or the exit code doesn't actually reflect reality (a script that always exits 0 regardless of findings, discovered the hard way when something it should have caught slipped through). A strong answer walks through checking both concretely: read the actual report output and ask whether a tired engineer could get the verdict in five seconds, then deliberately break one real check (stop a required service, fill a disk) and confirm the tool's exit code and report both correctly reflect the new failure. This is the exact "done well vs. done technically" distinction from the lab &mdash; a tool that passes today's demo but was never actually exercised against a real failure is one nobody should trust yet.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Assuming the on-call engineer's distrust is unfounded without investigating, or not proposing a concrete way to verify the tool (forcing a real failure and observing the result) rather than just re-reading the code.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Once you've found the specific gap, how would you prevent this class of tool from silently regressing again the next time someone edits it?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why does a `--simulate` mode belong in the tool itself rather than only in a separate test file?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Building simulate mode into the script itself as a real flag means the exact same code path &mdash; argument parsing, check structure, output format &mdash; runs whether real hardware is present or not; a learner with no GPU, a CI runner with no GPU, and a production host with a real GPU are all running the identical script, distinguished only by one flag. A mock that only exists in a separate test file tests the test, not the tool an operator actually runs in the field &mdash; if the real script's logic diverges from what the test mocks, the divergence goes unnoticed. The strong answer also notes the honest limit of this: simulate mode is for development- and CI-time testability, not a substitute for ever validating against real GPU hardware before genuinely trusting the tool in production.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating simulate mode as purely a testing convenience with no connection to CI/onboarding-pipeline reality, or claiming simulate mode removes the need to ever test against real hardware at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's the risk of a tool whose simulate mode and real mode have quietly drifted apart in behavior over time, and how would you catch that?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A teammate's version of a readiness-check script always exits 0, no matter what it finds. What's broken about that, concretely, and what would you tell them to fix?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The concrete break: a process exit code is the one signal automation actually reads, and an exit code that's disconnected from the script's own findings makes the tool structurally unusable as a gate in a CI pipeline or an onboarding process &mdash; `./check_host_readiness.sh || fail_the_pipeline` silently never fails, no matter how broken the host actually is, which is arguably worse than having no check at all, since it creates false confidence. The fix is specific: track a fail count across every check as it runs, and have the script's own final `exit` statement be conditional on that count &mdash; `exit 1` if anything failed, `exit 0` only if everything passed &mdash; not a bare `exit 0` (or no explicit exit at all, which usually just returns the last command's status) at the end of the script regardless of findings.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as a minor style issue rather than a correctness bug, or not being able to name the specific mechanism (tracking failures, conditional exit) needed to fix it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you catch this specific class of bug in code review, before it ever ships?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> You're asked to add a check for network reachability to an internal package mirror to this same host-readiness tool. Which file does that check belong in, and how do you reason about it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A reachability check (can this host resolve a hostname and successfully connect to a specific port, drawing on Session 2.2's networking material) is closer in shape to the existing Bash-side checks than the Python-side GPU check &mdash; it's fundamentally "run one command (`curl`, `nc`, or a raw `/dev/tcp` connection attempt) and interpret its result," which is exactly what Bash handles in one or two lines. A strong answer places it in `check_host_readiness.sh`, following the same `record()` pattern as the other OS-level checks, and explains the reasoning explicitly rather than asserting the answer: no structured parsing or numeric threshold logic is needed here, so there's no reason to reach for Python. A strong answer might also note where the judgment call could go the other way &mdash; if the check needed to try multiple mirrors, retry with backoff, and report richer structured results, that added complexity would be a real argument for Python instead.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Picking a file without articulating the reasoning, or defaulting to "Python because it's more powerful" without connecting that claim to what this specific check actually needs.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you test this new check without depending on a real internal package mirror actually being reachable during CI?"</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check across the whole week &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> <code>systemctl</code> is used to manage a
+      Linux service as a real <code>____</code>, so it can be supervised and survives a reboot.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="unit,service unit" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> DNS resolution failures and blocked ports are
+      the kind of gap a <code>____</code>-focused readiness check would catch that a purely
+      local host check cannot.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="network,networking" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A shell command chained with
+      <code>____ true</code> always reports success, no matter what the command it follows
+      actually returned &mdash; a classic way a "gate" script quietly stops gating anything.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="||" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Operational Python tooling &mdash; CLIs and
+      automation scripts &mdash; is a different discipline from <code>____</code> application
+      code, even though both are written in the same language.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="application,product" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> <code>nvidia-smi</code> failing to run, or
+      not existing at all on PATH, usually means the NVIDIA <code>____</code> is missing or
+      broken on this host.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="driver" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you can talk about Week 2 as a connected whole, not five separate topics.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>For "which language does this belong in" questions, the strongest move is reasoning from what the specific check needs (structure vs. a one-line command call) rather than reciting a general preference for either language &mdash; that's what separates someone who's memorized a rule from someone who's actually made this call before.</li>
+    <li>When asked to critique a broken script (an always-passing exit code, a text-grepping hand-off), naming the exact mechanism that's wrong and the exact fix reads as much stronger than a general "that seems risky" observation.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="exercises/index.html">&larr; Back to Exercises</a>
+    <a href="../../assessments/written-exams/week-02-exam.md">Week 2 Written Exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

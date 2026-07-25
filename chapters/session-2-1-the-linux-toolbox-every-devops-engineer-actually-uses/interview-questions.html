@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 2.1: The Linux Toolbox Every DevOps Engineer Actually Uses — strong-answer, red-flag, and follow-up breakdowns on processes, systemd, permissions, and package management, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-2-1" data-chapter-id="session-2-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 2.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: The Linux Toolbox Every DevOps Engineer Actually Uses</h1>
+  <p>
+    Interviewers lean on Linux-fundamentals questions like these because
+    they're hard to fake &mdash; a candidate who's actually debugged
+    production systemd services describes a specific, ordered process; a
+    candidate who's only read about it describes vague generalities. Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through, step by step, how you'd debug a systemd service that's supposed to be running but isn't &mdash; what's the first command you run, and what are you looking for?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>systemctl status &lt;unit&gt;</code> first &mdash; it's fast and gives current state (<code>active</code>, <code>failed</code>, <code>activating (auto-restart)</code>), the main PID, and the last several log lines inline, which often already narrows things down. If the state is <code>failed (Result: start-limit-hit)</code>, that specifically tells you this is a repeated startup failure, not a one-time crash, before reading a single log line in detail. Next, <code>journalctl -u &lt;unit&gt; --since "..."</code> for the full timestamped story &mdash; the actual error text the process (or systemd itself) produced when it failed. From there, the next step depends on what that error says: a permission error sends you to <code>ls -l</code> against the account in the unit's <code>User=</code>; a missing-binary or invalid-user error sends you to check the unit file's <code>ExecStart=</code>/<code>User=</code> directly against what actually exists on the box, since the process may never have successfully started at all.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "I'd check the logs" without naming <code>journalctl -u</code> specifically, or not mentioning <code>systemctl status</code> as the first move at all &mdash; both suggest secondhand familiarity rather than hands-on debugging experience. Also a red flag: treating every systemd failure as a permissions problem by default, without describing how the specific error text changes what you check next.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"The status output says <code>status=217/USER</code>. What does that specific number tell you, and where do you look?" (Strong answer: 217/USER means systemd couldn't resolve the configured <code>User=</code>/<code>Group=</code> to a real account on the box &mdash; the process never even started, so there's no application log to check; the fix is in the unit file's account configuration or in what accounts actually exist on the host, not in application code.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain what a zombie process actually is, technically, and why a system slowly accumulating them is a real bug, not just a cosmetic <code>ps</code> artifact.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A zombie is a process that has already finished executing, but whose parent hasn't yet called <code>wait()</code> to collect its exit status &mdash; the kernel keeps a small residual record (PID, exit code) around until that happens. One zombie appearing briefly is completely normal. A growing, persistent pile of them means some parent process is failing to reap its children at all, which is a genuine bug in that parent (or in a script spawning children it never checks on again). Zombies don't consume meaningful CPU or memory, but they do hold PID-table slots, and enough of them can eventually contribute to exhausting available PIDs on the host.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a zombie as simply "a process that's stuck" or "using no resources so it doesn't matter" &mdash; both miss the actual mechanism (a specific, missing <code>wait()</code> call) and the actual risk (PID exhaustion, and a real bug in the parent's process-management logic).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Can you kill a zombie process directly with <code>kill -9</code>?" (Strong answer: no &mdash; it's already dead; there's nothing left to signal. The only way to clear it is for the parent to call <code>wait()</code>, or for the parent itself to exit, at which point the zombie gets reparented and reaped by its new parent.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why would you create a dedicated system account for a service instead of just running it as root? What's the actual failure mode you're protecting against?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A service running as root can read, write, and execute anything on the box &mdash; so any vulnerability in that service (a bug in a parsing library, an unpatched dependency, a maliciously crafted input) becomes a vulnerability in everything the box can do, not just the service. A dedicated least-privilege account (<code>useradd --system --no-create-home --shell /usr/sbin/nologin &lt;name&gt;</code>), scoped to own or read only the specific files the service needs, contains the blast radius of that same bug to whatever that one account can touch. It's the difference between "this service got compromised" and "this box got compromised."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only "it's more secure" or "it's best practice" with no concrete mechanism &mdash; a strong candidate can name the specific escalation path (a code-level bug in the service becoming a host-level compromise) that least privilege actually closes off.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A deploy pipeline just rotated a TLS key and now the service, which runs as a dedicated account, can't read it. What almost certainly happened?" (Strong answer: the rotation step ran as root, as it needed to in order to write into a protected directory, and its default file-write left the key root-only — overwriting whatever correct group ownership the previous key had — which is exactly the chapter's worked scenario.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A service unit file has <code>Restart=on-failure</code> and <code>RestartSec=5</code> but no <code>StartLimitBurst</code>. What can go wrong, and why did systemd's designers add that limit in the first place?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Without a start-limit, a service crash-looping due to a genuine, unresolved bug restarts forever, moderated only by the 5-second delay &mdash; consuming CPU and I/O on every failed startup attempt, filling logs, and making the unit look like it's still "trying" instead of surfacing a clear, actionable failure. <code>StartLimitIntervalSec=</code>/<code>StartLimitBurst=</code> caps the number of restart attempts inside a time window; once exceeded, systemd stops trying entirely and marks the unit <code>failed (Result: start-limit-hit)</code>, forcing a human to look at it rather than letting it spin unnoticed indefinitely.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying the service "just won't restart" without the limit (backwards &mdash; without the limit it restarts too much, not too little), or being unable to name what actually happens once the burst limit is hit (systemd stops trying and marks it failed, it doesn't just slow down).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you choose the actual numbers &mdash; interval and burst count &mdash; for a real service?" (Strong answer: it depends on what a transient, self-clearing failure looks like for that specific service; a service with an external dependency prone to short outages might warrant a wider window and higher burst count than a purely internal service, so a real short outage doesn't get treated the same as a systemic bug and get marked failed prematurely.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> You're deciding whether to pin exact package versions in production or always take the latest. Walk me through the trade-off and what you'd actually recommend.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Pinning guarantees reproducibility &mdash; production runs exactly what was tested, and two hosts provisioned weeks apart are identical &mdash; at the cost of not receiving security patches automatically; someone has to actively track CVEs and schedule upgrades, or the pinned version quietly becomes a growing liability. Always-latest gets security fixes with no manual tracking, at the cost of reproducibility: two machines can silently diverge, and an upstream release can break production with zero corresponding change on your own side to point to during debugging. The approach most mature organizations land on: pin exact versions anywhere reproducibility genuinely matters (container base images, IaC-provisioned hosts), paired with an active, scheduled process — automated dependency-update tooling opening a PR to bump the pinned version, tested through normal CI/CD — rather than either freezing forever or floating permanently unpinned.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Picking one extreme with no acknowledgment of its cost ("always pin, it's safer" with no mention of the patch-lag risk; or "always latest, why would you fall behind" with no mention of reproducibility loss) &mdash; a strong candidate names both sides before recommending the middle ground.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Where specifically would you make an exception and NOT pin?" (A reasonable answer: a local development environment where fast iteration matters more than reproducibility, or a genuinely low-stakes internal tool where the cost of an occasional breakage is low compared to the ongoing overhead of tracking and rolling forward pins.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Every process is identified by a <code>____</code>, a small positive integer assigned at creation and never reused while that process is alive.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="PID,pid,process ID" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> systemd is <code>____</code> on a modern Linux distribution &mdash; the first process the kernel hands control to at boot, with no parent of its own.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="PID 1,pid 1" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> <code>journalctl -u &lt;unit&gt;</code> shows a service's own log output plus systemd's own <code>____</code> messages &mdash; start, stop, restart, exit code &mdash; in one searchable, timestamped stream.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="lifecycle" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> The permission model applies read/write/execute across three classes: owner, group, and <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="other" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> On RHEL-family systems, <code>____</code> (or its modern replacement, dnf) is the user-facing package management tool, with rpm underneath it.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="yum" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through a systemd debugging session in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual ordered debugging process (status &rarr; journalctl &rarr; permissions/account check) and specific commands, not just topic recall &mdash; always be ready to walk through a real or specific hypothetical failure, not just define the terms.</li>
+    <li>Pair this set with Session 2.2's networking questions for a fuller picture of "systems operations from first principles" by the end of this stretch of Week 2.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-2-2-networking-fundamentals/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>
