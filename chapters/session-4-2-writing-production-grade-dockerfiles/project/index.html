@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.2 Project: inventory-sync — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 4.2 — design a multi-stage Dockerfile for a Python service with a genuinely complex build step: a native dependency compiled against a system library.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.2 Project</span>
+    <span class="reading-time">40&ndash;50 min, written + a Dockerfile</span>
+  </div>
+  <h1>inventory-sync: A Native-Dependency Multi-Stage Build</h1>
+  <p>
+    The Pro-path build for this session: design a multi-stage Dockerfile for
+    a Python service whose core dependency (<code>psycopg2</code>, built
+    from source rather than the binary wheel) requires compiling C code
+    against a system library. That single fact makes the
+    "what belongs in which stage" question genuinely harder than the Core
+    exercise's pure-JavaScript app &mdash; and forces the glibc-vs-Alpine
+    call to be argued from a real dependency's real build requirements,
+    not a hypothetical.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  pure JS/TS, zero native dependencies -- Alpine is a safe,
+                easy call, and the builder/runtime split is mostly about
+                devDependencies and the compiler.
+This project:   a dependency that must be COMPILED against a system
+                library at build time, and needs a DIFFERENT, smaller
+                system package at runtime -- getting this wrong doesn't
+                just bloat the image, it breaks the build or the
+                container at startup with a linker error.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it describes
+    <code>inventory-sync</code> and exactly which system packages its
+    <code>psycopg2</code> dependency needs at build time versus at runtime.
+    Then open <a href="dockerfile-template">dockerfile-template</a> and fill
+    in the three <code>TODO</code> sections. Compare against
+    <a href="solution.md">solution.md</a> once you've made a genuine attempt
+    &mdash; it includes the full stage-by-stage reasoning, not just the
+    finished file.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="dockerfile-template">dockerfile-template</a>
+    <a href="solution.md">solution.md (reference)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>The builder stage's system packages</strong> &mdash; name exactly which packages are needed to <em>compile</em> <code>psycopg2</code> from source (a C compiler toolchain, PostgreSQL's development client library, Python's own headers), and why each one is there.</li>
+    <li><strong>The runtime stage's system package</strong> &mdash; the one, much smaller runtime-only package the compiled extension actually needs at process start, and an explicit written statement of why it is <em>not</em> the same package installed in the builder stage.</li>
+    <li><strong>The base-image call, argued from this specific dependency</strong> &mdash; glibc (<code>-slim</code>) vs. Alpine (musl), reasoned from what PyPI wheels and PostgreSQL client tooling actually assume, not a generic size preference.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Try the opposite base-image call from the reference solution &mdash; attempt to build this same Dockerfile on <code>python:3.12-alpine</code> and write down, specifically, what you'd expect to go wrong or need to change (hint: you'd likely still need to compile from source, since PyPI's precompiled wheels target glibc, and you'd be building against musl's <code>libpq</code> packaging instead of Debian's).</li>
+    <li>Consider what would need to be true for you to safely switch back to <code>psycopg2-binary</code> instead of building from source at all &mdash; what does that trade away, and in what kind of environment would that trade actually be acceptable (hint: think about which environments care less about a bundled, potentially out-of-sync <code>libpq</code>/OpenSSL than production does).</li>
+    <li>Compare this project's dependency (a Python C extension linked against a system library) to the Core exercise's dependency (pure JavaScript, no native code) &mdash; write one paragraph on what specific signal in a <code>package.json</code>/<code>requirements.txt</code> would tell you, before writing a single line of Dockerfile, which category a new dependency falls into.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking for "a Dockerfile for a Python app with psycopg2" and getting back a single-stage Dockerfile that installs <code>libpq-dev</code> everywhere and calls it done &mdash; technically working, but missing the entire point of separating build-time compilation needs from runtime-only needs. A good prompt has to name both package categories explicitly (build vs. runtime) and demand a justified base-image choice, not just a functioning Dockerfile.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a multi-stage Dockerfile for a Python service that compiles psycopg2 from source, separating build-time and runtime system packages, and justify glibc vs Alpine..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it correctly distinguish <code>libpq-dev</code>
+        (build) from <code>libpq5</code> (runtime), and does it argue the
+        base-image choice from psycopg2's own build assumptions rather than a
+        generic "smaller is better" line? That comparison is the real test,
+        not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Design a multi-stage Dockerfile for a Python service, `inventory-sync`, that
+depends on `psycopg2` (the source-distributed package, not psycopg2-binary,
+since I want to avoid its bundled libpq/OpenSSL going out of sync with the
+system's). The service reads `requirements.txt` and runs `python main.py`.
+
+Build stage: install exactly the system packages needed to compile psycopg2
+from source (name each one and say what it's for specifically: the C
+compiler toolchain, PostgreSQL's development client library, Python's own
+headers), install Python dependencies with `pip install --user`, and copy in
+the application source.
+
+Runtime stage: start fresh from the same base-image family, install ONLY the
+runtime shared library psycopg2's compiled extension needs at process start
+(not the development package with headers), and copy across just the
+installed Python packages and application source from the build stage --
+nothing from the compiler toolchain.
+
+Explicitly justify, in writing: (1) why the runtime stage's system package
+is different from the build stage's, even though both relate to
+PostgreSQL's client library, and (2) whether a glibc-based (`-slim`) or
+Alpine (musl) base image is the more defensible choice for this specific
+dependency, reasoning from what psycopg2's own build process and PyPI's
+available wheels actually assume -- not a generic size preference.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Most real production Dockerfiles for Python or native-extension-heavy
+      services look far more like this project than like the Core
+      exercise's pure-JS app: a dependency that genuinely needs compiling
+      against a system library, where getting the build-vs-runtime package
+      split wrong doesn't just cost you disk space, it produces a container
+      that either fails to build or fails at startup with a linker error
+      nobody enjoys debugging. Knowing multi-stage syntax is Core-path
+      knowledge; knowing exactly which two packages are secretly different
+      despite sharing a name prefix (<code>libpq-dev</code> vs.
+      <code>libpq5</code>), and arguing a base-image choice from a real
+      dependency's real assumptions instead of a size chart, is the
+      difference between a Dockerfile that happens to work and an
+      architect's.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

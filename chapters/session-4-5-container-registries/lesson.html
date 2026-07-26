@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.5 Container Registries — DevOps for Everyone</title>
+<meta name="description" content="Private registries, image promotion pipelines, and retention policies — why latest is dangerous in production, how images are promoted between environments without rebuilding, and how registries stay clean.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.5</span>
+    <span class="badge-difficulty">Core + Pro</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Container Registries</h1>
+  <p><em>Sessions 4.1&ndash;4.4 got you a genuinely good image. That image is worthless to anyone else until it lives somewhere addressable &mdash; a place a staging host, a production cluster, and a teammate's laptop can all pull the exact same bytes from. This chapter is about what turns "we have a registry" into "we have a registry we can actually trust in production": how images get named and versioned, how the same artifact moves through environments without ever being rebuilt, and how a registry avoids becoming an unmanageable pile of storage nobody's allowed to clean up.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#what-is-a-registry">1. What a Registry Actually Is</a>
+    <a href="#tagging-strategy">2. Image Tagging Strategy</a>
+    <a href="#promotion-pipelines">3. Image Promotion Pipelines</a>
+    <a href="#retention-policies">4. Retention Policies</a>
+  </nav>
+
+  <div class="hook">
+    An incident happens. Someone asks the question every postmortem needs
+    answered first: <strong>which build is actually running in production
+    right now?</strong> If the answer to that question is "whatever
+    <code>latest</code> happened to point to at the time" &mdash; you don't
+    actually know. Not "it'll take a minute to check." You genuinely cannot
+    answer it, because the tag that deployed it has since been silently
+    repointed, possibly more than once. This chapter is about the three
+    registry practices that keep that question answerable in five seconds
+    instead of unanswerable at 2 a.m.: real tags, real promotion, and a
+    registry that isn't drowning in six months of untouched image sprawl.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="what-is-a-registry">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. What a Registry Actually Is</h2>
+
+    <p>
+      A <strong>container registry</strong> is a storage and distribution
+      system for container images, organized around one addressing scheme:
+      <code>registry/repository:tag</code>. <code>registry</code> is the
+      host you're talking to &mdash; <code>docker.io</code> (Docker Hub),
+      <code>ghcr.io</code> (GitHub Container Registry), an Amazon ECR
+      endpoint, or a private registry your own organization runs (Harbor,
+      GitLab's built-in registry, JFrog Artifactory, Google Artifact
+      Registry, Azure Container Registry). <code>repository</code> is the
+      image's name within that registry. <code>tag</code> is a
+      human-assigned label pointing at one specific version.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the difference between a registry, a repository, and an image?</span>
+      A <strong>registry</strong> is the server/service (<code>ghcr.io</code>).
+      A <strong>repository</strong> is a named collection of related images
+      inside that registry (<code>ghcr.io/acme/invoice-api</code>) &mdash;
+      usually every version of one service. An <strong>image</strong> is one
+      specific, immutable set of layers, referenced either by a tag
+      (which can be <em>moved</em> to point at a different image later) or
+      by <strong>digest</strong> &mdash; a SHA256 content hash
+      (<code>sha256:9f86d0...</code>) that can never point at anything else.
+      A tag is a pointer; a digest is the thing itself. When someone says
+      "pull the image," what they're pulling is whatever the tag currently
+      resolves to &mdash; exactly the source of the mutability problem Part
+      2 covers.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">push-pull.sh</span>
+      </div>
+      <pre><code>$ docker build -t ghcr.io/acme/invoice-api:1.4.2 .
+$ docker push ghcr.io/acme/invoice-api:1.4.2
+$ docker pull ghcr.io/acme/invoice-api:1.4.2
+$ docker inspect --format='{{.Id}}' ghcr.io/acme/invoice-api:1.4.2
+sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</code></pre>
+    </div>
+
+    <p>
+      Underneath that simplicity, the registry is a content-addressed blob
+      store: layers are stored once, keyed by their own content hash, and
+      shared across every tag and repository that happens to include an
+      identical layer &mdash; which is why a base-image layer common to
+      fifty of your services only costs storage once, not fifty times.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why organizations run private registries at all</span>
+      <ul>
+        <li><strong>Control over what's available.</strong> Only vetted, scanned base images get used organization-wide, instead of every team independently pulling whatever public image looked convenient &mdash; some of which turn out unmaintained, or a deliberate typosquat.</li>
+        <li><strong>Security scanning integration.</strong> Private registries (Harbor, ECR, GAR, Artifactory) commonly scan every push automatically, blocking or flagging known-CVE images before a deploy pipeline can ever pull them &mdash; a control point that doesn't exist pulling only from the public internet.</li>
+        <li><strong>Avoiding public registry rate limits.</strong> Docker Hub enforces pull-rate limits on anonymous/free-tier accounts &mdash; a real failure mode for CI pipelines and large clusters pulling the same base image simultaneously, turning "CI is slow" into "CI is down." A private registry (or a pull-through cache) removes that dependency entirely.</li>
+        <li><strong>Keeping proprietary images private, by default.</strong> Your own compiled code, containerized, usually shouldn't be on the public internet at all &mdash; a private registry with access control tied to your existing identity system is the default home for it.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A registry is <code>registry/repository:tag</code>; a tag is a mutable pointer, a digest (<code>sha256:...</code>) is the immutable thing itself.</li>
+        <li>Private registries earn their keep through availability control, integrated scanning, rate-limit insulation, and keeping proprietary code off the public internet.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="tagging-strategy">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Image Tagging Strategy</h2>
+
+    <p>
+      <code>latest</code> is Docker's default tag when you don't specify
+      one, and it <em>feels</em> like it means "the newest version" &mdash;
+      but it's just a tag like any other, manually or automatically pointed
+      at whatever image was pushed last. Nothing enforces that it actually
+      is the newest, most tested, or even working. <strong><code>latest</code>
+      is mutable, and mutability is exactly what production deployments
+      cannot afford.</strong>
+    </p>
+
+    <p>
+      Walk through what goes wrong concretely. A pipeline pushes
+      <code>myapp:latest</code> on every merge to <code>main</code>.
+      Production deploys by pulling <code>myapp:latest</code>. Six weeks
+      later, an incident happens, and the first postmortem question is:
+      which build is actually running? With <code>latest</code>, there's no
+      answer from the tag alone &mdash; it was silently repointed on every
+      push, with no registry-level record of what it used to point to. You
+      can't pull "<code>latest</code> from six weeks ago" to reproduce the
+      bug, because that version no longer has a name. Worse, two hosts
+      pulling <code>latest</code> at two different times, straddling a new
+      push, can end up running two genuinely different images while
+      believing &mdash; because the tag says so &mdash; they're running the
+      same thing.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual technical distinction between a mutable and an immutable tag?</span>
+      A tag is mutable by default: pushing with an existing tag name simply
+      repoints it, and the registry doesn't retain built-in history of what
+      it used to point to. Some registries (ECR, Harbor, GAR) let you
+      configure <strong>tag immutability</strong> &mdash; once
+      <code>myapp:1.4.2</code> is pushed, the registry <em>rejects</em> any
+      further push under that same tag, forcing a new tag instead. That
+      server-side enforcement is what actually closes the gap; a "we don't
+      overwrite tags" convention with immutability left off is a policy, not
+      a guarantee, and policies get violated under deadline pressure in a
+      way registry-enforced rejection cannot be.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">tagging-convention.sh</span>
+      </div>
+      <pre><code># Every build, automatically:
+docker build -t ghcr.io/acme/myapp:a3f9c1d .        # git commit SHA -- unique, traceable
+docker push ghcr.io/acme/myapp:a3f9c1d
+
+# Only when a team decides this commit IS a release:
+docker tag ghcr.io/acme/myapp:a3f9c1d ghcr.io/acme/myapp:1.4.2   # semantic version
+docker push ghcr.io/acme/myapp:1.4.2
+
+# latest can still exist for local dev convenience --
+# it is simply never what a production deploy pipeline pulls.</code></pre>
+    </div>
+
+    <p>
+      A good tagging convention plays both roles: every build gets tagged
+      with its <strong>git commit SHA</strong> (<code>myapp:a3f9c1d</code>)
+      &mdash; cheap, automatic, always unique, and traceable straight back
+      to the exact diff via <code>git show</code>. <em>Release</em> builds
+      additionally get tagged with a <strong>semantic version</strong>
+      (<code>myapp:1.4.2</code>) &mdash; more human-meaningful for release
+      notes and changelogs. <code>latest</code> can still exist, purely as a
+      convenience pointer for local development or documentation examples
+      &mdash; the rule is simply that <strong>no production deployment
+      pipeline is ever configured to pull <code>latest</code></strong>.
+      Production pulls a specific SHA or version tag (or, most defensively,
+      a specific digest), so "what's running" is always a one-command
+      lookup instead of an educated guess.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>latest</code> is dangerous in production specifically because it's mutable and non-reproducible &mdash; "deployed from <code>latest</code>" doesn't tell you which build is actually running.</li>
+        <li>Good convention: tag every build with its commit SHA automatically; tag release builds additionally with a semantic version; never point a production deploy pipeline at <code>latest</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="promotion-pipelines">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Image Promotion Pipelines</h2>
+
+    <p>
+      Session 3.2 established "build once, deploy many times" for build
+      artifacts generally &mdash; the same compiled output should move
+      through dev, staging, and production unchanged, rather than being
+      rebuilt fresh at each stage. Container registries are where that
+      principle becomes concrete for images specifically, and it's called
+      <strong>image promotion</strong>: build the image exactly once, tag it
+      with its commit SHA, push it &mdash; then, as it clears each stage of
+      testing, <strong>promote</strong> it forward by re-tagging it or
+      copying it into a different registry namespace, never by rebuilding.
+    </p>
+
+    <p>
+      This matters more for images than it might seem to at first, because
+      a container build is not guaranteed to be perfectly reproducible even
+      from identical source: a base image tag can silently resolve to a new
+      digest between builds, an unpinned package manager dependency can
+      resolve to a newly released patch version, and build-time state can
+      subtly differ. Two builds run minutes apart from the exact same commit
+      are not guaranteed to produce identical digests. Rebuild at every
+      environment stage, and you've silently reintroduced the possibility
+      that staging tested one set of bytes and production runs another
+      &mdash; defeating the entire point of testing in staging first.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... "re-tagging" or "moving between namespaces," concretely?</span>
+      Two common implementations, both avoiding a rebuild. <strong>Re-tagging
+      within one repository:</strong> pull the SHA-tagged image, then push it
+      again under a new tag pointing at the identical digest
+      (<code>docker tag myapp:a3f9c1d myapp:staging-verified</code>). No
+      rebuild &mdash; just an additional name for existing bytes.
+      <strong>Copying between registry namespaces or repositories:</strong>
+      larger organizations often run physically separate registries per
+      environment for access-control reasons; promotion means copying the
+      same digest from one to the other (<code>skopeo copy</code>, or a
+      registry's built-in replication), preserving the digest exactly even
+      though the image now lives at a new address. Either way, the digest
+      never changes &mdash; provable with one command,
+      <code>docker inspect --format='{{.Id}}'</code>, rather than trusting
+      that "the same commit" means "the same bytes."
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">promotion-worked-example.sh</span>
+      </div>
+      <pre><code># 1. CI builds the image once, right after commit a3f9c1d merges:
+docker build -t registry.acme.dev/orders-api:a3f9c1d .
+docker push registry.acme.dev/orders-api:a3f9c1d
+
+# 2. Dev pulls that exact tag -- no rebuild.
+
+# 3. Integration tests pass. Promote by re-tagging, not rebuilding:
+docker pull registry.acme.dev/orders-api:a3f9c1d
+docker tag  registry.acme.dev/orders-api:a3f9c1d registry.acme.dev/orders-api:staging
+docker push registry.acme.dev/orders-api:staging
+
+# 4. Staging QA signs off. Release manager calls this 2.9.0.
+#    Promote AGAIN -- still the same digest, two more tags:
+docker tag registry.acme.dev/orders-api:a3f9c1d registry.acme.dev/orders-api:2.9.0
+docker tag registry.acme.dev/orders-api:a3f9c1d registry.acme.dev/orders-api:production
+docker push registry.acme.dev/orders-api:2.9.0
+docker push registry.acme.dev/orders-api:production
+
+# 5. Production pulls :production (or, more defensively, pins its deploy
+#    manifest directly to @sha256:9f86d0... so a later accidental repoint
+#    of "production" can't silently change what's running).</code></pre>
+    </div>
+
+    <p>
+      At every stage, <code>docker inspect --format='{{.Id}}'</code> on the
+      running container returns the exact same digest &mdash; from step 1
+      all the way through step 5. Nothing was ever recompiled. The tags
+      <code>staging</code>, <code>2.9.0</code>, and <code>production</code>
+      are just four different names, at different points in time, for one
+      unchanging set of bytes &mdash; which is exactly what lets you say,
+      with total confidence during an incident, "production is running the
+      image that passed integration tests on this exact date, built from
+      this exact commit."
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Image promotion = build once, then move the same digest forward through environments by re-tagging or copying, never rebuilding.</li>
+        <li>Container builds aren't guaranteed bit-for-bit reproducible even from identical source &mdash; rebuilding at each stage can silently break "staging tested what production runs."</li>
+        <li>This is Session 3.2's "build once, deploy many times" applied specifically to container images.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="retention-policies">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Retention Policies</h2>
+
+    <p>
+      Every CI run that builds and pushes an image adds another blob to the
+      registry. Left unmanaged, that's an unbounded, monotonically growing
+      pile: storage costs scale with total bytes retained, and a registry
+      cluttered with thousands of stale tags from six-month-old feature
+      branches makes it materially harder to find the tag that actually
+      matters right now. Registries need active, deliberate cleanup &mdash;
+      a <strong>retention policy</strong> &mdash; the same way log files need
+      rotation and databases need old-row archival.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual trade-off in retention policy design?</span>
+      Keep <strong>too little</strong>, and you lose the ability to roll
+      back to a known-good previous version once an incident is already in
+      progress &mdash; exactly the moment you most need that old image to
+      still exist. You also lose the ability to reproduce an old bug report
+      against the exact image a customer actually ran. Keep <strong>too
+      much</strong>, and storage costs climb indefinitely, and the registry
+      becomes cluttered enough that finding the tag you actually want among
+      thousands of stale ones becomes its own chore &mdash; working against
+      the whole point of a registry being a fast, reliable lookup system.
+      The resolution most mature policies land on is <strong>tiered</strong>:
+      treat "release" images and "every commit that happened to pass CI" as
+      fundamentally different categories, not one blanket rule for both.
+    </div>
+
+    <div class="output-block">
+      <span class="output-label">A concrete example retention policy</span>
+      <pre><code>Tags matching a release pattern (1.2.3, 2.9.0, ...)
+  -> KEEP INDEFINITELY
+     (few in number, high value for rollback/audit -- costs little)
+
+All other tags, pushed within the last 30 days
+  -> KEEP EVERYTHING, no exceptions
+     (recent history is what active debugging/rollback needs)
+
+After 30 days, non-release tags:
+  -> KEEP only the last 10 tags per branch; delete the rest
+
+Untagged/dangling layers (no tag references them)
+  -> DELETE after 7 days
+     (nothing can be pulled by name with no tag -- no debugging value
+      in keeping these any longer than a short buffer)</code></pre>
+    </div>
+
+    <p>
+      This policy is deliberately asymmetric: release tags &mdash; small in
+      number, high in value &mdash; are kept forever, essentially free in
+      storage terms because there aren't that many of them over a service's
+      lifetime. Everything else &mdash; the much larger volume of "every
+      commit that happened to pass CI on some feature branch" &mdash; gets a
+      real expiration, because keeping all of it forever buys almost nothing
+      while costing real, compounding storage. Most registries that support
+      retention natively (ECR lifecycle policies, Harbor retention rules,
+      GAR cleanup policies) let you express something close to this
+      directly as configuration &mdash; rule-based and automatically
+      evaluated, rather than a script someone has to remember to run.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Unbounded image storage costs money and creates real clutter &mdash; registries need active retention policies, not indefinite accumulation.</li>
+        <li>The trade-off: too little retention loses rollback/debugging ability exactly when it's needed most; too much makes storage climb and clutters the registry.</li>
+        <li>A workable pattern: keep release-pattern tags forever, keep all recent non-release tags, cap older non-release tags per branch, clean up dangling layers quickly.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Example: Tagging and Promotion for a Small Team</span>
+    <p>
+      Put all four parts together for one small team running one service,
+      <code>orders-api</code>, across dev, staging, and production. The
+      full sequence, from "just built" to "running in production," without
+      a single rebuild:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">full-lifecycle.sh</span>
+      </div>
+      <pre><code>1. PR #482 merges to main. Commit SHA: a3f9c1d.
+2. CI builds ONCE:  orders-api:a3f9c1d           (immutable tag, never latest)
+3. Dev pulls that exact tag for integration testing -- no rebuild.
+4. Tests pass. PROMOTE (re-tag, same digest):     orders-api:staging
+5. Staging load-tests and QA signs off.
+6. Release manager calls it 2.9.0. PROMOTE AGAIN: orders-api:2.9.0
+                                                   orders-api:production
+7. Production pulls orders-api:production (pinned to its digest in the
+   deploy manifest for defense-in-depth).
+
+Retention, applied continuously in the background:
+- 2.9.0 (release tag)          -> kept indefinitely
+- a3f9c1d, staging, production -> kept while recent; older SHA tags on
+                                   main capped at the last 10 once they
+                                   age past 30 days
+- any dangling/untagged layer  -> cleaned up after 7 days</code></pre>
+    </div>
+    <p>
+      Notice what never happens anywhere in that sequence: a second
+      <code>docker build</code>. Every environment ran the exact image that
+      CI produced once, at step 2 &mdash; tagging and promotion did all the
+      work of moving it forward, and retention kept the registry from
+      silently turning into an unmanageable, ever-growing pile of history
+      nobody asked for.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A container registry is a versioned storage and distribution system for images,</strong> addressed as <code>registry/repository:tag</code>; a tag is a mutable pointer, while a digest (<code>sha256:...</code>) is the immutable identity of the actual bytes.</li>
+      <li><strong>Private registries earn their keep</strong> through control over what images are available, integrated security scanning, insulation from public registry rate limits, and keeping proprietary images off the public internet by default.</li>
+      <li><strong><code>latest</code> is mutable and non-reproducible</strong> &mdash; production deployments should never pull it. Tag every build with its commit SHA automatically, and release builds additionally with a semantic version.</li>
+      <li><strong>Image promotion means building once and moving the same digest forward</strong> through dev, staging, and production via re-tagging or copying between namespaces &mdash; never rebuilding &mdash; which is "build once, deploy many times" (Session 3.2) applied to container images specifically.</li>
+      <li><strong>Retention policies are a real trade-off, not a cleanup afterthought:</strong> a tiered policy &mdash; release tags forever, recent non-release tags kept in full, older ones capped per branch, dangling layers cleaned up quickly &mdash; balances rollback/debugging needs against unbounded storage growth.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> tagging and pushing an image correctly is Core-path fluency every developer needs; designing the promotion pipeline and retention policy for a whole organization's fleet &mdash; where the trade-offs are genuinely architectural &mdash; is the Pro-path extension this chapter's project puts into practice.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    exercise has you build a real, runnable retention-policy checker in
+    Python.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

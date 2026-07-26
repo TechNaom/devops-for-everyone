@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.3 Container Security — DevOps for Everyone</title>
+<meta name="description" content="Why a container escape is a different, worse category of risk than an app bug, and what actually contains it: non-root users, minimal base images, CI-gated vulnerability scanning, and supply-chain basics.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.3</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Container Security</h1>
+  <p><em>Session 4.1 showed you that a container isn't a lightweight VM &mdash; it's a regular process wearing namespaces and cgroups as a disguise, running on the exact same kernel as everything else on the host. Session 4.2 showed you how to build one well. This chapter is the question those two were quietly building toward: if the isolation is a disguise and not a hard wall, what do you actually do about it? Four load-bearing decisions &mdash; who the process runs as, what's in the base image, whether known vulnerabilities get caught before or after production, and how much you trust images you didn't build yourself &mdash; repeated consistently, every build.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#different-problem">1. Why This Is a Different Problem</a>
+    <a href="#non-root">2. Running as Non-Root</a>
+    <a href="#minimal-base-images">3. Minimal Base Images</a>
+    <a href="#image-scanning">4. Image Scanning as a CI Gate</a>
+    <a href="#supply-chain">5. Supply-Chain Basics</a>
+  </nav>
+
+  <div class="hook">
+    A container running an internal API gets compromised through a real,
+    ordinary application bug &mdash; nothing exotic, just an outdated
+    dependency with a known vulnerability. In one version of this story, the
+    attacker gets a root shell, a full toolbox of utilities already sitting
+    in the image, and several real container-escape techniques newly on the
+    table. In another version of the exact same bug, the attacker gets code
+    execution and then... not much else. Same vulnerability, same entry
+    point, wildly different outcome &mdash; and the difference isn't luck.
+    It's four decisions, made (or not made) long before the attacker ever
+    showed up.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="different-problem">
+    <span class="subtopic-label">Sub-topic 1 of 5</span>
+    <h2>1. Why This Is a Genuinely Different Problem</h2>
+
+    <p>
+      Traditional application security mostly reasons about a single blast
+      radius: if an attacker exploits a bug in your web app, the damage is
+      scoped to what that application's process can do &mdash; read its own
+      files, make outbound requests, maybe pivot to a database it holds
+      credentials for. A container adds a second, much less familiar failure
+      surface underneath that one: <strong>the kernel itself is shared</strong>,
+      across every container on the host, plus the host's own processes.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a container escape, concretely?</span>
+      A <strong>container escape</strong> is any bug or misconfiguration that
+      lets code running inside a container's namespaces reach outside them
+      &mdash; into another container's filesystem or memory, into the host's
+      process table, or, in the worst case, execute code as the host's own
+      root user. Real escapes have come from a mix of causes historically:
+      kernel-level vulnerabilities in the namespace/cgroup implementation
+      itself, container runtimes started with excessive Linux capabilities
+      or full privileged mode, and host paths or sockets carelessly mounted
+      into a container. A classic example of the last one: mounting the
+      Docker daemon's own socket into a container &mdash; code inside that
+      container can then ask the daemon on the <em>host</em> to start a
+      brand-new, unrestricted container for it, which is effectively a root
+      shell on the host.
+    </div>
+
+    <p>
+      The point isn't to memorize an exploit catalog &mdash; new
+      vulnerabilities are found and patched continuously, and any specific
+      one you read about today will be old news by the time you're debugging
+      a real incident. The point is the <em>shape</em> of the risk: a
+      vulnerability in a normal application is usually contained by the
+      process boundary the OS already enforces. A vulnerability that reaches
+      the container boundary is reaching toward a boundary that's weaker,
+      newer, and shared with everything else on the box.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why the rest of this chapter is about damage limitation, not just prevention</span>
+      <ul>
+        <li>You can't personally patch every kernel vulnerability before it's disclosed, and you can't audit every dependency your application pulls in line by line. What you <em>can</em> control is how much damage is possible if something inside a container is compromised anyway.</li>
+        <li>That's the actual throughline of Parts 2&ndash;5: non-root, minimal images, scanning, and supply-chain awareness are all defense in depth applied specifically to the layer Session 4.1 told you not to fully trust &mdash; not separate, unrelated checklist items.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A container shares the host's kernel &mdash; a container escape reaches toward a boundary that's weaker and shared, unlike a normal application vulnerability contained by the process boundary the OS already enforces.</li>
+        <li>The goal of this chapter isn't preventing every possible vulnerability; it's reducing how much damage is <em>possible</em> once something inside a container is compromised.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="non-root">
+    <span class="subtopic-label">Sub-topic 2 of 5</span>
+    <h2>2. Running as Non-Root</h2>
+
+    <p>
+      Here's an uncomfortable default: unless a Dockerfile explicitly says
+      otherwise, the process inside a container runs as <strong>root</strong>
+      &mdash; UID 0. Docker doesn't ask you to opt into this; you have to opt
+      <em>out</em> of it. That default exists for a boring reason (early
+      container tooling just inherited whatever the base image's default
+      user was, and most base images default to root for simplicity), not a
+      good one, and it's one of the most common, avoidable misconfigurations
+      in real container deployments.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... actually risky about root inside a container?</span>
+      Two reasons stack on top of each other. First, root inside the
+      container still has full read/write/execute access to everything the
+      container's own filesystem namespace exposes. If an attacker
+      compromises your application, running as root means they've
+      compromised it as the account with <em>no restrictions at all</em>
+      inside that container. Second, and more seriously: root inside a
+      container is specifically the account an escape vulnerability is most
+      dangerous <em>from</em>. Many known container-escape techniques rely
+      on the process already having root-equivalent privileges and specific
+      Linux capabilities inside the container to reach the host. A non-root
+      process is simply missing several of the preconditions those
+      techniques need &mdash; it doesn't make an escape impossible, but it
+      removes a foothold a large share of real-world escape techniques
+      depend on.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">Dockerfile</span>
+      </div>
+      <pre><code>RUN groupadd --system appgroup \
+ && useradd --system --gid appgroup --no-create-home --shell /usr/sbin/nologin appuser
+COPY --chown=appuser:appgroup . /app
+USER appuser</code></pre>
+    </div>
+
+    <p>
+      <code>USER appuser</code> is the instruction that actually matters
+      &mdash; everything after it in the Dockerfile, and every process
+      started when the container runs, executes as that account instead of
+      root. Ordering matters: <code>USER</code> has to come <em>after</em>
+      any <code>RUN</code> steps that genuinely need root (installing
+      packages, writing to system directories) and before
+      <code>CMD</code>/<code>ENTRYPOINT</code>, or you've built a non-root
+      image that still runs the app as root.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The privileged-port constraint this creates</span>
+      <ul>
+        <li>If your application needs to bind to a privileged port (below 1024), non-root is a real constraint. The usual fix: have it listen on an unprivileged port (like 8080) and let something in front of it &mdash; a load balancer, an ingress controller &mdash; handle the privileged port instead, rather than granting the container root just to satisfy a <code>bind()</code> call.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Containers default to root unless a Dockerfile adds a <code>USER</code> instruction pointing at a dedicated account created earlier in the build.</li>
+        <li>Root inside a container isn't just "more access" &mdash; it's specifically the precondition many real escape techniques need to reach past the container boundary.</li>
+        <li><code>USER</code> must come after any root-requiring <code>RUN</code> steps and before <code>CMD</code>/<code>ENTRYPOINT</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="minimal-base-images">
+    <span class="subtopic-label">Sub-topic 3 of 5</span>
+    <h2>3. Minimal Base Images, Through a Security Lens</h2>
+
+    <p>
+      Session 4.2 covered image size as a build-speed and storage problem
+      &mdash; a smaller image pulls faster, caches better, costs less to
+      store and transfer. That's true, but it undersells the case: every
+      package sitting in a base image is a <strong>piece of attack
+      surface</strong>, whether or not your application ever calls it.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... distroless, and why does it matter here specifically?</span>
+      A full <code>ubuntu:latest</code> or <code>debian:latest</code> base
+      ships a shell, a package manager, <code>curl</code>, text editors, and
+      dozens of other utilities your application never touches. None of that
+      is dead weight from an attacker's perspective &mdash; if they get any
+      code-execution foothold inside the container, that shell and those
+      utilities are exactly the tools they'd use next: downloading a
+      second-stage payload with <code>curl</code>, poking around the
+      filesystem, escalating from there. A minimal base image &mdash; a slim
+      variant, or a <strong>distroless</strong>-style image (Google's
+      <code>gcr.io/distroless/*</code> family is the best-known example)
+      that ships only your application's runtime and its direct
+      dependencies, with no shell and no package manager at all &mdash;
+      doesn't just shrink the image, it removes the tools an attacker would
+      use <em>after</em> an initial compromise.
+    </div>
+
+    <p>
+      This is a real trade-off, not a free win. A distroless image with no
+      shell is also harder for <em>you</em> to debug interactively &mdash;
+      no <code>docker exec ... sh</code> to poke around inside a running
+      container. That's exactly the kind of Core/Pro tension this program
+      keeps surfacing.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Pro path: slim-with-a-shell vs. fully distroless</span>
+      <ul>
+        <li>The Core-path move is "use a slim base image, most of the time" &mdash; it already removes the bulk of unnecessary attack surface while keeping a shell available for debugging.</li>
+        <li>The Pro-path judgment call is deciding, per service, whether the debuggability you're giving up with a fully distroless image is worth the further attack-surface reduction &mdash; and building the observability (Week 10 covers this build-out) to compensate for not being able to shell in when something goes wrong.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Every package in a base image is attack surface, used by your app or not.</li>
+        <li>A minimal/distroless base doesn't prevent an initial compromise &mdash; it narrows what an attacker can do with a foothold once they have one.</li>
+        <li>The real cost is debuggability (no shell to <code>exec</code> into) &mdash; a genuine trade-off, not a strictly free upgrade.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="image-scanning">
+    <span class="subtopic-label">Sub-topic 4 of 5</span>
+    <h2>4. Image Scanning as a Required CI Gate</h2>
+
+    <p>
+      A <strong>vulnerability scanner</strong> for container images does
+      something conceptually simple: it inspects every installed package and
+      its exact version inside an image &mdash; OS packages from the base
+      image, and language-level dependencies (a <code>requirements.txt</code>,
+      a <code>package-lock.json</code>, a Maven dependency tree) baked into
+      later layers &mdash; and checks each one against known-vulnerability
+      databases (the CVE system and vendor/ecosystem-specific feeds that
+      track which package versions have disclosed, unpatched, or
+      since-patched security issues). The output is a report: this image
+      contains package X at version Y, and version Y has a known
+      vulnerability of severity Z.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual design decision here?</span>
+      It isn't whether to scan &mdash; almost everyone agrees scanning is
+      worth doing &mdash; it's <em>when</em>. Scanning occasionally, by hand,
+      right before a big release is far weaker than it sounds, for the same
+      reason Week 3 built CI gates around tests instead of trusting
+      developers to run them manually: a check that depends on someone
+      remembering to run it, under deadline pressure, is a check that
+      reliably doesn't happen at exactly the moment it matters most. The
+      mature answer is the same shape as every other CI gate this program
+      has covered: <strong>scanning runs automatically on every image build,
+      and a result above an agreed severity threshold fails the
+      pipeline</strong>, the same way a failing test suite does.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">ci-scan-gate.yml</span>
+      </div>
+      <pre><code># conceptual CI stage -- not tied to one specific scanner tool
+- name: Scan image for known vulnerabilities
+  run: scan-tool image billing-api:${{ '{{ github.sha }}' }} --fail-on=HIGH
+  # non-zero exit on a HIGH-or-above finding fails this pipeline stage,
+  # exactly like a failing test suite would</code></pre>
+    </div>
+
+    <p>
+      This also closes a gap that's easy to miss: an image that passed
+      scanning on the day it was built can become vulnerable later, purely
+      because a new CVE gets disclosed against a package version that was
+      already sitting in your registry, unchanged. A mature scanning setup
+      re-scans images already in a registry on a schedule, not just at build
+      time &mdash; the vulnerability database is what changed, not your code.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A scanner compares installed package versions (OS and language-level) against known-vulnerability databases like CVE feeds.</li>
+        <li>Scanning belongs in CI as a required, automatic, build-failing gate &mdash; the same argument Week 3 made for automated tests, applied to vulnerabilities.</li>
+        <li>Images already in a registry need re-scanning on a schedule too, since new CVEs get disclosed against unchanged images.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 5 ============ -->
+  <div class="subtopic" id="supply-chain">
+    <span class="subtopic-label">Sub-topic 5 of 5</span>
+    <h2>5. Supply-Chain Basics</h2>
+
+    <p>
+      Zoom out one more level: a container image isn't something you build
+      from scratch. It's built <em>from</em> a base image someone else
+      published, layered with packages someone else maintains, often built
+      on a CI system you don't control, using a build process you generally
+      can't fully audit. Every one of those is a potential point where
+      something malicious or simply broken gets introduced upstream of you.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... image signing and provenance, at a glance?</span>
+      <strong>Image signing</strong> cryptographically verifies that an
+      image actually came from the publisher it claims to, and hasn't been
+      tampered with in transit or in a registry. <strong>Provenance
+      verification</strong> means being able to trace exactly which source
+      commit, build system, and inputs produced a given image, so "what
+      actually went into this" is answerable rather than assumed. Both exist
+      precisely because "I pulled this from a registry and it looked fine"
+      isn't a security posture.
+    </div>
+
+    <div class="go-deeper">
+      <details>
+        <summary>Go Deeper: this chapter is intentionally light here &mdash; where the rest lives</summary>
+        <p>
+          Supply-chain security is a genuinely deep topic on its own &mdash;
+          software bills of materials (SBOMs), dependency scanning at the
+          organizational level, and model-specific supply-chain security
+          (verifying where a model's weights actually came from, not just a
+          container image) all get real depth in Week 11's DevSecOps
+          content. The point to plant here is narrower: treat every base
+          image and every dependency as a trust decision you're making on
+          behalf of whatever runs in production, not a neutral technical
+          choice.
+        </p>
+      </details>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A container image is built from other people's images and packages &mdash; each one is a potential compromise point upstream of you.</li>
+        <li>Image signing and provenance verification make "where did this actually come from" verifiable instead of assumed.</li>
+        <li>Week 11 goes deep on supply-chain security (SBOMs, dependency scanning); this session is a deliberately light introduction, not the full treatment.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: Two Compromises, Two Very Different Outcomes</span>
+    <p>
+      Consider a container running a small internal API, built from
+      <code>python:3.9</code> (a base image that hasn't been rebuilt against
+      current package versions in over a year), with no <code>USER</code>
+      instruction, so the application runs as root. The application itself
+      has a real, exploitable vulnerability &mdash; a deserialization bug in
+      an outdated dependency the image was never scanned to catch. An
+      attacker finds it and gets arbitrary code execution inside the
+      container.
+    </p>
+    <p>
+      Walk through what that attacker actually has, step by step. They're
+      running as root inside the container, so nothing on the container's
+      filesystem is off-limits &mdash; application source, any config or
+      credentials mounted into the container, all fully readable and
+      writable. The base image is old and full &mdash; a real shell,
+      <code>curl</code>, package-manager tooling, probably a dozen utilities
+      nobody consciously chose to include &mdash; so they have everything
+      they need to pull down a second-stage payload and start exploring,
+      without bringing any tools of their own. Because the image was never
+      scanned, this whole chain of outdated packages was sitting there,
+      unnoticed, for as long as the image existed. And because the container
+      is running with root's default capability set, several categories of
+      container-escape technique that specifically require root-equivalent
+      privilege inside the container are newly on the table &mdash; not
+      guaranteed to work, but newly <em>possible</em>.
+    </p>
+    <p>
+      Now hold the same application vulnerability constant, and change
+      everything downstream of it. The image is a minimal, current base,
+      rebuilt regularly and scanned on every build &mdash; the outdated
+      dependency would ordinarily have been flagged and blocked before this
+      version ever reached production, but suppose, for the sake of the
+      comparison, it slipped through anyway. The process runs as a dedicated
+      non-root user. The same exploit still gets the attacker code execution
+      inside the container &mdash; that part doesn't change, because the
+      vulnerability is in the application, not the container configuration.
+      But now: there's no shell and no package manager to pivot with. The
+      account they're running as can't write outside the narrow set of paths
+      it was actually given access to. And critically, they're missing the
+      root-level privilege that a meaningful share of real escape techniques
+      depend on to reach past the container boundary at all. The blast
+      radius shrinks from "quite possibly the whole host" to "this one
+      container's application data, contained, until someone notices and
+      rotates it out" &mdash; a materially different, and far more
+      recoverable, incident.
+    </p>
+    <p>
+      Nothing in that comparison prevented the original application bug
+      &mdash; that's still a code-level problem someone has to fix. What
+      changed is everything downstream of the compromise: how much an
+      attacker can do with the foothold they got, and how far that foothold
+      can reach. That's the entire argument for treating non-root, minimal
+      images, and CI-gated scanning as standard practice rather than
+      optional hardening &mdash; they don't stop the first domino from
+      falling, but they very often stop it from taking the rest of the row
+      down with it.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A container shares the host's kernel</strong> &mdash; a container escape or kernel-level vulnerability has a different, often worse, blast radius than a traditional single-process application vulnerability, because the boundary being crossed is shared infrastructure, not just one process's own resources.</li>
+      <li><strong>Containers default to running as root</strong> unless a Dockerfile explicitly adds a <code>USER</code> instruction pointing at a dedicated, non-privileged account created earlier in the build &mdash; this default is a real, common, and easily fixed risk, not an edge case.</li>
+      <li><strong>Every package in a base image is attack surface</strong>, whether your application uses it or not &mdash; a minimal or distroless-style base image measurably shrinks what an attacker can do with a foothold, at the real cost of harder interactive debugging.</li>
+      <li><strong>A vulnerability scanner compares installed package versions against known-vulnerability databases</strong> &mdash; it belongs in CI as a required, automatic gate on every build (and re-run on a schedule against images already in a registry), not a manual, occasional check.</li>
+      <li><strong>A container image is built from other people's images and packages</strong> &mdash; image signing and provenance verification exist to make that trust decision verifiable instead of assumed; Week 11 covers supply-chain security in full depth.</li>
+      <li><strong>The Core/Pro framing applies directly here:</strong> knowing to add <code>USER</code>, pick a slim base, and wire a scanner into CI is Core-path fluency every developer needs; deciding the severity threshold that fails a build, choosing distroless versus slim-with-a-shell per service, and owning a signing/provenance strategy across a whole registry is the Pro-path, architect-owned extension.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    exercise hands you a Dockerfile with four real security issues to find
+    and fix yourself.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

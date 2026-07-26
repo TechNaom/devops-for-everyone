@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 4.4: Packaging Large Model Artifacts — build a checksum-verified, retrying startup-time model artifact downloader in pure Python.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-4" data-chapter-id="session-4-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.4 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Model Artifact Downloader</h1>
+  <p>
+    Build the startup-time download pattern from the chapter &mdash; the same
+    shape a real init container or startup script uses before a
+    model-serving container starts taking traffic: fetch the artifact, verify
+    its checksum against a known-good value, retry on a mismatch, and fail
+    loudly if every retry is exhausted rather than silently letting a
+    corrupted artifact through. No real network calls and no GPU or cloud
+    account needed &mdash; pure Python standard library, fully offline.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    Python 3.8+ and nothing else &mdash; no third-party libraries, no API
+    keys, no real infrastructure. "Object storage" is a local directory the
+    script creates for you on first run, and the "download" is a real,
+    chunked local file copy with a deliberate small delay and a live progress
+    print, so it behaves like a real transfer without needing one.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Open <code>starter.py</code> and read the one TODO</h3>
+    <p>
+      There's a single function to implement:
+      <code>download_with_verification(source_path, dest_path, expected_checksum, scenario, max_retries)</code>.
+      Everything else &mdash; checksum computation, the simulated chunked
+      transfer, corruption injection per scenario &mdash; is already written
+      and working. Your job is the retry-with-verification loop itself, the
+      exact logic a real startup script needs.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement the loop</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">requirements.txt</span>
+      </div>
+      <pre><code>1. Attempt the (simulated) transfer up to max_retries times.
+2. After each attempt, compute the checksum of the downloaded file and
+   compare it to expected_checksum.
+3. On a match: print success, return True immediately (don't over-retry).
+4. On a mismatch: delete the bad file, print a clear message, back off
+   briefly, and try again.
+5. If every attempt is exhausted with no match: print a clear failure
+   message and return False -- never treat a corrupted download as good.</code></pre>
+    </div>
+    <p>
+      The full requirements, including exactly how each <code>--scenario</code>
+      decides whether a given attempt gets corrupted, are in the function's
+      docstring in <code>starter.py</code>.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Run all three scenarios</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">run.sh</span>
+      </div>
+      <pre><code>python starter.py --scenario clean
+python starter.py --scenario flaky
+python starter.py --scenario always_corrupt</code></pre>
+    </div>
+    <ul>
+      <li><code>clean</code> &mdash; succeeds on the first attempt.</li>
+      <li><code>flaky</code> &mdash; every attempt except the last is corrupted, simulating a real transient failure that clears up on retry. This is the scenario that actually exercises your retry loop.</li>
+      <li><code>always_corrupt</code> &mdash; every attempt is corrupted; retries are exhausted, and the script should exit with a clear failure and a non-zero exit code.</li>
+    </ul>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Confirm the exit code, not just the printed message</h3>
+    <p>
+      After <code>python starter.py --scenario always_corrupt</code>, check
+      <code>echo $?</code> (bash) or <code>echo %errorlevel%</code> (Windows
+      cmd) &mdash; it should be <code>1</code>. A real init container's
+      success or failure is judged by its exit code, not by whether its log
+      output "looks okay," so getting this right matters as much as the
+      printed message.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>A teammate suggests simplifying the retry loop by removing the checksum check on the <em>final</em> attempt &mdash; "if we've already retried twice, just accept whatever we get, we can't keep trying forever." What's wrong with that reasoning, specifically in terms of what a model-serving container does with a corrupted artifact versus what it does with a container that simply fails to start?</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a Python script that downloads a file with retries" gets you generic retry boilerplate with no real verification step &mdash; the actual spec here is specific: a bounded retry loop that only trusts a transfer after a checksum match, deletes bad files instead of leaving them behind, and fails loudly (non-zero exit) rather than silently accepting a corrupted result once retries run out. A prompt that doesn't name the checksum-then-retry ordering and the "never silently accept corruption" requirement gets you code that looks similar but is missing the actual point.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python function that retries a simulated file download up to N times, verifying a SHA-256 checksum after each attempt, deleting the file on mismatch, and failing loudly if every retry is exhausted..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it delete the bad file on every mismatch (not
+        just the last one), and does it return a clear failure signal instead
+        of silently returning something that looks like success once retries
+        are exhausted? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python function `download_with_verification(source_path, dest_path,
+expected_checksum, scenario, max_retries)` that implements a startup-time
+model-artifact download pattern:
+
+1. Attempt a (simulated) file transfer up to `max_retries` times.
+2. After each attempt, compute the SHA-256 checksum of the file now at
+   `dest_path` and compare it to `expected_checksum`.
+3. On a match: print a clear success message and return True immediately --
+   do not keep retrying once a good file is confirmed.
+4. On a mismatch: delete the bad file at `dest_path` (never leave a
+   corrupted or partial file sitting there), print a clear "checksum
+   mismatch, retrying" message naming both checksums, sleep briefly, and try
+   again.
+5. If every attempt is exhausted with no match: print a clear failure
+   message and return False.
+
+Then explain in 1-2 sentences why returning False (and letting the caller
+exit non-zero) is the correct behavior here, rather than the function just
+accepting whatever the last attempt produced -- specifically, what's worse
+about a model-serving container silently loading a corrupted artifact
+versus the container simply refusing to start.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Run all three scenarios and confirm the behavior matches
+    <a href="../../../codebase/exercises/week-04/session-4.4/README.md">the exercise README's "what done well looks like" checklist</a>,
+    then compare your implementation against <code>solution.py</code> once
+    you've made a genuine attempt.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

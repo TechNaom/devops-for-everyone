@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.1 Why Containers, Really — DevOps for Everyone</title>
+<meta name="description" content="The isolation problem containers actually solve, and the namespaces/cgroups intuition underneath them — plus a worked GLIBC 'works on my machine' scenario and the container-vs-VM distinction, done honestly.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Why Containers, Really</h1>
+  <p><em>"Containers are lightweight VMs" is the sentence that quietly breaks people's mental model before they've even run their first <code>docker build</code>. This chapter replaces the slogan with the actual mechanism: two Linux kernel features &mdash; namespaces and cgroups &mdash; applied to a perfectly ordinary process. Understand that, and Docker, Kubernetes, and container security all stop being magic and start being traceable.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#works-on-my-machine">1. "Works on My Machine"</a>
+    <a href="#namespaces-cgroups">2. Namespaces and Cgroups</a>
+    <a href="#containers-vs-vms">3. Containers vs. VMs</a>
+    <a href="#images-vs-containers">4. Images vs. Containers</a>
+  </nav>
+
+  <div class="hook">
+    A developer's laptop runs a service flawlessly. The exact same code,
+    installed the exact same way, fails within seconds of hitting
+    production &mdash; not because of a bug anyone can find in a diff, but
+    because of something invisible sitting one layer beneath the
+    application: a library version, an environment variable, a piece of the
+    operating system nobody wrote down as a dependency because nobody
+    thought of it as one. This chapter is about the technology built
+    specifically to make that failure mode structurally impossible &mdash;
+    and about what a container actually is under the hood, which is a much
+    stranger and more precise answer than "a small VM."
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="works-on-my-machine">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. "Works on My Machine" Is a Real, Expensive Failure Mode</h2>
+
+    <p>
+      Every developer has said it, and every developer has been on the
+      receiving end of the eye-roll that follows. It's usually delivered as
+      a joke, but the underlying failure is not funny and it is not rare.
+      It is one of the most common, most expensive categories of production
+      incident in the industry, and it has a precise cause: an
+      application's behavior depends on parts of its environment that are
+      <strong>implicit</strong> &mdash; not declared anywhere, not
+      version-pinned, not shipped with the code &mdash; and those implicit
+      dependencies differ between a developer's laptop and the production
+      host.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... an "implicit environment dependency," concretely?</span>
+      It can be a specific version of a system library (OpenSSL, glibc,
+      libcurl) that happens to be installed on a laptop via the OS's own
+      package manager, at whatever version that OS shipped that week. It
+      can be an environment variable set globally in a developer's shell
+      profile and never written down anywhere the deploy pipeline reads. It
+      can be a locale, a timezone database version, a CA certificate
+      bundle, or a command-line tool the app shells out to that some other
+      project installed months ago. None of these show up in the
+      application's own source or its dependency manifest &mdash; they live
+      one layer down, in the operating system underneath the app.
+    </div>
+
+    <p>
+      The expensive part isn't that this happens &mdash; it's <em>how</em>
+      it fails. It doesn't fail at build time, because the build doesn't
+      check the OS layer. It doesn't fail in code review, because the diff
+      under review is application code, not the production host's installed
+      package list. It fails at runtime, in production, often
+      intermittently &mdash; and the investigation that follows burns hours
+      because everyone's first instinct is to re-read application code for
+      a bug that isn't there. The bug is in the gap between two
+      environments that were never actually the same thing, just two
+      machines that happened to share a similar name.
+    </p>
+
+    <div class="real-world">
+      <span class="label">What a container actually does about it</span>
+      <ul>
+        <li>Containers package the application <strong>and its exact runtime environment</strong> &mdash; the specific OS base layer, the specific system libraries, the specific interpreter version, the specific installed packages &mdash; into one artifact, built once.</li>
+        <li>"Works in the container" stops being a claim about one machine's incidental, undocumented state and becomes a claim about the fixed, inspectable contents of an image &mdash; the same image runs unchanged on a laptop, a CI runner, and a production host.</li>
+        <li>This session's worked scenario, later on, traces a specific, real version of this exact failure end to end &mdash; and exactly what containerizing the app would have packaged to prevent it.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>"Works on my machine" is caused by implicit, undeclared environment dependencies that differ between dev and prod &mdash; not by a code bug.</li>
+        <li>It's expensive specifically because it fails at runtime, in production, after passing every earlier check that only looks at application code.</li>
+        <li>Containers solve it by packaging the exact runtime environment alongside the app, not just the app itself.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="namespaces-cgroups">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Namespaces and Cgroups: What a Container Actually Is</h2>
+
+    <p>
+      Here's the sentence to hold onto for the rest of this program: a
+      container is a <strong>regular Linux process</strong>, running on the
+      host's one shared kernel, with <strong>namespaces</strong> controlling
+      what it can see and <strong>cgroups</strong> controlling what it can
+      use. There is no separate kernel booting inside a container. There is
+      no hypervisor involved. When you run <code>docker run</code>, Docker
+      asks the Linux kernel to start a normal process and then apply these
+      two features to it &mdash; that's the entire trick.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a namespace?</span>
+      A namespace is a kernel feature that gives a process its own isolated
+      <strong>view</strong> of some global system resource, instead of the
+      one shared view every other process sees. The kernel maintains the
+      real, global version of that resource the whole time &mdash; a
+      namespace doesn't duplicate the resource, it changes what a specific
+      process is allowed to perceive of it. The <strong>PID namespace</strong>
+      gives a container's main process the identity PID 1, visible only to
+      its own descendants &mdash; it can't see or signal anything on the
+      host or in a sibling container, even though the host itself sees a
+      completely ordinary, different real PID for that same process. The
+      <strong>network namespace</strong> gives a container its own network
+      stack, its own routing table, its own free ports &mdash; two
+      containers can both bind port 8080 without conflict. The
+      <strong>mount namespace</strong> gives a container its own view of the
+      filesystem tree, assembled from the image's layers, not the host's
+      real <code>/</code>.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">proc-self-status.sh</span>
+      </div>
+      <pre><code># Run inside a container:
+$ cat /proc/self/status | grep -E '^(Pid|PPid|NSpid):'
+Pid:    1
+PPid:   0
+NSpid:  48901	1
+
+# NSpid reads left-to-right, outermost namespace first: the HOST sees
+# this same process as PID 48901 (an ordinary PID, visible in `docker top`
+# or the host's own `ps aux`); the process itself, inside its own PID
+# namespace, sees itself as PID 1. Both numbers are equally real -- they're
+# two different namespaces' views of the same kernel task.</code></pre>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... a cgroup?</span>
+      <strong>Control groups</strong>, universally shortened to
+      <strong>cgroups</strong>, solve a different problem: not what a
+      process can see, but how much of the host's actual, physical
+      resources it's allowed to consume. A cgroup lets the kernel group one
+      or more processes and enforce &mdash; and account for &mdash; limits
+      on CPU time, memory, and disk I/O against that group as a unit. This
+      is the mechanism behind <code>docker run --memory=512m --cpus=1</code>:
+      Docker creates a cgroup for the container's process, sets a hard
+      memory ceiling and CPU quota on it, and the <strong>kernel itself</strong>
+      enforces that limit &mdash; if the process tries to allocate memory
+      past the ceiling, the kernel's out-of-memory killer terminates
+      something inside <em>that</em> cgroup, not a process belonging to some
+      other, unrelated container sharing the same host. The numbers you see
+      in <code>docker stats</code> come directly from cgroup counters, not
+      from a separate monitoring layer Docker invented.
+    </div>
+
+    <div class="real-world">
+      <span class="label">The one-sentence version, worth memorizing</span>
+      <ul>
+        <li>Namespaces answer "what does this process think exists." Cgroups answer "how much of what actually exists is this process allowed to use."</li>
+        <li>A container is just a process for which the kernel has answered both questions narrowly &mdash; nothing about that requires a second kernel, a hypervisor, or virtualized hardware.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: does this mean a container could theoretically "escape"?</summary>
+      <p>
+        Yes &mdash; and naming that honestly now is exactly why the next
+        section matters. Because every container on a host is, at the
+        kernel's level, just a differently-fenced-off process talking to
+        the <em>same</em> kernel, a sufficiently severe kernel vulnerability
+        (a bug in how namespaces are implemented, or in a syscall a
+        container is still permitted to reach) can potentially let a
+        process escape its fencing and affect the host or a sibling
+        container. Session 4.3 is built specifically around mitigating this
+        exact risk &mdash; minimal base images, non-root container users,
+        and image scanning aren't decorative best practices, they're direct
+        responses to this specific, real attack surface.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A container is a regular Linux process on the host's shared kernel &mdash; not a lightweight VM, not a separate kernel, not a hypervisor guest.</li>
+        <li>Namespaces (PID, network, mount, and others) control what a process can see; cgroups control and account for what a process can actually use.</li>
+        <li>Both mechanisms are enforced directly by the kernel, which is why <code>docker stats</code> numbers and OOM-kill behavior are kernel facts, not Docker inventions.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="containers-vs-vms">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Containers vs. VMs &mdash; the Comparison, Done Honestly</h2>
+
+    <p>
+      A <strong>virtual machine</strong> works at a fundamentally different
+      layer. A hypervisor (VMware, KVM, Hyper-V) virtualizes actual
+      hardware &mdash; CPU, memory, disk, network devices &mdash; and each
+      VM boots its own, completely independent <strong>operating system
+      kernel</strong> on top of that virtual hardware. Two VMs on the same
+      physical host can run entirely different kernels and OS families,
+      sharing no code at runtime beyond the hypervisor itself. That's real,
+      strong isolation: a kernel-level exploit inside one VM has to escape
+      the hypervisor boundary &mdash; a much harder, much rarer class of
+      attack &mdash; before it can touch a sibling VM or the host.
+    </p>
+
+    <p>
+      A <strong>container</strong>, by contrast, shares the host's single
+      kernel across every container running on that host. There's no second
+      kernel to boot, which is exactly why containers start in
+      milliseconds instead of the tens of seconds to minutes a VM's boot
+      sequence takes, and why a container's resource footprint is just
+      "however much memory and CPU the process itself uses," not "a
+      process's usage plus an entire second OS's baseline overhead." That
+      efficiency is the entire reason containers exist as a practical
+      technology.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">containers-vs-vms.txt</span>
+      </div>
+      <pre><code>Virtual Machine                     Container
+------------------------------      ------------------------------
+Hypervisor virtualizes hardware     Shares the host's one kernel
+Each VM boots its own kernel        No second kernel involved
+Boot time: seconds to minutes       Start time: milliseconds
+Footprint: app + full guest OS      Footprint: just the app process
+Isolation: strong (hypervisor       Isolation: weaker (kernel-level
+  boundary between VMs)               boundary between containers)</code></pre>
+    </div>
+
+    <p>
+      That efficiency has a real, honest cost: the isolation boundary is
+      weaker. This isn't a reason to avoid containers &mdash; it's a reason
+      to be precise about what "isolation" means when someone says it about
+      a container, rather than assuming container isolation and VM
+      isolation are the same guarantee at a smaller size. The practical
+      framing worth keeping: VMs buy strong isolation at the cost of weight
+      and boot time; containers buy speed and density at the cost of a
+      thinner (but still real, still valuable) isolation boundary. Neither
+      replaces the other everywhere &mdash; plenty of real infrastructure
+      runs containers <em>inside</em> VMs specifically to layer both
+      properties on top of each other.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Pro path: when does the weaker boundary actually change a decision?</span>
+      <ul>
+        <li>Running genuinely untrusted, multi-tenant workloads (arbitrary customer code, for example) directly as sibling containers on shared hardware is a materially different risk profile than running your own trusted services that way &mdash; which is why some multi-tenant platforms add a VM boundary (or a gVisor/Kata-style sandboxed runtime) around each tenant's containers rather than trusting the kernel boundary alone.</li>
+        <li>For a single organization's own internal services, sharing a kernel across containers is a well-understood, broadly accepted trade-off &mdash; the Session 4.3 mitigations (non-root users, minimal images, scanning) are what make that trade-off responsible, not a reason to avoid containers outright.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>VMs virtualize hardware and run a separate kernel per VM &mdash; heavier, slower to start, stronger isolation.</li>
+        <li>Containers share the host's one kernel &mdash; lighter, faster, weaker (but real, mitigable) isolation.</li>
+        <li>This trade-off is exactly why container security is its own discipline (Session 4.3), not an afterthought.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="images-vs-containers">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Images vs. Containers &mdash; the Distinction That Trips Up Everyone</h2>
+
+    <p>
+      This is the single most common beginner confusion with containers,
+      and it's worth being completely explicit about it.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... an image, precisely?</span>
+      An <strong>image</strong> is an immutable, versioned template &mdash;
+      a read-only, layered filesystem snapshot plus metadata (what command
+      to run, what environment variables to set, what user to run as),
+      built once by <code>docker build</code> and then stored, tagged, and
+      pushed to a registry. An image does nothing by itself. It is not
+      running. It has no process, no PID, no live memory. It's closer to a
+      class definition than to an object &mdash; or, more concretely,
+      closer to an <code>.iso</code> file than to a running operating
+      system.
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... a container, precisely?</span>
+      A <strong>container</strong> is what you get when you actually
+      <em>run</em> an image: <code>docker run</code> takes that read-only
+      image, adds a thin writable layer on top of it, and starts a process
+      inside a set of namespaces and a cgroup, using the image's filesystem
+      as that process's view of <code>/</code>. A container is ephemeral by
+      design &mdash; it can be started, stopped, and destroyed, and unless
+      you've explicitly mounted a volume, anything the container wrote to
+      its own writable layer disappears the moment the container is
+      removed. The image it came from is completely unaffected; you can
+      start ten containers from the same image, and each gets its own
+      independent, disposable writable layer, while all ten still read the
+      exact same underlying image layers underneath.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">image-vs-container.sh</span>
+      </div>
+      <pre><code>$ docker build -t pricing-service:1.4 .        # builds the IMAGE, once
+$ docker run -d --name run-a pricing-service:1.4   # a CONTAINER (instance 1)
+$ docker run -d --name run-b pricing-service:1.4   # a CONTAINER (instance 2)
+$ docker run -d --name run-c pricing-service:1.4   # a CONTAINER (instance 3)
+
+# All three containers read the same underlying image layers.
+# Each has its own independent, disposable writable layer on top.
+# Removing run-a, run-b, and run-c does not touch pricing-service:1.4 at all.</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">The bug this confusion actually causes</span>
+      <ul>
+        <li>Someone edits a config file directly <em>inside</em> a running container to test a fix, confirms it works, then restarts the container &mdash; and the fix is gone.</li>
+        <li>Why: restarting a container doesn't re-run the image build. The edit lived only in that one container's ephemeral writable layer, which is not a persistent, versioned artifact the way the image underneath it is.</li>
+        <li>The fix: put the change into the Dockerfile (or whatever gets copied in at build time), rebuild the image, and run a new container from the rebuilt image &mdash; the change then survives because it's part of the template, not one disposable instance's private state.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An image is an immutable, versioned template; a container is a running (or stopped-but-not-deleted) instance of it.</li>
+        <li>Many containers can run from one image simultaneously, each with its own independent, ephemeral writable layer.</li>
+        <li>A live edit inside a running container never survives unless it's baked back into a new image via a rebuild.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: The GLIBC Error That Only Happens in Production</span>
+    <p>
+      A team ships <code>pricing-service</code>, a Python application with a
+      compiled C-extension dependency &mdash; a package with a
+      <code>.so</code> binary component, built against the system's C
+      library (<code>glibc</code>) present at <em>build</em> time. A
+      developer runs <code>pip install</code> on their laptop, a recent
+      macOS or Ubuntu machine with a current <code>glibc</code> well above
+      version 2.31. The wheel that gets installed links happily against
+      that very recent library. Locally, everything works: tests pass, the
+      service starts, requests succeed.
+    </p>
+    <p>
+      The deploy pipeline installs the exact same package, by the exact
+      same name and version, onto the production host &mdash; which happens
+      to be running an older, still-supported long-term OS image (an older
+      Amazon Linux 2 or Ubuntu 18.04-class host) that shipped with an older
+      <code>glibc</code>, say 2.26. The instant <code>pricing-service</code>
+      imports that C-extension module in production, it fails:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">prod-import-error.txt</span>
+      </div>
+      <pre><code>ImportError: /usr/lib/python3.x/site-packages/_pricing_native.cpython-3x-x86_64-linux-gnu.so:
+version `GLIBC_2.29' not found (required by _pricing_native.cpython-3x-x86_64-linux-gnu.so)</code></pre>
+    </div>
+    <p>
+      Nothing about the application's own code changed. The version number
+      in the dependency manifest didn't change. The exact same
+      <code>pip install</code> command ran on both machines. The failure is
+      entirely a property of a piece of environment &mdash; the system
+      <code>glibc</code> version &mdash; that lives underneath the
+      application, was never declared anywhere the deploy process checks,
+      and simply differed between where the package was validated and where
+      it was run.
+    </p>
+    <p>
+      Now trace what a container would have packaged differently. A
+      Dockerfile for <code>pricing-service</code> starts
+      <code>FROM python:3.11-slim</code> &mdash; and that base image
+      <em>is</em> a specific, pinned OS layer, with a specific, fixed
+      <code>glibc</code> version baked in, identical no matter which machine
+      later runs a container built from it. The <code>pip install</code>
+      step then runs <em>inside that same image</em>, at build time,
+      against that exact <code>glibc</code> &mdash; so the compiled
+      <code>.so</code> file that ends up in the image was built (or
+      selected, for a prebuilt wheel) against the very same runtime library
+      version it will later execute against in production, because
+      production is running a container from that identical image, not a
+      separately, independently provisioned host with its own OS package
+      history. The developer's laptop's own <code>glibc</code> version
+      becomes completely irrelevant to what actually ships, because the
+      laptop was never part of the artifact in the first place &mdash; only
+      the Dockerfile's instructions were.
+    </p>
+    <p>
+      That's the specific, mechanical way the mount namespace and
+      image-layer model from Parts 2 and 4 combine to close this exact gap:
+      the container's filesystem view, including its system libraries,
+      travels with the image, instead of being silently supplied by
+      whatever host happens to run the process.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>"Works on my machine" is a real, expensive failure mode</strong> caused by implicit environment dependencies (a system library version, an environment variable, a locale) that exist on a developer's machine but not in production &mdash; and it surfaces at runtime, in production, which is the most expensive place for it to surface.</li>
+      <li><strong>A container is a regular Linux process</strong> running on the host's one shared kernel &mdash; not a lightweight VM. <strong>Namespaces</strong> control what a process can see; <strong>cgroups</strong> control and account for what a process can use, and are what the kernel actually enforces.</li>
+      <li><strong>VMs virtualize hardware and run a separate kernel per VM</strong> &mdash; heavier, slower to start, stronger isolation. <strong>Containers share the host's kernel</strong> &mdash; lighter, faster, with a real, honestly weaker isolation boundary, which is exactly why Session 4.3 exists.</li>
+      <li><strong>An image is an immutable, versioned template; a container is a running instance of it.</strong> Editing a running container's filesystem doesn't change the image, and that edit disappears on removal unless it's baked into a rebuild.</li>
+      <li><strong>A container's filesystem, including its system libraries, travels with the image</strong> &mdash; the specific mechanism that prevents an OS-layer "works on my machine" failure like a mismatched <code>glibc</code> version.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing that a container is namespaces-plus-cgroups around one process is Core-path fluency every developer needs; reasoning about several unrelated containers sharing cgroup-limited resources on one multi-tenant host &mdash; and designing limits so one noisy container can't starve its neighbors &mdash; is the Pro-path, architect-owned extension this session's project explores.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    Inspect Process Isolation exercise puts this chapter's namespaces
+    intuition to work against a real container you build and run yourself.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.4 Packaging Large Model Artifacts — DevOps for Everyone</title>
+<meta name="description" content="The specific challenge of shipping multi-GB model weights in containers: why the normal image-packaging story breaks, the separate-weights-from-image pattern, layer discipline when weights must ship in-image, and a correct checksummed startup-download pattern.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.4</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Packaging Large Model Artifacts</h1>
+  <p><em>Sessions 4.1&ndash;4.3 built the standard container-packaging discipline: multi-stage builds, layer caching, minimal base images, non-root users. That discipline assumes an image measured in tens or a few hundred megabytes. Model weights &mdash; multi-gigabyte, slow-changing, conceptually separate from your source code &mdash; break that assumption outright. This chapter is about recognizing that shift and building the packaging pattern that actually fits it.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#why-it-breaks">1. Why Model Artifacts Break the Normal Container Story</a>
+    <a href="#core-pattern">2. The Core Pattern: Separate the Weights from the Image</a>
+    <a href="#layer-discipline">3. When Weights Must Ship In the Image</a>
+    <a href="#startup-download">4. The Startup-Time Download Pattern, Correctly</a>
+  </nav>
+
+  <div class="hook">
+    A team containerizes a fine-tuned model exactly the way they'd containerize
+    any other service: <code>COPY</code> the code, <code>COPY</code> the
+    dependencies, <code>COPY</code> the weights file, build, push, deploy. It
+    works &mdash; right up until someone notices the build now takes eleven
+    minutes instead of forty seconds, every rollback pulls four gigabytes
+    nobody actually changed, and the registry's storage bill has crept up
+    every single week since launch, with nobody quite able to say why. Nothing
+    here is a Docker bug. It's a packaging format built around the assumption
+    that what you ship scales with your source code, being handed an artifact
+    that doesn't play by that rule at all &mdash; and this chapter is about the
+    pattern that actually fits it.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="why-it-breaks">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Why Model Artifacts Break the Normal Container Story</h2>
+
+    <p>
+      A typical application container image &mdash; a Python service, a Node
+      API, a Go binary &mdash; is a base OS layer plus your application code
+      and its dependencies, usually landing somewhere in the tens to low
+      hundreds of megabytes. Docker's layer-caching model was designed around
+      images at that scale: layers are content-addressed, unchanged layers get
+      reused across builds and pulls, and a registry storing many versions of
+      an image is mostly storing <em>the same bytes</em> over and over,
+      deduplicated layer by layer.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual scale problem here?</span>
+      Model weights don't fit that shape. A modest fine-tuned model can be a
+      few hundred megabytes; a modern language or vision model routinely runs
+      into single- or double-digit gigabytes. Baking that directly into an
+      image layer produces four compounding problems at once:
+      <strong>slow builds</strong> (every build touching that layer writes the
+      full weight size to disk, changed or not), <strong>slow pulls</strong>
+      (every node, CI runner, and laptop pays the full transfer cost on every
+      relevant pull &mdash; even for a one-line code fix), <strong>wasted
+      registry storage</strong> (a layer that isn't perfectly cache-stable
+      across versions gets stored as a near-duplicate multi-gigabyte copy,
+      version after version), and <strong>painful CI/CD cycle times</strong>
+      (pipeline runs scale with model size instead of code-change size &mdash;
+      exactly backwards from what a fast feedback loop, the actual point of CI
+      per Week 3, is supposed to give you).
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the-mismatch.txt</span>
+      </div>
+      <pre><code>Ordinary app image:     tens-to-low-hundreds of MB
+                         changes roughly in proportion to code changes
+                         registry dedup works cleanly across versions
+
+Model-artifact image:   multi-GB, sometimes tens of GB
+                         changes on a COMPLETELY different schedule than code
+                         one careless COPY order = full re-upload every build
+
+Same packaging format. A fundamentally different scale problem.</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">None of this is "Docker being bad at big files"</span>
+      <ul>
+        <li>The mismatch is between a format designed around "ships roughly in proportion to source code" and an artifact that's enormous, slow-changing, and conceptually separate from source code entirely.</li>
+        <li>Treating a model-artifact image like a bigger version of an ordinary image &mdash; instead of naming it as a different problem &mdash; is exactly how teams end up with ten-minute builds and a registry storage bill nobody can explain.</li>
+        <li>The fix (Part 2) follows directly from naming the mismatch correctly: stop trying to make the weights behave like source code.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Ordinary app images are tens-to-hundreds of MB; model-artifact images can be multi-GB &mdash; a scale problem, not a bigger version of the same problem.</li>
+        <li>Baking weights into a layer compounds into slow builds, slow pulls, wasted registry storage across versions, and slower CI/CD cycles.</li>
+        <li>This isn't a Docker limitation &mdash; it's a mismatch between the packaging format's assumptions and what a model artifact actually is.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="core-pattern">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The Core Pattern: Separate the Weights from the Image</h2>
+
+    <p>
+      The pattern that actually fits this problem: <strong>don't bake large
+      model weights into the image layer at all.</strong> Keep the container
+      image itself small &mdash; runtime, application code, inference server,
+      dependencies &mdash; and let the weights live and version
+      <em>separately</em>, in object storage, a dedicated model registry, or a
+      persistent volume mounted into the container at runtime. The image
+      becomes a stable, fast-building, fast-pulling artifact that changes when
+      your code changes. The weights become their own artifact that changes
+      when your model changes &mdash; and those two things change on genuinely
+      different schedules, so decoupling them is the honest representation of
+      reality, not just an optimization.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the two mechanisms this usually takes?</span>
+      <strong>Download at startup</strong> &mdash; the container's entrypoint
+      (or an init container, Part 4) fetches the weights from object storage
+      or a model registry into a local path before the main process starts
+      serving traffic. <strong>Mount a volume</strong> &mdash; the weights
+      already live on a persistent volume or shared filesystem, and the
+      container just attaches to storage that already has the bytes, no
+      download at all.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two-artifacts.txt</span>
+      </div>
+      <pre><code>Application image (small, fast, versioned with code):
+  FROM python:3.11-slim
+  COPY app/ /app/
+  COPY requirements.txt /app/
+  RUN pip install -r /app/requirements.txt
+  ENTRYPOINT ["python", "/app/serve.py"]
+  -- ships in seconds, no weights anywhere inside it
+
+Model weights (large, slow-changing, versioned independently):
+  s3://model-registry/my-model/v3/weights.bin  (checksum: sha256:...)
+  -- fetched or mounted at container START, never baked into the image</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">The trade-off this introduces &mdash; stated honestly</span>
+      <ul>
+        <li><strong>What you give up:</strong> startup now requires a download or mount step &mdash; added cold-start latency. A container that used to be "pull image, start process, ready" becomes "pull image, start process, fetch or attach weights, <em>then</em> ready." For a large model, that step can itself take minutes, and under frequent autoscaling or redeploys, it gets paid repeatedly, not once.</li>
+        <li><strong>What you gain:</strong> images that are dramatically smaller, build in a fraction of the time, pull in a fraction of the time, and are genuinely cacheable across versions &mdash; a code-only change produces a code-only-sized image diff, not a multi-gigabyte one.</li>
+        <li><strong>How production systems make the trade work:</strong> pre-warming instances, keeping a warm pool of already-initialized replicas, or caching downloaded weights on the node/volume so a rescheduled container doesn't re-download identical bytes &mdash; this session's project builds exactly that caching behavior.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: is this ever the wrong call?</summary>
+      <p>
+        Yes &mdash; a system that genuinely cannot tolerate any added cold-start
+        latency, or that runs where there's no reliable network access to
+        object storage at container-start time (an air-gapped environment, an
+        edge device with unreliable connectivity), has a real reason to
+        consider shipping weights inside the image instead. Part 3 covers
+        that exception carefully. The point isn't "never bake weights in,"
+        it's "know which one you're choosing and why," which is exactly the
+        Core/Pro framing this program uses throughout.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The default pattern: keep weights out of the image; download at startup or mount a volume that already has them.</li>
+        <li>The trade-off is real, not free &mdash; added cold-start latency in exchange for a dramatically smaller, faster, more cacheable image.</li>
+        <li>Warm pools and node-local caching are how production systems mitigate the added cold-start cost rather than just accepting it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="layer-discipline">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. When Weights Must Ship In the Image</h2>
+
+    <p>
+      Some deployment contexts genuinely don't have the option of downloading
+      or mounting at startup &mdash; an air-gapped environment with no network
+      access out of the cluster, an edge device with unreliable connectivity,
+      or a workload where the extra startup round-trip is unacceptable. In
+      those cases the weights do need to travel inside the image, and the
+      discipline shifts from "avoid this" to "do it as carefully as possible."
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a cache-stable weights layer?</span>
+      Docker layers are cached and reused when their content <em>and</em>
+      their position in the Dockerfile are unchanged relative to what
+      invalidates them. Structure the Dockerfile so weights are copied in
+      their own <code>COPY</code> instruction, isolated from anything that
+      changes on every build (application code, dependency lists, config),
+      and an application-code change only invalidates the layers <em>after</em>
+      the weights layer &mdash; the weights layer itself is still reused from
+      cache and isn't re-uploaded to the registry on every push. Get the
+      ordering wrong &mdash; copying app code before the weights, or combining
+      both into a single <code>COPY . .</code> &mdash; and every single code
+      change silently forces a full weights re-layer and re-push, defeating
+      the entire point.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">Dockerfile</span>
+      </div>
+      <pre><code># WRONG -- weights get re-layered and re-pushed on every code change:
+FROM python:3.11-slim
+COPY . .                      # app code AND weights in one combined layer
+RUN pip install -r requirements.txt
+
+# RIGHT -- weights sit in their own, rarely-touched layer:
+FROM python:3.11-slim
+COPY weights/model.bin /app/weights/model.bin   # changes rarely -- own layer
+COPY requirements.txt /app/requirements.txt
+RUN pip install -r /app/requirements.txt
+COPY app/ /app/                                  # changes often -- AFTER weights
+ENTRYPOINT ["python", "/app/serve.py"]</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Format and compression, briefly</span>
+      <ul>
+        <li>Model weight files are largely high-entropy binary data (floating-point tensors), which compresses far less effectively than source code or text &mdash; a Dockerfile step that re-compresses an already-dense format often buys little and costs real build time.</li>
+        <li>What actually matters: choosing a serialization format appropriate for the serving framework in use, and avoiding needless duplication &mdash; e.g. not shipping both a training-checkpoint format and a separately converted inference format in the same image if only one is ever loaded at serve time.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Shipping weights in-image is sometimes the right, deliberate call &mdash; air-gapped or no-network-at-runtime environments are the real reasons, not convenience.</li>
+        <li>A dedicated, isolated <code>COPY</code> for weights keeps that layer cache-stable across code changes; combining code and weights into one layer breaks this silently.</li>
+        <li>Be deliberate about format/compression &mdash; dense binary tensor data rarely compresses well, and shipping duplicate formats wastes space for no benefit.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="startup-download">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. The Startup-Time Download Pattern, Correctly</h2>
+
+    <p>
+      When you separate weights from the image (Part 2's recommended
+      default), the download step needs to be a <em>correct, verified</em>
+      process, not just "fetch the file and hope." Two things make this
+      different from a routine dependency download: the files are large
+      enough that a partial or corrupted download is a real, common
+      occurrence rather than a rare edge case, and a corrupted model loaded
+      silently into a serving process can produce plausible-looking but
+      <em>wrong</em> output instead of an obvious crash &mdash; arguably worse
+      than the container simply failing to start.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the standard shape of this pattern?</span>
+      <strong>1. An init step runs before the main process.</strong> In
+      Kubernetes, an init container runs to completion before any application
+      container starts &mdash; a natural fit for "fetch the weights, then let
+      the real workload begin." <strong>2. Download to a known local path</strong>,
+      ideally onto a volume that can persist across restarts. <strong>3. Verify
+      a checksum</strong> (a SHA-256 digest published alongside the artifact
+      when it was uploaded) against a known-good value before treating the
+      download as complete. <strong>4. On a mismatch, retry</strong> with a
+      bounded number of attempts and backoff &mdash; and if retries are
+      exhausted, fail the init step loudly rather than letting a corrupted
+      artifact reach the serving process.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">startup-pattern.py</span>
+      </div>
+      <pre><code>for attempt in range(1, max_retries + 1):
+    download(source, dest)                       # chunked transfer
+    actual = sha256_of(dest)
+    if actual == expected_checksum:
+        break                                     # verified -- safe to serve
+    delete(dest)                                  # never leave a bad file behind
+    if attempt == max_retries:
+        fail_loudly("exhausted retries -- refusing to start serving")
+    sleep(backoff)</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Why "fail loudly" is the correct behavior, not a shortcut</span>
+      <ul>
+        <li>A loud failure here is the good outcome &mdash; the exact same idea as the "clean failure" from Session 2.5's GPU chapter: someone notices immediately, an alert fires, the orchestrator's restart policy handles it.</li>
+        <li>The bad outcome isn't "the container didn't start" &mdash; it's a corrupted artifact quietly loaded and serving wrong predictions with zero errors raised, indistinguishable from correct behavior until someone notices the outputs are subtly wrong.</li>
+        <li>This session's exercise builds exactly this: a startup script that simulates a download (via a fast, free local file copy standing in for a real multi-gigabyte transfer), verifies its checksum, and retries on a mismatch &mdash; with the mismatch-handling and retry logic left for you to implement.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An init container or startup script fetches weights before the main process serves traffic.</li>
+        <li>Checksum verification against a known-good value is mandatory at this size &mdash; partial/corrupted downloads are common, not rare, once files reach multi-gigabyte scale.</li>
+        <li>Retry on mismatch with a bounded count and backoff; fail loudly (never proceed) once retries are exhausted &mdash; a loud failure beats a silently wrong model every time.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Example: Baking In vs. Downloading at Startup</span>
+    <p>
+      Picture a small, deliberately toy "model-serving" scenario: an
+      application container serving predictions using a "model" that's really
+      just a moderately sized dummy binary file &mdash; say, 500 MB, standing
+      in for a multi-gigabyte real model, scaled down so the comparison is
+      fast and free to actually run and reason about.
+    </p>
+    <p>
+      <strong>Approach A &mdash; bake the weights into the image.</strong> The
+      Dockerfile copies application code and the 500 MB dummy weights file
+      into the same image. Every build touching this layer writes 500 MB to
+      disk; every pull of a new version transfers it again unless the weights
+      layer is perfectly cache-stable across builds. With the base image plus
+      app code at ~50 MB, the shipped image lands around 550 MB. A routine
+      one-line code fix, rebuilt and repushed, costs a 550 MB pull on every
+      node that needs it &mdash; even though 500 MB of that pull is bytes that
+      were already present in the previous version.
+    </p>
+    <p>
+      <strong>Approach B &mdash; download at startup.</strong> The image
+      contains only application code, serving runtime, and a small startup
+      script &mdash; roughly 50 MB, matching Approach A's non-weights portion.
+      The weights live in object storage, uploaded once, versioned by a
+      content hash or tag. On start, the init step downloads the 500 MB file
+      and verifies its checksum before the serving process begins. A routine
+      code fix now produces a ~50 MB pull &mdash; over 10x smaller &mdash; at
+      the cost of a startup delay that Approach A simply doesn't have, because
+      Approach A's equivalent "download" already happened during the image
+      pull itself.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the-comparison.txt</span>
+      </div>
+      <pre><code>                        Approach A            Approach B
+                        (bake in)             (download at startup)
+Image size              ~550 MB               ~50 MB
+Build time              scales w/ weights     ~constant regardless of model size
+Pull cost per version   ~550 MB, every time   ~50 MB, every time
+Update cadence          code+model coupled    code and model version independently
+Cold-start cost         none beyond the pull  explicit download+verify step added
+Rollback of code only   drags weights along   clean -- weights untouched</code></pre>
+    </div>
+    <p>
+      Reasoning through the update-cadence question is where the two
+      approaches diverge most: if the model updates far less often than the
+      code &mdash; the common case, weights retrained monthly while code ships
+      several times a week &mdash; Approach B's separation is a clear win,
+      since code updates stay cheap and a weights update becomes a separate,
+      comparatively rare event. Even in the unusual case where the model
+      changed on every deploy, the download cost would be paid either way,
+      but a separately versioned artifact is still easier to roll back
+      independently of a code rollback, which baking into the image makes
+      much harder to do cleanly.
+    </p>
+    <p>
+      For almost every real production AI-serving system, Approach B is the
+      pattern worth defaulting to &mdash; with the startup-time download built
+      carefully (checksummed, retried, and ideally cached, per this session's
+      project) rather than adopted naively.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Model artifacts are a scale problem, not a bigger version of the normal packaging problem</strong> &mdash; multi-gigabyte weights baked into an image layer produce slow builds, slow pulls, wasted registry storage across versions, and painful CI/CD cycle times.</li>
+      <li><strong>The core pattern is separating weights from the application image</strong> &mdash; keep the image small by downloading or mounting weights at startup instead of baking them in, trading a startup-time download/mount step (added cold-start latency) for a dramatically smaller, faster, more cacheable image.</li>
+      <li><strong>When weights must ship inside the image</strong> (air-gapped or no-network-at-runtime contexts), use a dedicated, rarely-changing layer isolated from anything that changes on every build, and be deliberate about format/compression choices.</li>
+      <li><strong>A correct startup-time download</strong> runs an init step, downloads to a known path, verifies a checksum against a known-good value, and retries on mismatch with a bounded count &mdash; failing loudly if retries are exhausted rather than letting a corrupted artifact reach the serving process.</li>
+      <li><strong>The worked comparison shows the trade-off concretely:</strong> dramatically smaller images and faster builds/pulls/CI cycles against an added, explicit startup cost &mdash; a trade-off favoring download-at-startup for almost every real production system, provided the startup cost is mitigated (warm pools, node-local caching) rather than ignored.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing the separate-weights pattern and writing a correct checksummed download script is Core-path fluency; deciding which pattern fits a given deployment context, keeping a baked-in layer cache-stable, and designing a warm-cache strategy for restart/scale-up speed is the Pro-path, architect-owned extension.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    Model Artifact Downloader exercise puts the checksum-and-retry pattern
+    from this chapter to work in a script you actually run.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

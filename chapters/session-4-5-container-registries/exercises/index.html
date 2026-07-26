@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 4.5: Container Registries — build a runnable retention-policy checker in Python that decides which tagged images to keep and which to delete.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-5" data-chapter-id="session-4-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.5 Exercises</span>
+    <span class="reading-time">30&ndash;40 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Retention Policy Checker</h1>
+  <p>
+    Section 4 of the lesson described a retention policy as, underneath its
+    UI, just a function: given a list of tagged images and their push
+    timestamps, decide which ones to keep and which to delete. This exercise
+    has you build exactly that function &mdash; in Python, against a small
+    simulated "registry" (a JSON file standing in for a real one) &mdash; so
+    you can run it, test it, and watch the tiered policy from the lesson
+    actually make keep/delete decisions instead of only reading about it.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    Python 3 only, nothing else &mdash; the whole exercise is standard
+    library (<code>argparse</code>, <code>json</code>, <code>re</code>,
+    <code>datetime</code>, <code>collections</code>). No real registry, no
+    Docker, no network access needed.
+  </div>
+
+  <div class="download-links">
+    <a href="retention_checker.py">retention_checker.py (starter &mdash; four TODOs)</a>
+    <a href="registry_data.json">registry_data.json (the simulated registry)</a>
+    <a href="solution.py">solution.py (reference solution)</a>
+    <a href="README.md">README.md (full task writeup)</a>
+  </div>
+
+  <div class="what-is">
+    <span class="label">The policy you're implementing</span>
+    <pre><code>Tags matching a release pattern (semantic versions like 1.2.3)
+  -> KEEP INDEFINITELY
+
+All other tags, pushed within the last RECENT_DAYS days
+  -> KEEP (recent history, no exceptions)
+
+All other tags, older than RECENT_DAYS, grouped by branch
+  -> KEEP only the most recent KEEP_LAST_N per branch; delete the rest
+
+Untagged images (no tag at all)
+  -> KEEP only if pushed within DANGLING_DAYS; delete otherwise</code></pre>
+    This is the exact tiered policy from Sub-topic 4 of the lesson, with
+    <code>RECENT_DAYS = 30</code>, <code>KEEP_LAST_N = 3</code>, and
+    <code>DANGLING_DAYS = 7</code> already set as constants at the top of
+    <code>retention_checker.py</code>.
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the scaffold before writing anything</h3>
+    <p>
+      Open <code>retention_checker.py</code>. Everything below the four
+      <code>TODO</code> blocks &mdash; <code>load_registry</code>,
+      <code>evaluate_policy</code>, <code>print_report</code>, the CLI in
+      <code>main()</code> &mdash; is already implemented and wired up to
+      call the four functions you're about to write. Read
+      <code>evaluate_policy</code> first: it shows you exactly how each of
+      your four functions gets used, which is the fastest way to understand
+      what each one actually needs to return.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>is_release_tag(tag)</code></h3>
+    <p>
+      Return <code>True</code> if <code>tag</code> matches a semantic-version
+      release pattern (<code>MAJOR.MINOR.PATCH</code>, e.g. <code>1.4.2</code>,
+      <code>2.9.0</code>), <code>False</code> otherwise. <code>tag</code> can
+      be <code>None</code> (that's how an untagged image is represented) &mdash;
+      treat <code>None</code> as "not a release tag." A
+      <code>RELEASE_PATTERN</code> regex is already defined for you at the top
+      of the file; use <code>RELEASE_PATTERN.match(tag)</code>.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>days_since(pushed_at, now)</code></h3>
+    <p>
+      Both arguments are <code>datetime</code> objects. Return how many
+      <em>whole</em> days ago <code>pushed_at</code> was, relative to
+      <code>now</code>, as an integer. Subtracting two <code>datetime</code>
+      objects gives you a <code>timedelta</code> &mdash; it has a
+      <code>.days</code> attribute that does exactly this.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>decide_non_release_recent(image, now, recent_days)</code></h3>
+    <p>
+      Return <code>True</code> (keep) if this non-release image was pushed
+      within <code>recent_days</code> of <code>now</code> &mdash; i.e.
+      <code>days_since(image["pushed_at"], now) &lt;= recent_days</code>.
+      Return <code>False</code> otherwise. This should be a one-line call
+      into the function you just wrote in Task 3.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Implement <code>select_kept_per_branch(old_images, keep_last_n)</code></h3>
+    <p>
+      <code>old_images</code> is a list of image dicts belonging to
+      <strong>one</strong> branch, all already confirmed non-release and
+      older than the recent window. Return a <code>set</code> of the
+      <code>digest</code> strings that should be kept: the most recent
+      <code>keep_last_n</code> images by <code>pushed_at</code>. Sort by
+      <code>pushed_at</code> descending, then take the first
+      <code>keep_last_n</code> and pull out their digests &mdash; everything
+      else in <code>old_images</code> is implicitly marked for deletion by
+      the caller.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Run it and check the totals</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">verify.sh</span>
+      </div>
+      <pre><code>python -m py_compile retention_checker.py
+python retention_checker.py registry_data.json</code></pre>
+    </div>
+    <p>
+      The first command should produce no output at all (that means the
+      file is syntactically valid). The second should print one
+      <code>[KEEP  ]</code>/<code>[DELETE]</code> line per image plus a
+      summary &mdash; no stack traces. Against the sample data in
+      <code>registry_data.json</code>, with the default constants, you
+      should land on <strong>16 total images, 10 kept, 6 deleted</strong>.
+      If your numbers don't match, re-read Task 2 through 5 in order &mdash;
+      each function's bug tends to show up as one specific image landing on
+      the wrong side of the KEEP/DELETE line.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 7 &mdash; Debug the Reasoning</h3>
+    <p>
+      Two release tags (<code>2.9.0</code>, <code>2.8.0</code>) sit at
+      <code>~200</code> and <code>~260</code> days old in the sample data
+      &mdash; far older than <code>RECENT_DAYS</code> and never touched by
+      the per-branch cap. Explain, in your own words, exactly why they still
+      get <code>KEEP</code>&mdash;walk through <code>evaluate_policy</code>'s
+      control flow and identify the specific branch of the <code>if</code>
+      statement that routes them there before <code>recent_days</code> or
+      <code>keep_last_n</code> ever get evaluated for them at all. Then
+      answer: what would happen to those two tags if someone accidentally
+      pushed a build under the tag <code>latest</code> and it happened to
+      match a stray numeric pattern &mdash; could <code>is_release_tag</code>
+      ever be fooled by a tag that isn't really a release? Why or why not?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt
+    like "write a Python retention checker" gets you a script with its own
+    made-up policy shape and no way to compare against this exercise's
+    expected output. A good prompt has to pin down the exact tiered rules
+    (release/recent/per-branch-cap/dangling), the exact function signatures
+    the scaffold already expects, and the exact sample-data totals (16/10/6)
+    to check the result against &mdash; otherwise you can't tell "the AI
+    built something reasonable" from "the AI built the thing this exercise
+    is actually asking for."</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Implement four Python functions for a container-registry retention checker with this exact tiered policy..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it handle the untagged/dangling case and the
+        per-branch cap identically, and does it land on the same 16/10/6
+        totals against the sample data? That comparison is the real test, not
+        a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a Python scaffold, retention_checker.py, that implements a container
+registry retention-policy checker. It reads a JSON file of image records
+(each with tag, digest, branch, pushed_at, untagged) and needs four helper
+functions implemented so the rest of the script (already written) can call
+them:
+
+1. is_release_tag(tag) -> bool: True if `tag` matches MAJOR.MINOR.PATCH
+   (e.g. "1.4.2"), using a pre-defined RELEASE_PATTERN regex. `tag` may be
+   None (untagged) -- that should return False, not raise.
+2. days_since(pushed_at, now) -> int: whole days between two datetime
+   objects, via (now - pushed_at).days.
+3. decide_non_release_recent(image, now, recent_days) -> bool: True if
+   days_since(image["pushed_at"], now) <= recent_days.
+4. select_kept_per_branch(old_images, keep_last_n) -> set: given image dicts
+   from ONE branch, all non-release and already older than the recent
+   window, return the set of `digest` values for the `keep_last_n` most
+   recently pushed_at images (sort descending, take the first N, pull
+   digests).
+
+The overall policy: release-pattern tags are always kept; non-release tags
+within RECENT_DAYS=30 are always kept; non-release tags older than that are
+capped at KEEP_LAST_N=3 most recent per branch; untagged images are kept
+only within DANGLING_DAYS=7. Implement just these four functions -- don't
+change any other function's signature or behavior.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your implementation and its output against <code>solution.py</code>,
+    once you've made a genuine attempt:
+    <pre><code>python solution.py registry_data.json</code></pre>
+    Your output should match line for line &mdash; same verdicts, same
+    reasons, same 16/10/6 totals.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

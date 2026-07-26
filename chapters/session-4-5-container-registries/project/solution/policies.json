@@ -1,0 +1,11 @@
+{
+  "release": {
+    "keep_forever": true
+  },
+  "dev": {
+    "keep_forever": false,
+    "recent_days": 14,
+    "keep_last_n": 2,
+    "dangling_days": 3
+  }
+}

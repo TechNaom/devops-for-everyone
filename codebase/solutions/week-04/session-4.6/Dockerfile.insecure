@@ -1,0 +1,16 @@
+# This file is intentionally broken -- it is here for the checklist
+# script to scan, NOT meant to be built. It's the "done technically"
+# version from this session's lesson, made literal: it containerizes
+# the service, and does almost everything else wrong.
+
+FROM python:latest
+
+ENV API_KEY=sk-live-abcdef1234567890
+
+WORKDIR /app
+COPY app/ .
+RUN pip install -r requirements.txt
+
+EXPOSE 8080
+
+CMD ["python", "app.py"]

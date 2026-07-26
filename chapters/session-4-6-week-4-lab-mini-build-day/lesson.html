@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.6 Week 4 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 4's lab day: containerize a small inference service with a hardened multi-stage build, a security checklist gate, and a simulated registry push with real tagging and promotion discipline.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 4 · Session 4.6</span>
+    <span class="badge-difficulty">Containers Deep Dive</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 4 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of container theory, one real image that's actually hardened, scanned, and pushed the way an AI-platform team would ship it.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, you've built a real mental model of containers: why they exist at all and
+    what they actually are underneath the marketing (namespaces and cgroups, not a lightweight
+    VM), how to write a Dockerfile that's genuinely production-grade instead of merely working
+    (multi-stage builds, layer-caching discipline), why a container's shared kernel makes
+    security a small number of load-bearing decisions rather than a bolt-on checklist (non-root
+    users, minimal base images, CI-gated scanning), what changes once a multi-gigabyte model
+    artifact is the payload, and how an image actually becomes something a staging host, a
+    production cluster, and a teammate's laptop can all pull the same trustworthy bytes from
+    (tagging, promotion, retention). Today, <strong>none of that is new information</strong>
+    &mdash; today is about proving to yourself that it connects, by containerizing one small,
+    real inference service the way an actual AI-platform team would: a hardened multi-stage
+    build, a security check that runs <em>before</em> anything ships, and a registry push that
+    refuses to let sloppy tagging discipline slide through.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Today's build has exactly four pieces, and each one exists because of a specific failure
+      mode from earlier this week.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">Pipeline shape</span>
+      <p class="diagram-note">Security gate first, registry push second &mdash; the same fail-fast idea from Week 3, one layer lower.</p>
+      <pre><code>Build the image
+   |
+   v
+dockerfile_checklist.py   &larr; fast, offline: pinned base, multi-stage,
+(REQUIRED checks)           non-root USER, no baked-in secrets,
+   |                         .dockerignore present.
+   | exit 0 required
+   v
+registry_push.py push     &larr; only runs once the checklist passed.
+(semver tag, digest,        Rejects a non-semver tag outright,
+ audit log entry)            logs the push, moves the env tag.
+   |
+   v
+registry_push.py promote  -> same digest, new env, no rebuild</code></pre>
+    </div>
+
+    <p>
+      <strong>1. A tiny, honest stub of an inference service.</strong> <code>app/app.py</code> is
+      a Flask service with two routes: <code>GET /healthz</code>, a liveness check, and
+      <code>POST /predict</code>, which takes <code>{"text": "..."}</code> and returns a canned,
+      keyword-based <code>{"label", "confidence", "model_version"}</code> response. It is
+      deliberately not a real model &mdash; the point of this lab is the container around the
+      service, not the service itself &mdash; but it has real, testable behavior: it validates
+      its input and returns <code>400</code> on a missing or blank <code>text</code> field
+      instead of crashing or guessing.
+    </p>
+
+    <p>
+      <strong>2. A hardened, multi-stage <code>Dockerfile</code>.</strong> A <code>builder</code>
+      stage installs dependencies with pip; a separate <code>runtime</code> stage copies over
+      only the installed packages and the application code &mdash; no compiler, no pip cache,
+      nothing used to <em>build</em> the image ships in what actually <em>runs</em>. The runtime
+      stage creates a dedicated <code>appuser</code> and switches to it with
+      <code>USER appuser</code> before the app ever starts, pins its base image to
+      <code>python:3.11.9-slim</code> (not <code>latest</code>), and ships a
+      <code>HEALTHCHECK</code> so an orchestrator can tell "the process started" apart from "the
+      process is actually serving traffic."
+    </p>
+
+    <p>
+      <strong>3. A security checklist script that's a required gate, not a suggestion.</strong>
+      <code>dockerfile_checklist.py</code> is a small, dependency-free scanner &mdash; not a real
+      CVE database like Trivy or Grype, but a fast, offline check for the specific red flags
+      Session 4.3 named as the ones that actually bite teams: an unpinned or <code>:latest</code>
+      base image, a single-stage build, a Dockerfile that never drops root, secret-shaped values
+      hardcoded into <code>ENV</code>/<code>ARG</code>, and a missing <code>.dockerignore</code>.
+      <code>Dockerfile.insecure</code> exists purely as something for this script to fail loudly
+      against &mdash; literally never meant to be built.
+    </p>
+
+    <p>
+      <strong>4. A simulated registry push with real tagging and promotion discipline.</strong>
+      <code>registry_push.py</code> has no real registry account and makes no real network call
+      &mdash; the point is the discipline from Session 4.5, not the transport. It computes a
+      stable, content-addressed digest for the build context, refuses to accept anything but a
+      semantic-version tag, records every push and promotion as a JSON line in a local audit log,
+      and applies a keep-newest-N retention rule when listing a service's history.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a content-addressed digest?</span>
+      A hash computed from the actual contents of what's being shipped &mdash; here, every file
+      in the build context, hashed in a stable order. The same source always produces the same
+      digest, and changing even one byte produces a different one. It's what makes "the exact
+      same image that was validated in dev is what moves to staging" a provable fact instead of
+      an assumption.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Four pieces: an honest service stub, a hardened multi-stage Dockerfile, a checklist gate, and a registry push with tagging/promotion discipline.</li>
+        <li>The checklist reuses Session 4.3's red flags directly &mdash; unpinned base, single-stage, root user, baked-in secrets.</li>
+        <li>The push script enforces Session 4.5's tagging convention in code, not just as a policy document.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Six steps take you from a working (but uncontainerized) service to a hardened, scanned,
+      properly-tagged image with a provable promotion history.
+    </p>
+
+    <ol>
+      <li><strong>Start from the service, not the Dockerfile.</strong> Run <code>pytest app/tests -q</code>
+        first &mdash; six tests, all passing &mdash; before touching Docker at all. A Dockerfile
+        around a service that doesn't already work correctly on its own just containerizes the
+        bug.</li>
+      <li><strong>Write the hardened Dockerfile as two stages.</strong> A builder stage installs
+        dependencies; a runtime stage copies over only what's installed, creates a non-root user,
+        and switches to it before <code>CMD</code>.</li>
+      <li><strong>Run the checklist against the hardened Dockerfile, then the insecure one.</strong>
+        The hardened version should pass every required check; the insecure one should fail four
+        of them, each with a specific, readable reason.</li>
+      <li><strong>Only now, push.</strong> A semantic-version tag succeeds and gets logged; a
+        <code>latest</code> tag is rejected outright, with an explanation.</li>
+      <li><strong>Promote without rebuilding.</strong> The same digest that reached <code>dev</code>
+        is the exact same digest that reaches <code>staging</code> &mdash; never re-hashed, never
+        rebuilt.</li>
+      <li><strong>List and prove retention.</strong> Every current moving tag and every immutable
+        version tag, marked <code>KEEP</code> or <code>PRUNE</code> against a keep-newest-N rule.</li>
+    </ol>
+
+    <p>Here's the hardened Dockerfile in full &mdash; every line traces back to a specific earlier session:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">Dockerfile</span>
+      </div>
+      <pre><code># ---- build stage ----------------------------------------------------
+FROM python:3.11.9-slim AS builder
+WORKDIR /build
+COPY app/requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# ---- runtime stage ----------------------------------------------------
+FROM python:3.11.9-slim AS runtime
+RUN groupadd --gid 1000 appuser \
+    && useradd --uid 1000 --gid appuser --shell /usr/sbin/nologin --no-create-home appuser
+WORKDIR /app
+COPY --from=builder /install /usr/local
+COPY app/app.py .
+USER appuser
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz')" || exit 1
+CMD ["python", "app.py"]</code></pre>
+    </div>
+
+    <p>
+      <code>AS builder</code>/<code>AS runtime</code> and <code>COPY --from=builder</code> are
+      Session 4.2's multi-stage pattern; <code>groupadd</code>/<code>useradd</code>/
+      <code>USER appuser</code> is Session 4.3's non-root rule; the pinned
+      <code>python:3.11.9-slim</code> tag (never <code>latest</code>) is Session 4.3's minimal-base
+      and pinned-version discipline at once; the <code>HEALTHCHECK</code> is the same
+      orchestrator-readiness concern Session 4.3 flagged as advisory-but-recommended.
+    </p>
+
+    <p>Now the checklist that gates this Dockerfile, run against both versions:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>$ python dockerfile_checklist.py Dockerfile
+  [PASS] (REQUIRED) Base image pinned to a specific version
+  [PASS] (REQUIRED) Multi-stage build
+  [PASS] (REQUIRED) Runs as a non-root USER
+  [PASS] (REQUIRED) No hardcoded secret-shaped values
+  [PASS] (REQUIRED) .dockerignore present
+  [PASS] (advisory) HEALTHCHECK defined (recommended, not required)
+RESULT: PASS -- all required checks passed.
+
+$ python dockerfile_checklist.py Dockerfile.insecure
+  [FAIL] (REQUIRED) Base image pinned to a specific version
+           unpinned/`latest` base image(s): python:latest
+  [FAIL] (REQUIRED) Multi-stage build
+           only 1 FROM instruction(s) -- build tools/caches likely ship to runtime
+  [FAIL] (REQUIRED) Runs as a non-root USER
+           no USER instruction -- defaults to root
+  [FAIL] (REQUIRED) No hardcoded secret-shaped values
+           suspicious assignment(s): ENV API_KEY=...
+RESULT: FAIL -- one or more required checks failed. Fix before pushing to a registry.</code></pre>
+    </div>
+
+    <p>And here's the push script refusing to let a mutable tag slide through:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">registry_push.py (excerpt)</span>
+      </div>
+      <pre><code>def cmd_push(args) -> int:
+    if not SEMVER_RE.match(args.version):
+        print(f"REJECTED: version '{args.version}' is not a semantic version "
+              f"(expected MAJOR.MINOR.PATCH).")
+        print("A registry push must carry an immutable version tag -- 'latest' "
+              "alone is not enough to know what's actually running six weeks "
+              "from now (Session 4.5's tagging convention).")
+        return 1
+    digest = compute_digest(args.context)
+    # ... push proceeds only past this point</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why refuse `latest` in code, instead of just writing it down as policy?</summary>
+      <p>
+        A written tagging policy only works if everyone remembers it, every time, under deadline
+        pressure &mdash; the exact failure mode Week 3 and Session 4.3 both keep returning to.
+        Encoding the rule directly in <code>registry_push.py</code>'s <code>cmd_push</code>
+        means "no push without a real version" isn't a convention someone has to enforce by
+        reviewing every push by hand &mdash; it's a property the tool itself guarantees, the same
+        way a required CI status check guarantees a PR can't merge without passing tests. The
+        rule becomes structurally impossible to skip, rather than merely discouraged.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Six steps: test the service &rarr; write the hardened Dockerfile &rarr; run the checklist on both versions &rarr; push with a real semver tag &rarr; promote without rebuilding &rarr; list and confirm retention.</li>
+        <li>The hardened Dockerfile's every line maps back to a specific earlier Week 4 session.</li>
+        <li>The push script refuses a `latest` tag unconditionally &mdash; the rule is enforced in code, not left as a policy document.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to containerize this service and technically satisfy every
+      requirement in this lab while still building something that fails a teammate the first
+      time it actually matters.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      The image builds, and it happens to run as a non-root user, and it happens to have a
+      <code>HEALTHCHECK</code> &mdash; but nobody ever wired <code>dockerfile_checklist.py</code>
+      into anything that runs automatically. It sits in the repo as a script someone can run "if
+      they remember to," the exact failure mode Session 4.3 named for manual, occasional security
+      review. A push then happens straight after <code>docker build</code>, with no gate between
+      them &mdash; so the one time someone's Dockerfile drifts (a teammate copies from
+      <code>Dockerfile.insecure</code> by accident, or reintroduces a hardcoded key while
+      debugging), nothing stops that image from reaching a registry other environments will pull
+      from.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      <code>dockerfile_checklist.py</code> runs as a required step immediately after every build,
+      before any push is attempted, and its exit code is what actually gates whether
+      <code>registry_push.py</code> gets invoked at all &mdash; the same dependency idea from
+      Week 3's lab, just expressed as "don't run step 2 unless step 1 exited 0" instead of a
+      GitHub Actions <code>needs:</code> field. <code>registry_push.py</code> itself refuses a
+      non-semver tag unconditionally, so "someone forgot to version it properly" isn't a failure
+      mode that can even occur &mdash; it's rejected at the point of the push, not caught later
+      during an incident. And every push and promotion lands in an append-only audit log, so
+      "what's actually running in staging right now, and where did it come from" is a
+      <code>grep</code> away, not a Slack thread of someone trying to remember.
+    </div>
+
+    <p>
+      The gap between these two versions isn't more code &mdash; the same four files exist either
+      way. It's whether the ordering between them is enforced mechanically or left as something a
+      person has to remember under deadline pressure, which is exactly the moment it reliably
+      won't happen.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Every piece existing isn't the finish line &mdash; whether the ordering between them is mechanically enforced is.</li>
+        <li>A security gate nobody's required to run before pushing provides zero actual protection, regardless of how good the checklist itself is.</li>
+        <li>A registry push that rejects bad tags unconditionally removes an entire class of incident before it can happen.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before moving into Week 5, take five honest minutes to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, why
+        <code>dockerfile_checklist.py</code> needs to run and pass <em>before</em>
+        <code>registry_push.py</code> is ever invoked &mdash; not just that it "should," but the
+        specific failure it prevents if the order is reversed? If the reasoning feels shaky,
+        Session 4.3's "scanning belongs in CI as a gate, not a manual step" framing is worth a
+        second pass.</li>
+      <li>When <code>registry_push.py</code> rejected a <code>latest</code>-tagged push, did the
+        explanation it printed actually make sense to you as a real production risk, or did it
+        feel like an arbitrary rule the script happens to enforce? That gap is exactly Session
+        4.5's tagging-convention argument.</li>
+      <li>Was there a moment building or reading the multi-stage Dockerfile where the reason for
+        <code>COPY --from=builder</code> clicked concretely &mdash; "oh, that's <em>why</em> the
+        compiler and pip cache never end up in the image that ships" &mdash; versus a moment it
+        still felt like syntax you're copying without fully owning the reasoning?</li>
+    </ul>
+    <p>
+      This isn't busywork. The single best predictor of struggling with Kubernetes scheduling and
+      deployment (Week 5) is carrying forward a shaky mental model of what's actually inside the
+      image you're about to hand to an orchestrator &mdash; because every later session assumes
+      you already trust, and can explain, exactly what a hardened, scanned, properly-tagged image
+      represents.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+        <li>Shaky on gate ordering &rarr; Session 4.3. Shaky on tagging discipline &rarr; Session 4.5.</li>
+        <li>The moments where the multi-stage pattern felt concrete versus still abstract are the most useful signal you have.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Teams that ship models in production almost always converge on exactly this shape &mdash; a fast, offline security gate running before every push, wired as a required step rather than a manual habit &mdash; even when it started life as a script someone ran "when they remembered to."</li>
+      <li>A registry that accepts `latest`-only pushes is one of the most common reasons an incident review ends with "we don't actually know what was running when this happened" &mdash; refusing that at the point of push, in code, is cheap insurance against exactly that conversation.</li>
+      <li>The gate-then-push ordering here generalizes directly to every later multi-stage pipeline in this program &mdash; a canary rollout gating a full promotion (Week 8), or an eval gate gating a model promotion (Week 12), are the same "let the cheap, fast signal decide first" idea at a larger scale.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A security gate that isn't wired into the pipeline is a suggestion, not a gate.</strong> <code>dockerfile_checklist.py</code> only does its job if something refuses to let a push happen when it exits non-zero.</li>
+      <li><strong>Multi-stage builds and non-root users are Session 4.2 and 4.3's rules, applied together, not traded off against each other.</strong> A hardened image needs both: nothing used to build the image ships in what runs, and what runs never runs as root.</li>
+      <li><strong>A registry push is a set of rules about tags and history, not a network call to simulate.</strong> Refusing a mutable `latest`-only tag and recording every push/promotion in an auditable log is the actual discipline Session 4.5 was building toward.</li>
+      <li><strong>Promotion moves a tag, it never rebuilds an image.</strong> The same digest that was validated in `dev` is the exact same digest that reaches `staging` &mdash; that's what makes "the thing we tested is the thing we shipped" a provable fact instead of an assumption.</li>
+      <li><strong>This build reuses every earlier session's rules as one connected system, not five separate facts.</strong> Namespaces/cgroups explain what you're isolating; multi-stage and non-root explain what you're hardening; scanning explains what you're gating; tagging and promotion explain what you're shipping.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
+    was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../session-4-5-container-registries/lesson.html">&larr; Session 4.5</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

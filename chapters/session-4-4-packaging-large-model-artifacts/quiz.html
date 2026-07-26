@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.4 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 4.4: Packaging Large Model Artifacts — instant Check-button feedback.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-4" data-chapter-id="session-4-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Session 4.4 Quiz</span>
+  <h1>Packaging Large Model Artifacts</h1>
+  <p>
+    Fill in each blank, then press its <strong>Check</strong> button (or press
+    Enter) to see instantly if you're right. There's no penalty for guessing
+    again &mdash; try until you get it. Answer from memory first; that's the
+    whole point of a recall check.
+  </p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> A typical application image
+      is measured in tens or a few hundred megabytes; a container bundling
+      multi-<code>____</code> model weights is a fundamentally different
+      scale problem, not just a bigger version of the same one.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="GB,gigabyte,gigabytes" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> The core packaging pattern
+      for large model artifacts is to keep them <code>____</code> from the
+      application image, downloading or mounting them at container startup
+      instead of baking them into a layer.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="separate,separated" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> The real trade-off of
+      downloading weights at startup instead of baking them in is added
+      <code>____</code>-start latency, in exchange for a dramatically smaller
+      and faster-to-pull image.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="cold" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> When weights must ship
+      inside an image, they should sit in their own, rarely-changing
+      <code>____</code>, isolated from anything (like application code) that
+      changes on every build, so a code change doesn't force the weights to
+      be re-uploaded.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="layer" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> A startup download script
+      should verify a <code>____</code> against a known-good value before
+      treating a multi-gigabyte download as complete, since partial or
+      corrupted downloads are common at that size.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="checksum,hash" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> In Kubernetes, a natural
+      place to run the "fetch and verify the weights before serving traffic"
+      step is an <code>____</code> container, which runs to completion before
+      any application container starts.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="init" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> On a checksum mismatch, a
+      correct startup script should retry a bounded number of times and then,
+      if every attempt is exhausted, fail <code>____</code> rather than
+      silently letting a corrupted artifact reach the serving process.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="loudly,loud" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> In the chapter's worked
+      comparison, separating weights from the image favors download-at-startup
+      for most real systems because model weights typically change far
+      <code>____</code> often than application code does.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="less" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 Perfect score! You've got the separate-weights pattern, layer discipline, and checksummed startup downloads down &mdash; on to the exercises.
+    </div>
+
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

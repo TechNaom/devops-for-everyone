@@ -1,0 +1,30 @@
+# PRO-PATH PROJECT TEMPLATE -- fill in the three TODOs, using scenario.md.
+# This is a template to reason through, not a guaranteed-buildable file as-is
+# (requirements.txt / app source aren't provided -- the point is the stage
+# design and the justification, not a running container).
+
+# ---- build stage ----
+# TODO 1: choose a base image here, and install exactly the system packages
+# needed to COMPILE psycopg2 from source (a C compiler toolchain, the
+# PostgreSQL *development* client library, and Python's own headers).
+FROM TODO_1_BASE_IMAGE AS builder
+RUN TODO_1_INSTALL_BUILD_DEPENDENCIES
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --user -r requirements.txt
+COPY . .
+
+# ---- runtime stage ----
+# TODO 2: choose a runtime base image (justify glibc vs. Alpine explicitly),
+# and install ONLY the runtime-only system package(s) actually needed --
+# name it, and say in one line why it's not the same package as TODO 1's.
+FROM TODO_2_BASE_IMAGE
+RUN TODO_2_INSTALL_RUNTIME_DEPENDENCIES
+WORKDIR /app
+
+# TODO 3: copy across only what the runtime stage actually needs from the
+# builder stage -- the installed Python packages and the application
+# source -- and nothing from the build toolchain.
+TODO_3_COPY_FROM_BUILDER
+
+CMD ["python", "main.py"]

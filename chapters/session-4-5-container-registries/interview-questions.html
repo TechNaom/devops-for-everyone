@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 4.5: Container Registries — strong-answer, red-flag, and follow-up breakdowns on registries, tagging strategy, image promotion, and retention policies, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-5" data-chapter-id="session-4-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Container Registries</h1>
+  <p>
+    Registry questions are one of the fastest ways an interviewer separates
+    "has memorized <code>docker push</code>" from "has actually been on call
+    when a rollback needed to happen." A candidate who's lived through it
+    describes a specific tag, a specific digest, and a specific command; a
+    candidate who hasn't describes "we just use <code>latest</code>." Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why is deploying production from the <code>latest</code> tag considered a real problem, not just a style preference? Walk me through the specific failure it causes.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>latest</code> is a mutable pointer, not a version &mdash; it gets silently repointed on every push, with no registry-level record of what it used to point to. That breaks two things at once. First, reproducibility during an incident: the first postmortem question is always "which build is actually running?" and with <code>latest</code> there's no answer from the tag alone, because it's been repointed multiple times since deploy and the old version no longer has a name to pull by. Second, consistency across hosts: two machines pulling <code>latest</code> at two different moments straddling a new push can end up running genuinely different images while both believing &mdash; because the tag says so &mdash; they're running the same thing. The fix isn't "be careful with <code>latest</code>," it's never pointing a production deploy pipeline at it at all; production pulls a specific commit-SHA tag, semantic-version tag, or ideally a pinned digest.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>"It's just convention to avoid it" with no mechanism given, or treating the fix as "we promise not to overwrite it" &mdash; that's a policy, not a guarantee, and it doesn't survive a rushed hotfix under deadline pressure the way registry-enforced tag immutability does.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you can't outright block <code>latest</code> in production, what registry-level control could enforce this instead of a team promise?" (Strong answer: tag immutability, supported by ECR, Harbor, and GAR &mdash; once a tag is pushed, the registry rejects any further push under that same name, forcing a new tag instead of a silent repoint. That closes the gap server-side rather than relying on discipline.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What's the actual technical difference between a tag and a digest, and why does that distinction matter operationally?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A tag is a human-assigned, mutable pointer &mdash; a label someone or some pipeline attaches to an image, and it can be repointed at any time by pushing again with the same name. A digest (<code>sha256:...</code>) is a content hash of the image's actual bytes &mdash; it can never point at anything else, because it <em>is</em> the bytes, mathematically. Operationally, that means "what's running in production" is only ever provable with certainty via the digest: <code>docker inspect --format='&#123;&#123;.Id&#125;&#125;'</code> against a running container tells you the true identity, regardless of what tag was used to pull it. A defensive production deploy pins its manifest to the digest directly, so even an accidental repoint of a tag like <code>production</code> can't silently change what actually gets scheduled.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a digest as "just another kind of tag" or "a longer tag" &mdash; missing that one is a name and the other is the identity of the content itself, which is the entire reason digests exist.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Two teammates each build the exact same Dockerfile from the exact same commit, minutes apart. Will their images necessarily have the same digest?" (Strong answer: not guaranteed &mdash; a base image tag can resolve to a new digest between builds, an unpinned package dependency can resolve to a newly released patch version, and build-time state can subtly differ. Identical source doesn't guarantee a bit-for-bit identical image, which is exactly why image promotion re-tags an already-built image forward instead of rebuilding at each environment stage.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Explain image promotion: what it is, and specifically why it avoids rebuilding the image at each environment stage.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Image promotion is building an image exactly once, then moving that same digest forward through dev, staging, and production by re-tagging it or copying it into a different registry namespace &mdash; never by rebuilding. It's the container-specific application of "build once, deploy many times." The reason rebuilding is dangerous rather than merely wasteful: a container build isn't guaranteed to be bit-for-bit reproducible even from identical source, because base-image tags, unpinned dependencies, and build-time state can all shift between builds run minutes apart. If you rebuild at every stage, you've silently reintroduced the chance that staging tested one set of bytes and production runs a different set &mdash; which defeats the entire point of testing in staging before production. Concretely, this looks like: <code>docker pull</code> the SHA-tagged image, <code>docker tag</code> it as <code>staging</code>, push; later, <code>docker tag</code> the same digest as <code>2.9.0</code> and <code>production</code>, push again &mdash; four tag names, one unchanging set of bytes the whole way through.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing promotion as just "deploying to the next environment" without naming that it specifically avoids a rebuild, or not being able to say why a rebuild at each stage is actually risky (not just "slower") beyond a vague sense that it's wasteful.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you prove, during an incident, that production is running the exact image that passed staging &mdash; not just 'a similar one'?" (Strong answer: <code>docker inspect --format='&#123;&#123;.Id&#125;&#125;'</code> against the running production container and against the image that was verified in staging &mdash; if the digests match, it's provably the same bytes, not an assumption based on matching tag names or commit messages.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Design a retention policy for a registry that's been accumulating images unchecked for a year. What trade-off are you actually balancing, and what would you propose?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The trade-off is rollback/debugging ability versus storage cost and registry clutter. Keep too little, and you lose the ability to roll back to a known-good version or reproduce an old bug exactly when an incident makes that most urgent. Keep too much, and storage costs climb indefinitely while finding the tag that actually matters becomes its own chore. The resolution is a <strong>tiered</strong> policy, not one blanket rule: release-pattern tags (few in number, high value) get kept indefinitely, since they cost almost nothing in aggregate over a service's lifetime; all other tags pushed within the last ~30 days are kept in full, since that's the window active debugging and rollback actually needs; older non-release tags get capped at some number of most-recent builds per branch, since keeping every CI run from every feature branch forever buys little; and untagged/dangling layers &mdash; ones no tag references at all &mdash; get deleted after a short buffer (a week or so), since nothing can pull them by name anyway.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing one uniform rule ("delete anything older than 30 days," full stop) without distinguishing release tags from routine CI-passing tags &mdash; that either deletes a release you might need to roll back to, or fails to control the actual volume driver, which is the much larger number of non-release builds.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your registry supports this natively via lifecycle rules (like ECR) instead of a cron job running a script. Why would you prefer the native, rule-based mechanism?" (Strong answer: it's evaluated automatically and continuously by the registry itself, rather than depending on someone remembering to run and maintain a separate script; it also tends to be auditable as declarative configuration, so the retention policy itself can be reviewed and version-controlled like any other infrastructure change.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A junior engineer asks why the team bothers running a private registry at all when Docker Hub is free. How do you answer?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Four concrete reasons, not just "it's more professional." Control: a private registry lets the organization restrict what base images are even available, instead of every team independently pulling whatever public image looked convenient &mdash; some of which turn out unmaintained or a deliberate typosquat. Security scanning: private registries (Harbor, ECR, GAR, Artifactory) commonly scan every push automatically and can block or flag known-CVE images before a deploy pipeline ever pulls them &mdash; a control point that doesn't exist pulling only from the public internet. Rate limits: Docker Hub enforces pull-rate limits on anonymous/free-tier accounts, which is a real failure mode for CI pipelines and large clusters pulling the same base image simultaneously &mdash; it turns "CI is slow" into "CI is down," and a private registry or pull-through cache removes that dependency. And proprietary code: your own compiled application, containerized, usually shouldn't be sitting on the public internet at all, and a private registry with access control tied to your existing identity system is the default home for it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only "security" with no specifics, or not knowing that public registries impose pull-rate limits at all &mdash; that's a very common real-world outage cause that a candidate who's actually run CI at scale will usually have hit.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your CI pipeline starts intermittently failing to pull a public base image, with an error mentioning a rate limit, only during your team's peak deploy hours. What's your first move?" (Strong answer: confirm it's actually the public registry's rate limit, not a network issue, by checking the specific error response; the real fix is a pull-through cache or mirroring the base image into the private registry so CI never depends on the public registry's availability or limits at all &mdash; not just retrying with backoff, which treats the symptom.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> The addressing scheme <code>registry/repository:tag</code> &mdash; a tag is a mutable pointer, while a <code>____</code> (<code>sha256:...</code>) is the immutable identity of the actual bytes.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="digest" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A good tagging convention automatically tags every build with its git commit <code>____</code>, and additionally tags release builds with a semantic version.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="SHA,sha,hash" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Moving the same digest forward through dev, staging, and production by re-tagging or copying &mdash; never rebuilding &mdash; is called image <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="promotion" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A well-designed retention policy is <code>____</code> &mdash; release-pattern tags and "every commit that passed CI" get different rules, not one blanket rule for both.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="tiered" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Untagged, <code>____</code> image layers &mdash; ones no tag references at all &mdash; have no debugging value once past a short buffer, since nothing can pull them by name.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="dangling" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through tagging, promotion, and retention in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for a specific mechanism (a digest, a re-tag command, a lifecycle rule) and a concrete failure mode you're protecting against, not just topic recall &mdash; always be ready to walk through a real or specific hypothetical incident, not just define the terms.</li>
+    <li>Pair this set with Session 4.6's wrap-up questions to connect registries back into the full build-to-deploy picture from this stretch of Week 4.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-4-6-week-4-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

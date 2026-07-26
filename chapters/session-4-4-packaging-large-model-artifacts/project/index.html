@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.4 Project: Warm Cache for the Model Artifact Downloader — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 4.4 — extend the startup-time model artifact downloader to check for an already-present, checksum-matching local artifact before re-downloading, the optimization that matters at real model-artifact sizes.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.4 Project</span>
+    <span class="reading-time">25&ndash;30 min build</span>
+  </div>
+  <h1>Warm Cache for the Model Artifact Downloader</h1>
+  <p>
+    The Pro-path build for this session &mdash; extend the exercise's
+    checksum-verified downloader with a <strong>warm cache</strong> check:
+    before downloading anything, look for an already-present local artifact
+    and, if its checksum matches the expected one, skip the download
+    entirely. At real model-artifact sizes (multi-gigabyte), this is exactly
+    the optimization that makes container restarts and scale-up fast &mdash;
+    and getting it wrong (trusting a cached file's mere presence, without
+    checking its checksum) reintroduces the same silent-corruption risk the
+    exercise's checksum verification exists to prevent.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">Why a single "always download" script isn't good enough</span>
+    <pre><code>Exercise:  always downloads, verifies, retries on mismatch -- correct, but
+           every restart / autoscaled replica / rescheduled pod pays the
+           full transfer cost again, even when the exact same, still-valid
+           artifact is already sitting on local disk from a previous run.
+
+This project: check FIRST whether a matching-checksum artifact is already
+           local. If so, skip the transfer entirely -- 0 bytes moved,
+           startup time drops from "however long the transfer takes" to
+           "however long it takes to hash a local file."</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run</span>
+    No installation, no API key, no real network calls &mdash; pure Python
+    standard library. Download <code>starter.py</code> below and run each of
+    the three scenarios to see the cache decision play out differently in
+    each one.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <p>Fill in the one TODO in <code>starter.py</code>:</p>
+  <ul>
+    <li><strong><code>check_local_cache(dest_path, expected_checksum)</code></strong> &mdash; if no file exists at <code>dest_path</code>, return <code>False</code> (nothing to check). If a file exists, compute its checksum and compare it to <code>expected_checksum</code>: on a match, print a clear "warm cache hit" message and return <code>True</code> (the caller skips the download entirely); on a mismatch, print a clear message explaining the local file is <strong>stale</strong> (not corrupted &mdash; a version mismatch), delete it, and return <code>False</code> so a real download follows.</li>
+  </ul>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">run.sh</span>
+    </div>
+    <pre><code>python starter.py --scenario cold_start     # nothing cached -- full download
+python starter.py --scenario warm_restart   # exact match already local -- 0-byte "download"
+python starter.py --scenario stale_cache    # wrong version already local -- must detect and re-fetch</code></pre>
+  </div>
+
+  <div class="real-world">
+    <span class="label">Why "presence" and "correctness" are different claims</span>
+    <ul>
+      <li><strong><code>cold_start</code></strong> &mdash; a brand-new node or container with nothing cached yet; there's genuinely no shortcut, and a full verified download has to happen, exactly like the exercise.</li>
+      <li><strong><code>warm_restart</code></strong> &mdash; the exact current artifact is already sitting locally (e.g. this container restarted on the same node, and the volume still has last run's verified download). The checksum matches, so skipping the transfer is not just faster, it's provably correct &mdash; you already have the bytes you were about to fetch.</li>
+      <li><strong><code>stale_cache</code></strong> &mdash; a file is present locally, but it's a <em>different</em> (older) model version, left over from a previous deployment. A cache check that trusted mere presence would silently serve last month's model with zero warning; the checksum comparison is what turns "there's a file here" into "there's the <em>right</em> file here."</li>
+    </ul>
+  </div>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Time each scenario (the starter script already prints elapsed seconds) and write down, in a comment, roughly how that gap would scale if the dummy 64&nbsp;KiB artifact were actually a 4&nbsp;GB model on a real network &mdash; what's the actual wall-clock difference between a cache hit and a cache miss at that size?</li>
+    <li>Consider what would need to be true for a warm-cache check itself to become a bottleneck &mdash; at what artifact size does hashing the local file to verify it start to cost a meaningful fraction of what a fresh download would have cost anyway?</li>
+    <li>Sketch (in a comment, no need to implement) how you'd extend this to a shared, node-local cache directory used by <em>multiple</em> containers on the same node, so the second container to start on a node never re-downloads what the first one already verified &mdash; and name the one race condition you'd need to guard against if two containers start at nearly the same moment.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is a prompt like "add caching to the downloader," which tends to produce a check that only tests whether the file <em>exists</em> &mdash; exactly the bug this project is designed to catch. A good prompt has to explicitly rule that out: the cache check must hash the local file and compare it to the expected checksum, treating a present-but-wrong-version file as a cache miss (and cleaning it up), not a cache hit.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a function that checks whether a local file's checksum matches an expected value before deciding to skip a download, and explain why checking file existence alone would be wrong..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this project's own reference
+        solution &mdash; does it correctly treat a present-but-stale local file
+        as a cache MISS (deleting it and forcing a real download), rather than
+        trusting the file just because it exists at the expected path? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python function `check_local_cache(dest_path, expected_checksum)`
+that decides whether a file already on local disk can be trusted as a
+model artifact, with NO download needed:
+
+1. If `dest_path` does not exist, return False (no usable cache).
+2. If it exists, compute its SHA-256 checksum and compare it to
+   `expected_checksum`.
+   - On a match: print a clear "warm cache hit" message naming the
+     checksum, and return True.
+   - On a mismatch: print a message explicitly stating the local file is
+     STALE (a different, older version), not corrupted -- name both
+     checksums so it's clearly a version mismatch, not a transfer error --
+     delete the stale file, and return False.
+
+Then explain in 2-3 sentences why checking only whether the file EXISTS at
+`dest_path` (without checking its checksum) would be a real bug in
+production: what specifically would go wrong if a node still had an older
+model version cached locally from a previous deployment, and a naive
+"file exists, skip the download" check ran against it.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A checksum-verified download (the exercise) and a checksum-verified
+      <em>cache</em> (this project) are the same underlying discipline
+      applied twice: never trust a file &mdash; downloaded or already
+      local &mdash; without confirming it's actually the artifact you meant to
+      get. At real model-artifact sizes, skipping even one unnecessary
+      multi-gigabyte transfer is a very large, very real chunk of restart and
+      autoscaling time saved across a whole fleet &mdash; but only if the
+      cache check is honest about what "present" actually means. An
+      architect who ships a warm cache that trusts file presence alone has
+      built a system that's fast and wrong; one who verifies the checksum
+      first has built a system that's fast <em>and</em> correct, which is the
+      entire difference this project is testing for.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

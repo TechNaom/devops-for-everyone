@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 4.3: Container Security — strong-answer, red-flag, and follow-up breakdowns on non-root users, minimal base images, image scanning, and supply-chain basics, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-3" data-chapter-id="session-4-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.3 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Container Security</h1>
+  <p>
+    Container security questions are a favorite interview filter because
+    they're hard to fake with textbook knowledge alone &mdash; a candidate
+    who's actually hardened images describes the specific mechanism
+    (a <code>USER</code> instruction's placement, what a scanner actually
+    compares) and the specific trade-off it costs; a candidate who's only
+    skimmed a checklist describes vague generalities like "keep it secure."
+    Each question below includes what a strong answer sounds like, common
+    red flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why is a container escape considered a fundamentally different, and often worse, category of risk than a typical application-level vulnerability?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Traditional application security reasons about a single blast radius: an exploited bug is usually contained by the process boundary the OS already enforces around that one application. A container adds a second failure surface underneath that: every container on a host, plus the host's own processes, share the exact same kernel. A container escape is any bug or misconfiguration that lets code inside a container's namespaces reach outside them &mdash; into another container, or the host itself, potentially as the host's root user. That means a vulnerability that reaches the container boundary is reaching toward a boundary that's newer, less battle-tested, and shared with everything else on the box &mdash; not just the one compromised service's own resources.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing containers as "basically the same as VMs, just lighter" &mdash; that conflates hypervisor-enforced hardware isolation with namespace/cgroup-based process isolation, which is exactly the distinction this answer needs to get right. Also a red flag: being unable to name a concrete escape mechanism (excessive capabilities, privileged mode, a carelessly mounted host socket) beyond "there might be a kernel bug."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Given that the kernel is shared, does that mean containers provide no real isolation benefit at all?" (Strong answer: no &mdash; namespaces and cgroups genuinely reduce the *likelihood* and *ease* of one container affecting another compared to no isolation at all; the point isn't that container isolation is worthless, it's that it's weaker than VM-level isolation, so the practices in this session exist specifically to reduce the damage possible if that weaker boundary is crossed.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why do containers run as root by default, and what's the actual Dockerfile mechanism to fix it? What specifically does running as root risk?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Docker doesn't ask you to opt into running as root — you have to explicitly opt out with a <code>USER</code> instruction; the default exists because early tooling just inherited whatever the base image's default user was. The fix: create a dedicated system account (e.g. <code>useradd --system --no-create-home --shell /usr/sbin/nologin appuser</code>) and add <code>USER appuser</code>, placed after any <code>RUN</code> step that genuinely needs root and before <code>CMD</code>/<code>ENTRYPOINT</code>. The risk is two-layered: root inside the container has full access to everything the container's filesystem namespace exposes, so a compromised application is compromised as the least-restricted account possible inside that container; and separately, root inside a container is specifically the precondition many real container-escape techniques need to reach past the container boundary at all — a non-root process is simply missing several preconditions those techniques depend on.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "just add USER root" backwards, or not knowing that ordering matters (a <code>USER</code> instruction placed before a root-requiring <code>RUN</code> step doesn't do what someone might assume). Also a red flag: describing the risk only as "more permissions" without connecting it to escape-technique preconditions specifically.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your application needs to bind to port 443, which requires root. How do you reconcile that with running as non-root?" (Strong answer: have the application listen on an unprivileged port like 8443 or 8080, and let something in front of it — a load balancer or ingress controller — handle the actual privileged port, rather than granting the container root just to satisfy a low-port bind.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What does an image vulnerability scanner actually check, and why should it be wired into CI rather than run manually before a release?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A scanner inspects every installed package and its exact version inside an image — OS packages from the base image, plus language-level dependencies baked into later layers — and checks each against known-vulnerability databases (CVE feeds and ecosystem-specific equivalents), reporting which installed versions have disclosed security issues. It belongs in CI as a required, automatic gate — failing the pipeline above an agreed severity threshold — for the same reason Week 3 built CI gates around tests instead of trusting developers to run them manually: a check that depends on someone remembering to run it under deadline pressure reliably doesn't happen at exactly the moment it matters most. A complete answer also mentions re-scanning images already sitting in a registry on a schedule, since a new CVE can be disclosed against an already-built, unchanged image — the database changed, not the image.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing scanning as something you do "before a big release" or "occasionally" without acknowledging that's exactly the failure mode CI gating exists to prevent. Also a red flag: not knowing scanning needs to re-run against already-shipped images on a schedule, treating a one-time build-time scan as sufficient forever.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A scan finds a HIGH severity vulnerability in a base-image package your application never actually calls. Should the build still fail?" (A reasonable, defensible answer either way, as long as it's argued: yes, because an unused package is still attack surface if an attacker gets any foothold at all and the safest default is failing until reviewed; or a documented, time-boxed exception process for genuinely unreachable code paths, rather than a blanket failure with no escape hatch — the key is naming the trade-off explicitly rather than picking one with no justification.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Make the security case for a minimal or distroless base image — not just "it's smaller." What's the real cost of choosing one?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Every package sitting in a base image is attack surface, whether or not the application ever uses it — a full <code>ubuntu:latest</code>-style image ships a shell, a package manager, and utilities like <code>curl</code> that don't serve the application but are exactly the tools an attacker would use *after* getting a foothold: pulling a second-stage payload, exploring the filesystem, escalating further. A minimal or distroless-style base with no shell and no package manager doesn't prevent the original vulnerability, but it removes the tools available to exploit a foothold further. The real cost: a distroless image is genuinely harder to debug interactively — no <code>docker exec ... sh</code> into a running container — which pushes the team toward relying more heavily on external observability (logs, metrics) instead of live shelling in.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Only citing image size/pull speed as the benefit, with no mention of attack surface specifically. Also a red flag: claiming distroless has no real downside — a candidate who's actually operated one should be able to name the debuggability cost unprompted.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Would you make every service in a fleet distroless, or is that a per-service decision?" (Strong answer: per-service — the Pro-path judgment call weighs the attack-surface benefit against the debuggability cost and the observability investment needed to compensate, rather than applying one blanket policy to every service regardless of its risk profile or how well-instrumented it already is.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Explain the container supply-chain problem in your own words, and name one real mechanism used to address it.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A container image isn't built from scratch — it's built from a base image someone else published, layered with packages someone else maintains, often produced by a CI system you don't control and can't fully audit. Every one of those is a potential point where something malicious or simply broken gets introduced upstream of you: a compromised maintainer account pushing a backdoored package version, a base image itself built from a compromised layer, or a transitive dependency you never directly chose carrying the actual problem. Image signing (cryptographically verifying an image came from the publisher it claims to and wasn't tampered with) and provenance verification (being able to trace which source, build system, and inputs actually produced an image) are the mechanisms that exist to make that trust decision verifiable instead of assumed.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "I pulled it from a registry" as inherently safe, with no acknowledgment that registries host images from many different, unverified publishers. Also a red flag: conflating image signing with vulnerability scanning — they answer different questions (where did this come from and is it authentic, versus what known-vulnerable packages does it contain).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Where does this go deeper in a real DevSecOps practice, beyond just containers?" (Strong answer: SBOMs — software bills of materials — and organization-wide dependency scanning extend the same idea beyond a single image, and for AI-specific systems, verifying where a model's actual weights came from is a parallel supply-chain question layered on top of the container one — this program's Week 11 covers that depth directly.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A container is isolated by namespaces and cgroups but still shares the host's <code>____</code> with every other container on the box.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="kernel" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The Dockerfile instruction <code>____ appuser</code> tells every subsequent step, including the running process, to execute as that account instead of root.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="USER,user" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A <code>____</code>-style base image (like Google's <code>gcr.io/distroless/*</code> family) ships an application's runtime with no shell and no package manager at all.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="distroless" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A vulnerability scanner checks installed package versions against known-vulnerability databases like the <code>____</code> system.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="CVE" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Image <code>____</code> cryptographically verifies an image came from the publisher it claims to and wasn't tampered with, addressing the container supply-chain problem.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="signing" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through a container security review in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual mechanism (a <code>USER</code> instruction's placement, what a scanner actually compares, what a distroless image removes) and the real trade-off each choice costs, not just topic recall &mdash; always be ready to walk through a specific worked scenario, not just define the terms.</li>
+    <li>Pair this set with Session 4.4's questions on packaging large model artifacts for a fuller picture of "shipping containers safely" by the end of this stretch of Week 4.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-4-4-packaging-large-model-artifacts/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

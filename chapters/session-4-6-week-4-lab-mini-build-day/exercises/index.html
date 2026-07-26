@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Guided build for Session 4.6 — containerize a small inference service with a hardened multi-stage build, a security-checklist gate, and a simulated registry push with real tagging discipline.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.6 Exercises</span>
+    <span class="reading-time">45&ndash;60 min, hands-on</span>
+  </div>
+  <h1>Exercises: Containerize an Inference Service — Multi-Stage Build, Security Scan, Registry Push</h1>
+  <p>
+    There's no <code>project/</code> folder for this session &mdash; this build <em>is</em>
+    the week's capstone. You'll harden a Dockerfile, complete a security checklist that gates
+    what gets pushed, and complete a registry-push script that enforces real tagging and
+    promotion discipline &mdash; the same synthesis Session 3.6 built for CI, one layer lower in
+    the stack.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this build is the synthesis of the whole week</span>
+    Every prior exercise this week tested one idea in isolation &mdash; containers-vs-VMs
+    intuition, a production-grade Dockerfile, one insecure Dockerfile to harden, a registry
+    retention policy. This one wires the security gate and the registry push into a single
+    ordered pipeline around a real service, which is exactly the shape a real AI-platform team's
+    image-promotion process takes.
+  </div>
+
+  <div class="download-links">
+    <a href="app/app.py">app/app.py</a>
+    <a href="app/requirements.txt">app/requirements.txt</a>
+    <a href="app/tests/test_app.py">app/tests/test_app.py</a>
+    <a href="Dockerfile.insecure">Dockerfile.insecure</a>
+    <a href=".dockerignore">.dockerignore</a>
+    <a href="dockerfile_checklist.py">dockerfile_checklist.py</a>
+    <a href="registry_push.py">registry_push.py</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Run the service's tests first</h3>
+    <p>Before touching Docker at all, run <code>pip install -r app/requirements.txt</code>, <code>pip install pytest</code>, then <code>pytest app/tests -q</code>. All six tests should pass. A Dockerfile around a service that doesn't already work correctly on its own just containerizes the bug &mdash; don't move on until this is green.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement the two checklist TODOs</h3>
+    <p><code>dockerfile_checklist.py</code> ships with two functions unimplemented &mdash; <code>check_base_image_pinned</code> (flag any unpinned or <code>:latest</code> base image) and <code>check_no_hardcoded_secrets</code> (flag any secret-shaped <code>ENV</code>/<code>ARG</code> value). Full instructions are in the comment block directly above each. Once both are done, run <code>python dockerfile_checklist.py Dockerfile.insecure</code> and confirm it fails at least four <code>REQUIRED</code> checks, each with a specific, readable reason &mdash; not a stack trace.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Write the hardened Dockerfile</h3>
+    <p>Write your own <code>Dockerfile</code> (a new file &mdash; don't edit <code>Dockerfile.insecure</code>) for <code>app/app.py</code>: a real multi-stage build, a pinned base image in both stages, a dedicated non-root user switched to before the app starts, a <code>HEALTHCHECK</code> against <code>/healthz</code>, and no baked-in secrets. Validate it with your own completed checklist &mdash; every <code>REQUIRED</code> line should print <code>PASS</code> &mdash; then actually build and run it and confirm <code>/healthz</code> and <code>/predict</code> both respond correctly.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>compute_digest</code>, then push and promote</h3>
+    <p>Complete the one unimplemented function in <code>registry_push.py</code>. Then push a <code>1.0.0</code> tag (should succeed and log an entry), try pushing a <code>latest</code> tag on purpose (should be <code>REJECTED</code>, with an explanation), promote <code>1.0.0</code> from <code>dev</code> to <code>staging</code> and confirm the digest is unchanged, then push a couple more versions and run <code>list --keep 2</code> to see retention mark older versions <code>PRUNE</code>.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>Suppose someone on your team runs <code>docker build</code> and <code>registry_push.py push</code> back-to-back, in a script, without ever calling <code>dockerfile_checklist.py</code> in between. The push succeeds, the tag is valid semver, nothing crashes. Using this session's "done well vs. done technically" framing: what's actually missing here, even though nothing technically failed?</p>
+    <p><em>Hint:</em> it isn't about whether <em>this particular</em> image happens to be secure. A checklist script that exists in the repo but that nothing requires anyone to run before a push provides zero actual protection &mdash; it depends entirely on someone remembering to run it, which is exactly the manual, occasional-review failure mode Session 4.3 named. The fix isn't a better checklist; it's wiring the existing one in as a step nothing can skip.</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a Dockerfile for this Flask app" without naming the specific hardening requirements tends to produce something that builds and runs, but skips the multi-stage split, leaves the process running as root, and forgets to pin the base image &mdash; exactly the gaps this session's checklist is designed to catch. A good prompt has to name each requirement explicitly, the way a real pre-production review checklist would.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a multi-stage Dockerfile for this Flask app: a builder stage that installs requirements.txt, a runtime stage that copies only the installed packages, a pinned (not latest) slim Python base, a dedicated non-root user active before CMD, and a HEALTHCHECK against /healthz..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        <code>Dockerfile</code> &mdash; does it produce a genuine two-stage build
+        (not just two <code>FROM</code> lines with everything copied through), pin
+        the base image instead of leaving it untagged, and put <code>USER</code>
+        in the correct position (after any root-only setup, before <code>CMD</code>)?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a production-grade, hardened Dockerfile for a small Flask app at
+app/app.py, with app/requirements.txt as its only dependency file. It must:
+
+1. Be a genuine multi-stage build: a `builder` stage that installs
+requirements.txt with pip, and a separate `runtime` stage that copies ONLY
+the already-installed packages from the builder stage (not pip itself, not
+the build cache, not any compiler) -- use `pip install --prefix=/install`
+in the builder stage and `COPY --from=builder /install /usr/local` in the
+runtime stage.
+2. Pin the base image to a specific version tag in BOTH stages (e.g.
+python:3.11.9-slim) -- never `latest`, never an untagged image.
+3. Create a dedicated, unprivileged user (groupadd/useradd, no login shell,
+no home directory) in the runtime stage, and switch to it with a `USER`
+instruction that comes AFTER any root-only setup and BEFORE the app starts.
+4. Expose port 8080 and add a HEALTHCHECK that curls (or uses
+urllib.request in Python, if curl isn't installed) http://localhost:8080/healthz.
+5. Never bake any secret-shaped value into an ENV or ARG instruction.
+
+Give me the finished Dockerfile, and explain specifically why the multi-stage
+split and the non-root user each matter -- not just that "it's best practice."</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your hardened <code>Dockerfile</code> and your completed
+    <code>dockerfile_checklist.py</code> / <code>registry_push.py</code> against the worked
+    reference in
+    <a href="../../../codebase/solutions/week-04/session-4.6/">codebase/solutions/week-04/session-4.6/</a>,
+    which includes the finished versions of all three plus the original
+    <code>Dockerfile.insecure</code> and the same <code>app/</code> service, run and verified.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    Add one genuinely useful additional <code>REQUIRED</code> check of your own design to
+    <code>dockerfile_checklist.py</code> &mdash; for instance, flagging an indiscriminate
+    <code>COPY . .</code> instead of copying specific files or directories, or flagging a missing
+    <code>WORKDIR</code> before the first <code>COPY</code>. Then write a short paragraph, from an
+    architect's seat, arguing where the line is between "this check should block a push" and
+    "this is useful information that shouldn't be allowed to block one by itself" &mdash; the
+    same required-vs-informational trade-off Session 1.6 and Session 3.6 both raised, now applied
+    one layer lower, at the image itself.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

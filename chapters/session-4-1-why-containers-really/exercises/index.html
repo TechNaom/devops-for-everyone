@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 4.1: Why Containers, Really — run the same stdlib-only Python isolation report directly and inside a container, and compare namespaces/cgroups in action.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-1" data-chapter-id="session-4-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.1 Exercises</span>
+    <span class="reading-time">20 min, hands-on (Docker required)</span>
+  </div>
+  <h1>Exercise: Inspect Process Isolation, Directly</h1>
+  <p>
+    This chapter's whole argument is that a container is a normal Linux
+    process wearing namespaces and cgroups, not a lightweight VM. The best
+    way to believe that isn't to read it again &mdash; it's to run the
+    <strong>exact same</strong>, unmodified script twice: once directly on
+    your machine, once inside a container built from a provided Dockerfile
+    &mdash; and see exactly where the two outputs diverge, and why.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    Python 3 (any recent version, any OS) for the direct run, and Docker
+    Desktop or the Docker Engine installed and running for the containerized
+    run. The script itself is stdlib-only &mdash; no <code>pip install</code>
+    needed for either run.
+  </div>
+
+  <div class="download-links">
+    <a href="inspect_isolation.py">inspect_isolation.py (the script &mdash; don't edit it)</a>
+    <a href="Dockerfile">Dockerfile (packages it)</a>
+    <a href="solution/README.md">solution/README.md (full reference walkthrough with sample output)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Run it directly on your host</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-1.sh</span>
+      </div>
+      <pre><code>python inspect_isolation.py</code></pre>
+    </div>
+    <p>
+      Note the PID, PPID, and hostname it reports. On Linux you'll also see
+      the <code>/proc/self/status</code>, <code>/proc/self/cgroup</code>,
+      <code>/.dockerenv</code>, and mount-count sections. On Windows or
+      macOS you'll see a graceful skip message instead &mdash; that's
+      expected, since <code>/proc</code> is a Linux-kernel-specific
+      interface, not a bug in the script.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Build the image and run it as a container</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-2.sh</span>
+      </div>
+      <pre><code>docker build -t isolation-demo .
+docker run --rm isolation-demo</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Compare the two outputs side by side</h3>
+    <p>Specifically look at:</p>
+    <ul>
+      <li><strong>PID/PPID</strong> &mdash; inside the container, expect PID 1 (or a very low number), with no visible parent. Cross-check the <code>NSpid</code> line: it lists the same process's PID as seen from each nested PID namespace, outermost first.</li>
+      <li><strong>Hostname</strong> &mdash; a short, container-ID-derived string instead of your machine's real hostname (the UTS namespace at work).</li>
+      <li><strong><code>/proc/self/cgroup</code></strong> &mdash; inside the container, this path references the container/runtime; run the script directly on a Linux host and it looks very different.</li>
+      <li><strong><code>/.dockerenv</code></strong> &mdash; present inside the container, absent on your bare host. It's an informal Docker-left signal, not a kernel guarantee &mdash; worth noting the difference between "a file happens to exist" and "the kernel enforces this."</li>
+      <li><strong>Mount count</strong> &mdash; the container should see dramatically fewer mounts than a real host, because its mount namespace gives it a private, much smaller filesystem view.</li>
+    </ul>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 4 &mdash; Debug the Reasoning</h3>
+    <p>
+      If you're on Windows or macOS, your direct run in Task 1 skipped the
+      entire <code>/proc/self</code> section, but your containerized run in
+      Task 2 didn't. Explain why &mdash; specifically, what is Docker
+      Desktop actually running your Linux container <em>on top of</em> when
+      your host OS itself isn't Linux, and why does that make the
+      container's Linux-only isolation facts available regardless of your
+      host OS?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> asking an assistant for "a script that shows container isolation" tends to produce something that hard-codes container-specific assumptions (like assuming <code>/proc</code> always exists) and breaks immediately on a non-Linux host. A good prompt for this exercise has to specify the exact fields to report, demand a graceful non-Linux fallback, and require the *same unmodified script* work identically outside and inside a container &mdash; because that constraint is the entire point of the comparison, not an incidental detail.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a stdlib-only Python script that reports PID, PPID, and /proc/self isolation details on Linux, with a graceful fallback on other OSes, plus a Dockerfile to run it in a container..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it explain the <code>NSpid</code> line's
+        outermost-to-innermost ordering, and does it handle a non-Linux host
+        without crashing? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a single, stdlib-only Python 3 script, `inspect_isolation.py`, that
+must run identically and without crashing on Windows, macOS, and Linux, and
+also work unmodified inside a Linux container. It should print:
+
+1. The current process's PID, PPID, hostname, OS platform, and Python version.
+2. On Linux only: parse and print the Pid, PPid, NSpid, Uid, Gid, and Threads
+   fields from /proc/self/status; the contents of /proc/self/cgroup, with a
+   note on whether it mentions a container runtime (docker/kubepods/
+   containerd); whether /.dockerenv exists; and a count of lines in
+   /proc/self/mounts.
+3. On any non-Linux platform, print a clear, graceful message explaining that
+   /proc is Linux-specific and that this section will populate when run
+   inside a Linux container instead of crashing or silently doing nothing.
+
+Then write a minimal Dockerfile, based on `python:3.11-slim`, that copies in
+and runs this exact script with no other dependencies, so I can run it
+directly on my host and then inside a container and compare the two outputs
+side by side.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for a systems-inspection exercise like this
+    one. Compare your observations, and your Task 4 answer, against
+    <a href="solution/README.md">solution/README.md</a>, which includes a
+    full worked example of both outputs and an explanation of each
+    difference, once you've made a genuine attempt.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

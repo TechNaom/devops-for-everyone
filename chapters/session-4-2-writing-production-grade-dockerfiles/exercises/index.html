@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 4.2: Writing Production-Grade Dockerfiles — rewrite a naive, bloated single-stage Dockerfile for a real TypeScript service as a proper multi-stage build.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-2" data-chapter-id="session-4-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.2 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Rewrite a Bloated Dockerfile</h1>
+  <p>
+    <code>hello-status-service</code> is a tiny, real TypeScript HTTP service
+    (Express, one <code>/status</code> route) with a genuine build step:
+    <code>npm run build</code> compiles <code>src/index.ts</code> into
+    <code>dist/index.js</code> via <code>tsc</code>. Someone wrote a
+    Dockerfile for it that builds and runs correctly &mdash; and still has
+    every problem this session's lesson described. Your job: rewrite it from
+    scratch as a proper multi-stage build, applying instruction ordering,
+    multi-stage separation, and a justified base-image choice.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    Docker Desktop (or any Docker Engine) installed and running locally.
+    This exercise needs a real <code>docker build</code> &mdash; there's no
+    meaningful way to compare image sizes and layer behavior without one.
+  </div>
+
+  <div class="download-links">
+    <a href="Dockerfile">Dockerfile (the naive, bloated "before")</a>
+    <a href="app/package.json">app/package.json</a>
+    <a href="app/tsconfig.json">app/tsconfig.json</a>
+    <a href="app/src/index.ts">app/src/index.ts (the service &mdash; correct, don't edit)</a>
+    <a href="solution/Dockerfile">solution/Dockerfile (reference fix)</a>
+    <a href="solution/.dockerignore">solution/.dockerignore</a>
+    <a href="solution/README.md">solution/README.md (full reference walkthrough)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Build the naive version and confirm it works</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-0.sh</span>
+      </div>
+      <pre><code>docker build -t hello-status:naive .
+docker run --rm -p 3000:3000 hello-status:naive
+&#35; in another terminal:
+curl http://localhost:3000/status</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Note its size</h3>
+    <p>
+      <code>docker images hello-status:naive</code>. Write the size down
+      &mdash; you'll compare against it directly in Task 4.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Rewrite the Dockerfile as a multi-stage build</h3>
+    <p>Edit <code>Dockerfile</code> in place so that it has:</p>
+    <ul>
+      <li>A <code>builder</code> stage that installs <strong>all</strong> dependencies (including <code>devDependencies</code>) and runs <code>npm run build</code>.</li>
+      <li>A final runtime stage, starting fresh from a minimal base image, that installs <strong>only</strong> production dependencies and copies in just the compiled <code>dist/</code> output via <code>COPY --from=builder</code>.</li>
+      <li>Correct instruction ordering &mdash; dependency manifests copied and installed before application source.</li>
+      <li>A <code>.dockerignore</code> file alongside it, so <code>node_modules/</code> (if present on your host) never enters the build context.</li>
+      <li>A one-line justification (as a comment) for your base-image choice (Alpine vs. <code>-slim</code>), using the glibc/musl reasoning from the lesson &mdash; this app has no native dependencies, so make the call and say why it's safe here.</li>
+    </ul>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Build your rewritten version and compare</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-3.sh</span>
+      </div>
+      <pre><code>docker build -t hello-status:multistage .
+docker images | grep hello-status
+docker run --rm -p 3000:3000 hello-status:multistage
+curl http://localhost:3000/status</code></pre>
+    </div>
+    <p>
+      Confirm <code>/status</code> still responds correctly, then compare the
+      two image sizes directly &mdash; expect roughly a 5&ndash;8&times;
+      reduction working from the same base family.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>Run <code>docker history hello-status:multistage</code> and
+    <code>docker history hello-status:naive</code> side by side. Find the
+    specific layer in the naive image that corresponds to the TypeScript
+    compiler and <code>devDependencies</code> being installed, and confirm
+    it has no equivalent layer at all in the multistage image's runtime
+    stage &mdash; not a smaller version of it, an <em>absent</em> one.
+    Explain in your own words why "absent" and "smaller" are different
+    outcomes, and why only multi-stage builds get you the first one.</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "make this Dockerfile smaller" invites surface-level tweaks (fewer <code>RUN</code> lines, a smaller base image tag) without the structural fix this exercise actually needs &mdash; the compiler and <code>devDependencies</code> have to be <em>absent</em> from the final image, not just reduced. A good prompt has to name multi-stage builds explicitly and ask for a justified base-image choice, not just "optimize this."</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Rewrite this single-stage Node/TypeScript Dockerfile as a multi-stage build that removes devDependencies and the compiler from the final image..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it actually produce two separate <code>FROM</code>
+        stages with a justified base-image choice, or just shrink the single
+        stage's base image tag and call it done? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Rewrite this naive, single-stage Dockerfile for a TypeScript/Express service
+(package.json has "express" as a runtime dependency and "typescript"/
+"@types/node" as devDependencies; "npm run build" runs tsc, compiling
+src/index.ts to dist/index.js) as a proper multi-stage build:
+
+FROM node:20
+WORKDIR /app
+COPY . .
+RUN npm install
+RUN npm install -g typescript
+RUN npm run build
+EXPOSE 3000
+CMD ["node", "dist/index.js"]
+
+Requirements: a "builder" stage that installs ALL dependencies and runs the
+build; a separate final runtime stage that installs ONLY production
+dependencies (no devDependencies, no TypeScript compiler) and copies in just
+the compiled dist/ folder via COPY --from=builder; correct instruction
+ordering so copying package.json/package-lock.json and installing
+dependencies happens before copying application source, in both stages; a
+non-root USER in the final stage; and a one-sentence justification for
+whether Alpine or a -slim base image is the right choice here, given that
+this app has zero native/compiled dependencies. Also give me the
+.dockerignore file that should accompany it.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for image-size comparisons like this one.
+    Compare your rewritten Dockerfile and your Task 5 answer against
+    <a href="solution/README.md">solution/README.md</a>, once you've made a
+    genuine attempt.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

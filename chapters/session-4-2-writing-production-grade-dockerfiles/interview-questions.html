@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 4.2: Writing Production-Grade Dockerfiles — strong-answer, red-flag, and follow-up breakdowns on multi-stage builds, layer caching, and image-size discipline, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-2" data-chapter-id="session-4-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Writing Production-Grade Dockerfiles</h1>
+  <p>
+    Dockerfile questions like these are a favorite in DevOps and platform
+    interviews because they're hard to fake with memorized syntax &mdash; a
+    candidate who's actually shipped production images can reason through
+    <em>why</em> an instruction is ordered a certain way or why a stage
+    exists; a candidate who's only copy-pasted a Dockerfile from a tutorial
+    describes the syntax without the mechanism underneath it. Each question
+    below includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through exactly what happens, layer by layer, if a Dockerfile runs <code>COPY . .</code> before its dependency-install step &mdash; why is that specifically a caching mistake, not just a style preference?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Docker builds an image as a stack of cached layers, one per instruction, and fingerprints a <code>COPY</code> layer by hashing the files it copies. If <code>COPY . .</code> runs first, it copies the entire application &mdash; including source files that change on nearly every commit &mdash; so that layer's cache is invalidated on almost every rebuild. Critically, cache invalidation cascades forward: once one layer's cache breaks, every instruction after it in the Dockerfile is rebuilt from scratch too, even if its own inputs (like <code>package.json</code>) never changed. So the dependency-install step right after it ends up re-running on every single build, reinstalling everything from zero, purely because of instruction order, not because dependencies actually changed. The fix is copying only the dependency manifest first, installing, and copying application source last.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "it's slower" without explaining the actual mechanism (cache invalidation cascading forward from a busted layer), or claiming Docker "figures out" which files actually changed within a `COPY` and only reinstalls affected dependencies &mdash; it doesn't; the entire layer either hits cache or it doesn't, based on the hash of everything being copied.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does this same reasoning apply to a <code>RUN</code> instruction, or only <code>COPY</code>?" (Strong answer: yes, in principle &mdash; any instruction's cache is based on its own instruction text plus, transitively, whether every earlier layer was itself still cached; a `RUN` command with the exact same text as last time is still forced to re-execute if an earlier layer in the chain already broke cache.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain multi-stage builds to someone who's never used them &mdash; not just the syntax, but the actual problem they solve that a single, well-ordered Dockerfile can't.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A multi-stage build is a single Dockerfile with more than one <code>FROM</code> statement, each starting a fresh, independent stage that doesn't automatically inherit anything from earlier stages. <code>COPY --from=&lt;stage&gt;</code> is the only way to pull specific files from an already-built earlier stage into a later one. The problem this solves: a build genuinely needs things a running application never does &mdash; a compiler, <code>devDependencies</code>, build caches &mdash; and no amount of instruction reordering removes those tools from the final image if they were ever installed in the same stage that ships. Multi-stage builds let a "builder" stage carry all of that freely, then a separate final stage starts clean and only receives the compiled output, so the compiler and dev tooling are <em>never present at all</em> in the image that runs in production, not just cleaned up after the fact.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing multi-stage builds as "a way to make the Dockerfile shorter" or "a way to run multiple builds in parallel" &mdash; both miss the actual mechanism and the actual benefit (removing an entire category of build-only tooling from the final image, not organizing the file or speeding up the build itself).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If I delete the compiler with a <code>RUN rm</code> command at the end of a single-stage Dockerfile, doesn't that achieve the same thing?" (Strong answer: no &mdash; layers are immutable once written, so the layer that installed the compiler still exists and still occupies space in the final image; a later `RUN rm` only removes the file from the merged view at runtime, it doesn't shrink the earlier, already-committed layer. Multi-stage builds avoid this because the compiler is never installed in the final stage's layers at all.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> When would you deliberately choose a <code>-slim</code> base image over Alpine, even though Alpine is smaller?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>When the dependency tree includes native or precompiled components with any real doubt about musl compatibility. Alpine uses musl libc instead of glibc, and many precompiled binary wheels (Python) and native addons (Node) are built and published against glibc &mdash; on Alpine they can fail to install outright, fail at import/require time with a missing-symbol error, or in worse cases succeed but behave subtly differently at runtime (musl's `getaddrinfo`/DNS-resolution behavior has real, documented historical differences from glibc's). `-slim` variants are still Debian-based and use glibc, so they carry none of that risk while still meaningfully shrinking the image compared to a full distribution image. The decision should be argued from the actual dependency tree, not defaulted to "always pick the smaller option."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>"Alpine is always the right choice because it's smaller" with no acknowledgment of the glibc/musl distinction at all &mdash; that's exactly the myth this session's lesson calls out directly.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you actually verify, ahead of time, whether a given dependency is musl-safe before committing to Alpine?" (A reasonable answer: check whether the dependency ships prebuilt musl-linux wheels/binaries specifically, or whether it needs to be compiled from source against musl at all — and if compiling from source, actually build and run the full test suite against the Alpine image in CI before trusting it, rather than assuming compatibility.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A Dockerfile has ten separate <code>RUN apt-get install -y &lt;package&gt;</code> lines with no cleanup. Someone proposes combining them into one <code>RUN</code> to save space. Is that correct?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Partially, but incomplete on its own. Combining the ten lines into one does reduce the layer count, but the actual size savings come from combining the install with a <strong>cleanup</strong> step in that same layer (e.g. `rm -rf /var/lib/apt/lists/*`), not from reducing the number of `RUN` instructions by itself. Because Docker layers are immutable once written, package-manager cache and metadata written during `apt-get update`/`install` in an earlier layer still occupies space in that already-committed layer even if a later, separate `RUN` deletes those files &mdash; deleting in a later layer doesn't shrink an earlier one. The correct fix is `RUN apt-get update && apt-get install -y ... && rm -rf /var/lib/apt/lists/*` as a single instruction.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Agreeing unconditionally ("yes, fewer layers is always better") without mentioning the immutable-layer mechanism or the specific need for cleanup to happen inside the same `RUN` &mdash; that's the actual reason this matters, not layer count as an abstract metric.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Is there a downside to combining unrelated `RUN` steps that don't share a cleanup dependency?" (Strong answer: yes &mdash; it costs cache granularity. A change to any one step in the combined `RUN` busts the entire combined layer, forcing everything in it to re-execute, where separate `RUN` steps would have let unrelated, unchanged steps stay cached.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> You're building a Python service that depends on a package requiring compilation against a system library (like <code>psycopg2</code> against <code>libpq</code>). What's the difference between the system packages you need at build time versus at runtime, and why does it matter?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>At build time, compiling the extension needs a C compiler toolchain, the library's <strong>development</strong> package (headers plus linkable artifacts — e.g. `libpq-dev`), and Python's own header files (`python3-dev`). Once compiled, running the service needs only the library's <strong>runtime-only</strong> shared object (e.g. `libpq5`) that the already-compiled extension dynamically links against at process start &mdash; no compiler, no headers, no build toolchain. Installing the development package in the runtime stage "to be safe" silently drags the entire build-toolchain dependency chain back into the image you were trying to shrink, defeating the point of separating build from runtime stages in the first place. Getting this distinction right is exactly what separates a correctly designed multi-stage Dockerfile for a native dependency from one that merely happens to build.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Installing the same "-dev" package in both stages without being able to articulate that it's unnecessary at runtime, or being unable to name the specific, smaller runtime-only package that should replace it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What error would you actually see if you forgot the runtime-only library entirely?" (Strong answer: an import-time or process-startup linker error — something like a "cannot open shared object file" or missing-symbol failure — because the compiled extension's dynamic linker can't resolve the shared library it was linked against at build time; the container would build successfully but fail immediately at startup, which is a specifically diagnosable, common real-world failure mode for this exact class of dependency.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Docker fingerprints a <code>COPY</code> layer by hashing the <code>____</code> being copied, which is why any source change busts that layer's cache.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="files" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A multi-stage Dockerfile has more than one <code>____</code> statement, each one starting a fresh, independent build stage.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="FROM,from" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Alpine images use <code>____</code> libc instead of glibc, which is the actual source of native-dependency compatibility risk.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="musl" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Docker build layers are <code>____</code> once written &mdash; a later <code>RUN</code> deleting files can't shrink an earlier layer that already wrote them.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="immutable" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> The set of files sent to the Docker daemon when a build starts, which every <code>COPY</code>/<code>ADD</code> pulls from, is called the build <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="context" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through a multi-stage Dockerfile design in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual mechanism (layer caching, stage isolation, glibc vs. musl) and specific instructions, not just "multi-stage builds make images smaller" &mdash; always be ready to walk through a real or specific hypothetical Dockerfile, not just define the terms.</li>
+    <li>Pair this set with Session 4.3's container security questions for a fuller picture of "what actually ships to production" by the end of this stretch of Week 4.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-4-3-container-security/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

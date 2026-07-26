@@ -1,0 +1,26 @@
+{
+  "repo": "registry.acme.dev/orders-api",
+  "reference_now": "2026-07-26T00:00:00",
+  "images": [
+    {"tag": "2.9.0", "digest": "sha256:aaa001", "branch": "main", "pushed_at": "2026-01-07T10:00:00", "untagged": false},
+    {"tag": "2.8.0", "digest": "sha256:aaa000", "branch": "main", "pushed_at": "2025-11-08T10:00:00", "untagged": false},
+
+    {"tag": "a3f9c1d", "digest": "sha256:bbb010", "branch": "main", "pushed_at": "2026-07-24T09:00:00", "untagged": false},
+    {"tag": "b1e2d3f", "digest": "sha256:bbb009", "branch": "main", "pushed_at": "2026-07-21T09:00:00", "untagged": false},
+
+    {"tag": "c001111", "digest": "sha256:bbb008", "branch": "main", "pushed_at": "2026-06-11T09:00:00", "untagged": false},
+    {"tag": "c002222", "digest": "sha256:bbb007", "branch": "main", "pushed_at": "2026-06-06T09:00:00", "untagged": false},
+    {"tag": "c003333", "digest": "sha256:bbb006", "branch": "main", "pushed_at": "2026-06-01T09:00:00", "untagged": false},
+    {"tag": "c004444", "digest": "sha256:bbb005", "branch": "main", "pushed_at": "2026-05-27T09:00:00", "untagged": false},
+    {"tag": "c005555", "digest": "sha256:bbb004", "branch": "main", "pushed_at": "2026-05-22T09:00:00", "untagged": false},
+    {"tag": "c006666", "digest": "sha256:bbb003", "branch": "main", "pushed_at": "2026-05-17T09:00:00", "untagged": false},
+    {"tag": "c007777", "digest": "sha256:bbb002", "branch": "main", "pushed_at": "2026-05-12T09:00:00", "untagged": false},
+    {"tag": "c008888", "digest": "sha256:bbb001", "branch": "main", "pushed_at": "2026-05-07T09:00:00", "untagged": false},
+
+    {"tag": "d111111", "digest": "sha256:ccc002", "branch": "feature/login", "pushed_at": "2026-04-17T09:00:00", "untagged": false},
+    {"tag": "d222222", "digest": "sha256:ccc001", "branch": "feature/login", "pushed_at": "2026-04-07T09:00:00", "untagged": false},
+
+    {"tag": null, "digest": "sha256:ddd002", "branch": "main", "pushed_at": "2026-07-23T09:00:00", "untagged": true},
+    {"tag": null, "digest": "sha256:ddd001", "branch": "main", "pushed_at": "2026-07-06T09:00:00", "untagged": true}
+  ]
+}

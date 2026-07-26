@@ -1,0 +1,18 @@
+{
+  "repo": "registry.acme.dev/ml-platform",
+  "reference_now": "2026-07-26T00:00:00",
+  "images": [
+    {"tag": "2.9.0", "digest": "sha256:rel009", "branch": "main", "image_class": "release", "pushed_at": "2026-01-07T10:00:00", "untagged": false, "size_mb": 812},
+    {"tag": "2.8.0", "digest": "sha256:rel008", "branch": "main", "image_class": "release", "pushed_at": "2025-11-08T10:00:00", "untagged": false, "size_mb": 780},
+
+    {"tag": "e100000", "digest": "sha256:dev0000", "branch": "sandbox", "image_class": "dev", "pushed_at": "2026-07-21T09:00:00", "untagged": false, "size_mb": 54},
+    {"tag": "e100001", "digest": "sha256:dev0001", "branch": "sandbox", "image_class": "dev", "pushed_at": "2026-07-16T09:00:00", "untagged": false, "size_mb": 55},
+    {"tag": "e100002", "digest": "sha256:dev0002", "branch": "sandbox", "image_class": "dev", "pushed_at": "2026-07-06T09:00:00", "untagged": false, "size_mb": 51},
+    {"tag": "e100003", "digest": "sha256:dev0003", "branch": "sandbox", "image_class": "dev", "pushed_at": "2026-07-01T09:00:00", "untagged": false, "size_mb": 52},
+    {"tag": "e100004", "digest": "sha256:dev0004", "branch": "sandbox", "image_class": "dev", "pushed_at": "2026-06-26T09:00:00", "untagged": false, "size_mb": 50},
+    {"tag": "e100005", "digest": "sha256:dev0005", "branch": "sandbox", "image_class": "dev", "pushed_at": "2026-06-16T09:00:00", "untagged": false, "size_mb": 53},
+
+    {"tag": null, "digest": "sha256:devdangle01", "branch": "sandbox", "image_class": "dev", "pushed_at": "2026-07-25T09:00:00", "untagged": true, "size_mb": 21},
+    {"tag": null, "digest": "sha256:devdangle02", "branch": "sandbox", "image_class": "dev", "pushed_at": "2026-07-16T09:00:00", "untagged": true, "size_mb": 19}
+  ]
+}

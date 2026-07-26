@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.6 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Synthesis interview prep for all of Week 4 — why containers really isolate what they isolate, production-grade Dockerfiles, container security, packaging large model artifacts, and container registries.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-6" data-chapter-id="session-4-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.6 Interview Prep</span>
+    <span class="reading-time">10 min read</span>
+  </div>
+  <h1>Interview Questions: Synthesizing Week 4</h1>
+  <p>
+    These are scenario-based questions that pull together everything from Week 4 &mdash; the
+    kind an interviewer uses to check whether you can actually reason about isolation,
+    Dockerfile design, security discipline, model packaging, and registry practice together, not
+    just define each one in isolation. Interviewers consistently say they're listening for
+    trade-off reasoning and concrete examples, not textbook recall. Each question includes what a
+    strong answer sounds like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> You're building a pipeline that has to build a container image, run a security check against it, and push it to a registry. Walk me through how you'd order those three steps, and why.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Build has to come first, structurally &mdash; there's nothing to scan or push before an image exists. The real design decision is between the security check and the push: the check should run immediately after the build and gate the push, not run in parallel with it or after it. This is the same fail-fast reasoning from Week 3's CI lab, applied one layer lower: a security check is comparatively fast and cheap (an offline checklist, or even a real scanner against a known-vulnerability database) next to the cost of an insecure image reaching a registry other environments will pull from. Wiring the check as a hard gate &mdash; the push step simply doesn't run unless the check exits cleanly &mdash; means "did we catch this before it shipped" becomes a property the pipeline enforces by construction, not a step someone has to remember to run under deadline pressure. The strong answer explicitly names that scanning-after-push (or not gating on it at all) means the registry can already have distributed an insecure image to other environments before anyone finds out.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Suggesting the scan and the push can run in parallel "to save time," without acknowledging that this defeats the entire purpose of the scan being a gate. Not being able to name a concrete mechanism (an exit code check, a `needs:`-style dependency) for enforcing the ordering.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you do if the security scan itself became the slowest step in the pipeline — say, a full vulnerability-database scan that takes ten minutes? Does the ordering rule still apply, and why or why not?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> A teammate says an image is "production ready" because it builds cleanly and runs correctly in a quick manual test. What would you want to verify before agreeing?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Building and running correctly is necessary but nowhere near sufficient. A strong answer checks: is the base image pinned to a specific version, not `latest`? Is it an actual multi-stage build, so build-only tooling and caches don't ship in what runs? Does the process run as a dedicated non-root user? Has it actually been scanned against a known-vulnerability database (not just eyeballed), and is that scan wired in as a required, repeatable step rather than a one-time manual check? Is the image tagged with an immutable version rather than only `latest`, so what's actually running can be identified later? This maps directly to this session's "done well vs. done technically" framing — "it works" is a functional bar; "it's production ready" is a security-and-operability bar, and the two are only loosely correlated.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "it builds and runs" as sufficient evidence of readiness, or not distinguishing between a one-time manual security look and an automated, repeatable gate that runs on every build.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Suppose the image passes every one of those checks today. What would make you re-verify it a month from now, without anyone changing a single line of application code?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Design, at a high level, the set of checks you'd want between "a Dockerfile exists in a repo" and "an image is running in production." What's required, what's advisory, and why?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer separates checks that protect production from checks that are merely useful information. Required, blocking checks: the image builds successfully; a security/vulnerability scan passes below an agreed severity threshold; the process runs as non-root; the push carries an immutable version tag, not only `latest`. Advisory, non-blocking checks: a `HEALTHCHECK` being present (genuinely useful for orchestrators, but not itself a security or correctness gate); image-size trend reporting; a code-coverage or dependency-freshness report. The reasoning should mirror Session 4.3's severity-based framing — every required, blocking check has to earn its place by protecting something with a real blast radius (an unpatched CVE, a root process, an untraceable deployment), not just adding process for its own sake, and too many required gates risks the same failure mode Session 1.6 and 3.6 both raise: people looking for ways around the gate entirely rather than through it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Making every possible check required "to be safe" without acknowledging the trade-off, or treating security scanning as optional/informational rather than as blocking as a build failure.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A vulnerability scan starts blocking every build because of a single low-severity CVE in a base image with no available patch yet. Walk me through how you'd decide whether to block the release, grant a time-boxed exception, or change the required-severity threshold."</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A registry push script refuses to accept a `latest` tag, insisting on a semantic version instead. A teammate calls this overly rigid. How do you respond?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The rigidity is deliberate, and it's protecting something specific: a mutable tag like `latest` can point at a different set of bytes every time it's re-pushed, so pulling `service:latest` today and again next week gives no guarantee you got the same image both times — which makes "what's actually running in production right now" an unanswerable question during an incident. Requiring an immutable semantic version on every push doesn't prevent having a convenient *moving* tag like `service:staging` or `service:prod` for day-to-day use — it just requires that moving tag always point at a specific, identifiable, immutable version underneath it, so the two ideas (a convenient pointer, and a provable artifact identity) coexist rather than compete. A strong answer notes this is the same principle as requiring `needs:` ordering in a CI pipeline (Week 3) or requiring a non-root `USER` (this week) — a rule that's inconvenient exactly once, in exchange for removing an entire class of "we don't actually know" incidents.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Agreeing the rule is "overly rigid" without engaging with what it actually prevents, or suggesting `latest`-only tagging is fine "as long as people are careful" — the entire point of the rule is not depending on people remembering to be careful.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you explain this rule to someone completely new to containers, using an analogy that doesn't involve Docker at all?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Someone who's only ever worked with virtual machines asks why "non-root user" and "minimal base image" matter so much more for containers than they'd think from a VM background. How do you explain it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A VM has a full, separate kernel and a hypervisor-enforced boundary between it and the host — a genuinely strong isolation layer that's been hardened for decades. A container is a regular process, made to feel isolated by namespaces and constrained by cgroups, but running on the exact same kernel as every other container and the host itself — a boundary that's weaker, newer, and shared. That's why the two hardening practices matter more here: running as non-root removes one of the preconditions a large share of real container-escape techniques specifically need to reach past that shared-kernel boundary, and a minimal or distroless base image removes the shell and tooling an attacker would use *after* getting a foothold, precisely because that foothold is reaching toward a boundary that's more permeable than a VM's. Neither practice is meaningless in a VM, but the stakes are different: an attacker escaping a VM is fighting a hypervisor; an attacker escaping a container is fighting namespaces and cgroups on a kernel it already, in some sense, shares with everything else on the box.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing containers as "basically the same as VMs, just lighter," or being unable to name the specific mechanism (shared kernel vs. hypervisor-enforced boundary) that makes the two hardening practices carry more weight for containers.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team has genuinely strong container-security practice, does that mean they no longer need to think about VM-level isolation at all? Where does the argument break down?"</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check across the whole week &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A container is isolated by
+      <code>____</code> (controlling what a process can see) and constrained by cgroups
+      (controlling what it can use) &mdash; not by a separate kernel the way a VM is.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="namespaces" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A build that copies dependencies and
+      compilers into a separate stage from the one that ships to production is called a
+      <code>____</code>-stage build.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="multi" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A base image family that ships only an
+      application's runtime, with no shell and no package manager at all, is described as
+      <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="distroless" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> The common pattern for shipping multi-GB
+      model weights is to keep them out of the image and instead download them at
+      <code>____</code> time, from object storage or a model registry.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="startup" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Promoting an image from one environment to
+      another should repoint a tag at the same validated artifact, never trigger a fresh
+      <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="build,rebuild" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you can talk about Week 4 as a connected whole, not five separate facts.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>For scenario questions, think out loud: naming the concrete failure mode you'd check first, and why, is what interviewers are actually listening for &mdash; not a definition recited from memory.</li>
+    <li>When asked to design a required-checks policy for images, the strongest move is naming a real trade-off (too few gates risks shipping a real vulnerability; too many gates encourages working around review) rather than defending an "everything required" or "nothing required" extreme &mdash; that nuance reads as senior judgment, not indecision.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="exercises/index.html">&larr; Back to Exercises</a>
+    <a href="../../assessments/written-exams/week-04-exam.md">Week 4 Written Exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 4.4: Packaging Large Model Artifacts — strong-answer, red-flag, and follow-up breakdowns on separating weights from images, layer discipline, and checksummed startup downloads, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-4" data-chapter-id="session-4-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Packaging Large Model Artifacts</h1>
+  <p>
+    Interviewers reach for questions like these because model-artifact
+    packaging is one of the fastest ways to tell whether a candidate has
+    actually shipped an AI-serving system in production versus only having
+    read about containers in the abstract &mdash; a candidate who's felt a
+    ten-minute build or a surprise registry bill describes the trade-off
+    specifically; a candidate who hasn't tends to say "just make the image
+    smaller" with no mechanism behind it. Each question below includes what a
+    strong answer sounds like, common red flags, and a natural follow-up.
+    Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why does baking a multi-gigabyte model's weights directly into a container image cause more problems than just "a bigger image"? Walk me through the actual mechanisms.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>It compounds into at least four distinct, real costs, not one abstract "bigger" cost: slower builds, because every build that touches that layer has to write the full weight size to disk even if the weights didn't change; slower pulls, because every node, CI runner, and developer machine pays the full transfer cost on every relevant pull &mdash; including a pull triggered by a one-line application fix that has nothing to do with the model; wasted registry storage, because unless the weights layer is kept perfectly cache-stable across builds, the registry ends up storing a near-duplicate multi-gigabyte copy of the same weights for every image version; and slower CI/CD cycle times, because pipeline runs now scale with model size instead of code-change size, which directly undermines the fast-feedback-loop goal CI exists to serve in the first place. It's a genuinely different scale problem from a normal application image, not just a bigger version of the same one.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only "the image gets bigger, so it's slower" without naming the specific mechanisms (layer cache invalidation, registry storage duplication, per-node pull cost) &mdash; that's the surface-level version of the answer, not the mechanism-level one an interviewer is actually listening for.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If the weights layer IS kept perfectly cache-stable across versions, does the registry-storage problem go away?" (Strong answer: largely yes for that specific layer &mdash; a cache-stable, unchanged weights layer is deduplicated by the registry just like any other stable layer. The build-time and pull-time costs on any node that hasn't already cached that layer still apply, though, since a first pull or a cold build still has to move the full weight size at least once.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What's the core pattern for packaging large model artifacts, and what trade-off does it introduce? Don't just describe the benefit &mdash; name the cost too.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Keep model weights out of the image entirely &mdash; download them from object storage or a model registry, or mount a volume that already has them, at container startup, rather than baking them into an image layer. This keeps the image itself small, fast to build, fast to pull, and cacheable across versions independent of how large or how frequently the model itself changes. The real cost: startup now requires a download or mount step, adding cold-start latency that a baked-in image doesn't have. For a genuinely large model, that step can take minutes, and if the platform scales the service up and down frequently, that cost gets paid repeatedly, not once &mdash; which is exactly why production systems pair this pattern with warm pools or node-local caching of previously downloaded weights, rather than accepting the cold-start cost unmitigated.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the separate-weights pattern as a pure win with no downside &mdash; a candidate who can't name the added cold-start cost hasn't actually reasoned through the trade-off, they've just memorized "separate weights from images" as a slogan.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Under what circumstances would you NOT recommend this pattern?" (Strong answer: an air-gapped environment with no network access at runtime, an edge device with unreliable connectivity, or a workload where even a short added startup delay is genuinely unacceptable &mdash; in those specific cases, shipping weights inside the image, done carefully with proper layer discipline, is the more defensible choice.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A team has to ship model weights inside their image for a genuinely justified reason (no network access at runtime). How do you structure the Dockerfile so an application-code change doesn't force those weights to be re-uploaded every time?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Put the weights in their own, isolated <code>COPY</code> instruction, positioned so that nothing which changes on every build &mdash; application code, dependency manifests, config files &mdash; sits in the same layer or comes before it in a way that invalidates it. Docker reuses a cached layer when its content and its position relative to earlier layers are unchanged; an isolated weights layer stays cached (and isn't re-pushed to the registry) across ordinary code changes, as long as the Dockerfile ordering respects that. Getting the ordering wrong &mdash; a single <code>COPY . .</code> combining code and weights, or copying application code before the weights &mdash; silently forces a full re-layer and re-upload of the weights on every single code change, defeating the entire point of shipping them in-image carefully.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Suggesting compression as the primary fix for this problem &mdash; compression addresses file size, not layer-cache invalidation, and doesn't solve the "every code change re-uploads the weights" problem at all. Also a red flag: not mentioning layer ordering/position specifically, just saying "put them in a separate COPY" without explaining why the ordering relative to other layers is what actually matters.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does compressing the weights file itself help here?" (Strong answer: it can reduce absolute file size somewhat, but model weight files are largely high-entropy binary tensor data, which compresses far less effectively than source code or text &mdash; so the gain is often smaller than expected, and it does nothing for the layer-cache-invalidation problem specifically, which is about ordering, not size.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why does a startup script downloading a model artifact need to verify a checksum, specifically? What's actually at risk if it skips that step?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>At multi-gigabyte scale, a partial or corrupted download is a real, common occurrence &mdash; network interruptions, timeouts, and storage hiccups all become more likely the longer a transfer runs, and a truncated file can look "present" (it exists on disk, it might even be close to the expected size) without being complete or correct. Checksum verification against a known-good value (a SHA-256 digest published alongside the artifact) is the only reliable way to confirm the bytes on disk actually match what was uploaded. Skipping this step risks something specifically dangerous: a corrupted model can load "successfully" from a code perspective and still produce plausible-looking but wrong output, with zero errors raised &mdash; a silent correctness failure in production that's far harder to notice than a container that simply fails to start.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying checksum verification is "just good practice" or "a nice-to-have" without naming the specific risk (silent, wrong output from a corrupted model) it protects against &mdash; that framing understates how real and how dangerous this failure mode actually is at model-artifact scale.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What should the script do the moment it detects a mismatch &mdash; and what should it do once retries are exhausted?" (Strong answer: on a mismatch, delete the bad file and retry, bounded by a max attempt count with backoff; once retries are exhausted, fail loudly &mdash; a clear error, a non-zero exit code &mdash; rather than proceeding to load the file anyway. A loud failure here is the correct, good outcome: someone notices immediately instead of a corrupted model quietly serving wrong answers.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> You're deciding whether to add a "warm cache" check to a model-serving container's startup script &mdash; skip the download if a matching artifact is already local. What's the one thing that check absolutely must verify, and what happens if it doesn't?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>It must verify the local file's checksum against the expected value before trusting it as a cache hit &mdash; never just check whether a file exists at the expected path. If it only checks presence, a node that previously ran an older deployment (with an older model version still sitting on local disk or a persistent volume) would silently serve that stale model on the next restart, with zero indication anything was wrong, because "a file is there" says nothing about whether it's the <em>right</em> file. The correct behavior: file exists and checksum matches &rarr; genuine cache hit, skip the download entirely; file exists but checksum doesn't match &rarr; treat it as stale, delete it, and fall through to a real download, exactly as if nothing had been cached at all.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "skip the download if the file already exists" as sufficient &mdash; this is the single most common mistake candidates make on this question, and it's exactly the bug a real production incident (silently serving a stale model after a redeploy) would trace back to.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why does this matter more at real model-artifact sizes than it would for a small config file?" (Strong answer: the entire motivation for a warm cache is avoiding an expensive, multi-gigabyte re-transfer on every restart or scale-up event; that benefit only holds if the cache is provably correct, since a fast-but-wrong cache is worse than no cache at all &mdash; a correctness bug in a system built specifically to save time is a particularly bad trade.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> The core pattern for large model artifacts is keeping them <code>____</code> from the application image, rather than baking them into a layer.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="separate,separated" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Downloading weights at container startup instead of baking them in trades a smaller, faster-to-pull image for added <code>____</code>-start latency.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="cold" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> When weights must ship inside an image, they belong in their own, isolated <code>____</code> so an application-code change doesn't force them to be re-uploaded.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="layer" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A startup download script should verify a <code>____</code> against a known-good value before treating a large download as complete.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="checksum,hash" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A warm cache check must confirm a local file's checksum matches, not just that the file <code>____</code>, before treating it as a valid cache hit.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="exists,is present" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the separate-weights pattern and a checksummed startup download in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for named mechanisms (layer-cache invalidation, checksum verification, cache-hit-vs-presence) and an honestly stated trade-off, not just "make the image smaller" &mdash; always be ready to name the specific cost, not only the specific benefit.</li>
+    <li>Pair this set with Session 4.5's container-registry questions for a fuller picture of how images actually get stored, promoted, and cleaned up once they leave your build machine.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-4-5-container-registries/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.1 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 4.1: Why Containers, Really — instant Check-button feedback on namespaces, cgroups, images vs. containers, and containers vs. VMs.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-1" data-chapter-id="session-4-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Session 4.1 Quiz</span>
+  <h1>Why Containers, Really</h1>
+  <p>
+    Fill in each blank, then press its <strong>Check</strong> button (or press
+    Enter) to see instantly if you're right. There's no penalty for guessing
+    again &mdash; try until you get it. Answer from memory first; that's the
+    whole point of a recall check.
+  </p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> A container is, at its
+      core, just a regular Linux <code>____</code>, running on the host's
+      one shared kernel &mdash; not a lightweight virtual machine.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="process" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> <code>____</code>
+      control what a process can see &mdash; its own process tree, network
+      stack, or filesystem view &mdash; by giving it an isolated view of a
+      resource the kernel already manages globally.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="Namespaces,namespaces" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> <code>____</code> limit
+      and account for how much CPU, memory, and I/O a process (or group of
+      processes) is actually allowed to use &mdash; and are what the kernel
+      enforces when a memory limit is exceeded.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="Cgroups,cgroups,Control groups,control groups" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> A virtual machine runs
+      its own separate, independent <code>____</code> on top of virtualized
+      hardware, which is the main reason its isolation boundary is stronger
+      than a container's.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="kernel" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> An <code>____</code> is
+      an immutable, versioned template; a container is a running instance
+      of one, with its own disposable writable layer on top.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="image" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> Editing a file directly
+      inside a running container and then restarting it doesn't persist the
+      change, because the edit only ever lived in that container's ephemeral
+      <code>____</code> layer, not in the image underneath it.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="writable" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> In the chapter's worked
+      scenario, the production import error was ultimately caused by a
+      mismatched version of <code>____</code>, a system C library the
+      compiled dependency had been linked against.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="glibc,GLIBC" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> Because a container
+      shares the host's kernel instead of running its own, a severe kernel
+      vulnerability represents a real (though mitigable) risk of one
+      container affecting the host or a sibling container &mdash; which is
+      exactly why <code>____</code> (Session 4.3) exists as its own
+      discipline.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="container security" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 Perfect score! You've got namespaces, cgroups, images vs. containers, and the VM comparison down &mdash; on to the exercises.
+    </div>
+
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

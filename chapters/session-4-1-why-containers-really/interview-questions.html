@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 4.1: Why Containers, Really — strong-answer, red-flag, and follow-up breakdowns on namespaces, cgroups, containers vs. VMs, and images vs. containers, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-1" data-chapter-id="session-4-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Why Containers, Really</h1>
+  <p>
+    Interviewers reach for these questions constantly because "containers
+    are lightweight VMs" is such a widespread, comfortable misconception
+    that correcting it &mdash; precisely, at the mechanism level &mdash; is
+    a fast, reliable way to separate a candidate who has actually read the
+    kernel-level story from one who's only used <code>docker run</code>
+    without ever asking what it does. Each question below includes what a
+    strong answer sounds like, common red flags, and a natural follow-up.
+    Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> A candidate describes a container as "a lightweight virtual machine." What's technically wrong with that description, and how would you correct it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A VM virtualizes hardware and boots its own, fully independent operating system kernel on top of that virtualized hardware &mdash; two VMs on the same host can run genuinely different kernels. A container shares the host's single kernel; there is no second kernel booting, no hypervisor involved, and no virtualized hardware anywhere in the picture. A container is a regular Linux process that the kernel has applied two features to: namespaces, which give it an isolated view of system resources (its own process tree, network stack, filesystem view), and cgroups, which limit and account for the physical resources (CPU, memory) it's allowed to use. "Lightweight VM" gets the *effect* (isolation, a self-contained-feeling environment) roughly right but the *mechanism* completely wrong, and the mechanism is what determines both performance characteristics (container start time in milliseconds vs. VM boot time in seconds) and the real isolation-strength trade-off between the two.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Accepting "lightweight VM" as basically correct, or being unable to name namespaces and cgroups specifically when pushed on what a container actually is under the hood &mdash; both suggest tool-level familiarity (knows the CLI) without kernel-level understanding (doesn't know what the CLI is asking the kernel to do).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does that mean a container has weaker isolation than a VM? Why does that matter in practice?" (Strong answer: yes &mdash; because every container on a host shares that host's one kernel, a severe kernel-level vulnerability is a real, if less common, path for one container to affect the host or a sibling container, in a way a VM's hypervisor boundary generally prevents; this is exactly why minimal base images, non-root container users, and image scanning exist as their own discipline.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain what a namespace does and what a cgroup does, at a mechanism level &mdash; and why you need both to describe what a container actually is.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A namespace gives a process its own isolated <em>view</em> of some global system resource the kernel already manages &mdash; the kernel doesn't duplicate the resource, it changes what that specific process is allowed to perceive of it. The PID namespace is the clearest example: a container's main process is PID 1 inside its own namespace and can't see or signal anything outside it, even though the host itself sees a completely ordinary, different real PID for that same underlying process. A cgroup solves a different problem entirely: it limits and accounts for how much of the host's actual, physical CPU, memory, and I/O a process (or group of processes) is allowed to consume, and the kernel enforces that limit directly &mdash; for example, killing a process that exceeds its memory ceiling. You need both because they answer different questions: namespaces answer "what does this process think exists," cgroups answer "how much of what actually exists is this process allowed to use." A container is the combination of both applied to one ordinary process.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Conflating the two &mdash; saying cgroups control what a process "sees," or that namespaces enforce resource limits &mdash; is the single most common mix-up, and it suggests the two mechanisms were memorized as a pair of buzzwords rather than genuinely understood as solving different problems.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a container has no memory limit configured at all, what actually happens if it tries to use all the host's memory?" (Strong answer: with no cgroup memory ceiling set, the kernel's out-of-memory killer only intervenes once the *host's* overall memory is exhausted, and it then picks a process to kill using its own global heuristics &mdash; which may not be the container actually responsible for the pressure, exactly the failure mode this session's project scenario walks through.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What's the actual difference between a Docker image and a Docker container, and what's a concrete bug that happens when someone confuses the two?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An image is an immutable, versioned template &mdash; a read-only, layered filesystem snapshot plus metadata, built once and stored/tagged/pushed to a registry. It has no running process, no PID, no live memory; it does nothing by itself. A container is what you get when you actually run an image: a thin writable layer gets added on top of the image, and a process starts inside a set of namespaces and a cgroup, using the image's filesystem as its view of the root filesystem. A container is ephemeral &mdash; it can be started, stopped, and destroyed, and its writable layer disappears on removal unless a volume was explicitly mounted; the image underneath is completely unaffected. The classic bug: someone edits a config file directly inside a running container to test a fix, restarts the container, and the fix is gone &mdash; because restarting doesn't re-run the image build, and the edit only ever lived in that one container's disposable writable layer, not in the image itself.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Using "image" and "container" interchangeably throughout the answer, or describing an image as something that "runs" &mdash; both suggest the candidate hasn't hit (or hasn't understood) the specific bug this confusion causes in practice.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If I run `docker run my-image` three times, how many containers do I have, and how many images?" (Strong answer: one image, three independent containers, each with its own separate, disposable writable layer, all reading the same underlying image layers underneath.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why is a container's isolation boundary generally considered weaker than a VM's, and what's the real-world consequence of that difference?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Every container on a host shares that host's single kernel, whereas every VM on a host runs its own, fully independent kernel on top of virtualized hardware. That means a severe vulnerability in the shared kernel itself (a bug in namespace handling, or in a syscall a container can still reach) is a real, if less common, path for a process to escape its container's fencing and affect the host or a sibling container &mdash; a VM's isolation instead depends on an attacker escaping the hypervisor boundary, a categorically harder and rarer class of exploit. The real-world consequence isn't "don't use containers" &mdash; it's that container security has to be its own deliberate discipline: minimal base images (smaller attack surface), non-root users inside containers (limiting what a compromised process can do even before any kernel escape), and image scanning (catching known vulnerabilities before they ship) are all direct responses to this specific, honest trade-off, not decorative best practices.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming containers and VMs provide equivalent isolation, or describing the weaker boundary as a purely theoretical concern with no practical implication &mdash; both understate a real, well-documented category of risk that shapes how production container platforms are actually designed and hardened.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Given that weaker boundary, when would you specifically choose to run untrusted code inside a VM instead of, or in addition to, a container?" (A reasonable answer: genuinely untrusted, multi-tenant workloads &mdash; arbitrary customer-submitted code, for example &mdash; where some platforms add a VM boundary, or a sandboxed runtime like gVisor/Kata, around each tenant's containers specifically because the kernel-sharing trade-off isn't acceptable for that threat model.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Walk me through a real (or plausible) "works on my machine" bug, and explain specifically what about containerizing the app would have prevented it.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer names a specific implicit environment dependency &mdash; a system library version (glibc, OpenSSL), an undeclared environment variable, a locale or CA bundle difference &mdash; and traces exactly why it broke in one environment and not the other: the dependency was never declared in the application's own manifest or code, so it was invisible to code review, to the build, and to every check that only looks at application-level artifacts. It should then explain the specific mechanism a container closes: a Dockerfile pins a specific base OS image, and dependencies get installed *inside that same image* at build time, so whatever ends up in the final artifact is guaranteed to match whatever runs it later, regardless of what the developer's own laptop happened to have installed. The key phrase to listen for: the container's filesystem, including its system libraries, "travels with the image" &mdash; the artifact carries its own environment instead of relying on the host to silently supply a compatible one.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>An answer that stays vague ("it makes things more consistent") without naming a specific class of implicit dependency, or one that implies containers fix all "works on my machine" bugs unconditionally (they don't fix, for example, a bug caused by different data between environments, or a genuine race condition that depends on real production concurrency &mdash; they specifically close the OS/runtime-environment gap).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Would containerizing the app have prevented a bug caused by production receiving 100x more concurrent traffic than the developer ever tested locally?" (Strong answer: no &mdash; that's a load/concurrency problem, not an environment-packaging problem; containers solve the specific class of failure caused by differing implicit runtime environments, not every possible dev/prod behavioral difference.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A container is a regular Linux <code>____</code> running on the host's one shared kernel, not a separate, lightweight virtual machine.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="process" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> <code>____</code> control what a process can see; cgroups control and account for what a process can use.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="Namespaces,namespaces" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A VM's stronger isolation comes from running its own separate, independent <code>____</code> on top of virtualized hardware.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="kernel" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> An image is an immutable, versioned template; a <code>____</code> is a running instance of one, with its own disposable writable layer.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="container" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Once a cgroup memory limit is exceeded, the kernel's <code>____</code> killer terminates a process inside that specific cgroup to bring usage back under the ceiling.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="out-of-memory,OOM,oom" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to explain what a container actually is, mechanism first, in any interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the specific mechanism (namespaces vs. cgroups, image vs. container, kernel-sharing vs. hypervisor) and a real or realistic worked example, not just correct terminology recall &mdash; always be ready to trace a concrete scenario, not just define the words.</li>
+    <li>Pair this set with Session 4.2's Dockerfile questions and Session 4.3's container security questions for a fuller picture of container fundamentals by the end of this Week.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-4-2-writing-production-grade-dockerfiles/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.2 Writing Production-Grade Dockerfiles — DevOps for Everyone</title>
+<meta name="description" content="Multi-stage builds, layer caching, and image-size discipline — how to write a Dockerfile that's actually fit for production, with a full worked before/after example.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Writing Production-Grade Dockerfiles</h1>
+  <p><em>Session 4.1 covered why containers exist. This chapter is about the artifact that actually defines one &mdash; the Dockerfile &mdash; and the gap between "it builds" and "it's fit for production." That gap comes down to three disciplines: choosing the right base image, ordering instructions so Docker's build cache helps you instead of working against you, and using multi-stage builds so your compilers and dev dependencies never make it into the image that actually runs.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#dockerfile-fundamentals">1. Dockerfile Fundamentals Done Right</a>
+    <a href="#multi-stage-builds">2. Multi-Stage Builds</a>
+    <a href="#image-size-discipline">3. Image-Size Discipline</a>
+    <a href="#worked-example">4. A Worked Before/After Example</a>
+  </nav>
+
+  <div class="hook">
+    A Dockerfile that builds without errors and a Dockerfile that's actually
+    ready for production are two very different documents, and most of the
+    difference is invisible until something goes wrong: a routine code
+    change that suddenly takes eight minutes to rebuild because the
+    dependency cache silently broke, an image so large it times out a
+    deploy pipeline's pull step, or a compromised container that turns out
+    to still have a full compiler toolchain sitting inside it, ready for
+    whoever just broke in. None of these show up in "does it start." All of
+    them show up eventually, usually at the worst time. This chapter is
+    about writing the version that doesn't have these problems in the first
+    place.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="dockerfile-fundamentals">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Dockerfile Fundamentals Done Right</h2>
+
+    <p>
+      Every Dockerfile starts with <code>FROM &lt;some-image&gt;</code>, and
+      that one line decides more about your final image's size and attack
+      surface than almost anything else in the file. A full
+      <code>node:20</code> or <code>python:3.12</code> image is built on
+      Debian and ships a general-purpose Linux userland &mdash; a shell, a
+      package manager, and a long tail of libraries your application will
+      never touch. Every package in that image is something that could
+      theoretically contain a vulnerability, and none of it does your
+      running application any good.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual difference between -slim and alpine?</span>
+      <strong>-slim variants</strong> (<code>node:20-slim</code>,
+      <code>python:3.12-slim</code>) are still Debian-based and still use
+      <strong>glibc</strong>, but strip out documentation, most compilers,
+      and anything not needed to <em>run</em> (not build) an application.
+      <strong>alpine-based images</strong> are built on Alpine Linux, which
+      uses <strong>musl libc</strong> instead of glibc and BusyBox instead of
+      GNU coreutils &mdash; dramatically smaller, often 5&ndash;10&times;
+      smaller than the Debian equivalent, precisely because musl and BusyBox
+      are minimal by design. The honest gotcha: musl is not glibc, and
+      precompiled binary wheels or native Node addons are frequently built
+      against glibc &mdash; on Alpine they can fail to install, fail at
+      import time with a missing-symbol error, or silently behave
+      differently under edge-case locale or DNS-resolution behavior. Reach
+      for Alpine when your dependency tree is known musl-clean; reach for
+      <code>-slim</code> when you have native dependencies with any doubt
+      about compatibility. "Alpine is always better because it's smaller" is
+      a real, common mistake &mdash; smaller only matters if it also builds
+      and runs correctly.
+    </div>
+
+    <p>
+      Docker builds an image as a stack of layers, one per instruction, and
+      caches each layer. On a rebuild, Docker walks the Dockerfile from the
+      top, and as long as an instruction and its inputs are unchanged, it
+      reuses the cached layer instead of re-executing it &mdash; but the
+      moment one instruction's cache is invalidated, <strong>every
+      instruction after it is rebuilt from scratch</strong>, even if their
+      own inputs didn't change. That single rule is the entire reason
+      instruction order matters.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">Dockerfile.mistake</span>
+      </div>
+      <pre><code>FROM node:20-slim
+WORKDIR /app
+COPY . .
+RUN npm ci
+CMD ["node", "index.js"]</code></pre>
+    </div>
+
+    <p>
+      <code>COPY . .</code> copies the entire application, including source
+      files that change on nearly every commit. Docker fingerprints a
+      <code>COPY</code> layer by hashing the files being copied &mdash; so
+      this layer's cache is invalidated on every code change, which then
+      invalidates <code>RUN npm ci</code> right after it, forcing a full
+      dependency reinstall on every build, even when <code>package.json</code>
+      didn't change at all. The fix: copy only what a given instruction
+      actually needs, ordered from <strong>least frequently changed to most
+      frequently changed</strong>.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">Dockerfile.fixed</span>
+      </div>
+      <pre><code>FROM node:20-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+CMD ["node", "index.js"]</code></pre>
+    </div>
+
+    <p>
+      Now <code>package.json</code>/<code>package-lock.json</code> &mdash;
+      which change rarely, only when a dependency is actually added or
+      bumped &mdash; are copied first, and <code>npm ci</code> only re-runs
+      when those specific files change. Application source, which changes
+      on nearly every commit, is copied last, so a normal code change busts
+      only the final <code>COPY . .</code> layer, and the (often much
+      slower) dependency-install step stays cached. The same principle
+      applies to any package manager: <code>pip install -r requirements.txt</code>
+      before <code>COPY . .</code> in Python, <code>go mod download</code>
+      before copying <code>.go</code> source in Go.
+    </p>
+
+    <div class="playground">
+      <div class="playground-bar">
+        <span class="filename">layer_cache_sim.py</span>
+        <button class="playground-run-btn" data-playground-run>&#9654; Run Code</button>
+      </div>
+      <textarea class="playground-code" data-playground-code rows="16">instructions = [
+    ("COPY package.json ./",  False),  # False = unchanged since last build
+    ("RUN npm ci",            False),
+    ("COPY . .",              True),   # True = this file set changed
+    ("RUN npm run build",     False),
+]
+
+def simulate_build(instructions):
+    cache_broken = False
+    for name, changed in instructions:
+        if changed:
+            cache_broken = True
+        status = "REBUILD" if cache_broken else "CACHED"
+        print(f"{name:<24} -> {status}")
+
+simulate_build(instructions)
+
+# Try moving ("COPY . .", True) to the very TOP of the list and re-run --
+# watch every instruction after it flip to REBUILD, exactly what happens
+# to the naive Dockerfile above on every single code change.</textarea>
+      <div class="playground-output" data-playground-output>Click "Run Code" &mdash; then reorder the instructions list and re-run.</div>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... a build context, and why does it matter here?</span>
+      The <strong>build context</strong> is the set of files sent to the
+      Docker daemon when a build starts &mdash; normally the entire
+      directory you run <code>docker build</code> from. Every
+      <code>COPY</code>/<code>ADD</code> instruction pulls from that
+      context, not your whole filesystem, which is exactly why an
+      overlooked <code>node_modules/</code> or <code>.git/</code> directory
+      sitting in the build context can silently balloon build time and
+      image size even before you decide what to actually put in the image.
+      A <code>.dockerignore</code> file (Part 3) is the fix.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>-slim</code> (Debian, glibc) and Alpine (musl, BusyBox) both shrink the base image, but Alpine's musl libc is a real compatibility risk for native/precompiled dependencies &mdash; smaller isn't automatically better.</li>
+        <li>Docker caches each instruction as a layer; invalidating one invalidates every layer after it &mdash; order dependency manifests/installs before application source.</li>
+        <li>The build context is everything sent to the daemon at build start &mdash; every <code>COPY</code> pulls from it, which is why an untrimmed context can bloat a build before you've written a single questionable instruction.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="multi-stage-builds">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Multi-Stage Builds</h2>
+
+    <p>
+      A Dockerfile isn't limited to one <code>FROM</code> line.
+      <strong>Multi-stage builds</strong> let you write several
+      <code>FROM</code> statements in a single Dockerfile, each starting a
+      fresh, independent build stage.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">Dockerfile.multistage-sketch</span>
+      </div>
+      <pre><code>FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:20-alpine
+WORKDIR /app
+COPY --from=builder /app/dist ./dist</code></pre>
+    </div>
+
+    <p>
+      Each <code>FROM</code> resets the filesystem to that stage's base
+      image &mdash; the second stage does <strong>not</strong> inherit
+      anything from the first automatically. The only way artifacts cross
+      from one stage into another is <code>COPY --from=&lt;stage&gt;</code>,
+      which pulls specific files out of an earlier, already-built stage into
+      the current one. Stages can be named (<code>AS builder</code>) and
+      referenced by name, or referenced by their zero-based index
+      (<code>COPY --from=0 ...</code>) if unnamed.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual problem multi-stage builds solve?</span>
+      A build stage routinely needs things a running application never
+      does: a compiler toolchain, <code>devDependencies</code> (test
+      frameworks, type checkers, bundlers), build caches, and sometimes a
+      whole second language runtime just to run a build script. None of
+      that belongs in the image that serves traffic &mdash; it's dead
+      weight (bytes nobody needs at runtime) and it's attack surface (a
+      compiler or package manager inside a compromised container is a gift
+      to whoever compromised it &mdash; tools to build and run arbitrary
+      code on the box they just broke into). Multi-stage builds let the
+      <strong>builder stage</strong> carry all of that weight freely, while
+      the <strong>final stage</strong> starts from a clean, minimal base and
+      pulls across only the compiled output. The builder stage, and
+      everything installed inside it, is discarded entirely once the build
+      finishes.
+    </div>
+
+    <div class="real-world">
+      <span class="label">COPY --from a stage vs. COPY --from another image entirely</span>
+      <ul>
+        <li><code>COPY --from=builder</code> pulls from a stage defined earlier in <em>this</em> Dockerfile.</li>
+        <li>Docker also supports <code>COPY --from=&lt;image-name&gt;</code>, pulling files directly from any other image (local or a registry) without that image needing to be a stage in your build at all &mdash; a common pattern for pulling a static tool (e.g. <code>dumb-init</code>, a health-check probe binary) straight from its own published image rather than building it yourself.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: can you stop a build at an intermediate stage on purpose?</summary>
+      <p>
+        Yes &mdash; <code>docker build --target builder .</code> builds only
+        up through the named stage and stops there, producing an image of
+        just that intermediate stage. This is genuinely useful for local
+        debugging (build and shell into the stage that has all the dev
+        tooling, without needing a separate "debug Dockerfile"), and some
+        CI setups use it to run tests against the builder stage specifically,
+        before ever building the slimmer final stage that actually ships.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Multiple <code>FROM</code> statements = multiple independent stages; later stages don't inherit anything from earlier ones automatically.</li>
+        <li><code>COPY --from=&lt;stage&gt;</code> is the only way artifacts cross a stage boundary &mdash; it's how a compiler-heavy builder stage never has to touch the final image.</li>
+        <li>This removes an entire <em>category</em> of tooling from the final image, not just trims around the edges of it &mdash; the single biggest lever for both size and attack surface.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="image-size-discipline">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Image-Size Discipline</h2>
+
+    <p>
+      Smaller images matter for reasons beyond "less disk space used." A
+      smaller image pulls faster &mdash; in CI/CD, where every pipeline run
+      pulls a fresh image, and at deploy time, where a slow pull directly
+      delays how fast a new version reaches users or how fast an autoscaler
+      can bring up a new replica under load. A smaller image also has a
+      <strong>smaller attack surface</strong> &mdash; fewer packages
+      installed means fewer possible CVEs to track and patch, and no
+      compiler or package manager available to an attacker who does get a
+      shell. In some orchestration contexts (serverless container
+      platforms, aggressive autoscalers), image size also has a direct,
+      measurable effect on cold-start latency, since the runtime has to
+      fetch and unpack the image before a container can even begin
+      executing.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Four techniques, roughly in order of impact</span>
+      <ul>
+        <li><strong>Multi-stage builds</strong> (Part 2) &mdash; the single biggest lever, since it removes entire categories of tooling from the final image rather than trimming around the edges.</li>
+        <li><strong>Minimal base images</strong> (Part 1) &mdash; a <code>-slim</code> or Alpine base, chosen with the glibc/musl compatibility question already answered.</li>
+        <li><strong><code>.dockerignore</code></strong> &mdash; excludes files from the build context entirely, before the first <code>COPY</code> even runs.</li>
+        <li><strong>Combining <code>RUN</code> commands</strong>, where it genuinely helps &mdash; specifically an install-then-cleanup pattern, not as a blanket rule.</li>
+      </ul>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">.dockerignore</span>
+      </div>
+      <pre><code>node_modules
+.git
+*.log
+Dockerfile
+.dockerignore
+npm-debug.log</code></pre>
+    </div>
+
+    <p>
+      Without it, a stray <code>node_modules/</code> (which should be
+      reinstalled inside the container, not copied in from the host) can add
+      hundreds of megabytes to the build context and, if a careless
+      <code>COPY . .</code> picks it up, to the image itself.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... why doesn't "delete it in a later RUN" shrink the image?</span>
+      Each <code>RUN</code> creates a new, <strong>immutable</strong> layer.
+      Package-manager cache files written in one <code>RUN</code> still
+      occupy space in that layer even if a later <code>RUN</code> deletes
+      them &mdash; because earlier layers are locked in once written; a
+      later layer can only mark files as deleted from the final merged
+      view, it can't shrink the earlier layer's own on-disk contents.
+      <pre style="margin-top:.6rem"><code>&#35; Two RUNs: the apt cache from the first RUN is baked into a layer
+&#35; that the second RUN's rm -rf cannot shrink.
+RUN apt-get update &amp;&amp; apt-get install -y curl
+RUN rm -rf /var/lib/apt/lists/*
+
+&#35; One RUN: install and cleanup happen inside the same layer.
+RUN apt-get update &amp;&amp; apt-get install -y curl \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*</code></pre>
+      This is a real, measurable saving specifically for package-manager
+      cache cleanup &mdash; but combining unrelated <code>RUN</code> steps
+      that don't share a cleanup dependency mostly just costs you cache
+      granularity (a change to one step now busts the whole combined layer)
+      for no real size benefit.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Smaller images matter for pull speed (CI/CD, deploys, autoscaling), attack surface, and sometimes cold-start latency &mdash; not just disk space.</li>
+        <li>Multi-stage builds and minimal base images are the two biggest levers; <code>.dockerignore</code> and targeted <code>RUN</code>-combining are smaller, still-real wins.</li>
+        <li>Layers are immutable once written &mdash; combining <code>RUN</code> commands only saves space when it merges an install with its own cleanup into one layer.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="worked-example">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. A Worked Before/After Example</h2>
+
+    <p>
+      Take a small Node.js/TypeScript HTTP service: a <code>package.json</code>
+      with <code>express</code> as a runtime dependency and
+      <code>typescript</code>/<code>@types/node</code> as dev dependencies,
+      and a build script (<code>tsc</code>) that compiles
+      <code>src/index.ts</code> into <code>dist/index.js</code>.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">Dockerfile.before (naive, single-stage)</span>
+      </div>
+      <pre><code>FROM node:20
+WORKDIR /app
+COPY . .
+RUN npm install
+RUN npm install -g typescript
+RUN npm run build
+EXPOSE 3000
+CMD ["node", "dist/index.js"]</code></pre>
+    </div>
+
+    <p>
+      Walking through what's actually wrong: <code>FROM node:20</code> is the
+      full Debian-based image (over 1GB before your application is even
+      added). <code>COPY . .</code> before <code>npm install</code> busts
+      the dependency-install cache on every source change. <code>npm install</code>
+      (not <code>npm ci</code>) doesn't strictly honor the lockfile, so a
+      rebuild weeks later can silently resolve different transitive
+      dependency versions than the ones actually tested. Installing
+      <code>typescript</code> globally is redundant when it's already a
+      listed <code>devDependency</code> &mdash; and critically, the final
+      image still contains the entire TypeScript compiler, all of
+      <code>devDependencies</code>, and the raw <code>.ts</code> source. A
+      realistic size for this image: <strong>well over 1GB</strong>.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">Dockerfile.after (proper multi-stage)</span>
+      </div>
+      <pre><code>&#35; ---- build stage ----
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+&#35; ---- runtime stage ----
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY --from=builder /app/dist ./dist
+USER node
+EXPOSE 3000
+CMD ["node", "dist/index.js"]</code></pre>
+    </div>
+
+    <p>
+      (Node's official images ship a pre-created, unprivileged <code>node</code>
+      user specifically for this pattern &mdash; <code>USER node</code>
+      drops root before the container ever runs application code, a Session
+      4.3 topic this Dockerfile is already set up correctly for.)
+    </p>
+
+    <p>
+      Here, dependency installation is cached independently of source
+      changes in both stages. The builder stage freely installs
+      <code>devDependencies</code> and runs <code>tsc</code> &mdash; none of
+      that is a size concern, because the builder stage is discarded
+      entirely. The runtime stage starts fresh from <code>node:20-alpine</code>,
+      installs <em>only</em> production dependencies
+      (<code>--omit=dev</code>), and pulls across just the compiled
+      <code>dist/</code> folder via <code>COPY --from=builder</code>. No
+      TypeScript compiler, no <code>devDependencies</code>, no raw source, no
+      leftover build cache. A realistic size for this final image:
+      <strong>roughly 150&ndash;200MB</strong> &mdash; a 5&ndash;8&times;
+      reduction &mdash; with a correspondingly smaller set of installed
+      packages to ever need patching.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Pro path: when the base-image call is genuinely harder</span>
+      <p>
+        This app is pure JavaScript with no native addons, so Alpine's musl
+        libc is safe to use in both stages. If this were a Node app with a
+        native module built against glibc, or a Python service compiling a
+        dependency against a system library (this session's project),
+        <code>-slim</code> would be the correct, honest choice instead &mdash;
+        the size win from Alpine isn't worth a build that either fails
+        outright or, worse, succeeds but behaves subtly differently at
+        runtime. Knowing <em>when</em> to make that trade is exactly the
+        judgment call an architect is expected to make, and to justify in
+        writing, not just default to "always pick the smallest option."
+      </p>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The naive single-stage Dockerfile carries a full base image, wrong instruction order, an unpinned install, and an entire build toolchain into the final image &mdash; over 1GB.</li>
+        <li>The multi-stage version separates build-time tooling from runtime needs entirely, lands at roughly a fifth to an eighth of the size, and drops root via <code>USER node</code> along the way.</li>
+        <li>The base-image call (Alpine vs. <code>-slim</code>) still has to be argued from the dependency tree, not defaulted to "smallest always wins."</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Base image choice sets the ceiling on both size and attack surface</strong> &mdash; a full distribution image carries a general-purpose Linux userland your application never uses; <code>-slim</code> (Debian, glibc) and Alpine (musl, BusyBox) shrink that, with Alpine's musl libc introducing a real compatibility risk for native/precompiled dependencies that <code>-slim</code> doesn't.</li>
+      <li><strong>Docker caches each instruction as a layer, and invalidating one invalidates every layer after it</strong> &mdash; order instructions from least-frequently-changed (dependency manifests, installs) to most-frequently-changed (application source) so a routine code change doesn't force a full dependency reinstall.</li>
+      <li><strong>Multi-stage builds use multiple <code>FROM</code> statements in one Dockerfile,</strong> with <code>COPY --from=&lt;stage&gt;</code> pulling only specific artifacts from an earlier stage &mdash; letting a build stage carry compilers and <code>devDependencies</code> freely while the final runtime stage never sees any of it.</li>
+      <li><strong>Smaller images matter beyond disk space:</strong> faster pulls in CI/CD and at deploy time, a smaller attack surface, and in some platforms, faster cold starts.</li>
+      <li><strong>Four concrete size techniques, roughly in order of impact:</strong> multi-stage builds, minimal base images, <code>.dockerignore</code>, and combining <code>RUN</code> commands specifically where an install-then-cleanup pattern is involved.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> writing a correct multi-stage Dockerfile for a straightforward build step is Core-path fluency; reasoning about exactly which tool or dependency belongs in which stage for a genuinely complex build (a native compiled dependency) is the Pro-path, architect-owned extension this session's project covers.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    Rewrite a Bloated Dockerfile exercise puts everything in this chapter to
+    work against a real, buildable TypeScript service.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

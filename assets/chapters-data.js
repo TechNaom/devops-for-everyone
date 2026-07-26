@@ -148,12 +148,43 @@ window.GFE_MODULES = [
     title: "Week 4 — Containers Deep Dive",
     examPath: "assessments/written-exams/week-04-exam.md",
     chapters: [
-      { id: "session-4-1", num: "4.1", title: "Why Containers, Really", path: null, subtopics: [] },
-      { id: "session-4-2", num: "4.2", title: "Writing Production-Grade Dockerfiles", path: null, subtopics: [] },
-      { id: "session-4-3", num: "4.3", title: "Container Security", path: null, subtopics: [] },
-      { id: "session-4-4", num: "4.4", title: "Packaging Large Model Artifacts", path: null, subtopics: [] },
-      { id: "session-4-5", num: "4.5", title: "Container Registries", path: null, subtopics: [] },
-      { id: "session-4-6", num: "4.6", title: "Week 4 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-4-1", num: "4.1", title: "Why Containers, Really", path: "chapters/session-4-1-why-containers-really/lesson.html", subtopics: [
+        { id: "works-on-my-machine", title: "\"Works on My Machine\"" },
+        { id: "namespaces-cgroups", title: "Namespaces and Cgroups" },
+        { id: "containers-vs-vms", title: "Containers vs. VMs" },
+        { id: "images-vs-containers", title: "Images vs. Containers" }
+      ] },
+      { id: "session-4-2", num: "4.2", title: "Writing Production-Grade Dockerfiles", path: "chapters/session-4-2-writing-production-grade-dockerfiles/lesson.html", subtopics: [
+        { id: "dockerfile-fundamentals", title: "Dockerfile Fundamentals Done Right" },
+        { id: "multi-stage-builds", title: "Multi-Stage Builds" },
+        { id: "image-size-discipline", title: "Image-Size Discipline" },
+        { id: "worked-example", title: "A Worked Before/After Example" }
+      ] },
+      { id: "session-4-3", num: "4.3", title: "Container Security", path: "chapters/session-4-3-container-security/lesson.html", subtopics: [
+        { id: "different-problem", title: "Why This Is a Different Problem" },
+        { id: "non-root", title: "Running as Non-Root" },
+        { id: "minimal-base-images", title: "Minimal Base Images" },
+        { id: "image-scanning", title: "Image Scanning as a CI Gate" },
+        { id: "supply-chain", title: "Supply-Chain Basics" }
+      ] },
+      { id: "session-4-4", num: "4.4", title: "Packaging Large Model Artifacts", path: "chapters/session-4-4-packaging-large-model-artifacts/lesson.html", subtopics: [
+        { id: "why-it-breaks", title: "Why Model Artifacts Break the Normal Container Story" },
+        { id: "core-pattern", title: "The Core Pattern: Separate the Weights from the Image" },
+        { id: "layer-discipline", title: "When Weights Must Ship In the Image" },
+        { id: "startup-download", title: "The Startup-Time Download Pattern, Correctly" }
+      ] },
+      { id: "session-4-5", num: "4.5", title: "Container Registries", path: "chapters/session-4-5-container-registries/lesson.html", subtopics: [
+        { id: "what-is-a-registry", title: "What a Registry Actually Is" },
+        { id: "tagging-strategy", title: "Image Tagging Strategy" },
+        { id: "promotion-pipelines", title: "Image Promotion Pipelines" },
+        { id: "retention-policies", title: "Retention Policies" }
+      ] },
+      { id: "session-4-6", num: "4.6", title: "Week 4 Lab — Mini Build Day", path: "chapters/session-4-6-week-4-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

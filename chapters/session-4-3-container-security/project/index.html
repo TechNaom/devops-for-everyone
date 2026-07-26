@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.3 Project: The Pre-Production Image Review — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 4.3 — design a container security checklist a team would actually run before promoting any image to production, and apply it to review a real, flawed Dockerfile.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-4-3" data-chapter-id="session-4-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 4.3 Project</span>
+    <span class="reading-time">40&ndash;50 min, written + a Dockerfile review</span>
+  </div>
+  <h1>The Pre-Production Image Review</h1>
+  <p>
+    The Pro-path build for this session: design a <strong>container
+    security checklist</strong> a team would actually run before promoting
+    any image to production &mdash; covering non-root, scanning, minimal
+    base images, and no baked-in secrets, plus a supply-chain category &mdash;
+    then apply it to review a real, different Dockerfile than the one in the
+    Core exercise. This is the exact kind of reusable, general-purpose tool
+    an architect builds that a one-off "just fix this Dockerfile" exercise
+    never asks you to think about.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  1 Dockerfile, 4 known issues, fix each one, done
+This project:   Build the CHECKLIST first (the general tool), then use it
+                on a Dockerfile with MORE than 4 issues -- including at
+                least one that doesn't map cleanly onto any of the four
+                named categories at all</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it sets up
+    the review scenario for <code>notification-worker</code>, a small
+    Node.js service the "notifications" team wants promoted to production.
+    Then fill in <a href="checklist-template.md">checklist-template.md</a>
+    (your general checklist, plus the review table), applying it to
+    <a href="notification-worker.Dockerfile">notification-worker.Dockerfile</a>.
+    Compare against <a href="solution.md">solution.md</a> once you've made a
+    genuine attempt &mdash; it includes a full reference checklist and a
+    fully worked review, not just a list of what's wrong.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="checklist-template.md">checklist-template.md</a>
+    <a href="notification-worker.Dockerfile">notification-worker.Dockerfile (the image under review)</a>
+    <a href="solution.md">solution.md (reference)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A checklist with five categories</strong> &mdash; non-root, minimal base image, image scanning, no baked-in secrets, and supply-chain basics &mdash; each with a concrete "what to check" (a real command or artifact to look at, not just a concept) and an explicit pass/fail description.</li>
+    <li><strong>A completed review</strong> of <code>notification-worker.Dockerfile</code> against your own checklist &mdash; pass/fail/pass-with-follow-up for each category, with a specific fix wherever it fails.</li>
+    <li><strong>At least one finding that doesn't map cleanly onto any of the five named categories</strong> &mdash; this Dockerfile has more going on than the checklist's categories alone will surface if you only pattern-match against the Core exercise's four bugs.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Try writing your checklist items as things a CI pipeline could actually automate/enforce (a specific command with a pass/fail exit code) versus things that genuinely need a human reviewer's judgment call &mdash; which categories from this session's lesson are which, and why?</li>
+    <li>Consider what your checklist should do when a team has a legitimate reason to fail one category (say, they genuinely need a fuller base image for a real runtime dependency) &mdash; does your checklist have a "pass with a documented, time-boxed exception" path, or is it strictly pass/fail with no room for a justified trade-off?</li>
+    <li>Compare this project's "find the issue that doesn't fit the categories" task to the Core exercise's four clearly-scoped bugs &mdash; one is "apply a known checklist correctly," the other is "notice something a checklist built from memorized examples wouldn't have caught." Being able to do the second one is a real architect skill, and it's exactly what separates a checklist from genuine judgment.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking for "a container security checklist" and getting back generic advice that doesn't actually get applied to anything. The real spec has two parts &mdash; a checklist specific enough to be usable by someone else, AND a worked review that proves the checklist actually catches something beyond the four bugs from the Core exercise. A prompt that doesn't demand the review-in-action, against a real Dockerfile, just gets you a generic best-practices list with no evidence it works.</p>
+      <div class="genai-try-first">
+        <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+        <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Build a five-category container security checklist with concrete pass/fail checks, then apply it to review this Dockerfile and find issues beyond the obvious ones..."></textarea>
+        <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+        <div class="genai-compare-note" hidden>
+          Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+          use, and compare what it builds against this project's own reference
+          solution &mdash; does it find the dependency-reproducibility issue
+          that undermines scanning (the "extra" finding), not just the five
+          named categories? That comparison is the real test, not a score.
+        </div>
+      </div>
+      <details class="genai-reveal">
+        <summary>Show a strong version of this prompt</summary>
+        <div class="genai-prompt-text"><pre>Build a container security checklist a team must pass before any image is
+promoted to production, covering exactly five categories: (1) non-root
+user, (2) minimal/current base image, (3) image scanning as a CI gate,
+(4) no baked-in secrets, (5) supply-chain basics (verifiable sources for
+anything installed at build time). For each category, give a concrete,
+checkable "what to look for" (an actual command or artifact, not just a
+concept) and an explicit description of what a pass vs. a fail looks like.
+
+Then apply that exact checklist to review the following Dockerfile for a
+Node.js service called notification-worker:
+
+[paste the Dockerfile content]
+
+For each of the five categories, state pass/fail/pass-with-follow-up and
+the specific fix if it fails. Then, separately, look for anything wrong
+with this Dockerfile that does NOT cleanly fit any of the five categories
+above, and explain why it's still a real security-relevant issue even
+though it doesn't have its own checklist line.</pre></div>
+      </details>
+    </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A one-time Dockerfile fix helps exactly one image. A written,
+      reusable checklist &mdash; concrete enough that a different reviewer
+      applies it the same way, and general enough to surface a real problem
+      you didn't specifically anticipate &mdash; is what actually scales
+      container security practice across every image a whole organization
+      ships. Knowing the four (or five) categories from this session's
+      lesson is Core-path knowledge; turning them into a tool someone else
+      can run consistently, and knowing when a Dockerfile has a real issue
+      that checklist wouldn't have caught on its own, is the difference
+      between a script kiddie's one-off fix and an architect's actual
+      process.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+# limits-template.yml
+#
+# A docker-compose-style sketch of the four containers on shared-host-07
+# (8 CPU cores, 16 GB RAM total). This is illustrative, not meant to be
+# run as-is -- fill in the TODO resource-limit values based on your
+# reasoning about scenario.md, then compare against solution.md.
+#
+# Docker Compose resource limits map directly onto cgroup settings:
+#   cpus   -> a CPU quota (cgroup cpu.max), a hard ceiling on CPU time
+#   memory -> a hard memory ceiling (cgroup memory.max) enforced by the
+#             kernel's OOM killer once exceeded
+
+services:
+
+  pricing-service:
+    image: pricing-service:latest
+    deploy:
+      resources:
+        limits:
+          cpus: "TODO"      # latency-sensitive -- what does it need GUARANTEED,
+                              # not just capped?
+          memory: "TODO"    # steady ~300MB -- how much headroom above that?
+
+  report-generator:
+    image: report-generator:latest
+    deploy:
+      resources:
+        limits:
+          cpus: "TODO"      # bursty batch job -- capped so it can't starve
+                              # pricing-service, but still enough to finish
+                              # the nightly job in a reasonable window
+          memory: "TODO"    # grows several times its normal footprint during
+                              # the batch run -- what's the real ceiling?
+
+  webhook-relay:
+    image: webhook-relay:latest
+    deploy:
+      resources:
+        limits:
+          cpus: "TODO"
+          memory: "TODO"    # low steady use, but retry bursts from a flaky
+                              # partner -- room for a burst without becoming
+                              # an OOM target for someone else's leak
+
+  log-shipper:
+    image: log-shipper:latest
+    deploy:
+      resources:
+        limits:
+          cpus: "TODO"
+          memory: "TODO"    # known slow leak -- this container is EXPECTED
+                              # to eventually hit its own ceiling; the point
+                              # of the limit is making sure it's the one that
+                              # gets killed, not a neighbor
