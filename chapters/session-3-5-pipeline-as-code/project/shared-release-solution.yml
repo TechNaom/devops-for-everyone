@@ -1,0 +1,112 @@
+name: Shared Release Pipeline
+
+# Location in the shared "platform" repo:
+#   .github/workflows/shared-release.yml
+#
+# Called by three application repos (repo-frontend.yml, repo-internal-tools.yml,
+# repo-payments-api.yml, provided alongside this file). Two of the three deploy
+# with no approval gate; repo-payments-api needs a human approval step before
+# its deploy job runs. That single difference is expressed with the boolean
+# `require-approval` input below -- this file is never forked per repo.
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: "Node.js version to use for build and test"
+        required: false
+        type: string
+        default: "20"
+      environment:
+        description: "Deployment environment name (e.g. staging, internal, production)"
+        required: true
+        type: string
+      require-approval:
+        description: "Whether this pipeline should pause for manual deployment approval before the deploy job runs"
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      deploy-token:
+        description: "Token used to authenticate against the deployment target"
+        required: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run lint
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+
+  approval:
+    # Only exists in the run at all when the caller asked for it. When this
+    # job is skipped (require-approval: false), its `needs.approval.result`
+    # downstream resolves to "skipped", not "failure" -- that distinction is
+    # what lets the `deploy` job's `if:` condition below treat "skipped" and
+    # "success" as both acceptable, while "failure"/"cancelled" are not.
+    if: inputs.require-approval
+    needs: build
+    runs-on: ubuntu-latest
+    # A GitHub Environment named to match the deployment environment, with
+    # required reviewers configured in the platform repo's Settings ->
+    # Environments. That protection rule is what actually makes this job
+    # pause and wait for a human to click "Approve" -- nothing in this YAML
+    # file itself blocks the job; the environment's configured protection
+    # rule does.
+    environment: ${{ inputs.environment }}-approval
+    steps:
+      - run: echo "Approved for deploy to ${{ inputs.environment }}"
+
+  deploy:
+    needs: [build, approval]
+    # `always()` is required here because a skipped `approval` job would
+    # otherwise cause GitHub Actions to skip `deploy` too, by default --
+    # `needs` conditions only run automatically when every dependency
+    # succeeded. `always()` opts back into evaluating the rest of this
+    # condition even when `approval` was skipped, and the explicit result
+    # checks make sure a real approval failure still blocks the deploy.
+    if: |
+      always() &&
+      needs.build.result == 'success' &&
+      (needs.approval.result == 'success' || needs.approval.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+      - name: Deploy
+        env:
+          DEPLOY_TOKEN: ${{ secrets.deploy-token }}
+        run: ./deploy.sh --env ${{ inputs.environment }} --token "$DEPLOY_TOKEN"

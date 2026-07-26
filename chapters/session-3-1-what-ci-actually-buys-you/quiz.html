@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.1 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 3.1: What CI Actually Buys You — instant Check-button feedback.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-1" data-chapter-id="session-3-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Session 3.1 Quiz</span>
+  <h1>What CI Actually Buys You</h1>
+  <p>
+    Fill in each blank, then press its <strong>Check</strong> button (or press
+    Enter) to see instantly if you're right. There's no penalty for guessing
+    again &mdash; try until you get it. Answer from memory first; that's the
+    whole point of a recall check.
+  </p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> Continuous Integration is a
+      <code>____</code>, not a specific server or tool &mdash; frequent, small
+      merges to a shared trunk with automated verification on every merge.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="practice,discipline" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> Mike Cohn's testing
+      <code>____</code> argues for many unit tests, fewer integration tests,
+      and the fewest end-to-end tests.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="pyramid" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> Tests that exercise one
+      function or class in isolation, with dependencies faked or mocked out,
+      are called <code>____</code> tests &mdash; fast, cheap, and precisely
+      diagnosable when they fail.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="unit" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> A test suite dominated by
+      slow, brittle end-to-end tests and lacking unit-level coverage is
+      described as having an <code>____</code> pyramid.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="inverted" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> The actual product of a CI
+      pipeline is how quickly and reliably a developer learns whether their
+      change is <code>____</code> &mdash; not simply that the tests ran.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="safe" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> Slow, unreliable CI
+      feedback pushes developers back toward larger, less frequent
+      <code>____</code>, which directly undoes the small-batch discipline CI
+      exists to protect.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="merges,batches" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> Ordering pipeline checks
+      from cheapest and fastest to most expensive, halting on the first
+      failure, is called <code>____</code> design.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="fail-fast" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> Session 1.1's Second Way,
+      <code>____</code>, is the underlying DevOps principle CI most directly
+      implements &mdash; catching problems as close as possible, in time and
+      information, to the change that caused them.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="feedback" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 Perfect score! You've got the CI fundamentals down &mdash; on to the exercises.
+    </div>
+
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

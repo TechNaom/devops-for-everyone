@@ -150,6 +150,39 @@ ps -eo pid,user,cmd | grep metrics-reporter.sh</code></pre>
     <p>Before you looked at <code>journalctl</code>, would <code>ls -l</code> on the log file or script have told you anything useful about this specific bug? Explain why or why not &mdash; and contrast that with the lesson's worked scenario (the TLS key permission failure), where <code>ls -l</code> <em>was</em> the deciding piece of evidence. What does that difference tell you about when a permissions check is the right next step versus when it isn't?</p>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a systemd unit file for this script" gets you a unit file with no diagnostic value at all &mdash; the actual skill this exercise teaches is the <em>debugging sequence</em> (status &rarr; journalctl &rarr; account verification), not just a correct final file. A good prompt has to ask for both: the unit file itself, and the exact commands you'd run to prove a User=/Group= mismatch is the cause before touching anything.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a systemd unit file for a heartbeat script running as a dedicated non-root account, plus the systemctl/journalctl commands to diagnose a User= mismatch..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it name the exact <code>journalctl</code> line that
+        reveals an account mismatch, not just produce a generic "check the
+        logs" answer? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a systemd unit file for a Bash script `metrics-reporter.sh` that runs
+continuously, logging a heartbeat line every 5 seconds. It must run as a
+dedicated, existing non-root service account `metricsagent` (created via
+`useradd --system --no-create-home --shell /usr/sbin/nologin metricsagent`),
+writing logs to `/var/log/metrics-reporter/metrics.log` (owned by that
+account). Include `Restart=on-failure`.
+
+Then, separately, walk me through the exact `systemctl`/`journalctl`
+diagnostic sequence I'd use to figure out why a systemd service fails to
+start when its `User=`/`Group=` directives don't match the actual account
+that exists on the box: which `systemctl status` field shows the failure,
+which `journalctl -u <service> --since "5 min ago"` line specifically names
+the account problem, and which two plain commands (not systemd commands) I'd
+run side by side to confirm the mismatch directly rather than guessing.</pre></div>
+    </details>
+  </div>
+
   <div class="what-is">
     <span class="label">Checking your work</span>
     There's no automated grader for a systemd exercise like this one.
@@ -176,5 +209,6 @@ ps -eo pid,user,cmd | grep metrics-reporter.sh</code></pre>
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

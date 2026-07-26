@@ -143,6 +143,34 @@ FEATURE_CSV_EXPORT=1 python app/report.py   &#35; flag on
     <p>Run <code>git log --oneline</code>. You should see three commits on <code>main</code> with <strong>no merge commits</strong> &mdash; every merge was a fast-forward, because every branch lived for one small change and merged before trunk moved underneath it. Now answer: what would have made Step 2's merge <em>not</em> a fast-forward? (Hint: think about what happens if someone else commits to <code>main</code> while your branch is still open.) What does your answer tell you about why trunk-based teams treat short branch lifetime as a real discipline, not a nicety?</p>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> "show me trunk-based development" gets you a generic diagram. This exercise is about a specific sequence of runnable Git commands producing two clean fast-forward merges around a feature flag &mdash; the prompt needs to demand the exact command sequence, not just the concept, and explicitly rule out the case where a merge would create a merge commit instead of a fast-forward.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Give me the exact git commands to build a small feature in two short-lived branches, each merged to main with --ff-only, gated behind an environment-variable feature flag..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, run the commands it gives you, and compare the resulting
+        <code>git log --oneline</code> against what this exercise's own steps
+        produce &mdash; does it actually land as fast-forward merges with no
+        merge commits, and does the feature stay correctly gated behind the
+        flag the whole time? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I want to practice trunk-based development with real Git commands. Give me the exact command sequence, in order, to do the following against a fresh local repo with `main` as trunk:
+
+1. Initialize the repo, configure a user, and commit a starter Python script (app/report.py) as the first commit on main.
+2. Create a short-lived branch that adds a csv_export_enabled() function reading an environment variable (default off), wires it into the existing generate_report() function as a placeholder line only, commits, checks out main, merges the branch back with --ff-only, and deletes the branch.
+3. Create a second short-lived branch that implements a real to_csv(rows) function and calls it from generate_report() in place of the placeholder -- still gated behind the same flag -- commits, and merges back to main the same way (--ff-only).
+4. Show the two commands to run the script once with the flag off and once with it on (as an environment variable), so the extra CSV output line only appears in the second run.
+
+After the sequence, explain specifically what would have caused Step 3's merge to NOT be a fast-forward, and why trunk-based teams treat short branch lifetime as a real discipline rather than a nicety.</pre></div>
+    </details>
+  </div>
+
   <h2>Reflection</h2>
   <ul>
     <li>At which point was the CSV export feature "in production" &mdash; and does that answer surprise you compared to how GitFlow would answer the same question?</li>
@@ -176,5 +204,6 @@ FEATURE_CSV_EXPORT=1 python app/report.py   &#35; flag on
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

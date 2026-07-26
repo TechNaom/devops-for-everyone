@@ -122,6 +122,51 @@ This project:   design the safe behavior yourself, from a spec, including
     <p>A reviewer asks: "Why does your script treat a leftover lock file as a warning and proceed, instead of refusing to run until someone manually confirms no other deploy is actually in progress?" Write two or three sentences defending (or revising) your design &mdash; and connect your answer back to why idempotent, check-before-you-act scripts are specifically safer for <em>automated</em> retries (a CI system re-triggering after a timeout) than a design that requires a human to manually clear state before every re-run.</p>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> asking for "an idempotent deploy script" alone gets generic boilerplate that checks "does the directory exist" but skips the harder half of idempotency: content-aware config writes, atomic staging via `mktemp`+`mv`, and a `trap ... EXIT` cleanup that also has to treat a stale lock file as recoverable, not fatal. Naming the exact failure mode (a killed mid-run process leaving a lock behind) is what separates a real spec from "make it idempotent."</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write an idempotent bash deploy script that only rewrites config when content changes, stages via mktemp+mv, and treats a stale lock file from a killed run as recoverable..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it correctly distinguish "no other deploy is
+        actually running" from "a lock file merely exists," and does its config
+        write genuinely no-op on a second identical run instead of just claiming
+        to? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Bash script `deploy-service.sh <service-name> <port> <environment>`
+that, under `./services/<service-name>/`:
+
+1. Validates exactly 3 arguments are given and that `<port>` is numeric,
+   failing fast with a clear stderr message and non-zero exit otherwise.
+2. Idempotently provisions `config/` and `logs/` directories (safe on the
+   first run and the hundredth).
+3. Writes `config/service.conf` containing `service_name`, `port`, and
+   `environment` -- but only actually touches the file if its content would
+   change; an identical re-run must report "already up to date" and leave
+   the file's mtime untouched. Build the content in a private staging file
+   via `mktemp` first, then move it into place atomically with `mv` rather
+   than writing the real config path directly.
+4. Registers a `trap ... EXIT` handler that removes the staging file and a
+   per-service lock file (`.deploy.lock`) on every exit path: success, a
+   validation failure, or an error under `set -e`.
+5. On startup, if `.deploy.lock` already exists from a previous run, treat
+   it as a WARNING (a possible prior run that was killed before cleanup),
+   log that explicitly, and still proceed -- do not treat a leftover lock
+   file alone as proof another deploy is currently in progress.
+
+Use `set -euo pipefail`. After writing it, explain in 2-3 sentences why
+treating a stale lock as a recoverable warning (rather than refusing to run
+until a human clears it) is specifically the safer default for a script
+that CI or a retry system will re-invoke automatically after a timeout.</pre></div>
+    </details>
+  </div>
+
   <div class="points-to-remember">
     <h2>Why this project matters</h2>
     <p>Most real deployment tooling looks far more like this project than like a script run once by hand: it gets invoked by CI systems, cron schedulers, and retry logic that will absolutely run it again after a timeout, a network blip, or a killed process, with nobody in the room to notice the special case. A script that only works correctly the first time isn't a deployment script yet &mdash; it's a demo. The discipline this project asks for &mdash; validate input, stage before you write, check before you act, clean up on every exit path &mdash; is what turns the first into the second.</p>
@@ -145,5 +190,6 @@ This project:   design the safe behavior yourself, from a spec, including
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

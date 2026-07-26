@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 3.1: What CI Actually Buys You — add tests at the correct testing-pyramid layer to a small, runnable Python pricing/cart module.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-1" data-chapter-id="session-3-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.1 Exercises</span>
+    <span class="reading-time">25&ndash;35 min, hands-on</span>
+  </div>
+  <h1>Exercise: Fill the Missing Pyramid Layer</h1>
+  <p>
+    <code>pricing.py</code> is a tiny, dependency-free pricing/cart module.
+    Its two pure functions, <code>apply_discount()</code> and
+    <code>format_price()</code>, already have solid unit-test coverage in
+    <code>test_pricing.py</code> &mdash; read those first, they're the
+    pattern to follow. What's missing is coverage for two things that
+    specifically call for <strong>integration-level</strong> tests, not more
+    unit tests: <code>Cart.total()</code>, where several already-tested
+    pieces have to be wired together correctly, and <code>load_catalog()</code>,
+    which touches a real file and a real JSON parser. Your job is to
+    recognize why each belongs at that layer and write the test that fits.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Setup</span>
+    Requires Python 3.9+ and <code>pytest</code> (<code>pip install
+    pytest</code>). Download every file below into the same folder, then run
+    <code>pytest test_pricing.py -v</code> &mdash; the 6 existing unit tests
+    should pass immediately; the TODO sections are commented out until you
+    fill them in.
+  </div>
+
+  <div class="download-links">
+    <a href="pricing.py">pricing.py (the module &mdash; don't edit)</a>
+    <a href="test_pricing.py">test_pricing.py (starter &mdash; fill in the TODOs)</a>
+    <a href="catalog_sample.json">catalog_sample.json (fixture)</a>
+    <a href="catalog_broken.json">catalog_broken.json (fixture)</a>
+    <a href="solution/test_pricing.py">solution/test_pricing.py (reference)</a>
+  </div>
+
+  <h2>The task</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Test <code>Cart.total()</code>'s wiring, not its pieces</h3>
+    <p><code>Cart.total()</code> combines three already-unit-tested pieces (<code>add_item()</code>/<code>subtotal()</code>, <code>apply_discount()</code>, <code>format_price()</code>) into one result. A bug can exist in exactly how they're wired together &mdash; the coupon percent applied to the wrong number, or at the wrong step &mdash; even while every individual piece passes its own unit test. Write tests that build a real <code>Cart</code>, add real items, and check <code>total()</code> both with a coupon applied and with none.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Test <code>load_catalog()</code> against a real file</h3>
+    <p><code>load_catalog()</code> touches a real file and a real JSON parser. Mocking <code>open()</code> to "unit test" it would defeat the point &mdash; the filesystem interaction is the entire behavior under test. Use pytest's <code>tmp_path</code> fixture, or the provided <code>catalog_sample.json</code>/<code>catalog_broken.json</code>, to cover: the happy path, a missing file raising <code>CatalogError</code> (not a raw <code>FileNotFoundError</code>), and malformed JSON raising <code>CatalogError</code> (not a raw <code>JSONDecodeError</code>).</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 3 &mdash; Debug the Reasoning</h3>
+    <p>A teammate suggests: "let's just mock out the filesystem entirely in <code>load_catalog()</code>'s tests so they run faster, and add ten more unit tests for <code>apply_discount()</code> edge cases instead, since unit tests are what the pyramid wants more of." Explain what's wrong with this reasoning &mdash; both the part about mocking away the exact behavior <code>load_catalog()</code> exists to have (real file I/O), and the misunderstanding of what "more unit tests" actually buys you once <code>apply_discount()</code>'s behavior is already well covered.</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write tests for Cart.total() and load_catalog()" gets you back more unit tests with mocks everywhere &mdash; the whole point of this exercise is recognizing which layer each function belongs at. A good prompt has to name the pyramid reasoning explicitly: <code>Cart.total()</code> needs a real, wired-together object graph (not mocks of its own already-tested pieces), and <code>load_catalog()</code> needs a real file and a real JSON parser, with both failure modes wrapped in the module's own exception type.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write integration tests for Cart.total() using real objects (no mocks) and for load_catalog() against a real file, covering the happy path plus two specific failure modes..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it avoid mocking <code>Cart</code>'s already-tested
+        collaborators, and does it use <code>tmp_path</code> (or the provided
+        fixtures) for real file I/O instead of mocking <code>open()</code>?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Using pytest, write integration-level tests for two functions in a small
+Python module `pricing.py`:
+
+1. `Cart.total()` combines three already-unit-tested pieces: `add_item()`/
+`subtotal()`, `apply_discount()`, and `format_price()`. Build a REAL `Cart`
+object, add real items to it via `add_item()`, and assert on `total()`'s
+actual return value -- both with a coupon code applied and with none. Do
+NOT mock any of `Cart`'s own methods; the entire point is verifying they're
+wired together correctly, which a mock of any of them would hide.
+
+2. `load_catalog(path)` reads a real file and parses real JSON. Using
+pytest's `tmp_path` fixture (write a real JSON file to a real temp path,
+don't mock `open()`), write three tests: the happy path returning the
+correctly parsed catalog, a missing file raising a custom `CatalogError`
+(not a raw `FileNotFoundError`), and a malformed-JSON file raising
+`CatalogError` (not a raw `JSONDecodeError`). Name why mocking the
+filesystem here would defeat the purpose of the test.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare against <code>solution/test_pricing.py</code> once you've made a
+    genuine attempt (also mirrored at
+    <a href="../../../codebase/solutions/week-03/session-3.1/">codebase/solutions/week-03/session-3.1/</a>).
+    Your test names and exact assertions don't need to match &mdash; what
+    matters is whether you tested <code>Cart.total()</code>'s collaboration
+    (not re-tested its pieces in isolation) and tested
+    <code>load_catalog()</code> against a real file, covering the happy path
+    and both failure modes.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

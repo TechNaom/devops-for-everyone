@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.2 Project: Monorepo Build Pipeline Design — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 3.2 — design a build pipeline for three services sharing a monorepo, deciding what caching is shared vs. per-service and how artifact versioning works across three different release cadences.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.2 Project</span>
+    <span class="reading-time">40&ndash;50 min, written</span>
+  </div>
+  <h1>Monorepo Build Pipeline Design</h1>
+  <p>
+    The Core exercise handed you one naive pipeline for one service and
+    asked you to fix its caching. This Pro-path project is the
+    architect-facing version of the same discipline, at a harder scale:
+    <strong>three services sharing one monorepo</strong>, with a shared
+    internal library all three depend on, and three genuinely different
+    release cadences. Your job is to design what triggers what, what
+    caching is shared versus scoped per-service, and how artifact
+    versioning works across services that will never all ship on the same
+    schedule.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  1 service, 1 pipeline, add one correctly-keyed cache
+This project:   3 services + 1 shared library, deciding what caching
+                infrastructure is safe to share vs. must stay isolated,
+                plus a versioning scheme that survives three different
+                release cadences without forcing any of them to change</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>monorepo-pipeline-scenario.md</code> and read it in
+    full &mdash; it describes the current (broken) pipeline setup for
+    <code>platform-monorepo</code>'s three services and the specific
+    symptoms that have already surfaced. Then download
+    <code>pipeline-design-worksheet-template.md</code> and fill in every
+    section.
+  </div>
+
+  <div class="download-links">
+    <a href="monorepo-pipeline-scenario.md">monorepo-pipeline-scenario.md</a>
+    <a href="pipeline-design-worksheet-template.md">pipeline-design-worksheet-template.md</a>
+    <a href="pipeline-design-worksheet-solution.md">pipeline-design-worksheet-solution.md (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <ul>
+    <li><strong>Section 1</strong> &mdash; trigger design: what path-based rule fires each service's pipeline, and what should trigger all three at once.</li>
+    <li><strong>Section 2</strong> &mdash; for six specific caching candidates (the shared library's build output, each service's own dependency cache, Docker base layers, and each service's test results), decide shared vs. per-service vs. not-cached-at-all, and justify each with the lesson's caching principles.</li>
+    <li><strong>Section 3</strong> &mdash; fix the scenario's actual cache-key bug: one shared Docker layer cache key currently used across all three services, which has already restored a cache entry across service boundaries once.</li>
+    <li><strong>Section 4</strong> &mdash; design one consistent artifact-versioning scheme that works for a service shipping several times a day, one shipping weekly with a manual review gate, and one shipping ad hoc &mdash; without forcing any of them to change their cadence.</li>
+    <li><strong>Section 5</strong> &mdash; for each fix, name who owns it: an individual service team, or a platform team sitting above all three.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Try designing Section 3's fixed cache-key strategy so a fourth service, added to the monorepo a year from now, inherits the correct behavior automatically just by following the same convention &mdash; rather than every future service needing someone to remember this specific incident.</li>
+    <li>Consider what would happen to your Section 4 versioning scheme if <code>payments-api</code>'s compliance review found a problem <em>after</em> the image was already SHA-tagged &mdash; walk through whether your design handles "reject and never promote this specific build" cleanly.</li>
+    <li>Compare your Section 2 answer for the shared library against your answer for each service's own dependency cache &mdash; both are "dependency caching" in a loose sense, but the lesson's reasoning for why one is safe to share and the other isn't should show up explicitly in your justification, not just in the conclusion.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "design a CI pipeline for a monorepo with three services" gets you generic advice about path filters and nothing about the actual bug &mdash; a Docker layer cache key shared across services that has already leaked a cache entry across a service boundary. A good prompt has to hand over that specific incident and demand a fix that generalizes to a fourth service added later, not a one-off patch.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design path-based triggers and a caching strategy for 3 services + 1 shared library in a monorepo, fix a cache key that's currently shared across all 3 services, and design one versioning scheme for 3 different release cadences..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it designs against this project's own reference
+        worksheet &mdash; does its fixed cache-key convention generalize
+        automatically to a fourth service added later, and does its versioning
+        scheme handle a build that fails compliance review AFTER it was already
+        SHA-tagged? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a monorepo, `platform-monorepo`, with three services
+(`frontend-web`, `internal-tools`, `payments-api`) sharing one internal
+library, and three different release cadences: several times a day, weekly
+with a manual review gate, and ad hoc. Design:
+
+1. Path-based trigger rules: what change should fire ONLY one service's
+pipeline, and what should fire all three at once (hint: a change to the
+shared library).
+
+2. For six caching candidates -- the shared library's build output, each
+service's own dependency cache, Docker base layers, and each service's
+test results -- classify each as shared-across-services, per-service, or
+not-cached-at-all, and justify each choice against the actual risk of
+stale or cross-contaminated cache data.
+
+3. Fix this specific bug: right now, all three services use the SAME
+Docker layer cache key (a static string), and it has already restored a
+cache entry across service boundaries once, silently reusing one service's
+layer for another. Design a cache-key convention that fixes this AND
+generalizes automatically to a fourth service added a year from now,
+without anyone needing to remember this incident.
+
+4. Design one consistent artifact-versioning scheme (e.g. content-hash or
+git-SHA-based tags) that works across all three release cadences without
+forcing any of them to change. Explicitly handle the case where
+`payments-api`'s compliance review rejects a build AFTER it was already
+tagged -- can that specific build be marked "never promote this" cleanly?
+
+5. For each fix, name who owns it: an individual service team, or a
+platform team sitting above all three.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>Most real engineering organizations run more than one pipeline, and the moment they do, caching and artifact-versioning decisions stop being a single team's private choice and become shared infrastructure with cross-team blast radius. A cache key that's safe for one service in isolation can be actively dangerous the moment a second service starts sharing it carelessly &mdash; and a versioning scheme that only one team agreed to is not actually a scheme, it's a convention nobody else knows to follow. Designing for "this has to work the same way for services that don't ship on the same schedule, owned by teams that don't report to each other" is the specific skill that separates a working pipeline for one service from a platform other teams can safely build on.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

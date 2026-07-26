@@ -85,6 +85,27 @@
     <p>A teammate's draft of Section 5 (Continual Learning) reads: <em>"This incident was caused by the Checkout Team not testing carefully enough before shipping. Going forward, the Checkout Team needs to be more thorough."</em> Explain what's wrong with this as a piece of blameless-postmortem reasoning &mdash; both the individual/team blame it implicitly assigns, and the fact that it proposes no checkable, systemic fix at all &mdash; and rewrite it in the style Section 5 actually asks for.</p>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague ask like "write a postmortem" gets you a generic incident writeup that blends the trigger with the systemic cause and produces no checkable follow-ups. A good prompt has to explicitly demand the Three Ways be addressed <em>separately</em>, forbid blame language, and require action items specific enough to verify weeks later.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a blameless postmortem for an incident where a feature passed staging but broke production, mapping breakdowns to Flow, Feedback, and Continual Learning separately..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it map at least one concrete breakdown to each of
+        the Three Ways, avoid blaming any individual or team, and produce
+        follow-up items specific enough to verify weeks later? That comparison
+        is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a blameless postmortem worksheet for the following incident, structured around the Three Ways (Flow, Feedback, Continual Learning): the Checkout team's "express reorder" button passed a full week of staging tests, then broke production within minutes of a full rollout to 100% of users. Produce: (1) a one-paragraph description of the immediate technical trigger, kept separate from systemic causes; (2) a subsection under each of Flow, Feedback, and Continual Learning naming at least one concrete, scenario-specific systemic gap -- not a restatement of the definition; (3) at least three follow-up action items, each specific enough that someone could verify weeks later whether it was actually done -- no vague items like "communicate better". Do not name or blame any individual or team anywhere in the output.</pre></div>
+    </details>
+  </div>
+
   <div class="what-is">
     <span class="label">Checking your work</span>
     There's no automated grader for a written exercise like this one. Once
@@ -113,5 +134,6 @@
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

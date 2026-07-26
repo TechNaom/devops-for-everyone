@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.6 Week 3 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 3's lab day: build one real CI pipeline that tests a Python service AND validates a model artifact against a golden dataset before either can merge.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 3 · Session 3.6</span>
+    <span class="badge-difficulty">Continuous Integration</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 3 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of CI theory, one real pipeline that actually gates a merge on both code AND a model.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, you've built a real mental model of continuous integration: what CI
+    actually buys a team beyond "automation for its own sake," how to design a build pipeline
+    with real stages and caching, how to make automated testing trustworthy instead of a wall of
+    flaky noise, what changes once a <em>model</em> &mdash; not just code &mdash; is the thing
+    being shipped, and how to turn all of that into reusable, version-controlled pipeline
+    definitions. Today, <strong>none of that is new information</strong> &mdash; today is about
+    proving to yourself that it connects, by building one small, real pipeline that does two
+    genuinely different jobs at once: it tests application code the way any software team would,
+    and it validates a model artifact the way an AI-platform team has to &mdash; and it refuses
+    to let a pull request merge unless <em>both</em> checks pass, in the right order. This is
+    the first artifact in this program that looks like what an actual AI-platform engineer
+    builds day to day: most teams treat "CI for code" and "CI for ML" as two separate
+    disciplines, but on a team that ships a model embedded in a product, they're one pipeline.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Before touching a keyboard, look at what "done" is supposed to look like. Today's build
+      has exactly three pieces, and each one exists because of a specific failure mode it
+      prevents.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">Pipeline shape</span>
+      <p class="diagram-note">Fast check first, model gate second, both required before a merge is even offered.</p>
+      <pre><code>PR opened
+   |
+   v
+unit-tests            &larr; fast: lint + pytest against the pricing
+(Lint + pytest, ~sec)    service. Fails first, fails cheap, fails fast.
+   |
+   | needs: unit-tests
+   v
+model-gate             &larr; slower: classifier unit tests, then score
+(accuracy vs threshold)  model.json against the golden dataset. Only
+   |                      runs if unit-tests passed.
+   v
+Both required on `main` -> merge button unlocks only if BOTH are green</code></pre>
+    </div>
+
+    <p>
+      <strong>1. A small Python service with real unit tests.</strong> Not a toy that always
+      passes &mdash; a service with actual branching logic (a discount-rate lookup, a
+      free-shipping threshold, input validation that raises on bad data) and a test suite that
+      exercises the interesting edges, not just the happy path. This is the "traditional CI"
+      half of the build: the same testing-pyramid thinking from Session 3.1, applied to
+      something concrete enough to actually break.
+    </p>
+
+    <p>
+      <strong>2. A model-validation gate: a golden-dataset accuracy check with a threshold.</strong>
+      This reuses the pattern introduced in Session 3.4 &mdash; a small model artifact (here, a
+      lightweight keyword-weighted classifier, stored as a versioned <code>model.json</code>
+      file, standing in for a real trained model) is scored against a fixed, held-out "golden"
+      dataset of known-correct examples, and the pipeline fails outright if accuracy drops below
+      a stated threshold. What matters is that a <em>number</em> &mdash; not a vibe, not "it
+      looked fine when I tried it" &mdash; decides whether the model is allowed to ship.
+    </p>
+
+    <p>
+      <strong>3. One GitHub Actions workflow wiring both into a single gate, with the ordering
+      that matters.</strong> This is the actual deliverable. Both checks live in one
+      <code>ci.yml</code>, as two jobs: <code>unit-tests</code> runs first because it's fast
+      (seconds, not minutes) and catches the cheapest class of mistake, and
+      <code>model-gate</code> runs second, explicitly declared to depend on
+      <code>unit-tests</code> passing via a <code>needs:</code> relationship. This is Session
+      3.1's fail-fast principle made concrete: there is no reason to spend compute validating a
+      model against a golden dataset if the application code underneath it doesn't even pass its
+      own unit tests. Both jobs are wired as required status checks on the protected
+      <code>main</code> branch from Session 1.6 &mdash; a pull request cannot merge unless both
+      are green.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a golden dataset?</span>
+      A small, fixed, hand-labeled set of examples treated as ground truth for the purpose of
+      this gate &mdash; not the training data, and not a live sample of production traffic. Its
+      job is stability: the same ten rows get scored every single run, so a drop in accuracy
+      means the model actually got worse at these specific known cases, not that the test data
+      happened to shift underneath it.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Three pieces: a real Python service with real tests, a golden-dataset model gate with a threshold, and one workflow wiring both with correct ordering.</li>
+        <li>The model gate reuses Session 3.4's pattern &mdash; a number compared to a threshold, not a subjective check.</li>
+        <li><code>needs: unit-tests</code> is the fail-fast ordering decision from Session 3.1, encoded directly in the pipeline.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Six steps take you from an empty repo to a verified pipeline that actually blocks a merge
+      two different ways, for two different reasons.
+    </p>
+
+    <ol>
+      <li><strong>Build the pricing service.</strong> This session's scaffold ships a small
+        <code>pricing.py</code>: a loyalty-tier discount calculator with a free-shipping
+        threshold, input validation that raises <code>ValueError</code> on a negative subtotal
+        or an unknown tier instead of silently returning nonsense.</li>
+      <li><strong>Write unit tests that actually exercise the edges.</strong> Not just the happy
+        path &mdash; the boundary at the free-shipping threshold, the unknown-tier error case,
+        and a case where the discount itself pushes a subtotal from "pays shipping" to "now
+        qualifies for free shipping."</li>
+      <li><strong>Build the model-validation gate.</strong> Reuse Session 3.4's golden-dataset
+        pattern directly: a small model artifact, a fixed set of labeled examples, and a script
+        that computes accuracy and exits non-zero below a stated threshold.</li>
+      <li><strong>Wire both into one workflow, in the right order.</strong> Two jobs, one file,
+        with <code>needs:</code> declaring the dependency between them.</li>
+      <li><strong>Wire both jobs as required status checks on <code>main</code>.</strong> Push
+        once unprotected, confirm both run and report status, then turn on branch protection
+        requiring both by their exact names.</li>
+      <li><strong>Prove it, both directions.</strong> Break a unit test and watch the model gate
+        never even start. Then swap in a worse model and watch the model gate fail on its own,
+        with a clear reason why.</li>
+    </ol>
+
+    <p>Here's the pricing service's core logic and one of its more interesting tests:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">service/pricing.py</span>
+      </div>
+      <pre><code>def apply_discount(subtotal, tier):
+    if subtotal &lt; 0:
+        raise ValueError("subtotal cannot be negative")
+    rate = discount_rate(tier)
+    return round(subtotal * (1 - rate), 2)
+
+
+def total_price(subtotal, tier):
+    discounted = apply_discount(subtotal, tier)
+    return round(discounted + shipping_fee(discounted), 2)</code></pre>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">service/tests/test_pricing.py</span>
+      </div>
+      <pre><code>def test_total_price_discount_can_cross_the_free_shipping_line():
+    # $55 at gold tier (10% off) discounts to $49.50, which falls *under*
+    # the $50 free-shipping threshold -- so the discount itself creates a
+    # shipping fee that a naive "check the pre-discount subtotal" version
+    # of this function would have missed.
+    assert total_price(55.00, "gold") == 54.49</code></pre>
+    </div>
+
+    <p>
+      And here's the model-validation gate &mdash; the golden-dataset accuracy check from
+      Session 3.4, applied here as one job in a real pipeline:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">model_gate/model_gate.py</span>
+      </div>
+      <pre><code>def evaluate(rows, model):
+    correct = 0
+    results = []
+    for row in rows:
+        predicted = classify(row["text"], model)
+        is_correct = predicted == row["label"]
+        correct += int(is_correct)
+        results.append((row["text"], row["label"], predicted, is_correct))
+    accuracy = correct / len(rows) if rows else 0.0
+    return accuracy, results
+
+
+ACCURACY_THRESHOLD = 0.85
+if accuracy &lt; ACCURACY_THRESHOLD:
+    sys.exit(1)   # the gate -- a PR cannot merge past a failing exit code</code></pre>
+    </div>
+
+    <p>
+      Now the piece that actually makes this "one build" instead of two unrelated scripts: the
+      workflow that wires both together, in the right order.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">.github/workflows/ci.yml</span>
+      </div>
+      <pre><code>name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    name: Unit tests (pricing service)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Lint pricing service
+        run: flake8 --max-line-length=100 service
+      - name: Run pricing service unit tests
+        run: pytest service/tests -q
+
+  model-gate:
+    name: Model validation gate (golden dataset)
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run classifier unit tests
+        run: pytest model_gate/tests -q
+      - name: Run model validation gate against the golden dataset
+        run: python model_gate/model_gate.py</code></pre>
+    </div>
+
+    <p>
+      The single line doing the most work in this whole file is <code>needs: unit-tests</code>
+      on the <code>model-gate</code> job. Delete it, and both jobs still run and both still have
+      to pass to merge &mdash; but they'd run <em>concurrently</em>, silently abandoning the
+      fail-fast ordering that's the entire point of today's system design. This is Session 3.5's
+      "pipeline as code" idea in its smallest possible form: the dependency between two checks
+      is a fact about the pipeline, and it belongs in the YAML, not in a person's memory of
+      "we usually run tests before the model check."
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why not just run both jobs in parallel to save time?</summary>
+      <p>
+        It's tempting &mdash; parallel jobs finish sooner in wall-clock time when everything
+        passes. But that argument only holds in the case where you already know the outcome in
+        advance, which is exactly the information CI exists to produce. When the unit tests
+        would have failed, running the model-gate job in parallel anyway wastes real compute
+        scoring a model against a golden dataset for a PR that was always going to be rejected on
+        the unit-test failure alone &mdash; and now whoever's looking at the PR has to open two
+        failing logs and figure out which failure is the real, causally-first one versus a
+        downstream symptom. Fail-fast ordering costs you nothing when everything passes; it saves
+        you real time and real clarity specifically in the failure case, which is exactly when it
+        matters most.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Six steps: build the service &rarr; write real tests &rarr; build the model gate &rarr; wire both into one workflow with <code>needs:</code> &rarr; require both checks &rarr; prove both failure modes.</li>
+        <li><code>needs: unit-tests</code> is the one line that makes the ordering real instead of accidental.</li>
+        <li>Parallel jobs only look faster if you ignore the failure case &mdash; which is the case fail-fast ordering is actually built for.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to wire both checks into one workflow and still have built
+      something that technically works but practically fails an engineer at 2am.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      Both jobs exist and both are required, but they're named <code>tests</code> and
+      <code>model check</code> &mdash; generic enough that a failure notification tells you
+      nothing beyond "something in CI is red." The two jobs run in parallel because nobody added
+      <code>needs:</code>, so a broken unit test and an expensive model-validation run both burn
+      compute and both report failure at roughly the same time, and now whoever's looking at the
+      PR has to open both logs to figure out which failure is the <em>real</em> one versus a
+      downstream symptom. The model gate's failure output is a bare <code>AssertionError</code>
+      with no accuracy number and no indication of which golden-dataset examples it got wrong
+      &mdash; so fixing it means re-running it locally with print statements added, rather than
+      reading the CI log and immediately knowing what broke.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      The jobs are named for what they check &mdash;
+      <code>Unit tests (pricing service)</code> and
+      <code>Model validation gate (golden dataset)</code> &mdash; so a failure notification alone
+      tells a teammate which system is broken before they even open the log.
+      <code>needs: unit-tests</code> on the model-gate job means a broken unit test fails fast,
+      in seconds, and the model-validation job never even starts, so nobody's waiting on an
+      expensive check that was always going to be moot. The model gate's own output prints the
+      golden dataset size, the computed accuracy, the required threshold, and a per-row
+      <code>[OK]</code>/<code>[MISS]</code> breakdown &mdash; so an engineer reading the failed
+      CI log knows, without running anything locally, exactly how far off the model was and on
+      which examples specifically.
+    </div>
+
+    <p>
+      The gap between these two versions isn't more YAML or a fancier model &mdash; it's whether
+      the pipeline was built to be <em>read</em> under pressure, by someone who didn't write it,
+      at the exact moment something's broken and merge is blocked. A pipeline that technically
+      enforces both gates but tells you nothing about <em>why</em> it failed just moves the
+      debugging cost from "before merge" to "during the incident of figuring out why CI is red,"
+      which is a worse time to pay it.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Both checks existing and both being required isn't the finish line &mdash; whether the pipeline is readable under pressure is.</li>
+        <li>Generic job names and unnamed steps quietly shift debugging cost to the worst possible moment.</li>
+        <li>A model gate's failure output should answer "how far off, and on what," without anyone needing to reproduce it locally first.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before moving into Week 4, take five honest minutes to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, <em>why</em> the
+        model-validation job should depend on the unit-test job passing first, rather than the
+        other way around or running both at once? If the reasoning feels shaky, Session 3.1's
+        fail-fast framing is worth a second pass.</li>
+      <li>When you swapped in the deliberately worse <code>model.json</code> in Step 6, did the
+        failure output actually tell you what was wrong without you needing to add debugging
+        code? If it didn't, that's a real signal about the gap between "the gate technically
+        works" and "the gate is actually useful to a teammate under pressure."</li>
+      <li>Session 3.4 introduced golden-dataset validation as a concept; today you built one from
+        scratch. Was there a moment building <code>model_gate.py</code> where the idea felt more
+        concrete than it did reading about it &mdash; or a moment where it still felt abstract?
+        That gap is useful information about which parts of "CI for ML" you've actually
+        internalized versus which parts you can currently only describe.</li>
+    </ul>
+    <p>
+      This isn't busywork. The single best predictor of struggling with containerized model
+      packaging (Week 4) and progressive delivery for models (Week 8) is carrying forward a
+      shaky mental model of <em>why</em> a model-validation gate needs to be a real, numeric,
+      threshold-based check wired into the same merge-blocking mechanism as ordinary code review
+      &mdash; because every later session that touches "shipping a model" assumes you already
+      believe that, not just know it as a fact.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+        <li>Shaky on fail-fast ordering &rarr; Session 3.1. Shaky on golden-dataset gates &rarr; Session 3.4.</li>
+        <li>The moments where the idea felt concrete versus still abstract are the most useful signal you have.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Teams that ship a product with an embedded model almost always converge on exactly this shape &mdash; one pipeline, ordered fast-to-slow, gating on both code correctness and model quality &mdash; even when the model-validation half started life as a separate, informal notebook check nobody trusted.</li>
+      <li>A model-validation gate with unreadable failure output is one of the most common reasons ML-adjacent teams quietly stop trusting their own CI and start "just checking manually" before merging &mdash; which defeats the entire purpose of having the gate.</li>
+      <li>The fail-fast ordering decision here (`needs:`) generalizes directly to every later multi-stage pipeline in this program &mdash; a container security scan gating a registry push (Week 4), or a canary rollout gating a full promotion (Week 8), are the same "let the cheap, fast signal decide first" idea at a larger scale.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A hybrid pipeline is not two pipelines that happen to live in the same file.</strong> Wiring application-code testing and model validation into one workflow, with an explicit dependency between them, is what makes "a PR can't merge unless both pass" actually true rather than aspirational.</li>
+      <li><strong>Fail-fast ordering is a deliberate design decision, encoded as <code>needs:</code>, not a default.</strong> Without it, an expensive model-validation job can run and burn compute even when the underlying code is already known to be broken.</li>
+      <li><strong>A model-validation gate is a number compared to a threshold, not a vibe.</strong> "It looked fine when I checked it" is not a gate; <code>if accuracy &lt; ACCURACY_THRESHOLD: sys.exit(1)</code> is.</li>
+      <li><strong>Job names and failure output are part of the design, not an afterthought.</strong> A pipeline that's technically correct but tells a teammate nothing about <em>why</em> it failed just delays the real debugging cost to the worst possible moment.</li>
+      <li><strong>This build extends the repo from Session 1.6, not replaces it.</strong> The same protected <code>main</code> and the same "verify, don't just configure" discipline apply &mdash; there are just two required checks gating it now instead of one.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since
+    today was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../session-3-5-pipeline-as-code/lesson.html">&larr; Session 3.5</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

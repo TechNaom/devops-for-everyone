@@ -1,0 +1,44 @@
+{
+  "consumer": "order-service",
+  "provider": "shipping-service",
+  "interactions": [
+    {
+      "description": "get a shipping estimate for a valid order",
+      "request": {
+        "operation": "get_shipping_estimate",
+        "body": {
+          "order_id": "ORD-1001",
+          "destination_zip": "94103",
+          "weight_kg": 2.5
+        }
+      },
+      "response": {
+        "status": "ok",
+        "body": {
+          "estimated_days": 2,
+          "carrier": "GlobalFreight",
+          "cost_cents": 800
+        },
+        "body_types": {
+          "estimated_days": "int",
+          "carrier": "str",
+          "cost_cents": "int"
+        }
+      }
+    },
+    {
+      "description": "get a shipping estimate for an order missing destination_zip",
+      "request": {
+        "operation": "get_shipping_estimate",
+        "body": {
+          "order_id": "ORD-1002",
+          "weight_kg": 1.0
+        }
+      },
+      "response": {
+        "status": "error",
+        "error_code": "MISSING_FIELD"
+      }
+    }
+  ]
+}

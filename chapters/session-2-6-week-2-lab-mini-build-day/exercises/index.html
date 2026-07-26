@@ -105,6 +105,53 @@ fi</code></pre>
     <p><em>Hint:</em> the bug is checking for the literal substring <code>"PASS"</code> in the printed output instead of checking the process's actual exit code. <code>check_gpu_readiness.py</code> prints a <code>[PASS]</code> line for the disk-space check even when the <code>nvidia-smi</code> check fails &mdash; so <code>grep -q "PASS"</code> matches and the whole GPU check is wrongly reported as passing, even though the script's real exit code is 1. The fix is <code>gpu_status=$?</code> immediately after the command substitution, then checking <code>[ "$gpu_status" -eq 0 ]</code> &mdash; the exit code, never the printed text, is the real contract between the two scripts.</p>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a host readiness checker" gets you either a single monolithic script or a two-file split with no real contract between the halves &mdash; the actual skill here is a clean exit-code hand-off (Bash checking Python's exit status, never its printed text) and a deliberate language choice per check, which a vague prompt won't surface.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Bash host-readiness script that shells out to a Python GPU-readiness sub-check, using the sub-process's exit code (never its printed output) as the pass/fail contract, with a --simulate-gpu mode..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does the Bash side check <code>$?</code> right after the
+        command substitution instead of grepping the printed text for "PASS",
+        and does <code>--simulate</code> skip the real <code>subprocess.run</code>/
+        <code>shutil.disk_usage</code> calls entirely rather than faking their
+        results after the fact? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write two files that together audit whether a Linux host is ready to run
+(a) a standard web service and (b) a GPU workload:
+
+1. `check_host_readiness.sh` (Bash) -- checks, using real OS-level commands
+   (not Python): whether a given TCP port is free/listening as expected,
+   whether a list of required packages/binaries are installed (naming any
+   missing ones explicitly), and whether a given directory exists and is
+   writable. Each check calls a `record <name> <PASS|FAIL> <message>`
+   function so results accumulate into a final report. It then calls
+   `check_gpu_readiness.py` as a subprocess, passing through a
+   `--simulate-gpu` flag, and captures the Python script's ACTUAL EXIT CODE
+   via `$?` immediately after the command substitution -- never by grepping
+   the printed output for the word "PASS" or "FAIL", since the script may
+   print multiple per-sub-check PASS/FAIL lines and only the final exit code
+   is the real contract.
+
+2. `check_gpu_readiness.py` (Python) -- checks `nvidia-smi` availability and
+   disk space for model weights, printing a `[PASS]`/`[FAIL]` line per
+   sub-check and exiting 0 only if all sub-checks passed. Support a
+   `--simulate` flag that, when set, skips the real `subprocess.run(...)`
+   and `shutil.disk_usage(...)` calls entirely (never calls them and
+   pretends afterward) and instead fabricates a plausible result -- useful
+   for a CI runner with no GPU and limited disk.
+
+Explain in the code comments why the Bash side must never parse the
+Python script's printed text to decide pass/fail.</pre></div>
+    </details>
+  </div>
+
   <div class="what-is">
     <span class="label">Checking your work</span>
     Compare your extended script against the polished version in
@@ -143,5 +190,6 @@ fi</code></pre>
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

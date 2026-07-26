@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 3.4: CI for Machine Learning — strong-answer, red-flag, and follow-up breakdowns on data versioning, model validation gates, and reproducible training runs, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-4" data-chapter-id="session-3-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: CI for Machine Learning</h1>
+  <p>
+    This is the topic that separates candidates who can describe MLOps in
+    the abstract from those who've actually built (or would know how to
+    build) a CI pipeline that gates a model or prompt change before it
+    merges. Interviewers use it to check whether you understand the
+    concrete mechanics &mdash; data versioning, threshold gates, honest
+    reproducibility limits &mdash; not just that ML "needs different testing
+    somehow." Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why doesn't "the training data lives in a shared drive, updated as of some date" count as real data versioning, and what does the actual practice look like?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>That approach tracks data <em>location</em>, not data <em>version</em> &mdash; it tells you where to look, not which exact, immutable snapshot of bytes trained a specific model, and a shared drive can keep changing underneath a running pipeline with no stable reference to pin to. Real data versioning ties a content hash or an explicit version tag to a specific dataset snapshot, the same way a commit SHA identifies an exact code state, and a training run records that data version as metadata alongside the code commit. Data version control tooling built for this exists and is widely used &mdash; a small pointer file in the code repo, the actual data in object storage, conceptually similar to how Git LFS handles large binaries but purpose-built for ML pipelines.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "we know roughly when the data was last updated" as sufficient provenance, or being unable to explain why that fails to answer "which exact data trained this model."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does a golden evaluation dataset need this same treatment, or just training data?" (Strong answer: both &mdash; an unversioned golden dataset makes historical evaluation scores meaningless to compare, since you'd be comparing scores computed against two different tests.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Design a model validation gate for a CI pipeline. What two conditions should it check, and why does checking only one of them miss real failures?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An absolute floor (e.g. "accuracy on the golden set must be at least 75%") catches a candidate that's simply bad in isolation, but says nothing about whether it's a step backward from what's already live. A regression check against the current production baseline (e.g. "must not regress by more than 2 points") catches exactly that slow-erosion failure a floor alone misses &mdash; a candidate at 92% clears a 75% floor easily while still representing a real two-point regression from a production model at 95%. Both checks are needed together; either failing should be a hard stop, the same way a failing unit test blocks an ordinary merge.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Naming only one of the two checks as sufficient, or being unable to construct a concrete example where a floor-only gate would wrongly pass a real regression.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What has to be true about the golden dataset for that regression check to actually mean anything?" (Strong answer: the golden dataset itself needs to be pinned and versioned between runs &mdash; comparing today's score against yesterday's baseline is meaningless if the evaluation dataset silently changed in between.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A teammate says pinning a random seed guarantees identical results on every re-run of a training job. What's wrong with that claim?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Pinning a seed substantially reduces non-determinism but doesn't guarantee bit-for-bit identical output. A real, well-known limitation: GPU floating-point operations, especially parallel reduction operations (summing across many GPU cores), can complete in a different order from run to run depending on hardware scheduling, and floating-point addition isn't strictly associative, so a different order of operations produces a small but real numerical difference. The honest target for a pinned run (code, data version, library versions, seed) is "comparable results," not "identical results" &mdash; and overpromising the stronger claim sets a team up to fail when someone asks them to prove exact reproducibility during an incident review.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Agreeing that a fixed seed guarantees identical results, or being unable to name a specific real mechanism (rather than a vague "computers are sometimes random") for why it doesn't.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Given that limit, is pinning seeds, data versions, and library versions still worth doing?" (Strong answer: yes &mdash; a well-pinned run produces extremely close, functionally equivalent results, and dramatically more comparable ones than an unpinned run; the point is setting the right expectation, not abandoning the practice.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Walk through the stages of a CI pipeline for a small ML classifier, including what happens differently if the component is a fixed prompt instead of a trained model.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Stage 1: verify the golden evaluation dataset resolves to a pinned, known version &mdash; fail fast if not, before anything expensive runs. Stage 2: train (or retrain) the candidate against the pinned training data, recording library versions and seed as artifact metadata &mdash; but if the component is a fixed prompt sent to a pretrained model with no weights changing on your side, this stage does nothing and the pipeline moves straight to evaluation. Stage 3: evaluate the candidate against every golden example and compute the metric. Stage 4: gate on both the absolute floor and the regression-vs-baseline check &mdash; either failing blocks the pipeline. Stage 5: only a passing candidate is merged/promoted, and its result becomes the new recorded baseline.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Assuming every ML component needs a training stage regardless of whether it's prompt-based, or skipping evaluation/gating entirely for prompt-based components on the theory that "there's no model to validate."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why does evaluation and gating still apply even when there's no training step at all?" (Strong answer: the gate's job is checking whether the candidate &mdash; trained model or fixed prompt &mdash; meets the bar on the golden set; that question doesn't depend on whether training happened.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Your team's validation gate has never failed in six months, but production quality has noticeably declined over that period. What might be going on, and how would you investigate?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A single-run gate (floor + regression-against-last-run only) is structurally blind to a slow, multi-run decline where every individual step stays inside the regression tolerance &mdash; each run looks fine compared to the one right before it, while the model has drifted meaningfully worse over several runs in a row. I'd check whether metric history is even being recorded across runs, not just the latest pass/fail; if it is, I'd compute a rolling average (e.g. the last few runs vs. the several before that) and look for a real cumulative drop that no single step ever crossed the hard threshold on its own. I'd also sanity-check that the golden dataset itself hasn't quietly gone stale, since a validation gate evaluated against an outdated golden set can keep "passing" while no longer measuring what actually matters in production.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Concluding the gate must be broken or lying, without considering that a single-run gate is simply not designed to catch a gradual trend, or failing to mention checking the golden dataset's own staleness.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you found a real gradual decline, should the trend check itself auto-block the next merge?" (Strong answer: not necessarily &mdash; a trend warning is a signal worth a human's attention, not proof any single run is unacceptable; auto-blocking on every rolling-average dip risks making the whole gate something the team learns to route around.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A model's behavior is a function of its training <code>____</code> every bit as much as its code.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="data" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A validation gate needs both an absolute floor and a <code>____</code> check against the production baseline.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="regression" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A regression check is only meaningful if the <code>____</code> dataset itself is pinned and versioned between runs.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="golden" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A fixed random seed buys "comparable" results, not "<code>____</code>" results, because of things like GPU floating-point non-determinism.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="identical" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A CI pipeline should <code>____</code> the training stage entirely for an ML component that's just a fixed prompt to a pretrained model.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="skip" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through CI for ML in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for a concrete mechanism (a specific check, a specific failure mode it catches), not a definition recited from memory &mdash; always be ready to walk through a real threshold example, like the 92%-candidate-vs-95%-baseline case.</li>
+    <li>Pair this set with Session 1.4's interview questions for a more realistic mixed-topic mock interview covering both the "why" and the "how" of CI for ML/AI systems.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-3-5-pipeline-as-code/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

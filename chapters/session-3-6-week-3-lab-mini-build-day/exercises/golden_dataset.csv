@@ -1,0 +1,11 @@
+text,label
+"The site is completely down, this is urgent!!",urgent
+"Can you help me change my email address when you get a chance?",not_urgent
+"CRITICAL: production database outage, need help immediately",urgent
+"Just wanted to say thanks for the great support last week",not_urgent
+"App crashed and I cannot log in, please help asap",urgent
+"What's your refund policy?",not_urgent
+"Everything is broken after the update, nothing works",urgent
+"Looking for a coupon code for my next order",not_urgent
+"Payment failed and I need this resolved immediately or I'll cancel",urgent
+"How do I update my shipping address on file?",not_urgent

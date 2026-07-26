@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Guided build for Session 3.6 — one GitHub Actions pipeline that tests a Python pricing service AND validates a model artifact against a golden dataset before merge.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.6 Exercises</span>
+    <span class="reading-time">45&ndash;60 min, hands-on</span>
+  </div>
+  <h1>Exercises: A CI Pipeline That Gates on Code Tests AND a Model Validation Check</h1>
+  <p>
+    There's no <code>project/</code> folder for this session &mdash; this build <em>is</em>
+    the week's capstone. You'll wire one real GitHub Actions pipeline, with two jobs, that
+    tests a small Python service the traditional way and validates a model artifact against a
+    golden dataset &mdash; and a pull request can't merge unless both are green, in the right
+    order.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this build is the synthesis of the whole week</span>
+    Every prior exercise this week tested one idea in isolation &mdash; caching, flaky-test
+    handling, a model-validation gate on its own, a reusable workflow. This one wires two of
+    those ideas together into a single pipeline with a real dependency between them, which is
+    exactly the shape a real AI-platform team's CI takes once a model is part of what ships.
+  </div>
+
+  <div class="download-links">
+    <a href="ci.yml">ci.yml</a>
+    <a href="pricing.py">pricing.py</a>
+    <a href="test_pricing.py">test_pricing.py</a>
+    <a href="service_conftest.py">service_conftest.py</a>
+    <a href="classifier.py">classifier.py</a>
+    <a href="model.json">model.json</a>
+    <a href="model_regressed.json">model_regressed.json</a>
+    <a href="golden_dataset.csv">golden_dataset.csv</a>
+    <a href="model_gate.py">model_gate.py</a>
+    <a href="test_classifier.py">test_classifier.py</a>
+    <a href="model_gate_conftest.py">model_gate_conftest.py</a>
+    <a href="buggy-ci.yml">buggy-ci.yml</a>
+    <a href="requirements.txt">requirements.txt</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Run everything locally first</h3>
+    <p>Before touching GitHub Actions, arrange the files into <code>service/</code> (with <code>pricing.py</code>, <code>service_conftest.py</code> renamed to <code>conftest.py</code>, and <code>test_pricing.py</code> in a <code>tests/</code> subfolder) and <code>model_gate/</code> (with <code>classifier.py</code>, <code>model.json</code>, <code>model_regressed.json</code>, <code>golden_dataset.csv</code>, <code>model_gate.py</code>, <code>model_gate_conftest.py</code> renamed to <code>conftest.py</code>, and <code>test_classifier.py</code> in a <code>tests/</code> subfolder). Run <code>pip install -r requirements.txt</code>, then <code>flake8 --max-line-length=100 service</code>, <code>pytest service/tests -q</code>, <code>pytest model_gate/tests -q</code>, and <code>python model_gate/model_gate.py</code>. All four should pass, with the last one printing a 100% accuracy pass. If any of this doesn't pass locally, don't move on &mdash; a check that doesn't work locally won't magically start working in CI.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Watch the gate actually fail</h3>
+    <p>Run <code>python model_gate/model_gate.py model_gate/model_regressed.json</code>. This should print 80.0% accuracy, a per-row breakdown showing exactly which two examples it missed, and exit with a non-zero code. This is the same output a required CI check would show a teammate on a real pull request &mdash; notice how much you can tell about <em>why</em> it failed without running anything else.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Land the workflow, then turn on branch protection</h3>
+    <p>Create a new repo with a `main` branch. Copy this folder's structure into it exactly, plus <code>.github/workflows/ci.yml</code>, and push directly to `main` &mdash; the one and only time you're allowed to, since protection doesn't exist yet. Confirm both <code>Unit tests (pricing service)</code> and <code>Model validation gate (golden dataset)</code> actually run and go green. Then turn on branch protection requiring <strong>both</strong> checks by their exact names, plus 1 approving review, with no direct pushes and no admin exemption.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Prove the fail-fast ordering, both directions</h3>
+    <p>Open a pull request that breaks a unit test on purpose. Watch <code>unit-tests</code> fail, and watch <code>model-gate</code> never start at all, because its <code>needs: unit-tests</code> dependency didn't succeed. Then fix that test, but swap in <code>model_regressed.json</code> as <code>model_gate/model.json</code> in a second PR. Watch <code>unit-tests</code> pass, <code>model-gate</code> start, and then fail specifically on the accuracy check &mdash; with the same clear output from Task 2, this time inside a real CI log.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 — Debug the Workflow</h3>
+    <p><code>buggy-ci.yml</code> is meant to run the same two checks as <code>ci.yml</code> &mdash; but as written, it silently loses the ordering guarantee this whole lab is built around. Find the bug.</p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">buggy-ci.yml</span>
+      </div>
+      <pre><code>jobs:
+  unit-tests:
+    name: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: flake8 --max-line-length=100 service
+      - run: pytest service/tests -q
+
+  model-gate:
+    name: model check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: pytest model_gate/tests -q
+      - run: python model_gate/model_gate.py</code></pre>
+    </div>
+    <p><em>Hint:</em> compare this to <code>ci.yml</code>. Two things are missing, and they compound each other: the <code>model-gate</code> job has no <code>needs: unit-tests</code>, so both jobs start at the same time instead of the model gate waiting on the cheaper check &mdash; meaning a broken unit test and a broken model gate can both burn CI minutes and fail "simultaneously," with no clear signal about which one is the real, causally-first problem. And both jobs are named generically (<code>tests</code>, <code>model check</code>) instead of naming what they actually check &mdash; so a failure notification alone tells a teammate nothing. Fixing both is Part 3's "done well vs. done technically" contrast, made literal.</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "fix this buggy CI workflow" without pasting the correct <code>ci.yml</code> alongside it tends to fix only the missing <code>needs:</code> dependency and miss the equally real problem of both jobs having generic names (<code>tests</code>, <code>model check</code>) that tell a teammate nothing when a notification fires. A good prompt has to demand both fixes explicitly, since this exercise's whole point is that they compound each other.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. This workflow runs unit-tests and model-gate as two independent jobs with generic names. Add needs: unit-tests to model-gate so it waits on the cheaper check, and rename both jobs to say exactly what they check..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it fixes against this exercise's own corrected
+        <code>ci.yml</code> &mdash; does it add <code>needs: unit-tests</code>
+        to <code>model-gate</code> so the model check genuinely waits for the
+        cheaper unit tests to pass first, AND rename both jobs to something
+        that names what's actually being checked (not generic labels like
+        "tests" or "model check")? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Here's a GitHub Actions workflow with two jobs meant to gate a merge --
+`unit-tests` (flake8 + pytest against a Python pricing service) and
+`model-gate` (pytest + a model-accuracy validation script against a golden
+dataset):
+
+[paste buggy-ci.yml here]
+
+This is meant to run the same two checks as a correct reference `ci.yml`,
+but it silently loses an ordering guarantee. Find and fix BOTH bugs, which
+compound each other:
+1. `model-gate` has no `needs: unit-tests`, so both jobs start
+simultaneously instead of the (expensive) model check waiting on the
+(cheap, fast) unit tests to pass first -- meaning a broken unit test and a
+broken model gate can both burn CI minutes and "fail simultaneously," with
+no signal about which is the real, causally-first problem.
+2. Both jobs are named generically (`name: tests`, `name: model check`)
+instead of naming what they actually verify -- so a failure notification
+alone tells a teammate nothing actionable.
+
+Give me the corrected YAML with both fixes, and explain why fixing only
+one of the two (say, adding `needs:` but leaving the generic names) would
+still leave the pipeline meaningfully worse than the reference version.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for the branch-protection half of this exercise (see Session 1.6
+    for why). For the parts that <em>are</em> code, compare your fixed version of
+    <code>buggy-ci.yml</code> against the worked reference in
+    <a href="../../../codebase/solutions/week-03/session-3.6/">codebase/solutions/week-03/session-3.6/</a>,
+    which includes the corrected workflow and a sample run log showing exactly what both the
+    pass and fail cases look like in a real CI run.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    Add a third, genuinely optional job that runs in parallel with <code>model-gate</code> (not
+    blocking it, and not blocked by it) &mdash; for instance, a code-coverage report or a
+    dependency-vulnerability scan &mdash; visible on the PR but <em>not</em> set as a required
+    status check. Then write a short paragraph arguing, from an architect's seat, where the line
+    is between "this gate protects `main`" and "this is useful information that shouldn't be
+    allowed to block a release by itself." This is the same trade-off Session 1.6's Pro path
+    raised about required checks in general, now applied to a pipeline with a model-validation
+    stage in it.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

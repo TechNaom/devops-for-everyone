@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.1 Project: Rebalance an Inverted Pyramid — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 3.1 — diagnose a deliberately inverted-pyramid Python test suite for a checkout module, write a rebalancing plan, and refactor the worst offenders into fast unit tests.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.1 Project</span>
+    <span class="reading-time">45&ndash;60 min, written + hands-on</span>
+  </div>
+  <h1>Rebalance an Inverted Pyramid</h1>
+  <p>
+    The Pro-path build for this session. <code>test_checkout_e2e.py</code>
+    tests a small checkout module &mdash; and it's deliberately bad: almost
+    entirely slow, "E2E-style" tests that drive a full order through
+    validation, tax, shipping, and a simulated payment charge, with exactly
+    one true unit test in the whole file. Your job is to diagnose why this
+    is a problem, write a specific rebalancing plan, and refactor the worst
+    offenders into fast, isolated unit tests yourself.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  code has NO tests yet -- add the right ones at the right layer
+This project:   a full test suite already exists, already passes, and looks
+                "thorough" on paper -- your job is recognizing it's the
+                WRONG SHAPE despite passing, and fixing that without just
+                deleting coverage</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>checkout.py</code> and <code>test_checkout_e2e.py</code>
+    and run the suite once, as-is, with <code>pytest test_checkout_e2e.py -v
+    --durations=0</code> &mdash; note the runtime and the fact that it all
+    passes. Then download <code>rebalancing-plan-template.md</code> and work
+    through it section by section before refactoring anything.
+  </div>
+
+  <div class="download-links">
+    <a href="checkout.py">checkout.py (the app &mdash; don't edit)</a>
+    <a href="test_checkout_e2e.py">test_checkout_e2e.py (the inverted-pyramid suite)</a>
+    <a href="rebalancing-plan-template.md">rebalancing-plan-template.md</a>
+    <a href="solution/rebalancing-plan-solution.md">solution/rebalancing-plan-solution.md (reference)</a>
+    <a href="solution/test_checkout.py">solution/test_checkout.py (reference refactor)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <ul>
+    <li><strong>The rebalancing plan</strong> &mdash; classify every existing test by what it's actually verifying and what layer that belongs at, identify the two worst offenders with a specific, cost-based justification (diagnosis time, runtime, brittleness &mdash; not a vague "this feels slow"), and decide what to keep as full-flow, push down, or cut entirely.</li>
+    <li><strong>The refactor</strong> &mdash; rewrite the two worst offenders as proper unit tests in a new <code>test_checkout.py</code>, each asserting exactly one behavior against the one function it's really testing.</li>
+    <li><strong>The judgment call</strong> &mdash; decide, and justify in writing, whether any full-flow test should survive the rebalancing at all, and why.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Go beyond the two worst offenders and rebalance the entire suite &mdash; time the full before/after runtime difference yourself, and note that the real-world version of this gap (actual network calls and a real browser instead of this exercise's <code>time.sleep()</code> stand-ins) is the difference between a 30-second pipeline and a 30-minute one for equivalent coverage.</li>
+    <li>Write the one full-flow test you keep (if you keep one) with an explicit code comment justifying why it earns its place &mdash; then check whether that justification would survive someone else on the team asking "why not just delete this one too?"</li>
+    <li>Consider what this exercise implies for code review: what would you look for in a PR that adds a <em>new</em> test, to catch "this should really be a unit test" before it ships, rather than discovering the problem six months later once the suite is already slow?</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "refactor these tests to be faster" invites an AI to just delete slow tests, which is exactly the wrong move &mdash; the actual skill is classifying what each existing test verifies, picking the worst offenders with a cost-based (not vibes-based) justification, and preserving the coverage while moving it to the right layer. A good prompt has to demand the classification and the justification, not just the rewritten file.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Classify every test in this E2E-style suite by what it actually verifies, identify the two worst offenders by runtime/brittleness, and rewrite them as isolated unit tests..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it produces against this project's own reference
+        plan and refactor &mdash; does it justify its "worst offender" picks with
+        concrete cost (runtime, diagnosis time, brittleness), and does it take a
+        position on whether any full-flow test should survive at all, rather
+        than just deleting everything that's slow? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a pytest suite, `test_checkout_e2e.py`, for a `checkout.py` module.
+It's an inverted testing pyramid: almost every test drives a full order
+through validation, tax, shipping, and a simulated payment charge using
+`time.sleep()` stand-ins for real I/O, with exactly one true unit test in
+the whole file. All tests currently pass.
+
+First, classify every test in the file: what specific behavior is it
+actually verifying, and what pyramid layer (unit / integration / full-flow)
+does that behavior belong at? Then identify the two worst offenders,
+justified with concrete costs -- runtime, how long it would take to
+diagnose a failure, and how brittle the test is to unrelated changes -- not
+a vague "this feels slow." For each of those two, decide: keep as
+full-flow, push down to a narrower test, or cut entirely, and say why.
+
+Then rewrite those two as proper unit tests in a new `test_checkout.py`,
+each asserting exactly one behavior against the one function it's really
+testing, with no simulated sleeps or unrelated setup.
+
+Finally, take an explicit position: should any full-flow test survive this
+rebalancing? If yes, which one, and what does it prove that no combination
+of unit tests could catch on its own?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>Most real test suites you'll inherit as a working engineer or architect already exist, already pass, and already look reasonably thorough &mdash; which is exactly what makes an inverted pyramid dangerous: nothing about a green pipeline tells you it's the wrong shape. Recognizing that "passing" and "well-shaped" are different questions, and being able to name specifically which tests are costing more than they protect and why, is the difference between a developer who writes tests and an architect who owns a team's entire CI feedback loop.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

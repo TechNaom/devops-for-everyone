@@ -114,6 +114,41 @@ just one.</code></pre>
     </div>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> "build a drift detector" is underspecified enough that an AI might reach for a full statistics library or a completely different signal design. The prompt needs to pin down the exact two signals (relative length shift, absolute keyword-frequency shift), how they combine into one number, the zero-division edge cases, and the self-comparison sanity check (baseline vs. itself should read exactly 0.0).</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write plain Python functions that detect drift between two lists of support tickets using average word length and keyword frequency, combined into one signal..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        <code>solution.py</code> &mdash; if you run its version of
+        <code>compute_drift_signal</code> against the baseline dataset compared
+        with itself, does it correctly come out at exactly 0.0? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write plain Python (no third-party libraries, no API calls) implementing a basic distribution-drift detector over two lists of ticket strings:
+
+1. average_word_length(tickets: list[str]) -> float
+   Average number of words per ticket (using text.split()). Return 0.0 for an empty list, not a ZeroDivisionError.
+
+2. keyword_frequency(tickets: list[str], keywords: list[str]) -> float
+   Fraction (0.0-1.0) of tickets containing at least one keyword, matched case-insensitively as a substring.
+
+3. compute_drift_signal(baseline: list[str], current: list[str], keywords: list[str]) -> dict
+   Compute the RELATIVE shift in average word length between current and baseline (e.g. abs(current_avg - baseline_avg) / baseline_avg, guarding against baseline_avg == 0), and the ABSOLUTE shift in keyword frequency (abs(current_freq - baseline_freq)). Average the two into a "combined_signal" key, and return a dict including the intermediate baseline/current values plus combined_signal.
+
+4. flag_drift(signal: dict, threshold: float) -> bool
+   True if signal["combined_signal"] >= threshold.
+
+After showing the code, tell me: if I call compute_drift_signal(baseline, baseline, keywords) -- the same list compared with itself -- what should combined_signal equal, and why does that make a good sanity check?</pre></div>
+    </details>
+  </div>
+
   <h2>Starter code, at a glance</h2>
   <div class="code-window">
     <div class="code-window-bar">
@@ -172,5 +207,6 @@ def flag_drift(signal, threshold=DRIFT_THRESHOLD):
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

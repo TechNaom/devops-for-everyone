@@ -87,6 +87,40 @@ This project:   2 real, un-fixable-today application problems (an
     <li>Compare this project's stopgap (<code>RuntimeMaxSec=</code>, working around a missing app-level timeout) to the Core exercise's bug (a unit file simply misconfigured) &mdash; one is "the unit file is wrong," the other is "the unit file is correct, but it's covering for a real gap in code that isn't going to close today." Being able to tell those two situations apart is a real architect skill.</li>
   </ul>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking for "a resilient systemd unit file" and getting back generic <code>Restart=always</code> boilerplate. The real spec has TWO distinct, named failure modes (an unbounded hang, a batch memory spike) and requires the assistant to explain, in writing, what each mitigating directive actually costs you &mdash; a prompt that doesn't name both failure modes and demand a written trade-off gets you directives with no justification, which is exactly what this project is grading against.</p>
+      <div class="genai-try-first">
+        <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+        <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a systemd unit file that contains an unbounded hang and a memory spike in a service, and explain the trade-off of each directive..."></textarea>
+        <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+        <div class="genai-compare-note" hidden>
+          Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+          use, and compare what it builds against this exercise's own reference
+          solution &mdash; does it justify <em>why</em> a tight vs. generous
+          restart window matters, and does it name what a hard
+          <code>MemoryMax=</code> kill costs mid-batch? That comparison is the
+          real test, not a score.
+        </div>
+      </div>
+      <details class="genai-reveal">
+        <summary>Show a strong version of this prompt</summary>
+        <div class="genai-prompt-text"><pre>Design a systemd unit file for `sync-agent`, a partner-API polling service
+with two known application-level bugs that won't be fixed this sprint:
+(1) it can hang indefinitely without crashing if the partner API stops
+responding mid-request, and (2) it has an occasional memory spike during
+batch processing that can reach several times its normal footprint.
+
+Write the `Restart=`, `RestartSec=`, `StartLimitIntervalSec=`/
+`StartLimitBurst=`, `MemoryMax=`/`MemoryHigh=`, and `RuntimeMaxSec=`
+directives needed to contain both problems without touching application
+code. For each directive, explain in 1-2 sentences exactly what trade-off it
+makes: why plain `Restart=on-failure` alone does nothing for a process
+that's alive but hung, what a hard memory kill actually costs mid-batch, and
+why you chose a generous vs. a tight restart window for a partner-API
+outage specifically (not a generic web service).</pre></div>
+      </details>
+    </div>
+
   <div class="points-to-remember">
     <h2>Why this project matters</h2>
     <p>
@@ -121,5 +155,6 @@ This project:   2 real, un-fixable-today application problems (an
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

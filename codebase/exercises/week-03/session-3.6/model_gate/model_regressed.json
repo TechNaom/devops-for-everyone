@@ -1,0 +1,13 @@
+{
+  "urgent_keywords": {
+    "down": 3,
+    "urgent": 3,
+    "asap": 2,
+    "broken": 2,
+    "outage": 0,
+    "cannot": 1,
+    "immediately": 0,
+    "critical": 0
+  },
+  "threshold": 2
+}

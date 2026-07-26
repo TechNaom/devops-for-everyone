@@ -84,6 +84,36 @@
     </li>
   </ul>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> asking an AI to "write a multi-team postmortem" tends to produce three separate per-team accounts stapled together rather than one merged timeline, and it will happily assign every fix to "whoever caused it" instead of whoever is actually positioned to close the gap. The prompt needs to explicitly forbid both shortcuts and demand the Cross-Team Accountability Notes section this Pro-path build is actually testing.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a cross-team postmortem for a rate-limiting incident spanning Platform, Partner Integrations, and Inventory teams, with one merged timeline (not three separate accounts) and a Cross-Team Accountability Notes section..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it produces against this project's own
+        <code>multi-team-postmortem-solution.md</code> &mdash; does it build
+        one single merged timeline instead of three per-team accounts, does
+        the root cause explain a three-system interaction rather than blaming
+        one service, and does it assign fix ownership by who's best
+        positioned to close the gap rather than by who triggered the
+        incident? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a complete cross-team blameless postmortem for the following incident: a shared API rate-limiting layer (owned by the Platform team), a retry-logic change (shipped by the Partner Integrations team), and a pre-existing, previously-known latency issue in the Inventory team's service, combine into a two-hour incident hitting two unrelated product surfaces as collateral damage. Each of the three teams -- Platform, Partner Integrations, Inventory -- can only see its own slice of the timeline; no single team's account contains the whole picture.
+
+Produce:
+1. ONE single merged, factual timeline across all three teams' systems -- not three separate per-team accounts stapled together.
+2. A root cause analysis explaining the three-system interaction. No single service was misbehaving in isolation; the incident exists in the interaction between them.
+3. At least FOUR separate contributing factors, each tagged with the team best positioned to own the fix -- not the team most "at fault."
+4. Action items with an owner (team AND specific person) plus a due date, spanning all three teams.
+5. A "Cross-Team Accountability Notes" section addressing explicitly: (a) what each team could and couldn't see about the others' systems at the time; (b) how to facilitate the review itself with all three teams in the room without it collapsing into each team trying to look less at fault than the others; (c) which team is genuinely best positioned to own closing the real shared visibility gap, and why that isn't necessarily the team whose system was the most visible trigger.</pre></div>
+    </details>
+  </div>
+
   <div class="real-world">
     <span class="label">Why this is the harder, architect-level version of the same skill</span>
     <ul>
@@ -116,5 +146,6 @@
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

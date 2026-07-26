@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.5 Pipeline-as-Code — DevOps for Everyone</title>
+<meta name="description" content="GitHub Actions internals — workflows, jobs, steps, runners, triggers — and reusable workflows: the workflow_call mechanism, composite actions vs. reusable workflows, and a real worked example.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.5</span>
+    <span class="badge-difficulty">Core + Pro</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Pipeline-as-Code</h1>
+  <p><em>Every CI/CD pipeline is a program, whether or not anyone treats it like one. This chapter is about treating it like one: why the pipeline definition belongs in a versioned file next to the code it builds, exactly how GitHub Actions executes that file, and the single mechanism &mdash; reusable workflows &mdash; that lets an organization define a pipeline's shape once and have dozens of repos share it instead of drifting apart.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#pipeline-as-code">1. Why the Pipeline Belongs in Code</a>
+    <a href="#actions-internals">2. Actions Internals: Workflows, Jobs, Steps, Runners</a>
+    <a href="#reusable-workflows">3. Reusable Workflows: One Pipeline, Many Repos</a>
+    <a href="#composite-vs-reusable">4. Composite Actions vs. Reusable Workflows</a>
+  </nav>
+
+  <div class="hook">
+    Picture a hundred-repo organization where every repo's CI pipeline was
+    configured by clicking through a web UI, one repo at a time, over several
+    years by several different people. Nobody can tell you, without opening
+    every single repo, whether they actually run the same checks. Nobody can
+    review a change to "how we deploy" the way they'd review a change to
+    application code, because there's no diff to look at &mdash; there's just
+    a settings screen someone clicked through and forgot. This chapter is
+    about the fix that's been available the entire time: define the pipeline
+    as a file, and let it live by the same rules as everything else in the
+    repository.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="pipeline-as-code">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Why the Pipeline Belongs in Code, Not a Web UI</h2>
+
+    <p>
+      Plenty of CI systems predate the idea of a pipeline-as-a-file. Classic
+      Jenkins, configured entirely through its web UI, is the canonical
+      example: a build job is a collection of settings &mdash; a source URL,
+      a list of build steps, a set of triggers &mdash; stored in Jenkins' own
+      internal database, editable only by clicking through screens inside
+      Jenkins itself. Nothing about that job exists anywhere near the code it
+      builds. It isn't in the repository. It isn't reviewed in a pull
+      request. It has no history you can <code>git blame</code>.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... pipeline-as-code?</span>
+      A <strong>pipeline-as-code</strong> approach means the pipeline
+      definition is a YAML file &mdash; <code>.github/workflows/ci.yml</code>
+      for GitHub Actions, <code>.gitlab-ci.yml</code> at the repo root for
+      GitLab CI &mdash; committed to the same repository as the application
+      code it builds, versioned with the same Git history, and reviewed
+      through the same pull-request process as everything else. The pipeline
+      is source code now, not configuration state living in some other
+      system's database.
+    </div>
+
+    <p>
+      This isn't a stylistic preference &mdash; it buys four concrete things
+      a UI-configured pipeline structurally cannot:
+    </p>
+
+    <div class="real-world">
+      <span class="label">What pipeline-as-code actually buys you</span>
+      <ul>
+        <li><strong>Reviewable via pull request:</strong> a change to how the pipeline builds, tests, or deploys goes through the exact same review process as a change to application logic &mdash; a teammate can look at a diff and ask "why did we drop the integration-test stage?" A UI-based Jenkins job change is invisible to review entirely.</li>
+        <li><strong>Versioned alongside the code it builds:</strong> checking out commit <code>a3f9c2d</code> from six months ago also gets you the exact pipeline that built and tested that commit &mdash; not today's configuration applied retroactively to old code.</li>
+        <li><strong>Reproducible:</strong> anyone with repo access can read the exact sequence of steps that runs on every push, without needing separate access to a CI system's admin panel.</li>
+        <li><strong>Diffable:</strong> <code>git diff</code> on a workflow file shows precisely what changed, when, and (via commit messages) why. A UI configuration has no native diff at all.</li>
+      </ul>
+    </div>
+
+    <p>
+      Notice the shape of this argument, because it recurs almost word for
+      word in Week 7, applied to infrastructure instead of pipelines: instead
+      of clicking through a cloud console to create a server, you write a
+      Terraform file that describes the server, commit it, and let the same
+      review-and-version discipline apply. Pipeline-as-code is
+      "everything as code" arriving first &mdash; most teams write their
+      first workflow file long before they write their first Terraform file.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: does pipeline-as-code eliminate all UI configuration?</summary>
+      <p>
+        No &mdash; it's worth being precise about the boundary. Which branches
+        are protected, who's allowed to approve a deploy, and repository
+        secrets themselves are typically still configured through a web UI
+        (or, at more mature organizations, through Terraform providers that
+        manage the platform itself). What moves into code is the pipeline's
+        <em>logic</em>: which stages run, in what order, with what commands,
+        under what conditions. Secret <em>values</em> stay in platform
+        settings for good reason &mdash; you don't want a plaintext API key
+        sitting in Git history forever, reviewable by anyone who can read the
+        repo.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Pipeline-as-code means the CI/CD definition is a versioned file committed alongside the application code &mdash; not settings clicked into a UI.</li>
+        <li>It buys reviewability via PR, version history tied to the exact commit it built, reproducibility, and real diffs.</li>
+        <li>This is the same "everything as code" argument Week 7 makes for infrastructure, showing up here first.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="actions-internals">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Actions Internals: Workflows, Jobs, Steps, Runners</h2>
+
+    <p>
+      To reason correctly about anything more advanced &mdash; and to debug a
+      broken pipeline instead of guessing &mdash; you need the actual
+      execution model, not just the YAML shape.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a workflow, a job, a step, and a runner?</span>
+      A <strong>workflow</strong> is the whole file &mdash;
+      <code>.github/workflows/ci.yml</code> &mdash; the top-level unit
+      GitHub Actions understands; a repo can have many. A <strong>job</strong>
+      is a unit of work inside a workflow, declared under <code>jobs:</code>,
+      and each job gets its own fresh <strong>runner</strong> &mdash; a
+      virtual machine (GitHub-hosted) or a machine/container you provide
+      yourself (self-hosted), provisioned specifically to execute that one
+      job, then thrown away. A <strong>step</strong> is one command or one
+      action invocation inside a job, run sequentially, sharing that job's
+      single runner and filesystem for its lifetime.
+    </div>
+
+    <p>
+      That "thrown away" detail is the one most learners gloss over and then
+      get confused by later: nothing in a runner's filesystem persists between
+      jobs, and by default nothing persists between separate <em>runs</em> of
+      the same workflow either. A <code>test</code> job running after a
+      <code>build</code> job can't see anything the <code>build</code> job
+      produced unless it's explicitly handed over &mdash; which is exactly
+      why caching (Session 3.2) and artifact upload/download exist. They're
+      not conveniences; they're the only way information crosses the boundary
+      between two genuinely separate, disposable machines.
+    </p>
+
+    <p>
+      <strong>Triggers</strong>, declared under <code>on:</code>, define what
+      causes the workflow to run at all:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">triggers.yml</span>
+      </div>
+      <pre><code>on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:</code></pre>
+    </div>
+
+    <p>
+      <code>push</code> and <code>pull_request</code> fire on the obvious Git
+      events. <code>schedule</code> runs on a cron expression regardless of
+      any code change &mdash; useful for nightly jobs like dependency
+      vulnerability scans. <code>workflow_dispatch</code> adds a manual "Run
+      workflow" button (and a matching API call), letting a human kick the
+      pipeline off on demand &mdash; commonly used for deploys that shouldn't
+      happen automatically on every merge.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The execution-model detail that trips people up most</span>
+      Jobs run in parallel by default. If a workflow declares
+      <code>lint</code>, <code>test</code>, and <code>build</code> as three
+      separate jobs with no relationship declared, GitHub Actions starts all
+      three at once, on three separate runners, the moment the workflow
+      triggers &mdash; not in the order they're listed in the file.
+    </div>
+
+    <p>
+      If <code>build</code> actually depends on <code>test</code> having
+      passed first &mdash; you don't want to spend runner-minutes building
+      code that failed its tests &mdash; you declare that explicitly with
+      <code>needs:</code>:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">needs-example.yml</span>
+      </div>
+      <pre><code>jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "linting"
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "testing"
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "building"</code></pre>
+    </div>
+
+    <p>
+      <code>needs: lint</code> doesn't just document a dependency &mdash; it
+      changes real scheduling behavior: <code>test</code> will not start
+      until <code>lint</code> completes successfully, and if
+      <code>lint</code> fails, <code>test</code> and <code>build</code> are
+      skipped by default. <code>needs</code> also accepts a list
+      (<code>needs: [lint, test]</code>) when a job genuinely depends on more
+      than one predecessor. Get this wrong &mdash; omit <code>needs</code>
+      where a real dependency exists &mdash; and a costlier job can start
+      executing against code that hasn't even been confirmed to lint cleanly
+      yet.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Workflows contain jobs; jobs contain steps; each job runs on its own ephemeral runner.</li>
+        <li>Nothing persists across jobs or runs by default &mdash; that's why caching and artifacts exist.</li>
+        <li><code>on:</code> defines triggers: <code>push</code>, <code>pull_request</code>, <code>schedule</code>, <code>workflow_dispatch</code>.</li>
+        <li>Jobs run in parallel unless a real dependency is declared with <code>needs:</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="reusable-workflows">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Reusable Workflows: One Pipeline, Many Repos</h2>
+
+    <p>
+      A five-repo startup can get away with copy-pasting a similar-looking
+      <code>ci.yml</code> into each repo. A hundred-repo organization cannot.
+      Once "lint &rarr; test &rarr; build &rarr; deploy" needs to look
+      roughly the same across dozens of services, copy-paste stops being a
+      shortcut and starts being a liability: each repo's copy drifts the
+      moment someone tweaks it locally to fix a one-off problem, and there is
+      no single place to fix a genuine bug in "how we all deploy" &mdash;
+      you'd have to find and patch every copy, and you will miss some.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a reusable workflow?</span>
+      A <strong>reusable workflow</strong> is a normal workflow file that
+      declares <code>on: workflow_call:</code> &mdash; which makes it
+      <em>callable</em> from other workflows, the same way a function is
+      callable from other code. It declares typed <code>inputs</code> and
+      <code>secrets</code> it expects to receive, the same way a function
+      declares parameters.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">.github/workflows/reusable-ci.yml</span>
+      </div>
+      <pre><code>name: Reusable CI Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Deployment environment (staging or production)"
+        required: true
+        type: string
+      node-version:
+        description: "Node.js version to use for build and test"
+        required: false
+        type: string
+        default: "20"
+    secrets:
+      deploy-token:
+        description: "Token used to authenticate against the deployment target"
+        required: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run lint
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Deploy
+        env:
+          DEPLOY_TOKEN: ${{ secrets.deploy-token }}
+        run: ./deploy.sh --env ${{ inputs.environment }} --token "$DEPLOY_TOKEN"</code></pre>
+    </div>
+
+    <p>
+      A <em>calling</em> workflow, living in an application repo, invokes
+      this whole thing at the job level with <code>uses:</code> instead of
+      <code>runs-on:</code>/<code>steps:</code>:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">.github/workflows/ci.yml (application repo)</span>
+      </div>
+      <pre><code>name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pipeline:
+    uses: my-org/shared-workflows/.github/workflows/reusable-ci.yml@v1
+    with:
+      environment: production
+      node-version: "20"
+    secrets:
+      deploy-token: ${{ secrets.DEPLOY_TOKEN }}</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Semantics worth getting exactly right</span>
+      <ul>
+        <li>The reference <code>owner/repo/.github/workflows/file.yml@ref</code> names an owner/repo, a path, and a <strong>ref</strong> (tag, branch, or SHA) &mdash; pinning to <code>@v1</code> means calling repos only pick up changes when the shared repo's maintainers cut a new tag, not the instant someone merges to its <code>main</code>.</li>
+        <li>A job that calls a reusable workflow with <code>uses:</code> cannot also declare <code>runs-on:</code> or <code>steps:</code> in that same job &mdash; it's one or the other.</li>
+        <li>Secrets are <strong>not</strong> inherited automatically. Every secret the reusable workflow declares as <code>required: true</code> must be passed explicitly under the caller's <code>secrets:</code> &mdash; unless the caller uses <code>secrets: inherit</code>, which forwards everything available to it.</li>
+        <li>Update the shared logic once, cut a new tag, and every calling repo picks it up on its own schedule &mdash; instead of someone hand-patching forty copy-pasted YAML files and hoping they got them all.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A reusable workflow is triggered by <code>on: workflow_call:</code> and declares typed <code>inputs</code>/<code>secrets</code>.</li>
+        <li>A caller invokes it at the job level with <code>uses: owner/repo/path@ref</code>, passing <code>with:</code> and <code>secrets:</code>.</li>
+        <li>Updating the shared workflow once, then cutting a new tag, is the entire point &mdash; it replaces copy-paste drift with a single source of truth.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="composite-vs-reusable">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Composite Actions vs. Reusable Workflows</h2>
+
+    <p>
+      These two mechanisms solve adjacent but distinct problems, and picking
+      the wrong one is a common early mistake.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the difference?</span>
+      A <strong>composite action</strong> bundles a sequence of steps into a
+      single reusable <em>step</em>. It lives in its own repo (or
+      subdirectory) with an <code>action.yml</code> declaring
+      <code>runs: using: composite</code>, and gets invoked with one
+      <code>- uses: my-org/my-action@v1</code> line <em>inside</em> an
+      existing job &mdash; it runs on that job's runner, alongside that job's
+      other steps, sharing its filesystem and environment. A
+      <strong>reusable workflow</strong> bundles entire <em>jobs</em> &mdash;
+      potentially several, with their own <code>needs:</code> dependency
+      graph &mdash; each getting its own fresh runner. It's invoked with
+      <code>uses:</code> at the job level, replacing what would otherwise be
+      that job's own <code>runs-on:</code>/<code>steps:</code>.
+    </div>
+
+    <p>
+      The rule of thumb: if what you want to standardize is "these five
+      commands always run in this order" (checking out code, setting up a
+      language runtime, installing dependencies, running a linter) &mdash;
+      that's almost always a <em>composite action</em>, meant to drop into
+      other people's jobs as one step among several. If what you want to
+      standardize is "our whole CI shape &mdash; lint, then test, then build,
+      then a gated deploy" &mdash; that's a <em>reusable workflow</em>,
+      because it spans multiple jobs with real ordering and parallelism
+      relationships, not just a linear sequence inside one job.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><strong>Composite action:</strong> bundles steps into one reusable step; invoked with <code>uses:</code> inside a job's <code>steps:</code>; runs on that job's runner.</li>
+        <li><strong>Reusable workflow:</strong> bundles whole jobs; invoked with <code>uses:</code> at the job level via <code>workflow_call</code>; each job gets its own fresh runner.</li>
+        <li>Use a composite action for a repeated command sequence; use a reusable workflow for a repeated pipeline shape.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">Core path vs. Pro path, applied to this session</span>
+    <ul>
+      <li><strong>Core path:</strong> write a correct <code>on: workflow_call</code> reusable workflow with typed inputs and secrets, and a calling workflow that invokes it correctly &mdash; the exercise for this session is exactly that: fixing a broken wiring between the two.</li>
+      <li><strong>Pro path:</strong> design a single reusable workflow that serves several repos with genuinely different needs, using inputs to express the difference rather than forking the workflow &mdash; the project for this session works through exactly that, with one of three hypothetical repos needing an extra deployment-approval step.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Pipeline-as-code</strong> means the CI/CD definition is a versioned file committed alongside the application code, giving you PR review, Git history tied to the exact commit it built, reproducibility, and real diffs &mdash; none of which a web-UI-configured pipeline can offer.</li>
+      <li><strong>Workflows contain jobs; jobs contain steps; each job runs on its own ephemeral runner</strong> &mdash; a disposable VM or container provisioned for that job alone, which is why artifacts and caching exist.</li>
+      <li><strong><code>on:</code> defines triggers</strong> &mdash; <code>push</code>, <code>pull_request</code>, <code>schedule</code> (cron), and <code>workflow_dispatch</code> (manual) are the ones you'll use constantly.</li>
+      <li><strong>Jobs run in parallel unless you declare <code>needs:</code></strong> &mdash; an easy, expensive mistake is forgetting a real dependency and letting a slower or costlier job start before a cheaper gatekeeping job has confirmed it's worth running at all.</li>
+      <li><strong>Reusable workflows</strong> (<code>on: workflow_call</code>, with typed <code>inputs</code> and <code>secrets</code>) let an organization define "the shape of CI" once and have every repo call it, instead of copy-pasting YAML that inevitably drifts. Secrets must be passed explicitly (or via <code>secrets: inherit</code>) &mdash; they are never automatically shared.</li>
+      <li><strong>Composite actions bundle steps into a step; reusable workflows bundle jobs into a job reference</strong> &mdash; picking the right one depends on whether you're standardizing a command sequence or an entire multi-job pipeline shape.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next. Then the exercise hands
+    you a reusable workflow with a genuine wiring bug to find and fix &mdash;
+    the exact kind of mistake this chapter's semantics section is meant to
+    prevent.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

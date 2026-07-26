@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.3 Project: Order/Shipping Contract Test — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 3.3 — design and implement a contract test between an order service and a shipping service that verifies their contract without spinning up either service in full.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-3" data-chapter-id="session-3-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.3 Project</span>
+    <span class="reading-time">40&ndash;50 min, hands-on</span>
+  </div>
+  <h1>Contract Test: Order Service &harr; Shipping Service</h1>
+  <p>
+    The Pro-path build for this session &mdash; design and implement a
+    contract test between two services you define, verifying the contract
+    holds <strong>without</strong> spinning up either service in full. This
+    is the actual mechanics behind Part 2 of the lesson, applied to a
+    concrete order-service / shipping-service pair.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this a contract test, not an integration or E2E test</span>
+    <pre><code>Integration test:  spins up a real dependency (a database) the code under
+                   test genuinely needs to interact with correctly
+End-to-end test:   spins up BOTH real services together and drives a real
+                   request through the whole path
+Contract test:     spins up NEITHER service together -- the provider is
+                   verified against the contract alone, in its own CI; the
+                   consumer is verified against a contract-based stub
+                   alone, in its own CI</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download all five files into the same directory:
+    <code>contract.json</code> (the shared contract), <code>shipping_service.py</code>
+    and <code>order_service.py</code> (complete, real implementations, unchanged
+    by this exercise), and <code>starter.py</code> (the file you fill in).
+  </div>
+
+  <div class="download-links">
+    <a href="contract.json">contract.json</a>
+    <a href="shipping_service.py">shipping_service.py</a>
+    <a href="order_service.py">order_service.py</a>
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <p>Fill in two functions in <code>starter.py</code>:</p>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> <code>verify_provider_against_contract(contract, real_estimate_fn)</code></h3>
+    <p>The check that would run in <strong>shipping-service's own CI pipeline</strong>. For every interaction in the contract, call the real <code>get_shipping_estimate()</code> and check the real response matches what the contract says consumers depend on &mdash; the right <code>status</code>, and for "ok" responses, every field named in <code>body_types</code> present with the correct Python type. Never imports or runs <code>order_service.py</code>. Return a list of clear, specific failure strings (empty list means everything passed).</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> <code>build_stub_client_from_contract(contract)</code></h3>
+    <p>The check that would run in <strong>order-service's own test suite</strong>. Returns a fake shipping client, built entirely from the contract's example interactions, that <code>order_service.py</code>'s <code>summarize_shipping()</code> can call instead of a real network request. Match a request to the contract interaction with an identical <code>"request"</code> dict, and return that interaction's <code>"response"</code> verbatim; raise a clear error for anything that doesn't match a known interaction. Never imports or runs <code>shipping_service.py</code>.</p>
+  </div>
+
+  <p>Then run it:</p>
+  <pre><code>python starter.py</code></pre>
+
+  <div class="output-block">
+    <span class="output-label">Expected output once both functions work</span>
+    <pre><code>--- Provider-side: verifying shipping_service against contract.json ---
+PASS: shipping_service honors every interaction in the contract.
+
+--- Consumer-side: exercising order_service against a contract-based stub ---
+Order ORD-1001 ships via GlobalFreight in 2 day(s) ($8.00)</code></pre>
+  </div>
+
+  <h2>Prove the contract actually catches a real break</h2>
+  <p>
+    Once both functions work, simulate the exact break described in the
+    lesson: the shipping team renames <code>estimated_days</code> to
+    <code>days_to_deliver</code>. <code>solution.py</code> includes a
+    <code>broken_get_shipping_estimate</code> wrapper that does exactly this
+    &mdash; run <code>python solution.py</code> and confirm your
+    <code>verify_provider_against_contract</code> reports a failure naming
+    the missing <code>estimated_days</code> field, without ever needing
+    <code>order_service.py</code> or a real network call to detect it.
+  </p>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Add a third interaction to <code>contract.json</code> for a different failure mode (e.g. an invalid <code>weight_kg</code>) and extend both <code>shipping_service.py</code> and your verifier to cover it.</li>
+    <li>Add a value constraint to the contract (e.g. "<code>cost_cents</code> must be under 10000") and extend <code>verify_provider_against_contract</code> to check value bounds, not just types &mdash; closer to what real contract-testing tools like Pact support via "matching rules."</li>
+    <li>Think through what should happen if <code>order-service</code> sends a request shape the contract has no interaction for at all. Should <code>build_stub_client_from_contract</code> fail loudly (as this project's version does), or fall back to a default? There's a real trade-off between catching drift immediately and being resilient to new-but-compatible requests &mdash; be ready to defend your choice.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a contract test between these two services" tends to produce something that quietly spins up both services anyway, which defeats the entire point &mdash; a contract test proves the boundary holds without either side importing the other. A good prompt has to state that constraint as a hard rule for both functions, and specify exactly what "verified" means: status codes, field presence, and field types drawn from the contract file itself.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write verify_provider_against_contract() that checks a real function's output against a JSON contract's example interactions, and build_stub_client_from_contract() that returns a fake client built only from those examples -- neither may import the other service..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own
+        <code>solution.py</code> &mdash; does <code>verify_provider_against_contract</code>
+        check both status AND every field's type from <code>body_types</code>, does
+        the stub client raise a clear error on an unmatched request instead of
+        silently returning something plausible, and critically, does either
+        function accidentally import the other service's module? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a `contract.json` describing a shared contract between an
+order-service and a shipping-service, with a list of example interactions,
+each an object like `{"request": {...}, "response": {"status": "ok",
+"body_types": {"estimated_days": "int", "cost_cents": "int"}}}` (or a
+non-"ok" status with no body_types). Write two Python functions:
+
+1. `verify_provider_against_contract(contract, real_estimate_fn)` -- the
+check that runs in shipping-service's OWN CI. For every interaction in the
+contract, call `real_estimate_fn(**interaction["request"])` and check: the
+real response's status matches, and for "ok" responses, every field named
+in `body_types` is present in the real response with the correct Python
+type. This function must NEVER import or call anything from
+order-service. Return a list of clear, specific failure strings (empty
+list = all passed) naming which interaction and which field failed.
+
+2. `build_stub_client_from_contract(contract)` -- the check that runs in
+order-service's OWN test suite. Return a fake shipping client built
+entirely from the contract's example interactions: given a request dict,
+find the interaction with an identical `"request"`, and return that
+interaction's `"response"` verbatim. Raise a clear, specific error for any
+request that doesn't exactly match a known interaction. This function must
+NEVER import or call anything from shipping-service.
+
+Then show how I'd prove this actually catches a real break: if
+shipping-service renames a response field, which function reports it, and
+what does the failure message say?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>This is the actual mechanics of contract testing, not just the concept. Notice that at no point did you need to run both services simultaneously, provision a shared test environment, or write a slow end-to-end test &mdash; the contract file is the entire coordination mechanism between two teams that may not even work in the same building. That's exactly what makes contract testing scale to dozens of services in a way pairwise end-to-end testing cannot, and it's the concrete answer an architect gives when asked "how do we test service boundaries without our CI runtime growing every time we add a service."</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

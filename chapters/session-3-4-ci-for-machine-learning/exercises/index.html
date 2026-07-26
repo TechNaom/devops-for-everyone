@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 3.4: CI for Machine Learning — build a runnable Model Validation Gate that computes accuracy against a golden dataset and blocks a merge on a threshold failure.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-4" data-chapter-id="session-3-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.4 Exercises</span>
+    <span class="reading-time">20 min, hands-on</span>
+  </div>
+  <h1>Exercises: Model Validation Gate</h1>
+  <p>
+    Build a runnable, stdlib-only version of the CI gate described in the
+    lesson &mdash; evaluate a candidate classifier against a pinned golden
+    dataset, compute accuracy, and fail (non-zero exit code) if that accuracy
+    is below an absolute floor OR has regressed by more than a set amount
+    from a stored baseline. This is exactly the mechanism that blocks a bad
+    model/prompt change from merging, the same way a failing unit test
+    blocks an ordinary code merge. No API calls, no paid keys, no
+    third-party libraries &mdash; just plain Python that runs anywhere.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to run these</span>
+    You'll need Python 3 installed (check with <code>python --version</code>).
+    Download <code>starter.py</code> below, then run it from a terminal with
+    <code>python starter.py</code>. It computes accuracy on the built-in
+    golden dataset and prints a full breakdown, plus a PASS/FAIL verdict, and
+    exits with status code <code>0</code> or <code>1</code> accordingly.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>The task</h2>
+  <p>
+    Open <code>starter.py</code>. A golden dataset of 20 labeled support
+    tickets (<code>GOLDEN_DATASET</code>) is already provided &mdash; ten
+    <code>urgent</code> tickets and ten <code>normal</code> ones &mdash;
+    along with a keyword list (<code>URGENT_KEYWORDS</code>) the rule-based
+    classifier watches for. Five functions are left for you to implement.
+  </p>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Rule-based classifier</h3>
+    <p>Implement <code>classify_ticket(text)</code>: return <code>"urgent"</code> if any keyword in <code>URGENT_KEYWORDS</code> appears in <code>text</code> (case-insensitive substring match), else return <code>"normal"</code>.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Compute accuracy</h3>
+    <p>Implement <code>compute_accuracy(dataset, classify_fn)</code>: return the fraction (0.0&ndash;1.0) of examples where <code>classify_fn(text)</code> matches the expected <code>label</code>. Return <code>0.0</code> for an empty dataset.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Load the stored baseline</h3>
+    <p>Implement <code>load_baseline(path)</code>: read and return the baseline dict from a JSON file, or return <code>None</code> if the file doesn't exist yet (this is the very first run of the gate).</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Save a new baseline</h3>
+    <p>Implement <code>save_baseline(accuracy, path)</code>: write <code>{"accuracy": accuracy}</code> as JSON to <code>path</code>, the same action as promoting a model to production after it clears the gate.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Tie it all together</h3>
+    <p>Implement <code>run_gate(update_baseline)</code>: compute current accuracy, load the baseline, fail if accuracy is below <code>MIN_ACCURACY</code> OR (a baseline exists AND accuracy is more than <code>MAX_REGRESSION</code> below it), print a clear PASS/FAIL report, optionally save a new baseline on a pass, and return <code>True</code>/<code>False</code>.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 6 &mdash; Debug the Reasoning</h3>
+    <p>Delete a couple of keywords from <code>URGENT_KEYWORDS</code> (e.g. remove <code>"down"</code> and <code>"outage"</code>) and re-run the gate. If you already ran <code>--update-baseline</code> once at 100% accuracy, a weakened classifier scoring 85% will fail the <strong>regression</strong> check even though 85% clears the <strong>absolute floor</strong> of 75% comfortably on its own. Explain why a real team needs both checks rather than just the floor.</p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">reasoning-gap.txt</span>
+      </div>
+      <pre><code>Floor-only gate: 85% >= 75%  -> PASS (merged)
+Floor + regression: 85% >= 75% passes floor
+                     85% < 100% - 2% (98%) -> FAILS regression check
+                     -> merge blocked
+
+A floor alone only asks "is this candidate acceptable in isolation."
+It says nothing about whether it's a real step backward from what's
+already in production. A model can be "fine" and still be worse than
+what you already have -- the regression check is the only one of the
+two that catches that specific failure.</code></pre>
+    </div>
+  </div>
+
+  <h2>Starter code, at a glance</h2>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">starter.py</span>
+    </div>
+    <pre><code>MIN_ACCURACY = 0.75
+MAX_REGRESSION = 0.02
+
+def classify_ticket(text):
+    &#35; TODO: "urgent" if any URGENT_KEYWORDS match, else "normal".
+    return None
+
+def compute_accuracy(dataset, classify_fn):
+    &#35; TODO: fraction of dataset classified correctly.
+    return None
+
+def load_baseline(path=BASELINE_FILE):
+    &#35; TODO: read baseline JSON, or None if it doesn't exist yet.
+    return None
+
+def save_baseline(accuracy, path=BASELINE_FILE):
+    &#35; TODO: write {"accuracy": accuracy} as JSON.
+    pass
+
+def run_gate(update_baseline=False):
+    &#35; TODO: combine floor check + regression check, print report, return bool.
+    return None</code></pre>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a CI gate for a model" gets you an absolute-threshold check and nothing else &mdash; the actual teaching point here is that a floor check and a regression check catch different failures, and a gate needs BOTH plus a correct exit code for CI to act on. A good prompt has to spell out the exact two conditions that constitute a failure, since "below average" language alone tends to produce only one of the two checks.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a stdlib-only Python CI gate that computes classifier accuracy against a golden dataset and fails if accuracy is below an absolute floor OR has regressed more than a set amount from a stored baseline..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own
+        <code>solution.py</code> &mdash; does it implement BOTH the absolute
+        floor check and the regression-from-baseline check (not just one), does
+        <code>load_baseline()</code> correctly return <code>None</code> on a
+        first run instead of erroring, and does the script's exit code
+        actually reflect pass/fail so a real CI runner could gate a merge on
+        it? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a stdlib-only Python script (no third-party libraries, no API calls)
+implementing a CI model-validation gate:
+
+- `classify_ticket(text)`: return "urgent" if any keyword in a list
+  `URGENT_KEYWORDS` appears in `text` (case-insensitive substring match),
+  else "normal".
+- `compute_accuracy(dataset, classify_fn)`: return the fraction (0.0-1.0)
+  of a list of `{"text":..., "label":...}` dicts where `classify_fn(text)`
+  matches the expected label. Return 0.0 for an empty dataset.
+- `load_baseline(path)`: read and return a `{"accuracy": float}` dict from
+  a JSON file at `path`, or return `None` if the file doesn't exist yet
+  (this is the very first run of the gate) -- don't raise on a missing file.
+- `save_baseline(accuracy, path)`: write `{"accuracy": accuracy}` as JSON
+  to `path`.
+- `run_gate(update_baseline=False)`: compute current accuracy on a golden
+  dataset, load the stored baseline, and FAIL if EITHER: accuracy is below
+  an absolute floor `MIN_ACCURACY`, OR a baseline already exists AND
+  current accuracy is more than `MAX_REGRESSION` below it. Print a clear
+  PASS/FAIL report showing both checks separately, optionally save a new
+  baseline on a pass if `update_baseline` is True, and return True/False.
+
+The script's `main` should call `run_gate()` and `sys.exit(0)` on pass,
+`sys.exit(1)` on fail, since a real CI system uses that exit code to block
+or allow a merge. Explain why a floor check alone isn't enough -- why does
+a real gate need the regression check too?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader, but there's a strong sanity check: on the
+    provided <code>GOLDEN_DATASET</code>, a correctly implemented
+    <code>classify_ticket</code> should score <strong>100% accuracy</strong>
+    &mdash; every keyword was chosen so the rule-based classifier gets every
+    example right. Confirm your script exits <code>0</code> on a pass and
+    <code>1</code> on a fail or an unimplemented gate (check with
+    <code>echo $?</code> in bash, or <code>echo $LASTEXITCODE</code> in
+    PowerShell, right after running it) &mdash; a real CI system uses exactly
+    this exit code to decide whether to allow a merge. Compare your output
+    against <code>solution.py</code> (run it with <code>python
+    solution.py</code>) once you've made a genuine attempt.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

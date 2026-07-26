@@ -97,6 +97,46 @@ python starter.py sample_logs/does-not-exist.log</code></pre>
     </ul>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a Python log scanner" gets you something that counts lines but probably matches severity by exact string equality instead of "at or above" &mdash; silently dropping CRITICAL lines when checking at ERROR, exactly the bug this exercise's own solution warns about. A good prompt has to spell out the severity ordering and the exit-code contract explicitly.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write an argparse CLI that counts log lines at or above a given severity across multiple files, with specific FileNotFoundError/PermissionError handling and meaningful exit codes..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does its severity check genuinely mean "at or above"
+        (so a CRITICAL line still counts when checking at ERROR), and does a
+        missing file exit with a specific code and message instead of a raw
+        traceback? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python 3, standard-library-only CLI tool that scans one or more log
+files and counts lines at or above a given severity level, exiting non-zero
+if the total count crosses a threshold.
+
+CLI (via argparse): a positional `log_files` accepting one or more paths
+(`nargs="+"`), an optional `-l`/`--level` (default `"ERROR"`, restricted to
+`choices=["DEBUG","INFO","WARNING","ERROR","CRITICAL"]`), an optional
+`-m`/`--max-errors` (int, default 5), and an optional `-v`/`--verbose` flag.
+Every argument needs a `help=` string.
+
+Implement `count_matching_lines(path, min_level, verbose=False)`: scan the
+file and count lines whose severity is AT OR ABOVE `min_level` in the
+standard ordering DEBUG < INFO < WARNING < ERROR < CRITICAL -- not lines
+that exactly equal `min_level` (a CRITICAL line must still count when
+checking at ERROR). Catch `FileNotFoundError` and `PermissionError`
+specifically around the file open, each printing one clear, actionable
+message to stderr -- never let either propagate as a raw traceback. A
+missing file should make the whole tool exit with a specific, documented
+non-zero code (e.g. 3), distinct from the "threshold exceeded" exit code
+(e.g. 1) and the "all clear" exit code (0).</pre></div>
+    </details>
+  </div>
+
   <div class="what-is">
     <span class="label">Checking your work</span>
     Run <code>python solution.py</code> against the same sample logs and
@@ -124,5 +164,6 @@ python starter.py sample_logs/does-not-exist.log</code></pre>
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

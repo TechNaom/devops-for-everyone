@@ -116,6 +116,33 @@
     <p><em>Hint:</em> look at the <code>Lint</code> step. <code>|| true</code> makes a shell command always report success, no matter what the command it follows actually returned &mdash; so even a real <code>flake8</code> failure exits 0, and the job goes green regardless. The fix is to remove <code>|| true</code>, so a genuine lint failure actually fails the job and actually blocks the branch-protected merge, which is the entire point of wiring it in as a required check.</p>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> "set up branch protection for my repo" is vague enough that an AI might recommend a looser rule set (no required review, or an admin exemption) than the exact policy this lab specifies. The prompt needs to state the exact rule in one sentence &mdash; 1 approving review, the named check required, no force-push, no admin exemption &mdash; and ask for the platform-specific steps plus the ordering gotcha this lab's Task 2 calls out.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Walk me through configuring GitHub branch protection on main: require 1 approving review, require a named status check, disallow force-pushes and direct pushes, no admin exemption..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, then actually configure your repo with its steps and try to
+        break it &mdash; push directly to <code>main</code> and confirm it's
+        rejected &mdash; comparing what you observe against this lab's own
+        worked reference in <code>codebase/solutions/week-01/session-1.6/</code>.
+        Does it warn you that a status check can't be selected as required
+        until the workflow has run at least once? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Walk me through configuring branch protection on the `main` branch of a GitHub repository to match exactly this policy: require 1 approving code review before merging; require a status check named "Lint and test" to pass before merging; disallow force-pushes to main; disallow direct pushes to main (all changes must go through a pull request); and apply this with NO administrator exemption, so even repo admins can't bypass it.
+
+Give me the exact settings-UI steps (or the equivalent `gh api` / branch-protection-rule command if I'd rather script it), and explicitly call out: if the "Lint and test" status check isn't selectable yet in the required-checks list, what does that mean, and what do I need to do first before I can select it?
+
+Then tell me the exact command to run locally to PROVE the direct-push rule works: what should happen, and what error message should I expect, if I clone the repo and run `git push origin main` directly on a trivial change after protection is enabled?</pre></div>
+    </details>
+  </div>
+
   <div class="what-is">
     <span class="label">Checking your work</span>
     There's no automated grader for a repository-configuration exercise like this one. Once
@@ -155,5 +182,6 @@
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 3.1: What CI Actually Buys You — strong-answer, red-flag, and follow-up breakdowns on the testing pyramid, fast feedback, and fail-fast pipeline design, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-1" data-chapter-id="session-3-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: What CI Actually Buys You</h1>
+  <p>
+    "Tell me about your CI setup" is one of the most common ways interviewers
+    probe whether a candidate has actually internalized CI as a discipline,
+    or just knows the name of the tool their last team used. These questions
+    probe exactly that gap. Each includes what a strong answer sounds like,
+    common red flags, and a natural follow-up. Click any question to expand
+    it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> How would you explain to a junior engineer why "we have Jenkins" doesn't mean a team is doing Continuous Integration?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>CI is a discipline &mdash; frequent, small merges to a shared trunk, with automated build-and-test verification on every merge that's actually trusted and actually blocks bad merges &mdash; not the presence of any specific tool. A team can own Jenkins, GitHub Actions, or any other CI product and still not be practicing CI if developers work on feature branches for weeks before merging, or if a red pipeline result doesn't actually block anything. Conversely, a team merging small changes to trunk multiple times a day with a fast, trusted automated check is practicing genuine CI even with a duct-taped, homegrown pipeline. The tool is where the discipline gets enforced, not the discipline itself.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Defining CI purely by naming a tool ("it's GitHub Actions"), or being unable to describe what "frequent" and "small" actually mean in practice (e.g., daily-or-more merges, changes small enough to reason about in isolation).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Can a team be doing genuine CI with no dedicated CI tool at all?" (Strong answer: yes, in principle &mdash; what matters is the discipline of frequent, small, verified integrations, though in practice almost every team benefits from automating that verification rather than doing it by hand.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Walk me through the testing pyramid and explain, in your own words, why the shape matters &mdash; not just what the three layers are called.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Unit tests exercise one function or class in isolation (fast, cheap, precisely diagnosable), integration tests exercise how real components collaborate (slower, catching a different class of bug), and end-to-end tests exercise the whole system as a user would (slowest, most realistic, most brittle). The shape argument is about return on effort: a failing unit test points almost exactly at the broken function, while a failing E2E test could mean a real bug anywhere across fifteen components, or nothing at all &mdash; test infrastructure flakiness unrelated to any real behavior. You want the bulk of coverage where failures are fast, cheap, and precisely diagnosable, and E2E tests reserved for the few, most-critical, whole-system paths that genuinely can't be verified any other way.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Reciting the three layer names with no explanation of why the pyramid shape (many/few/fewest) matters, or claiming "more tests of any kind is always better" without acknowledging that the wrong layer can actively cost more than it protects.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a candidate function is tested only at the E2E layer and passes, does that mean it's well-tested?" (Strong answer: not necessarily &mdash; it may be well-covered for that one specific flow, but a passing E2E test can mask which specific piece would actually break under a slightly different input, since the test doesn't isolate the function at all.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Describe a CI pipeline you'd consider badly designed, and explain specifically what you'd change about check ordering or test distribution, and why.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong candidate names a concrete bad pattern &mdash; e.g., a pipeline that runs a 25-minute E2E suite before a 10-second lint check, so an obvious syntax error still burns the full E2E runtime before failing, or a suite where 80%+ of coverage sits in slow, flaky E2E tests with almost no true unit tests underneath. The fix: reorder checks cheapest-to-most-expensive (lint &rarr; unit &rarr; integration &rarr; E2E) with the pipeline halting on first failure, and rebalance the test distribution so most coverage sits in the fast, cheap, reliable unit layer, with E2E reserved for the handful of whole-system paths that genuinely need it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>An answer that stays abstract ("make it faster") without naming a specific reordering or rebalancing action, or one that proposes simply deleting slow tests without addressing whether the underlying risk they covered still needs coverage somewhere.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your team pushes back that rebalancing takes real engineering time away from feature work &mdash; how do you make the case?" (Strong answer: quantify the recurring cost &mdash; developer time lost per merge times merges per day times the team's size, plus the compounding cost of developers batching bigger, riskier merges to avoid the tax &mdash; and frame it as a one-time investment against an ongoing, growing cost.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why does slow CI feedback do more damage than just "developers wait longer"? What behavior does it actually change?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>If merging a change means committing to a long, possibly unreliable wait, the rational individual response is to batch more work into each merge so that tax is paid less often &mdash; which recreates exactly the large, infrequent, high-risk integration pattern CI was invented to prevent. This connects to Session 1.1's Second Way (Feedback): slow feedback doesn't just cost minutes, it actively erodes the small-batch discipline that makes fast, trustworthy feedback possible in the first place. A CI pipeline that's technically present but too slow to trust can end up quietly undoing the entire practice it was built to enable.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this purely as a "developers get annoyed" morale issue with no connection to batch size, merge frequency, or the Second Way (Feedback) principle it undermines.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's a concrete metric you'd track to catch this happening before it becomes a cultural habit?" (Strong answer: pipeline duration and flake rate per team, and ideally average merge/batch size over time &mdash; a creeping increase in either is an early warning sign worth investigating before it fully sets in as habit.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> If you had to cut a 40-minute CI pipeline down to under 5 minutes without losing meaningful safety, where would you look first, and why?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>First, check the test distribution: a 40-minute pipeline is very often an inverted or heavy-tailed pyramid, where a small number of slow E2E or integration tests account for most of the runtime. Identify which of those slow tests are really testing single-function logic that could be verified far more cheaply at the unit layer, and push those down. Second, check ordering &mdash; make sure cheap checks (lint, fast unit tests) run first and the pipeline halts on first failure, so most broken builds never reach the expensive stages at all. Third, look at parallelization and caching (Session 3.2's territory) for whatever genuinely can't be shrunk. The point is: "5 minutes" is usually achievable by rebalancing and reordering, not by simply deleting coverage.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "just run fewer tests" or "just run tests in parallel" without first diagnosing whether the underlying test distribution and check ordering are the actual problem.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Suppose after rebalancing, you're still at 12 minutes because of a handful of genuinely necessary integration tests hitting a real database. What next?" (Good answers mention parallel test execution, ephemeral/containerized test databases that can run concurrently across shards, and only then discuss which remaining tests might reasonably move to a slower, less-blocking post-merge pipeline stage — previewing Session 3.2's build-pipeline architecture.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> CI is a discipline of frequent, small merges to a shared <code>____</code>, with automated verification on every merge.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="trunk,mainline" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The testing pyramid's fastest, cheapest, most numerous layer is <code>____</code> tests.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="unit" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The testing pyramid's slowest, most brittle, fewest-in-number layer is <code>____</code> tests.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="end-to-end,e2e" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> CI's real product is fast, reliable <code>____</code>, not simply "the tests ran."</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="feedback" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Ordering pipeline checks cheapest-to-most-expensive and halting on the first failure is called <code>____</code> design.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="fail-fast" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about CI fundamentals in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for a specific, cost-based diagnosis (runtime, flakiness, diagnosability), not textbook recall &mdash; always be ready to name what you'd actually change about a real pipeline, not just define the testing pyramid.</li>
+    <li>Pair this set with Session 3.3's flaky-test-management questions for a more complete picture of CI testing discipline by the end of Week 3.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-3-2-designing-a-build-pipeline/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

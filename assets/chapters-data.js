@@ -105,12 +105,43 @@ window.GFE_MODULES = [
     title: "Week 3 — Continuous Integration",
     examPath: "assessments/written-exams/week-03-exam.md",
     chapters: [
-      { id: "session-3-1", num: "3.1", title: "What CI Actually Buys You", path: null, subtopics: [] },
-      { id: "session-3-2", num: "3.2", title: "Designing a Build Pipeline", path: null, subtopics: [] },
-      { id: "session-3-3", num: "3.3", title: "Testing Automation in CI", path: null, subtopics: [] },
-      { id: "session-3-4", num: "3.4", title: "CI for Machine Learning", path: null, subtopics: [] },
-      { id: "session-3-5", num: "3.5", title: "Pipeline-as-Code", path: null, subtopics: [] },
-      { id: "session-3-6", num: "3.6", title: "Week 3 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-3-1", num: "3.1", title: "What CI Actually Buys You", path: "chapters/session-3-1-what-ci-actually-buys-you/lesson.html", subtopics: [
+        { id: "ci-practice-not-tool", title: "CI Is a Practice, Not a Server" },
+        { id: "testing-pyramid", title: "The Testing Pyramid" },
+        { id: "fast-feedback", title: "Fast Feedback Is the Actual Product" },
+        { id: "fail-fast-design", title: "Fail-Fast Design" }
+      ] },
+      { id: "session-3-2", num: "3.2", title: "Designing a Build Pipeline", path: "chapters/session-3-2-designing-a-build-pipeline/lesson.html", subtopics: [
+        { id: "anatomy-of-a-pipeline", title: "The Anatomy of a Build Pipeline" },
+        { id: "caching", title: "Caching: What Gets Cached, and Why Invalidation Is Hard" },
+        { id: "artifact-management", title: "Artifact Management: Build Once, Deploy Many Times" },
+        { id: "worked-example", title: "A Worked Example: invoicing-api" }
+      ] },
+      { id: "session-3-3", num: "3.3", title: "Testing Automation in CI", path: "chapters/session-3-3-testing-automation-in-ci/lesson.html", subtopics: [
+        { id: "unit-integration-in-ci", title: "Unit and Integration Tests in CI Practice" },
+        { id: "contract-testing", title: "Contract Testing" },
+        { id: "flaky-test-problem", title: "The Flaky Test Problem" },
+        { id: "worked-example", title: "A Worked Example: Diagnosing and Fixing Real Flakiness" },
+        { id: "flaky-debt-at-scale", title: "Managing Flaky-Test Debt at Architect Scale" }
+      ] },
+      { id: "session-3-4", num: "3.4", title: "CI for Machine Learning", path: "chapters/session-3-4-ci-for-machine-learning/lesson.html", subtopics: [
+        { id: "data-versioning", title: "Data Versioning: Training Data as a Tracked Artifact" },
+        { id: "validation-gates", title: "Model Validation Gates" },
+        { id: "reproducible-runs", title: "Reproducible Training Runs" },
+        { id: "ci-pipeline", title: "Putting It Together: A CI Pipeline for a Small ML Component" }
+      ] },
+      { id: "session-3-5", num: "3.5", title: "Pipeline-as-Code", path: "chapters/session-3-5-pipeline-as-code/lesson.html", subtopics: [
+        { id: "pipeline-as-code", title: "Why the Pipeline Belongs in Code" },
+        { id: "actions-internals", title: "Actions Internals: Workflows, Jobs, Steps, Runners" },
+        { id: "reusable-workflows", title: "Reusable Workflows: One Pipeline, Many Repos" },
+        { id: "composite-vs-reusable", title: "Composite Actions vs. Reusable Workflows" }
+      ] },
+      { id: "session-3-6", num: "3.6", title: "Week 3 Lab — Mini Build Day", path: "chapters/session-3-6-week-3-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

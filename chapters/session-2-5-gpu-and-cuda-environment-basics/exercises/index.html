@@ -149,6 +149,48 @@ def check_unexpected_processes(processes, allowed_names=None):
     return []</code></pre>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "parse nvidia-smi output in Python" gets you a fragile regex over one line, not a parser that correctly tracks a per-GPU "pending" index/name across the two-line table layout real <code>nvidia-smi</code> output actually uses. The spec needs to describe that two-line structure explicitly, or the reference solution's approach won't come through.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Parse nvidia-smi's default text output to extract per-GPU memory/utilization and process info, flagging GPUs over a memory threshold and processes not on an allowlist..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it correctly track a GPU's index/name across the
+        two-line table structure instead of assuming one line has everything,
+        and does the process-name comparison actually ignore case? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write Python functions that parse real `nvidia-smi` default text output
+(header banner, then a GPU stats table, then a process table):
+
+1. `parse_driver_and_cuda(text)` -- extract the driver version and max
+   supported CUDA version from the header banner line via regex, returning
+   `(driver_version, cuda_version)`, or `(None, None)` if not found.
+2. `parse_gpu_stats(text)` -- walk the text line by line. Each GPU's info is
+   spread across TWO lines in the table (one line has the index and name,
+   the next has memory used/total in MiB and utilization %) -- track a
+   "pending" index/name until you find the matching stats line, then emit
+   one record per GPU with index, name, memory_used_mib, memory_total_mib,
+   and utilization_pct.
+3. `parse_processes(text)` -- extract PID, process name, and GPU memory used
+   (MiB) for every row in the process table.
+4. `check_memory_threshold(gpu_stats, threshold_pct)` -- return the GPUs
+   whose (memory_used/memory_total)*100 is at or above threshold_pct, each
+   annotated with its computed usage percentage.
+5. `check_unexpected_processes(processes, allowed_names)` -- return
+   processes whose name isn't in `allowed_names`, comparing case-insensitively.
+
+Include realistic fixture text for at least one scenario so the functions
+can be tested without a real GPU.</pre></div>
+    </details>
+  </div>
+
   <div class="what-is">
     <span class="label">Checking your work</span>
     Run <code>python starter.py --simulate --scenario normal</code> &mdash; no
@@ -182,5 +224,6 @@ def check_unexpected_processes(processes, allowed_names=None):
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

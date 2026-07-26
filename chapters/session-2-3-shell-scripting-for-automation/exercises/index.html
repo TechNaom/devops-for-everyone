@@ -103,6 +103,47 @@ cat demo-projects/billing/project.conf</code></pre>
     </ul>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "fix the bugs in this bash script" without naming the categories gets you a scattershot patch that might quote some variables and miss others, or add `set -e` without `-u`/`-o pipefail`. A good prompt names all four bug categories explicitly and asks for the principle behind each fix, not just a diff.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Review this bash provisioning script for missing set -euo pipefail, unquoted variables, non-idempotent re-runs, and missing cleanup-on-failure..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it catch all four bug categories, not just the
+        obvious `set -euo pipefail` one, and does it explain what re-running the
+        script twice against the same project would still do wrong before the
+        idempotency fix? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Here is a Bash script, `provision-project.sh`, that stages a template
+directory, moves it into a project folder, and writes `project.conf` and
+`setup.log`. It has four intentional, real bugs, one per category below.
+Find and fix each one, and add a one-line comment on each fix naming which
+principle it restores:
+
+1. Missing `set -euo pipefail` at the top -- a failed `cp` or `mkdir` is
+   printed but ignored, and the script still exits 0.
+2. Unquoted variable expansions throughout ($PROJECT_NAME, $SOURCE_DIR,
+   $PROJECT_DIR, $TMP_STAGE) -- breaks on a project name containing a space.
+3. Not idempotent -- re-running against an existing project overwrites any
+   hand-edited files in place and appends a duplicate line to setup.log on
+   every run instead of updating it in place or skipping unchanged content.
+4. No cleanup on failure -- the staging directory used to build the project
+   before moving it into place is only removed if every prior line
+   succeeded, so a `trap ... EXIT` (or equivalent) needs to guarantee
+   cleanup on every exit path, not just the success path.
+
+After fixing, describe how you'd verify each fix: what exact command
+sequence would prove the space-in-name bug, the silent-failure bug, and the
+non-idempotent bug are each actually gone, not just "probably" gone.</pre></div>
+    </details>
+  </div>
+
   <div class="what-is">
     <span class="label">Checking your work</span>
     There's no automated grader &mdash; verify by re-running the three failure
@@ -130,5 +171,6 @@ cat demo-projects/billing/project.conf</code></pre>
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.5 Project: One Reusable Workflow, Three Repos — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 3.5 — design a single reusable GitHub Actions workflow shared across three hypothetical repos with different deployment-approval needs, parameterized with workflow_call inputs instead of forked.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-5" data-chapter-id="session-3-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.5 Project</span>
+    <span class="reading-time">40&ndash;55 min, hands-on</span>
+  </div>
+  <h1>One Reusable Workflow, Three Repos</h1>
+  <p>
+    The Pro-path build for this session. Three hypothetical repos &mdash;
+    <code>repo-frontend</code>, <code>repo-internal-tools</code>, and
+    <code>repo-payments-api</code> &mdash; all want the same
+    lint &rarr; test &rarr; build &rarr; deploy shape. The only real
+    difference: <code>repo-payments-api</code> handles real money movement
+    and needs a human approval step before its deploy job runs; the other two
+    don't. Your job is to design <strong>one</strong> reusable workflow that
+    serves all three, using <code>workflow_call</code> inputs to express the
+    difference &mdash; not three near-identical forked copies.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise: fix a two-file wiring bug between one caller and one callee
+This project:  design a single callee that correctly serves three different
+               callers, one of which needs materially different behavior
+               (an approval gate) -- expressed as a parameter, not a fork</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>shared-release-starter.yml</code> &mdash; the reusable
+    workflow with TODOs marking exactly where the approval-gating logic needs
+    to be added. Also download the three already-complete caller workflows
+    (<code>repo-frontend.yml</code>, <code>repo-internal-tools.yml</code>,
+    <code>repo-payments-api.yml</code>) &mdash; these show you what each of
+    the three repos actually needs to pass in, which is the spec your shared
+    workflow has to satisfy. Fill in the starter file's TODOs, then compare
+    against <code>shared-release-solution.yml</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="shared-release-starter.yml">shared-release-starter.yml</a>
+    <a href="repo-frontend.yml">repo-frontend.yml</a>
+    <a href="repo-internal-tools.yml">repo-internal-tools.yml</a>
+    <a href="repo-payments-api.yml">repo-payments-api.yml</a>
+    <a href="shared-release-solution.yml">shared-release-solution.yml (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <ul>
+    <li><strong>A <code>require-approval</code> boolean input</strong> on the shared workflow's <code>on: workflow_call: inputs:</code> block, defaulting to <code>false</code> &mdash; so a caller that doesn't mention it (like <code>repo-frontend.yml</code> and <code>repo-internal-tools.yml</code>) gets the ungated behavior automatically, and only <code>repo-payments-api.yml</code>, which sets <code>require-approval: true</code>, gets the gate.</li>
+    <li><strong>An <code>approval</code> job</strong> that runs only <code>if: inputs.require-approval</code>, depends on <code>build</code> via <code>needs:</code>, and targets a protected <code>environment:</code> (an environment with required reviewers configured in the platform repo's settings) so the job genuinely pauses for a human when it runs at all.</li>
+    <li><strong>A corrected <code>deploy</code> job</strong> that depends on both <code>build</code> and <code>approval</code>, and whose <code>if:</code> condition correctly treats a <em>skipped</em> approval job (because <code>require-approval</code> was false) the same as a <em>successful</em> one &mdash; while still blocking the deploy if approval genuinely ran and failed or was cancelled.</li>
+  </ul>
+
+  <div class="what-is">
+    <span class="label">The `if:` condition that's easy to get wrong</span>
+    By default, GitHub Actions skips a job if any of its <code>needs:</code>
+    dependencies didn't succeed &mdash; and a <em>skipped</em> job counts as
+    "didn't succeed" for that purpose. That means <code>deploy</code>, which
+    needs <code>[build, approval]</code>, would be skipped automatically
+    whenever <code>approval</code> itself was skipped (the ungated case) if
+    you don't do anything special. The fix is <code>always()</code> combined
+    with explicit result checks: <code>always() &amp;&amp;
+    needs.build.result == 'success' &amp;&amp; (needs.approval.result ==
+    'success' || needs.approval.result == 'skipped')</code> &mdash;
+    <code>always()</code> opts back into evaluating the condition at all
+    even when a dependency was skipped, and the explicit checks make sure a
+    real approval failure still blocks the deploy.
+  </div>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Add a fourth hypothetical repo that needs a <em>different</em> kind of gate &mdash; say, a required security scan that only some repos need &mdash; and reason through whether that's another boolean input, or whether it starts to justify a separate composite action for the scan step itself, reused inside the <code>build</code> job. This is the actual judgment call Part 4 of the lesson is training you to make.</li>
+    <li>Consider what happens if two callers both set <code>require-approval: true</code> but need <em>different</em> sets of required reviewers. Does that still fit cleanly as one boolean input, or does the environment name itself (already parameterized via <code>inputs.environment</code>) need to carry that distinction instead?</li>
+    <li>Write the one-sentence policy an architect would put in a design doc explaining why this is one shared workflow with a parameter, not three separate workflow files &mdash; the same "why code beats copy-paste" argument from Part 1 of the lesson, now applied to a specific, concrete design decision instead of an abstract principle.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "add an approval gate to this reusable workflow" almost always produces a <code>deploy</code> job that gets silently skipped whenever <code>approval</code> is skipped, because GitHub Actions treats a skipped dependency as "didn't succeed" by default. A good prompt has to name that exact <code>if:</code> semantics trap and demand the <code>always()</code> + explicit-result-check pattern, or the AI will hand back something that looks right and breaks the two repos that don't need approval.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Add a require-approval boolean input (default false) to this reusable workflow, an approval job that only runs when it's true, and fix the deploy job's if: condition so a SKIPPED approval job doesn't block deploy but a FAILED one still does..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this project's own
+        <code>shared-release-solution.yml</code> &mdash; does its
+        <code>deploy</code> job's <code>if:</code> condition use
+        <code>always()</code> combined with explicit
+        <code>needs.approval.result == 'success' || needs.approval.result ==
+        'skipped'</code> checks, rather than just <code>needs:
+        [build, approval]</code> with no condition (which silently skips
+        deploy for the two repos that never run approval at all)? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a reusable GitHub Actions workflow (`on: workflow_call:`) with
+`lint`, `test`, `build`, and `deploy` jobs, shared across three repos. Only
+one of the three repos (`repo-payments-api`) needs a human approval step
+before `deploy` runs; the other two should deploy straight after `build`.
+
+Add:
+1. A `require-approval` boolean input on `on: workflow_call: inputs:`,
+defaulting to `false`, so callers that don't mention it get the ungated
+behavior automatically.
+2. An `approval` job that runs `if: inputs.require-approval`, has `needs:
+build`, and targets a protected `environment:` (with required reviewers
+configured at the repo/org level) so it genuinely pauses for a human
+when it runs.
+3. A `deploy` job with `needs: [build, approval]` whose `if:` condition
+correctly handles GitHub Actions' default behavior of skipping a job when
+ANY of its `needs:` dependencies didn't succeed -- and a SKIPPED job counts
+as "didn't succeed." I need `deploy` to run when `approval` was skipped
+(the ungated case, `require-approval: false`) but still be blocked if
+`approval` genuinely ran and failed or was cancelled. Give me the exact
+`if:` expression, and explain what `always()` does in it and why it's
+necessary.
+
+Show the complete YAML, plus the three callers' `with:` blocks
+demonstrating that only `repo-payments-api` sets `require-approval: true`.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>This is the actual architect-level judgment call this session is training: recognizing when a difference between two callers is a <em>parameter</em> a shared workflow should absorb, versus a difference big enough that it genuinely justifies a fork (or a separate workflow entirely). Fork too eagerly, and you're back to 40 drifting copies of "the same" pipeline. Parameterize something that's actually a fundamentally different pipeline shape, and you get an unreadable workflow full of conditional branches nobody can follow. The skill is telling "repo-payments-api needs one extra approval gate" (clearly a parameter) apart from a case where a repo's entire pipeline shape is genuinely different (which would be a real reason to fork) &mdash; and being able to defend that call to a team that has to live with the decision.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

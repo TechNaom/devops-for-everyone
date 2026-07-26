@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 3.5: Pipeline-as-Code — fix a reusable GitHub Actions workflow's broken wiring so it's invoked correctly with the right inputs.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-5" data-chapter-id="session-3-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.5 Exercises</span>
+    <span class="reading-time">25&ndash;35 min, hands-on</span>
+  </div>
+  <h1>Exercise: Fix the Reusable Workflow Wiring</h1>
+  <p>
+    You've been handed two workflow files from a real-looking (but broken)
+    setup: a reusable workflow meant to be the shared "lint &rarr; test
+    &rarr; build &rarr; deploy" pipeline shape, and a calling workflow meant
+    to invoke it from an application repo. A run against the calling workflow
+    fails before the <code>deploy</code> job ever executes anything. Your job
+    is to find both bugs and fix the wiring.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>reusable-build.yml</code> and <code>caller-ci.yml</code>.
+    In a real repository, <code>reusable-build.yml</code> would live at
+    <code>.github/workflows/reusable-build.yml</code> in a shared platform
+    repo, and <code>caller-ci.yml</code> would live at
+    <code>.github/workflows/ci.yml</code> in an application repo. You don't
+    need a real GitHub repo to do this exercise &mdash; read both files
+    carefully and reason through the <code>workflow_call</code> semantics
+    from the lesson.
+  </div>
+
+  <div class="download-links">
+    <a href="reusable-build.yml">reusable-build.yml</a>
+    <a href="caller-ci.yml">caller-ci.yml</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the reusable workflow's <code>deploy</code> job carefully</h3>
+    <p>Look at what <code>deploy</code> in <code>reusable-build.yml</code> actually references: <code>environment: ${{ inputs.environment }}</code> and <code>--env ${{ inputs.environment }}</code> in its <code>run:</code> command. Now check the <code>on: workflow_call: inputs:</code> block at the top of the file. Is <code>environment</code> declared there at all? A caller cannot pass an input the reusable workflow hasn't declared &mdash; GitHub Actions fails the run rather than silently ignoring the extra value.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Check whether the caller actually supplies what the callee needs</h3>
+    <p>Even after fixing Task 1, look at <code>caller-ci.yml</code>'s <code>with:</code> block. It passes <code>node-version</code> &mdash; does it pass <code>environment</code>? Declaring an input on the callee side is necessary but not sufficient; the caller has to actually supply a value for every input the callee marks <code>required: true</code>, or that run fails too.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Confirm the secret wiring is already correct</h3>
+    <p><code>reusable-build.yml</code> declares <code>deploy-token</code> as a required secret. Check that <code>caller-ci.yml</code>'s <code>secrets:</code> block actually supplies it, and notice the name on the left (<code>deploy-token</code>, matching the callee's declared secret name) doesn't have to match the name on the right (<code>${{ secrets.DEPLOY_TOKEN }}</code>, the caller's own repository secret) &mdash; this part of the starter file is already correct.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 4 &mdash; Debug the Reasoning</h3>
+    <p>A teammate insists the fix is simpler than it looks: "just delete the <code>environment:</code> line from the <code>deploy</code> job in <code>reusable-build.yml</code> &mdash; then nothing references an undeclared input, and the error goes away." Explain what's wrong with that fix: what real capability it silently removes from the pipeline, and why declaring the input properly (rather than removing the reference to it) is the actual correct fix.</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "fix this broken reusable workflow" without pasting both files invites an AI to guess at generic <code>workflow_call</code> syntax instead of diagnosing the actual wiring gap between these two specific files. A good prompt has to include both YAML files verbatim and ask for the exact undeclared/unsupplied input, not just "what's wrong with this workflow" in the abstract.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Here are a reusable workflow and its caller. The deploy job fails before running. Find the workflow_call input that's referenced but never declared, and the input that's declared but never supplied by the caller, and fix both..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it fixes against this exercise's own corrected
+        pair &mdash; does it declare <code>environment</code> as
+        <code>required: true</code> on the callee AND add a matching
+        <code>with:</code> entry on the caller (not just one of the two), and
+        does it leave the already-correct <code>secrets:</code> wiring
+        untouched? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Here are two GitHub Actions workflow files. `reusable-build.yml` is a
+reusable workflow (`on: workflow_call:`) meant to run lint -> test -> build
+-> deploy. `caller-ci.yml` invokes it via `uses:`. A run against the caller
+fails before the `deploy` job executes anything.
+
+[paste both full YAML files here]
+
+Diagnose exactly why the run fails, in terms of `workflow_call` semantics:
+1. Does `reusable-build.yml`'s `deploy` job reference any input (e.g. via
+`${{ inputs.X }}`) that isn't declared in its own `on: workflow_call:
+inputs:` block? A caller cannot pass an input the callee never declared --
+GitHub Actions fails the run rather than ignoring the extra value.
+2. Even after declaring it, does `caller-ci.yml`'s `with:` block actually
+supply a value for every input the callee marks `required: true`?
+3. Confirm whether the `secrets:` wiring (the callee's declared secret name
+vs. the caller's `${{ secrets.X }}` reference) is already correct or also
+broken.
+
+Give me the exact fixed YAML for both files, and explain -- for a teammate
+who suggests just deleting the reference to the undeclared input instead
+of declaring it properly -- what real capability that "fix" would silently
+remove from the pipeline.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no CI runner available in this exercise format to actually execute
+    these files. Once you've made your fix, compare against the corrected
+    pair in
+    <a href="../../../codebase/solutions/week-03/session-3.5/">codebase/solutions/week-03/session-3.5/</a>.
+    Your formatting may differ slightly, but the <code>environment</code>
+    input must be declared on the callee with <code>required: true</code>,
+    and the caller must supply a matching value under <code>with:</code>. A
+    simple self-check: for every input and secret an
+    <code>on: workflow_call:</code> block declares as <code>required:
+    true</code>, find the matching key under the caller's <code>with:</code>
+    (for inputs) or <code>secrets:</code> (for secrets) block. If any
+    required item has no matching entry on the caller's side, the wiring is
+    still broken.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    See this session's Pro-path project: design a single reusable workflow
+    shared across three hypothetical repos with slightly different needs
+    &mdash; one requiring an extra deployment-approval step the other two
+    don't &mdash; using <code>workflow_call</code> inputs to parameterize the
+    difference instead of forking the workflow three ways.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

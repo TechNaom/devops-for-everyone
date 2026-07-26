@@ -97,6 +97,35 @@
     </div>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> "write a function to compute lead time" is exactly vague enough to get code that silently breaks on the midnight-crossing case this exercise's own debug task is built around. A good prompt has to name the timestamp format explicitly, demand real date-aware parsing (not string/time-of-day slicing), and call out the zero-deploys and same-day edge cases up front.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write two Python functions: one that computes lead time in hours between two 'YYYY-MM-DD HH:MM' timestamps, handling changes that span midnight..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own
+        <code>solution.py</code> &mdash; does it correctly handle a commit and
+        deploy that span midnight, and does it avoid dividing by zero when a
+        deployment-frequency window covers a single day? That comparison is
+        the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write two Python functions for computing DORA metrics from timestamp strings formatted "YYYY-MM-DD HH:MM":
+
+1. compute_lead_time_hours(commit_time: str, deploy_time: str) -> float
+   Parse both timestamps as full datetimes (not just the time-of-day portion) using datetime.strptime, and return the difference in hours as a float. It must produce the correct positive result even when the deploy happens on a later calendar day than the commit -- do not slice out only the "HH:MM" portion and subtract, since that silently produces a wrong or negative answer whenever a change spans midnight.
+
+2. compute_deployment_frequency(deploy_timestamps: list[str]) -> float
+   Given a list of the same timestamp strings, parse them all, find the earliest and latest, compute the number of days spanned (treat any span of less than 1 day as exactly 1 day so the function never divides by zero), and return len(deploy_timestamps) divided by that day span.
+
+Show the full implementation, and briefly explain how each function avoids the midnight-crossing bug and the divide-by-zero edge case.</pre></div>
+    </details>
+  </div>
+
   <h2>Starter code, at a glance</h2>
   <div class="code-window">
     <div class="code-window-bar">
@@ -148,5 +177,6 @@ def compute_deployment_frequency(deploy_timestamps: list) -> float:
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

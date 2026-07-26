@@ -70,6 +70,35 @@ Time to restore service:  1.89 hours (average, across rollbacks only)</code></pr
     <li><strong>TODO 2</strong> &mdash; <code>compute_time_to_restore_hours</code>: for each rollback record, compute the hours between <code>deploy_time</code> (when the incident effectively started) and <code>restored_time</code> (when the team finished recovering), and return the average across all rollbacks &mdash; guarding against an empty list if there were none.</li>
   </ul>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap in this project is a prompt that asks for "change failure rate and time to restore" without pinning down exactly which two timestamps define "restored" and what to do when there are zero rollbacks in the list &mdash; both are places a generic AI answer quietly diverges from this project's own reference solution.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write two Python functions that compute change failure rate and time to restore service from a list of deployment records with an 'outcome' field..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        <code>solution.py</code> &mdash; does it guard against an empty list
+        of rollbacks when averaging time-to-restore, and does its change
+        failure rate match exactly (3 of 15, 20.0%) on the sample dataset?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write two Python functions that compute DORA metrics from a list of deployment records, where each record is a dict with keys "change", "commit_time", "deploy_time", "outcome" ("success" or "rollback"), and, only for rollback records, "restored_time" -- all timestamps formatted "YYYY-MM-DD HH:MM".
+
+1. compute_change_failure_rate(deployments: list[dict]) -> float
+   Return the percentage (0-100) of records where outcome == "rollback".
+
+2. compute_time_to_restore_hours(deployments: list[dict]) -> float
+   For each record where outcome == "rollback", parse deploy_time and restored_time as full datetimes and compute the hours between them. Return the average across all rollback records. If there are no rollback records, return 0.0 instead of raising a ZeroDivisionError.
+
+Show the full implementation, and note explicitly how the second function avoids dividing by zero when there are no rollbacks in the dataset.</pre></div>
+    </details>
+  </div>
+
   <h2>The analysis</h2>
   <p>
     Once your script prints all four numbers, write a short (150&ndash;300
@@ -105,5 +134,6 @@ Time to restore service:  1.89 hours (average, across rollbacks only)</code></pr
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

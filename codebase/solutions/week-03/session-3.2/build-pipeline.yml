@@ -1,0 +1,87 @@
+## build-pipeline (with correct caching)
+##
+## GitHub Actions workflow for `invoicing-api`. Same five stages as the
+## naive version -- checkout, install, lint, test, package -- but now with
+## a correctly-keyed dependency cache and an optional Docker layer cache
+## for the packaging stage. See README.md for why each piece is built the
+## way it is.
+
+name: Build Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # --- Dependency cache, keyed on the lockfiles themselves. ---
+      # If neither requirements.txt nor requirements-dev.txt has changed
+      # since the last run, this restores the previously-downloaded
+      # packages and the `pip install` step below finishes in seconds
+      # instead of re-fetching everything over the network. If either
+      # lockfile HAS changed, the hash changes, this key no longer
+      # matches, and the cache correctly misses -- the restore-keys
+      # fallback still gives a warm start on whatever didn't change.
+      - name: Cache pip dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-${{ hashFiles('requirements.txt', 'requirements-dev.txt') }}
+          restore-keys: |
+            pip-${{ runner.os }}-
+
+      # This command still runs on every single build, cache hit or not --
+      # the cache only makes it fast; it never replaces it. pip itself
+      # decides what actually needs downloading vs. what's already present
+      # in the restored ~/.cache/pip directory.
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: |
+          ruff check .
+          mypy invoicing_api/
+
+      - name: Test
+        run: |
+          pytest --cov=invoicing_api --cov-report=term-missing
+
+      # --- Docker layer cache (bonus, ties to the lesson's third
+      # cacheable thing: unchanged layers -- base image, apt/pip install
+      # layers -- are reused instead of rebuilt when only application
+      # code changed). Uses Buildx's GitHub Actions cache backend.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Package artifact
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          tags: invoicing-api:${{ github.sha }}
+          push: false
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Show built image
+        run: docker images "invoicing-api:${{ github.sha }}"
+
+      # Publishing to a registry with an immutable SHA tag (and a semver
+      # tag on release commits) is the "build once, deploy many times"
+      # handoff point -- covered as an artifact-registry concept in this
+      # lesson and in full in Week 4.5, Container Registries.

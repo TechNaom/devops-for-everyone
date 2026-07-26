@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.3 Testing Automation in CI — DevOps for Everyone</title>
+<meta name="description" content="Testing automation in CI: unit vs. integration test infrastructure, contract testing between microservices, and managing the flaky-test problem honestly — fix, quarantine, or delete.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.3</span>
+    <span class="badge-difficulty">Core + Pro</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Testing Automation in CI</h1>
+  <p><em>Session 3.1 introduced the testing pyramid as a shape. This chapter goes deep on what unit and integration tests actually require differently from CI infrastructure, what contract testing is and the specific combinatorial problem it solves in a microservices architecture, and the flaky test problem &mdash; honestly. "Just re-run it" isn't a harmless shortcut; it's the exact habit that lets a real failure slip through unnoticed.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#unit-integration-in-ci">1. Unit and Integration Tests in CI Practice</a>
+    <a href="#contract-testing">2. Contract Testing</a>
+    <a href="#flaky-test-problem">3. The Flaky Test Problem</a>
+    <a href="#worked-example">4. A Worked Example: Diagnosing and Fixing Real Flakiness</a>
+    <a href="#flaky-debt-at-scale">5. Managing Flaky-Test Debt at Architect Scale</a>
+  </nav>
+
+  <div class="hook">
+    A teammate's test fails in CI. They glance at it, say "oh, that one's
+    just flaky," click re-run, and it goes green. Nobody reads the failure.
+    Nobody investigates. Six weeks later, the same reflex &mdash; click
+    re-run, don't read it &mdash; gets applied to a test that just caught a
+    real, serious regression, and it ships to production anyway. The flaky
+    test isn't the expensive part of this story. The trained reflex is.
+    Everything in this chapter is really about that one habit: what causes
+    it, what it costs, and what the honest, non-heroic alternatives actually
+    look like.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="unit-integration-in-ci">
+    <span class="subtopic-label">Sub-topic 1 of 5</span>
+    <h2>1. Unit and Integration Tests in CI Practice</h2>
+
+    <p>
+      Session 3.1 covered <em>why</em> the testing pyramid is shaped the way
+      it is. This session picks up exactly where that leaves off: what does
+      "requires more setup" actually mean for a CI pipeline that has to run
+      all of this on every single pull request, dozens of times a day?
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the defining property of a unit test, in CI terms?</span>
+      A unit test needs <strong>nothing outside the process running it</strong>
+      &mdash; no database, no network call, no other service. A test for a
+      function that calculates shipping cost from a weight and a zone table
+      needs the function and some inputs, nothing more. That property is
+      what makes unit tests cheap to run in bulk: a CI runner can execute
+      thousands of them in parallel, in a container with no provisioned
+      dependencies at all, finishing in seconds.
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... the defining property of an integration test, in CI terms?</span>
+      An integration test breaks that property <strong>on purpose</strong>
+      &mdash; that's the point of it. A test for "does this repository class
+      correctly save an order and enforce a unique-order-id constraint" needs
+      an actual database, because the behavior under test <em>is</em> the
+      interaction with that specific piece of infrastructure. Mocking the
+      database there would mean testing your mock's behavior, not the
+      database's.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">ci-runner-responsibilities.txt</span>
+      </div>
+      <pre><code>Unit tests:
+  - spin up N parallel workers, no external services
+  - runtime target: whole suite in well under a minute
+  - failure = something in the code is actually broken; high-signal
+
+Integration tests:
+  - provision a real (usually containerized) dependency: Postgres, Redis,
+    a message broker -- via a "services:" block or Docker Compose
+  - seed known state, run tests, tear the container down afterward
+  - runtime target: single-digit minutes; a later, separate CI stage</code></pre>
+    </div>
+
+    <p>
+      Most CI systems (GitHub Actions, GitLab CI, CircleCI) have first-class
+      support for this: a <code>services:</code> block that starts a real
+      Postgres or Redis container alongside the job, healthchecked before
+      tests run against it, and destroyed afterward. This isn't a hack
+      &mdash; it's the standard way to run integration tests in CI, and it's
+      why integration tests are a distinct pipeline <em>stage</em>, not just
+      a slower folder in the same test run: unit tests first means a broken
+      function fails in ten seconds instead of two minutes into a
+      database-backed run.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Core vs. Pro: where this changes with scale</span>
+      <ul>
+        <li><strong>Small-team scale:</strong> "provision the dependency" might mean a single <code>docker-compose.yml</code> your suite already assumes is running, or one service-container block in one pipeline file.</li>
+        <li><strong>Organization scale:</strong> with dozens of services each needing their own database, cache, and downstream dependencies, the question stops being "how do I start a Postgres container" and becomes architectural &mdash; does every team maintain its own ad hoc test infrastructure (multiplying maintenance cost and drift), or does a platform team own a shared, versioned test-infrastructure toolkit every service's pipeline consumes the same way? That's a Pro-path platform-engineering investment previewing later material in this program.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Unit tests need nothing external and run fast and parallelized; that's what makes them the base of the pyramid, not just their number.</li>
+        <li>Integration tests need a real, often containerized dependency, and belong in their own later CI stage &mdash; provisioning that dependency is a real infrastructure cost, not free.</li>
+        <li>If a test needs something outside the process to be true, it's not a unit test in disguise &mdash; your pipeline needs to provision for it explicitly.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="contract-testing">
+    <span class="subtopic-label">Sub-topic 2 of 5</span>
+    <h2>2. Contract Testing</h2>
+
+    <p>
+      Imagine a microservices architecture with an <strong>order
+      service</strong> and a <strong>shipping service</strong>. The order
+      service calls the shipping service's API to get a shipping estimate
+      once an order is placed. How do you know, in CI, that a change to
+      either service doesn't break that interaction?
+    </p>
+
+    <p>
+      The naive answer is end-to-end testing: spin up both services (and
+      everything each of them depends on), run a real order through the
+      system, and check that estimates come back correctly. That works
+      &mdash; for two services. Now generalize to thirty services, many of
+      which talk to each other directly. Testing every interacting pair
+      end-to-end means standing up an enormous share of your entire system
+      just to verify one API boundary, for every pull request, in every
+      repo. The number of pairwise relationships grows combinatorially as
+      services are added, and so does the infrastructure cost of "spin up
+      everything to test one interaction." This is why full E2E-only
+      testing strategies collapse under their own weight as a system grows
+      past a handful of services &mdash; not because E2E tests are useless,
+      but because they can't be the <em>primary</em> mechanism for verifying
+      every service-to-service interaction at that scale.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... contract testing?</span>
+      Contract testing verifies that a service's API still honors the
+      <strong>contract</strong> its consumers actually depend on &mdash;
+      without needing to run the full consumer service, the full provider
+      service, and their entire dependency graphs together. The consumer
+      team writes down, in a machine-checkable format, exactly what it
+      expects from the provider. That expectation &mdash; the contract
+      &mdash; gets checked two ways, independently: the consumer's code is
+      tested against a lightweight stand-in built from the contract, and the
+      provider's <em>real</em> API is verified, in its own CI pipeline,
+      against that same contract, with no consumer running at all.
+    </div>
+
+    <p>
+      Concretely: the shipping service's CI pipeline runs a contract test
+      that replays the order service's actual expectations against its real,
+      running API &mdash; "if I send this request shape, does the real
+      response still contain <code>estimated_days</code> as an integer,
+      still return a 4xx on a missing address field." If the shipping team
+      renames <code>estimated_days</code> to <code>days_to_deliver</code> in
+      a way that breaks what the order service depends on, that contract
+      test fails in the shipping service's <em>own</em> CI pipeline &mdash;
+      before it's ever deployed, and without the order service needing to
+      be running anywhere. This is precisely the failure mode contract
+      testing catches that unit tests inside the shipping service alone
+      would miss: the shipping service's own tests would happily pass a
+      rename, because nothing internal to that service is broken. Only a
+      check <em>against the consumer's actual expectations</em> catches it.
+    </p>
+
+    <p>
+      Tools like Pact are built specifically around this pattern &mdash; the
+      consumer team publishes contracts (often generated from running the
+      consumer's own tests against a mock provider) to a shared broker, and
+      every provider's CI pipeline verifies its real API against every
+      contract that names it, on every change.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Where contract testing sits relative to the pyramid</span>
+      <ul>
+        <li>Contract tests aren't a replacement for unit tests (they don't test business logic in isolation) or for all end-to-end tests (a handful of true E2E smoke tests for the system's most critical paths still earn their keep) &mdash; they're a specific answer to the "N services &times; N services" scaling problem for interaction correctness.</li>
+        <li>The Pro-path project for this session asks you to design exactly this: a contract between an order service and a shipping service, verified without standing up both.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Contract testing solves the combinatorial explosion of full E2E tests between every service pair in a microservices architecture.</li>
+        <li>The consumer's expectations, written as a contract, get checked against a stub on the consumer's side and against the real provider's API on the provider's side &mdash; independently, without either service running the other.</li>
+        <li>It catches breaking changes (like a field rename) that a provider's own internal tests would never surface, since nothing internal to the provider is actually broken.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="flaky-test-problem">
+    <span class="subtopic-label">Sub-topic 3 of 5</span>
+    <h2>3. The Flaky Test Problem</h2>
+
+    <div class="what-is">
+      <span class="label">What is... a flaky test?</span>
+      A <strong>flaky test</strong> is a test that produces different
+      results (pass or fail) across multiple runs, with no change to the
+      code under test. The defect isn't in the production code &mdash; it's
+      in the test itself, or in an assumption the test silently depends on
+      that isn't actually guaranteed.
+    </div>
+
+    <p>Four causes account for the overwhelming majority of flaky tests in real codebases:</p>
+
+    <div class="real-world">
+      <span class="label">The four classic root causes</span>
+      <ul>
+        <li><strong>Timing dependencies:</strong> a test starts an async operation and waits a fixed amount of time (<code>sleep(2)</code>) before checking the result, assuming 2 seconds is always enough. It usually is &mdash; until CI runs on a loaded shared runner, and the test fails for a reason that has nothing to do with correctness.</li>
+        <li><strong>Shared, leaking state between tests:</strong> a test mutates a module-level list, class attribute, or database row another test also reads or writes, so the outcome of one test depends on what ran before it &mdash; passing in one execution order and failing in another.</li>
+        <li><strong>Real network calls:</strong> a test hits a real external API instead of a mock or local stub, and fails whenever that network path is slow, rate-limited, or briefly unavailable.</li>
+        <li><strong>Unordered collections compared incorrectly:</strong> a test builds a <code>set</code> or <code>dict</code> and asserts on it in a way that assumes a specific iteration order the language never actually promised. Python sets guarantee no order at all &mdash; asserting <code>list(some_set) == [1, 2, 3]</code> is a coin flip disguised as a deterministic check.</li>
+      </ul>
+    </div>
+
+    <p>
+      Here's the point worth being blunt about. The common instinct
+      &mdash; "oh, that test is just flaky, re-run the job" &mdash; feels
+      like a harmless, pragmatic shortcut. It is not harmless. It is a
+      direct training signal to every engineer who sees a red CI check:
+      <em>a failing test does not necessarily mean something is wrong.</em>
+      Once that belief takes hold, engineers stop reading failures
+      carefully. They click re-run, and if it goes green, they merge. That
+      habit is exactly the mechanism by which a <strong>real</strong>
+      regression &mdash; a genuine bug this same test would have correctly
+      caught &mdash; gets waved through as "probably just flakiness" and
+      ships to production. The flaky test doesn't just fail to catch bugs
+      itself; it actively erodes the team's trust in every other test in
+      the suite, including the ones working perfectly.
+    </p>
+
+    <p>
+      That said, the honest, complete answer isn't "always immediately fix
+      every flaky test at any cost" either &mdash; that's unrealistic advice
+      nobody actually follows under real deadline pressure. There are three
+      legitimate responses, and picking the right one is a judgment call:
+    </p>
+
+    <div class="points-to-remember">
+      <h2>Fix, quarantine, or delete &mdash; all legitimate</h2>
+      <ul>
+        <li><strong>Fix it.</strong> The default, correct response whenever the root cause is identifiable and the fix is proportionate to the test's value &mdash; which, per the worked example ahead, is very often true and doesn't require heroic effort.</li>
+        <li><strong>Quarantine it.</strong> Explicitly mark the test known-flaky (a skip marker, a separate non-blocking quarantine job) while someone investigates. The critical word is <em>explicitly</em>: a quarantined test is tracked, visible, and has an owner &mdash; entirely different from a test everyone silently learns to ignore.</li>
+        <li><strong>Delete it.</strong> If a test is flaky, low-value, and nobody can justify fixing it properly, deleting it is sometimes the honest answer &mdash; a flaky test that stays forever, unfixed and unquarantined, is worse than no test at all.</li>
+      </ul>
+    </div>
+
+    <p>
+      What's never a legitimate long-term response is the fourth, unstated
+      option: leaving it flaky, unquarantined, and unfixed indefinitely,
+      with "just re-run it" as the standing operating procedure. That's the
+      cultural failure mode this section names directly, because it's
+      exceptionally common and rarely named out loud in the moment it's
+      happening.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Flaky tests come from timing assumptions, shared state, real network calls, and unordered-collection assertions.</li>
+        <li>The real danger isn't wasted CI time &mdash; it's that "just re-run it" trains engineers to distrust red CI checks in general, which is how a real regression slips through.</li>
+        <li>Fix, quarantine (explicitly, visibly, with an owner), or delete are all legitimate; silent, indefinite tolerance is the actual failure mode.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="worked-example">
+    <span class="subtopic-label">Sub-topic 4 of 5</span>
+    <h2>4. A Worked Example: Diagnosing and Fixing Real Flakiness</h2>
+
+    <p>Consider this test, taken from a (deliberately broken) suite testing a background job queue:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">test_task_queue.py (BEFORE -- flaky)</span>
+      </div>
+      <pre><code>import time
+
+def test_job_completes():
+    queue = JobQueue()
+    queue.submit(slow_job)
+    time.sleep(0.5)                 # assumes 0.5s is always enough
+    assert queue.status(slow_job.id) == "done"</code></pre>
+    </div>
+
+    <p>
+      This passes reliably on a fast, unloaded machine. It fails
+      intermittently on a busy shared CI runner, or the first time
+      <code>slow_job</code> takes 0.6 seconds instead of the usual 0.3
+      &mdash; a timing dependency, exactly the first root cause above.
+      Running it 20 times against a variable-duration job in this session's
+      exercise produces a real mix of passes and failures with zero code
+      changes &mdash; the empirical signature of flakiness. Reasoning
+      through it: the sleep duration and the job's actual runtime are two
+      independent, uncorrelated random variables, and any fixed sleep is a
+      bet that one will always beat the other. It's a bet that eventually
+      loses.
+    </p>
+
+    <p>
+      The fix is <strong>not</strong> a longer sleep &mdash; that just
+      narrows the odds of failure without eliminating the actual defect,
+      and it makes every CI run slower for a benefit that's still
+      fundamentally probabilistic. The correct fix replaces the fixed wait
+      with a <strong>polling wait-condition</strong> that checks repeatedly,
+      up to a real timeout, and fails deterministically and immediately once
+      that timeout is exceeded:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">test_task_queue.py (AFTER -- deterministic)</span>
+      </div>
+      <pre><code>import time
+
+def wait_until(condition_fn, timeout=5, interval=0.05):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition_fn():
+            return True
+        time.sleep(interval)
+    return False
+
+def test_job_completes():
+    queue = JobQueue()
+    queue.submit(slow_job)
+    assert wait_until(lambda: queue.status(slow_job.id) == "done", timeout=5), \
+        f"job did not complete within timeout, last status={queue.status(slow_job.id)}"</code></pre>
+    </div>
+
+    <p>
+      This is genuinely deterministic in the sense that matters: it no
+      longer depends on guessing a duration. It succeeds as soon as the real
+      condition is true (often faster than the old fixed sleep, since most
+      runs don't need the full 5 seconds), and it fails only when the job
+      actually takes longer than a generous, deliberately-chosen timeout
+      &mdash; a real failure, not a coin flip.
+    </p>
+
+    <div class="playground">
+      <div class="playground-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">verified-in-this-session's-exercise.txt</span>
+      </div>
+      <pre class="playground-code"><code>Running the BEFORE test 20 times back to back (real result from
+building this session): 9 passed, 11 failed -- zero code changes.
+
+Running the AFTER test 20 times back to back: 20 passed, 0 failed.
+Running test_unique_tags_ordering under 5 different PYTHONHASHSEED
+values, BEFORE: fails under every seed except by luck.
+AFTER (compares set to set): passes under every seed, every time.</code></pre>
+    </div>
+
+    <p>
+      The exercise for this session hands you this exact bug, plus two more
+      &mdash; an order-dependent test caused by shared mutable state, and a
+      set-ordering assertion &mdash; to diagnose and fix the same way:
+      identify which of the four root causes is at play, and apply the fix
+      that removes the non-determinism rather than papering over it with a
+      bigger number.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A fixed <code>sleep()</code> is a bet between two uncorrelated random variables &mdash; it eventually loses.</li>
+        <li>The fix is a polling wait-condition with a real timeout, not a longer sleep &mdash; a longer sleep only narrows the odds without removing the defect.</li>
+        <li>Genuinely deterministic means the test's outcome no longer depends on a guessed duration, assumed order, or unordered collection's iteration &mdash; verified here by actually running it repeatedly, not just asserted.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 5 ============ -->
+  <div class="subtopic" id="flaky-debt-at-scale">
+    <span class="subtopic-label">Sub-topic 5 of 5</span>
+    <h2>5. Managing Flaky-Test Debt at Architect Scale</h2>
+
+    <p>
+      At the scale of a handful of pipelines, "quarantine it and file a
+      ticket" is a manageable, informal process. At the scale of hundreds of
+      CI pipelines across an organization, flaky-test management has to
+      become a deliberate system, or it silently becomes exactly the
+      ignored-failure culture Sub-topic 3 warned about, just distributed
+      across every team instead of one.
+    </p>
+
+    <div class="real-world">
+      <span class="label">What organizations operating at this scale actually invest in</span>
+      <ul>
+        <li><strong>Flakiness tracking as a first-class metric.</strong> Test results are recorded historically, not just pass/fail for the current run, so a test that fails intermittently across many runs &mdash; without a correlated code change &mdash; gets automatically flagged as a flakiness candidate, rather than relying on an engineer noticing the pattern by memory.</li>
+        <li><strong>Automated quarantine systems.</strong> A test crossing a flakiness threshold gets automatically moved out of the merge-blocking suite and into a tracked, still-running-but-non-blocking quarantine lane, with an owning team assigned and a visible dashboard &mdash; so quarantine stays the deliberate, tracked version of the word, not silent tolerance.</li>
+        <li><strong>A real trade-off, made explicitly rather than by default.</strong> Blocking every merge on every test passing maximizes trust in a green CI run, but a single flaky test anywhere in a large dependency graph can then block unrelated teams' merges &mdash; a Flow problem, in Three Ways terms. Never blocking on flaky tests protects Flow but re-opens the trust-erosion problem. The architect-level answer is rarely "always block" or "never block" &mdash; it's investing in tracking and quarantine infrastructure specifically so the org isn't forced to choose between those two bad extremes ad hoc, under deadline pressure, for every individual flaky test.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why "flakiness score" needs history, not a single run</summary>
+      <p>
+        A single failed run tells you almost nothing about whether a test is
+        flaky &mdash; it might just be a real bug. What distinguishes
+        flakiness is the <em>pattern</em> across many runs with no
+        correlated code change: the same test failing roughly 1 in 10 times
+        regardless of what else changed is a very different signal than a
+        test that started failing consistently right after a specific
+        commit. Tracking systems at scale generally compute something like a
+        rolling flakiness rate per test, tied to git history, specifically
+        so that pattern is visible automatically rather than depending on
+        an engineer's memory of "didn't this fail last week too?"
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>At organization scale, flaky-test management needs historical tracking and automated quarantine, not informal "someone will notice eventually" habits.</li>
+        <li>Blocking merges on flaky tests protects trust but can hurt Flow; never blocking protects Flow but erodes trust &mdash; the real fix is investing in tracking/quarantine infrastructure so this isn't decided ad hoc every time.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Unit and integration tests differ in CI infrastructure requirements, not just scope</strong> &mdash; unit tests need nothing external and run fast and parallelized; integration tests need a real, often containerized dependency and belong in a distinct, slower pipeline stage.</li>
+      <li><strong>Contract testing verifies a provider's API against what its actual consumers depend on</strong>, without spinning up the full consumer or provider stack &mdash; solving the combinatorial explosion of pairwise E2E tests in a microservices architecture.</li>
+      <li><strong>Flaky tests are caused by non-determinism</strong>: timing assumptions, shared mutable state, real network calls, and incorrect assumptions about collection ordering.</li>
+      <li><strong>Flaky tests are dangerous, not just annoying</strong> &mdash; they train engineers to distrust CI failures generally, which is the exact mechanism that lets a real regression slip through unnoticed.</li>
+      <li><strong>Fix, quarantine, or delete are all legitimate responses</strong> &mdash; quarantine must be explicit and tracked, not a silent, permanent "just re-run it."</li>
+      <li><strong>The worked fix replaces a fixed sleep with a polling wait-condition with a real timeout</strong> &mdash; genuinely removing the timing dependency instead of just making the coin flip less likely to come up wrong, verified by actually running the test repeatedly.</li>
+      <li><strong>At organization scale, flaky-test debt needs historical tracking and automated quarantine systems</strong>, because the trade-off between blocking merges and never blocking can't be resolved well on an ad hoc, per-test basis.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button. Then the exercise hands you a real, genuinely flaky
+    pytest suite to diagnose and fix, before the Pro-path project has you
+    design a contract test of your own between an order service and a
+    shipping service.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

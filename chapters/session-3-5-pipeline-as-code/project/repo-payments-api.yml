@@ -1,0 +1,25 @@
+name: CI
+
+# Location in the repo-payments-api application repo: .github/workflows/ci.yml
+#
+# Handles real money movement. A bad deploy here isn't a quick revert --
+# it's a potential financial and compliance incident (see Session 1.1's
+# Knight Capital scenario). This is the one caller that needs the approval
+# gate -- expressed here as a single extra input, not a forked copy of the
+# shared workflow.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pipeline:
+    uses: my-org/platform/.github/workflows/shared-release.yml@v1
+    with:
+      node-version: "20"
+      environment: production
+      require-approval: true
+    secrets:
+      deploy-token: ${{ secrets.DEPLOY_TOKEN }}

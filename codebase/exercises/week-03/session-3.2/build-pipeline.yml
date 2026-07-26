@@ -1,0 +1,56 @@
+## naive-build-pipeline
+##
+## GitHub Actions workflow for `invoicing-api`, a small Python/FastAPI
+## service. This version is intentionally NAIVE: every stage works, but
+## there is no caching anywhere. Every single run re-downloads every
+## dependency from scratch, even when requirements.txt hasn't changed
+## between commits and the exact same packages were just downloaded
+## thirty seconds ago on the previous run.
+##
+## Your task (see README.md): add a correct dependency cache with a
+## hash-based cache key, without changing what the pipeline actually
+## verifies.
+
+name: Build Pipeline (naive)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # --- No caching below this line: every run downloads every ---
+      # --- dependency from the internet, even on an unchanged lockfile. ---
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: |
+          ruff check .
+          mypy invoicing_api/
+
+      - name: Test
+        run: |
+          pytest --cov=invoicing_api --cov-report=term-missing
+
+      - name: Package artifact
+        run: |
+          docker build -t "invoicing-api:${GITHUB_SHA::7}" .
+
+      - name: Show built image
+        run: docker images "invoicing-api:${GITHUB_SHA::7}"

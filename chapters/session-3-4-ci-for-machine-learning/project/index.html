@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.4 Project: Metric History Trend Gate — DevOps for Everyone</title>
+<meta name="description" content="Extend the model validation gate to track accuracy across multiple CI runs and flag a gradual downward trend even when no single run regresses past the hard threshold.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.4 Project</span>
+    <span class="reading-time">25 min build</span>
+  </div>
+  <h1>Metric History Trend Gate</h1>
+  <p>The Pro-path build for this session &mdash; extend the exercise's single-run validation gate into something closer to what a real team would actually need: a gate that also watches the <em>trend</em> across several runs, not just whether the latest run held up against the one right before it.</p>
+
+  <div class="real-world">
+    <span class="label">Why a single-run gate isn't enough</span>
+    <p>The exercise's gate asks one question: "did this run regress more than 2 points from the last one?" That catches a sharp, sudden regression, but it's structurally blind to a slower failure mode &mdash; a model or prompt that loses a little accuracy on every run, always within tolerance individually, until it's meaningfully worse than it was six runs ago and nobody's gate ever said a word. Each step passed. The trend didn't.</p>
+  </div>
+
+  <h2>Example run</h2>
+  <div class="output-block">
+    <span class="output-label">Output</span>
+    <pre><code>=== Metric History Trend Gate ===
+Golden dataset size: 20 labeled examples
+
+Run history (oldest -> newest, including this run):
+  run 1: 97.0%
+  run 2: 96.0%
+  run 3: 95.0%
+  run 4: 94.0%
+  run 5: 93.0%
+  run 6: 92.0%
+  run 7: 90.0%  &lt;- this run
+
+-- Hard gate (absolute floor + single-step regression) --
+PASS -- 90.0% clears the floor and the single-step regression check.
+
+-- Trend check (last 3 runs vs. previous 3) --
+Prior 3-run average:  95.00%
+Recent 3-run average: 91.67%
+Rolling-average drop:      3.33%   (alert threshold: 3%)
+
+WARNING: gradual downward trend detected across recent runs.
+-> No single run regressed past the hard threshold, but the model has
+   been quietly getting worse over several runs in a row. This does not
+   block the merge by itself -- it should page a human to look at *why*
+   accuracy has been sliding, before it eventually crosses the hard floor.</code></pre>
+  </div>
+
+  <p>
+    Notice run 7's step down from run 6 (92.0% &rarr; 90.0%) is exactly at
+    the 2-point regression tolerance &mdash; the hard gate passes it clean.
+    It's only the 3-run rolling average that reveals this run is part of a
+    six-run slide from 97% down to 90%, a 7-point decline no single-step
+    check was ever positioned to see.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to run</span>
+    No installation and no API key needed. Download <code>starter.py</code>
+    below and run <code>python starter.py</code>. Everything runs offline
+    against the golden dataset and the <code>metrics_history.json</code>
+    file built into this folder &mdash; the point of this project is the
+    <strong>trend-detection logic</strong>, not live model output.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>What to build</h2>
+  <p>Fill in the two <code># TODO</code> functions in <code>starter.py</code>:</p>
+  <ul>
+    <li><strong>TODO 1</strong> &mdash; <code>compute_trend</code>: given the full history plus this run's accuracy, return <code>None</code> if there isn't enough history yet (fewer than <code>TREND_WINDOW * 2</code> entries), otherwise compare the average of the most recent <code>TREND_WINDOW</code> runs against the average of the <code>TREND_WINDOW</code> runs before that, and return a dict describing the comparison.</li>
+    <li><strong>TODO 2</strong> &mdash; <code>run_gate</code>: wire together <code>hard_gate_check()</code> (already provided, unchanged from the exercise) and your <code>compute_trend()</code>, print a full report, optionally persist the new run to <code>metrics_history.json</code>, and return whether the <strong>hard</strong> gate passed &mdash; a trend warning alone should not block a merge by itself.</li>
+  </ul>
+
+  <div class="real-world">
+    <span class="label">Why a warning, not a block</span>
+    <ul>
+      <li>A hard gate failure (below the floor, or a sharp single-step regression) blocks a merge automatically, the same way a failing unit test does &mdash; that's appropriate ceremony for an unambiguous, sudden problem.</li>
+      <li>A trend warning is different in kind: it's a signal worth a human's attention, not proof this specific run is unacceptable on its own. Auto-blocking every merge the moment a rolling average dips would be a fast way to make the whole gate get ignored.</li>
+      <li>This is the same distinction Week 10's AI observability content draws between an alert and a page &mdash; not every signal worth tracking deserves to interrupt someone immediately.</li>
+    </ul>
+  </div>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Add a second, longer trend window (e.g. a 6-run average vs. the 6 runs before that) and compare how sensitive each window size is to a slow slide versus a single noisy run.</li>
+    <li>Instead of a flat rolling-average drop, try fitting a simple trend line (even something as basic as "is every one of the last N runs lower than the one before it") and reason about which detector you'd trust more in a real pipeline.</li>
+    <li>Write down, in a comment, who should get paged when a trend warning fires versus when a hard gate failure fires &mdash; are those genuinely the same person, on the same urgency timeline?</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "add trend detection to this CI gate" tends to produce something that blocks the merge the moment a rolling average dips, which is exactly the wrong behavior this project is teaching against &mdash; a trend warning should page a human, not auto-fail the build. A good prompt has to specify the rolling-window math precisely (comparing two adjacent windows of a fixed size) and state explicitly that the trend result must never affect the return value that gates the merge.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Extend a model validation gate to compare the average accuracy of the last 3 runs against the 3 runs before that, print a warning on a downward trend, but never let that warning block the merge on its own..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this project's own
+        <code>solution.py</code> &mdash; does <code>compute_trend</code> return
+        <code>None</code> correctly when there isn't yet <code>TREND_WINDOW *
+        2</code> runs of history, and does <code>run_gate</code>'s return value
+        depend ONLY on the hard gate (floor + single-step regression), with the
+        trend result printed as a warning but never affecting pass/fail? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a Python CI model-validation gate with a working `hard_gate_check()`
+function (checks an absolute accuracy floor and a single-step regression
+against the immediately prior run -- don't change this function). I want
+to add trend detection across a longer run history stored in
+`metrics_history.json`. Implement two functions:
+
+1. `compute_trend(history, current_accuracy, window=TREND_WINDOW)`: given
+the list of past accuracy values plus this run's accuracy, return `None`
+if there isn't at least `window * 2` total data points yet (not enough
+history for a meaningful comparison). Otherwise, compute the average of
+the most recent `window` runs (including this one) and the average of the
+`window` runs immediately before that, and return a dict with both
+averages and the drop between them (`{"recent_avg":, "prior_avg":,
+"drop":}`).
+
+2. `run_gate(update_history=False)`: call `hard_gate_check()` and
+`compute_trend()`, print a full report showing both results clearly
+labeled, optionally append this run's accuracy to `metrics_history.json`.
+Critically: the function's return value (pass/fail, used to set the CI
+exit code) must depend ONLY on `hard_gate_check()`'s result. A trend
+warning must be printed but must NEVER by itself cause the gate to fail or
+block a merge -- explain in a comment why a gradual, individually-small
+decline deserves a human's attention rather than an automatic block.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>A hard, single-run gate is necessary but not sufficient &mdash; it protects against a sudden, obvious regression, but it has no memory of anything before the immediately preceding run, which means a model that degrades by tiny, individually-defensible increments can slide a long way before any single check objects. Tracking metric history across runs and watching the trend, not just the latest data point, is the CI-for-ML analog of exactly the kind of subtler signal Session 1.4's drift discussion and Week 10's AI observability content both come back to: infrastructure can look perfectly healthy, and a single run can look perfectly fine, while the thing you actually care about &mdash; output quality &mdash; has been eroding the whole time.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 3.5: Pipeline-as-Code — strong-answer, red-flag, and follow-up breakdowns on GitHub Actions internals and reusable workflows, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-5" data-chapter-id="session-3-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Pipeline-as-Code</h1>
+  <p>
+    "Have you built a reusable GitHub Actions workflow?" is a fast filter
+    question for anyone claiming CI/CD experience at organization scale
+    &mdash; it's easy to have written a single repo's <code>ci.yml</code> and
+    never once needed to reason about <code>workflow_call</code>, runner
+    lifecycle, or the difference between a composite action and a reusable
+    workflow. These questions probe exactly that gap. Each includes what a
+    strong answer sounds like, common red flags, and a natural follow-up.
+    Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why would a team move a CI/CD pipeline out of a web UI and into a YAML file committed to the repo? What does that actually buy them, concretely?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Four concrete things a UI-configured pipeline can't offer: reviewability (a pipeline change goes through the same PR review as any other code change), version alignment (checking out an old commit gets you the exact pipeline that built it, not today's configuration applied retroactively), reproducibility (anyone with repo access can read the exact sequence of steps without separate CI-admin access), and diffability (`git diff` shows precisely what changed and, via commit messages, why). A strong candidate connects this to the same argument Infrastructure as Code makes later for servers and networks &mdash; this is that argument's first, most common appearance.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>An answer that stops at "it's more modern" or "everyone does it this way now" with no concrete mechanism named &mdash; that's a candidate who's adopted the practice without understanding what it actually buys.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Is there anything that should stay configured through a UI even in a fully pipeline-as-code shop?" (Strong answer: yes &mdash; branch protection rules, who can approve deploys, and secret *values* typically stay in platform settings, both because some of that config is genuinely platform-level rather than pipeline logic, and because you don't want a plaintext secret sitting in Git history forever.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain what a GitHub Actions runner actually is, and why artifacts and caching exist because of how runners work.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A runner is an ephemeral virtual machine (GitHub-hosted) or a machine/container you provide (self-hosted), provisioned fresh for exactly one job, then discarded. Because each job gets its own separate, disposable runner, nothing in a runner's filesystem persists between jobs, or between separate runs of the same workflow, by default. That's precisely why artifact upload/download exists &mdash; it's the explicit mechanism for handing a build's output from one job's runner to a later job's completely separate runner &mdash; and why caching exists, to avoid re-downloading the same dependencies on every fresh runner instead of reusing what a previous run already fetched.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a runner as if it's a persistent, shared machine that keeps state between jobs or runs &mdash; this is a common and consequential misunderstanding that leads people to write workflows assuming a `test` job can just read a file a `build` job wrote, with no artifact step in between.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If `lint`, `test`, and `build` are three separate jobs with no `needs:` declared, what actually happens when the workflow triggers?" (Strong answer: all three start immediately, in parallel, each on its own separate runner &mdash; not in the order they appear in the file.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Walk me through how you'd design a reusable workflow that a dozen repos could call, each needing a slightly different deployment target.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Define a single workflow with `on: workflow_call:`, declaring a typed `environment` input (`required: true`, `type: string`) so each caller passes its own target (staging, production, whatever fits) without the shared logic changing at all. Each calling repo's own workflow references the shared one with `uses: owner/repo/.github/workflows/file.yml@ref`, pinned to a tag so updates to the shared logic roll out deliberately, not the instant someone merges to the shared repo's `main`. A strong candidate also flags secrets: they aren't inherited automatically, so each caller has to explicitly pass anything the reusable workflow marks `required: true` under its own `secrets:` block, unless it opts into `secrets: inherit`.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing twelve separate, nearly-identical workflow files as the solution &mdash; that's exactly the copy-paste drift problem reusable workflows exist to solve, and suggests the candidate hasn't actually internalized why the mechanism matters at scale.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"One of those twelve repos needs an extra manual-approval step before its deploy runs. How do you handle that without forking the workflow?" (Strong answer: add a boolean input like `require-approval`, default `false`, gating a conditional `approval` job with `if: inputs.require-approval` — the one repo that needs it sets it to `true`; the other eleven get the ungated behavior for free by doing nothing extra.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What's the difference between a composite action and a reusable workflow, and how do you decide which one to build for a given problem?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A composite action bundles a sequence of steps into a single reusable step, invoked with one `uses:` line inside an existing job's `steps:` list — it runs on that job's own runner, alongside whatever else that job does. A reusable workflow bundles entire jobs — potentially several, with their own `needs:` graph — invoked with `uses:` at the job level, and each job inside it gets its own fresh runner. The deciding question is scope: standardizing a short, linear command sequence that needs to run inside jobs that otherwise do very different things (checkout, set up a runtime, restore a cache) points to a composite action; standardizing an entire multi-job pipeline shape (lint, then test, then build, then a gated deploy) points to a reusable workflow.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating the two as interchangeable, or being unable to name a concrete scenario for either one beyond reciting the definition.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Could you use a reusable workflow to solve a problem a composite action would normally solve?" (Strong answer: technically sometimes yes, but it's usually the wrong tool — you'd be forcing a simple step-sequence to pay the overhead of a separate job and a separate runner, and losing the ability to drop it into an existing job alongside other steps.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A job you expect to run after another job is starting immediately, in parallel, instead of waiting. What's the most likely cause, and how do you fix it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The most likely cause is simply that GitHub Actions jobs run in parallel by default — nothing about listing jobs in a particular order in the YAML file, or naming them suggestively (`build` after `test`), creates any actual ordering. The fix is declaring the dependency explicitly with `needs:` on the job that should wait — e.g. `needs: test` on a `build` job — which changes real scheduling behavior: `build` won't start until `test` completes successfully, and by default is skipped entirely if `test` fails.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Assuming job order in the file, or some other implicit signal, controls execution order — this reveals a genuine gap in understanding the execution model, not just an unfamiliarity with a keyword.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What happens to a `deploy` job that `needs: [build, approval]` if the `approval` job is skipped rather than run at all?" (Strong answer: by default, a skipped dependency counts as "didn't succeed," so `deploy` would also be skipped — unless its own `if:` condition explicitly uses `always()` combined with a check that treats `needs.approval.result == 'skipped'` as acceptable alongside `'success'`.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A CI/CD pipeline defined as a versioned file in the repository, instead of clicked into a web UI, is called <code>____</code>-as-code.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="pipeline" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Each job in a workflow executes on its own fresh, disposable <code>____</code>, which is why nothing persists between jobs by default.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="runner" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Jobs run in <code>____</code> by default unless a dependency is declared with <code>needs:</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="parallel" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A reusable workflow declares <code>on: ____:</code>, along with typed inputs and secrets it expects a caller to supply.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="workflow_call" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A composite action bundles steps into one reusable <code>____</code>; a reusable workflow bundles entire jobs.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="step" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about pipeline-as-code and reusable workflows in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for GitHub Actions depth are usually testing whether you've actually hit the `workflow_call` secrets-aren't-inherited gotcha yourself, not whether you can recite the keyword &mdash; have a real "this broke on me once" story ready if you have one.</li>
+    <li>Pair this set with Session 3.2's pipeline-design questions and Session 3.6's mini-build-day scenario for a complete picture of CI pipeline engineering by the end of Week 3.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-3-6-week-3-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

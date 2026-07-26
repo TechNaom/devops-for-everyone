@@ -95,6 +95,35 @@ compliance team nervous about fast-moving changes near their code.</code></pre>
     <p>No recommendation here is free. State plainly what gets <em>harder</em> under your recommendation, and one concrete step (not "we'll be careful") you'd take to manage that cost. If you can't name a real cost, that's a signal you haven't stress-tested your own recommendation yet.</p>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> "recommend a branching strategy for this company" invites a generic trunk-based-vs-GitFlow essay. This is an architect exercise, so the prompt has to feed in NorthPeak's actual asymmetric constraints &mdash; the unstable platform library, the isolated audited compliance module &mdash; and demand the recommendation be justified against those specific facts, plus a named, real trade-off, not a hedge.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Recommend a branching model and repo topology for an 8-team org with 5 fast-moving product teams, one platform team with an unstable shared library, and one isolated audited compliance team..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it recommends against this project's own
+        <code>solution.md</code> &mdash; does it treat the compliance team
+        differently without slowing everyone else down, does it name exactly
+        which teams share a repo with which, and does it name a real cost of
+        its own recommendation rather than claiming it's free? That comparison
+        is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Act as a software architect. NorthPeak Analytics has 8 teams, ~40 engineers: 5 product teams wanting multiple deploys/day/team; 1 platform team owning a shared data-processing library depended on by 6 of 8 teams, whose API has historically been too unstable for consumers to comfortably pin old versions; 1 data-science team that consumes the platform library; 1 compliance team owning a regulated module almost no other team depends on, which must ship on an audited monthly cadence. Current pain: half-day merge conflicts, 2+ week feature branches, and the compliance team nervous about fast-moving changes near their code.
+
+Produce a recommendation covering:
+1. A branching model for the 5 product teams + platform team, justified specifically against their multiple-deploys-per-day goal and their current 2+ week branch habit -- not generic best practice.
+2. Whether the compliance team should use the same model or a different one, reconciled with the rest of the org without violating their audit requirement or slowing everyone else down.
+3. A repository topology recommendation (one repo / several / a named hybrid), stating exactly which teams share a repo with which others, and how it addresses the platform library's specific unstable-API pain point.
+4. For each of team size/structure, deployment-frequency/independence needs, and cross-team dependency patterns: what the facts imply and which direction it pushes the recommendation.
+5. One concrete thing that gets HARDER under this recommendation, and one specific step (not "we'll be careful") to manage that cost.</pre></div>
+    </details>
+  </div>
+
   <h2>Ideas to make it your own</h2>
   <ul>
     <li>Argue for a different topology than the reference recommendation &mdash; e.g., full polyrepo with heavy internal package-registry tooling &mdash; as long as you can defend it against the specific platform-library pain point in the scenario.</li>
@@ -125,5 +154,6 @@ compliance team nervous about fast-moving changes near their code.</code></pre>
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

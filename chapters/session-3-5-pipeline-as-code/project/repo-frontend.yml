@@ -1,0 +1,22 @@
+name: CI
+
+# Location in the repo-frontend application repo: .github/workflows/ci.yml
+#
+# The marketing site. Low risk if a bad deploy ships -- it's reverted in
+# minutes and nothing financial or irreversible happens. No approval needed.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pipeline:
+    uses: my-org/platform/.github/workflows/shared-release.yml@v1
+    with:
+      node-version: "20"
+      environment: staging
+      # require-approval omitted -- defaults to false in the shared workflow
+    secrets:
+      deploy-token: ${{ secrets.DEPLOY_TOKEN }}

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    name: Unit tests (pricing service)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Lint pricing service
+        run: flake8 --max-line-length=100 service
+      - name: Run pricing service unit tests
+        run: pytest service/tests -q
+
+  model-gate:
+    name: Model validation gate (golden dataset)
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run classifier unit tests
+        run: pytest model_gate/tests -q
+      - name: Run model validation gate against the golden dataset
+        run: python model_gate/model_gate.py
+
+# Fix applied for Task 5: the buggy version was missing two things.
+#
+# 1. `needs: unit-tests` was missing from the model-gate job, so both jobs
+#    started at the same time instead of model-gate waiting for the fast,
+#    cheap unit-tests job to succeed first. Without it, a broken unit test
+#    and a broken model gate can fail "simultaneously," burning real CI
+#    minutes on an expensive model-validation run for a PR that was
+#    already going to be rejected on the unit-test failure alone -- the
+#    exact waste fail-fast ordering exists to prevent.
+#
+# 2. Both jobs and several steps used generic names (`tests`, `model
+#    check`, unnamed `run:` steps) instead of naming what they actually
+#    check. A failure notification for a job named `tests` tells a
+#    teammate nothing; one named `Unit tests (pricing service)` tells them
+#    exactly which system broke before they even open the log.

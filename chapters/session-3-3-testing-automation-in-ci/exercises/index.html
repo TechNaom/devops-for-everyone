@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 3.3: Testing Automation in CI — diagnose and fix three genuinely flaky pytest tests: a timing race, a set-ordering assumption, and shared mutable state.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-3" data-chapter-id="session-3-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.3 Exercises</span>
+    <span class="reading-time">30&ndash;40 min, hands-on</span>
+  </div>
+  <h1>Exercise: Diagnose and Fix a Genuinely Flaky Test Suite</h1>
+  <p>
+    You're handed a small production module, <code>task_queue.py</code>, and
+    a test suite, <code>test_task_queue.py</code>, that is
+    <strong>deliberately flaky</strong> &mdash; three tests, three different
+    real-world root causes from the lesson. Nothing is wrong with the
+    production code. Everything wrong is in how the tests are written.
+  </p>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Download <code>task_queue.py</code> and <code>test_task_queue.py</code>
+    into the same directory. You'll need <code>pytest</code> installed
+    (<code>pip install pytest</code>). No other dependencies, no API keys,
+    no containers required.
+  </div>
+
+  <div class="download-links">
+    <a href="task_queue.py">task_queue.py</a>
+    <a href="test_task_queue.py">test_task_queue.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>The task</h2>
+  <p>
+    First, reproduce the flakiness &mdash; don't take the lesson's word for
+    it. Run this a bunch of times:
+  </p>
+  <pre><code>for i in $(seq 1 20); do pytest -q test_task_queue.py::test_task_completes_quickly || true; done</code></pre>
+  <p>
+    You should see a mix of passes and failures with zero code changes
+    between runs. Then run one test from the cart pair completely alone:
+  </p>
+  <pre><code>pytest -q test_task_queue.py::test_cart_can_add_second_item</code></pre>
+  <p>
+    It fails every time run alone, even though it passes when the whole
+    file runs together in order &mdash; a hidden dependency on execution
+    order. Finally, run the tag-ordering test under different hash seeds:
+  </p>
+  <pre><code>PYTHONHASHSEED=0 pytest -q test_task_queue.py::test_unique_tags_ordering
+PYTHONHASHSEED=1 pytest -q test_task_queue.py::test_unique_tags_ordering</code></pre>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Diagnose all three</h3>
+    <p>For each of the three tests, name which of the four classic flaky-test root causes is responsible (timing assumption, shared mutable state, real network dependency, or unordered-collection comparison), and explain why it sometimes passes anyway.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Fix the timing test</h3>
+    <p>Replace the fixed <code>time.sleep()</code> in <code>test_task_completes_quickly</code> with a polling wait-condition that checks repeatedly up to a real timeout, and fails only if the job genuinely never finishes in a generous window.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Fix the ordering test</h3>
+    <p>Rewrite <code>test_unique_tags_ordering</code> to compare sets to sets instead of asserting on iteration order &mdash; what actually matters is which tags are present, not what order they come out in.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Fix the shared-state tests</h3>
+    <p>Give <code>test_cart_starts_with_one_item</code> and <code>test_cart_can_add_second_item</code> each their own fresh <code>ShoppingCart</code> (a local variable, or a <code>pytest</code> fixture with function scope) so neither depends on the other having run first.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>A teammate's fix for <code>test_task_completes_quickly</code> is to change <code>time.sleep(0.15)</code> to <code>time.sleep(5)</code>. Explain why this doesn't actually remove the flakiness &mdash; it only makes the test slower and less likely to fail. What's the qualitative difference between "less likely to fail" and "genuinely deterministic," and why does it matter once this test is one of thousands running in CI under unpredictable load?</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "fix this flaky test suite" invites the laziest possible fixes &mdash; a longer <code>sleep()</code>, a <code>@pytest.mark.flaky(reruns=3)</code> decorator &mdash; that make tests fail less often without making them deterministic. A good prompt has to name each of the three specific root causes (timing, set-ordering, shared state) and forbid the "just retry it" non-fix, since that's exactly the wrong lesson this exercise is testing for.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Fix three flaky pytest tests: one with a fixed sleep() timing assumption, one comparing set iteration order, and two sharing mutable state across tests -- make each genuinely deterministic, not just less likely to fail..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it produces against this exercise's own
+        <code>solution.py</code> &mdash; does it use a genuine polling
+        wait-condition instead of a longer sleep, compare sets to sets instead
+        of ordered sequences, and give each cart test its own fresh fixture
+        instead of just reordering the tests? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a pytest suite, `test_task_queue.py`, testing `task_queue.py`, with
+three genuinely flaky tests, each with a different real root cause. Fix
+each one to be deterministic -- not just "less likely to fail":
+
+1. `test_task_completes_quickly` currently does `time.sleep(0.15)` then
+asserts the job finished -- a fixed timing assumption that fails under
+load. Replace it with a polling wait-condition: check repeatedly (e.g.
+every 10ms) up to a generous real timeout (e.g. 2 seconds), and only fail
+if the job genuinely never finishes in that window. Do NOT "fix" this by
+just increasing the sleep duration -- explain in a comment why that isn't
+a real fix.
+
+2. `test_unique_tags_ordering` asserts on the iteration order of a set of
+tags, which is unstable across Python hash seeds. Rewrite it to compare
+sets to sets (`assert result_set == expected_set`), since what matters is
+which tags are present, not what order they come out in.
+
+3. `test_cart_starts_with_one_item` and `test_cart_can_add_second_item`
+share one mutable module-level `ShoppingCart` instance, so the second test
+only passes if the first ran first. Give each test its own fresh
+`ShoppingCart` via a function-scoped pytest fixture (or a local variable),
+so either test passes run alone or in any order.
+
+For each fix, name which of the four classic flaky-test root causes
+(timing assumption, shared mutable state, real network dependency,
+unordered-collection comparison) it addresses.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">What "done well" looks like</span>
+    <ul style="margin:0;padding-left:1.2em;">
+      <li><code>test_task_completes_quickly</code> should pass <strong>20/20</strong> times in a loop, with no code changes between runs.</li>
+      <li><code>test_cart_can_add_second_item</code> should pass whether run alone or together with the full suite.</li>
+      <li><code>test_unique_tags_ordering</code> should pass under every <code>PYTHONHASHSEED</code> value you try.</li>
+    </ul>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare against <code>solution.py</code>, a complete, verified-deterministic
+    rewrite of the whole suite (also mirrored at
+    <a href="../../../codebase/solutions/week-03/session-3.3/">codebase/solutions/week-03/session-3.3/</a>).
+    Your exact implementation of the wait-condition helper or fixture may
+    differ &mdash; what matters is that none of the three tests depend any
+    more on a guessed duration, an assumed execution order, or an unordered
+    collection's iteration order.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

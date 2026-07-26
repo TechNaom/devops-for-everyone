@@ -88,6 +88,38 @@ ALERT: weighted drift score crossed the threshold.
     </ul>
   </div>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague ask like "combine multiple drift signals into one score" invites an AI to invent its own weighting scheme or silently drop a signal with no matching weight. The prompt needs to pin down the exact signal keys, demand a loud <code>KeyError</code> for a missing weight instead of a silent skip, and keep the per-signal breakdown visible rather than collapsing straight to one number.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write Python functions that combine four independent drift signals into one weighted alert score, keeping the per-signal breakdown visible, and raising an error if a signal has no configured weight..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        <code>solution.py</code> &mdash; does its weighted score match the
+        expected 0.304 on the sample dataset, and does it actually raise
+        an error rather than silently ignoring a signal with no configured
+        weight? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write plain Python (no third-party libraries) that combines multiple independent drift signals into one weighted alert score:
+
+1. compute_signals(baseline, current, ...) -> dict
+   Call three provided helper functions (average_word_length, keyword_frequency, question_mark_rate) against baseline and current ticket lists, and assemble their computed shifts into one flat dict keyed by signal name -- using the SAME keys as a module-level SIGNAL_WEIGHTS dict (e.g. "length_shift", "policy_keyword_shift", "negative_sentiment_keyword_shift", "question_mark_shift").
+
+2. weighted_alert_score(signals: dict, weights: dict) -> float
+   For each signal in `signals`, multiply its value by its weight from `weights` and sum the results. If a signal key has no matching entry in `weights`, raise a KeyError with a clear message naming the missing signal -- do not silently skip it or default its weight to zero.
+
+3. flag_alert(score: float, threshold: float) -> bool
+   True if score >= threshold.
+
+Also print a per-signal breakdown table (signal name, shift, weight, contribution) before the final weighted score, so a person reading the output can see which single signal is driving an alert rather than only seeing one blended number.</pre></div>
+    </details>
+  </div>
+
   <h2>Ideas to make it your own</h2>
   <ul>
     <li>Add a fifth signal (e.g. the frequency of a specific product name, or the rate of ALL-CAPS words as a crude urgency proxy) and give it its own weight.</li>
@@ -118,5 +150,6 @@ ALERT: weighted drift score crossed the threshold.
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

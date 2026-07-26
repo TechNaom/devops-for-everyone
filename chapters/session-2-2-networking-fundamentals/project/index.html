@@ -90,6 +90,43 @@ This project:   "how long did DNS resolution take, what IP did it return,
     <li>Compare this project's failure mode (a correct, fast DNS answer that happens to be stale) against the Core exercise's failure modes (timeout, refused, outright resolution failure) &mdash; all four are "the tool reports something," but only one of them is dangerous specifically <em>because</em> it looks completely healthy.</li>
   </ul>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> asking for "a DNS-aware health checker" alone gets you a tool that measures DNS timing but says nothing about what that timing can't prove. The real spec needs both the code (a separately-timed `resolve_host()`) AND a written admission of the tool's blind spot &mdash; a fast, successful DNS answer that's stale is invisible to a timing-only check, which is exactly the trap the TTL-propagation incident sets.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Extend a TCP health checker with a separately-timed DNS resolution step, and explain what a fast DNS answer can't prove about a TTL-propagation incident..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it report DNS and TCP as two genuinely separate
+        facts, and does it correctly name what a fast, successful DNS answer
+        still can't prove during a stale-cache incident? That comparison is the
+        real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Extend a Python 3, standard-library-only TCP health-check tool with a DNS
+resolution step. Implement `resolve_host(host)` using
+`socket.getaddrinfo(host, None)`, timed separately with `time.monotonic()`
+from the TCP connect step, catching `socket.gaierror` for a clean DNS-failure
+report. For each target, print: whether DNS resolution succeeded, how long it
+took, which IP address it resolved to, and then -- using that resolved IP --
+whether a TCP connection succeeds and how long that took. DNS and TCP must be
+two separate reported facts, never folded into a single UP/DOWN status.
+
+Then explain, in plain language: during a DNS TTL-propagation incident (an
+old server decommissioned, DNS updated, but some resolvers still cache the
+old record), what would this tool's "DNS: OK, 12ms" output show from a
+machine whose resolver already cached the old answer -- and why does a fast,
+successful DNS timing number provide zero evidence that the returned IP is
+actually current? Be specific about what additional information (not
+available from a single run of this tool) would be needed to catch that gap
+before decommissioning the old server.</pre></div>
+    </details>
+  </div>
+
   <div class="points-to-remember">
     <h2>Why this project matters</h2>
     <p>A tool that reports "DNS: OK, 12ms" is not the same claim as "DNS is giving you the right answer" &mdash; and conflating those two is exactly how the TTL incident in Part 2 fooled the engineer checking it from their own laptop. Building the DNS-aware version of this tool, and then being able to articulate precisely what it can't tell you, is the architect-level skill this project is really testing: not writing more code, but knowing exactly where your own tooling's blind spots are before a real incident finds them for you.</p>
@@ -113,5 +150,6 @@ This project:   "how long did DNS resolution take, what IP did it return,
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

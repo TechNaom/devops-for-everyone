@@ -1,0 +1,22 @@
+name: CI
+
+# Location in the repo-internal-tools application repo: .github/workflows/ci.yml
+#
+# Internal dashboards used only by employees. Same risk profile as the
+# frontend repo -- no customer-facing or financial exposure -- so no
+# approval gate here either, just a different target environment name.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pipeline:
+    uses: my-org/platform/.github/workflows/shared-release.yml@v1
+    with:
+      node-version: "20"
+      environment: internal
+    secrets:
+      deploy-token: ${{ secrets.DEPLOY_TOKEN }}

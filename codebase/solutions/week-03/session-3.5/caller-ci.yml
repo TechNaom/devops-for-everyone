@@ -1,0 +1,22 @@
+name: CI
+
+# In a real repository, this file lives at:
+#   .github/workflows/ci.yml
+# in each application repo that wants to use the shared pipeline shape.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/reusable-build.yml
+    with:
+      node-version: "20"
+      # FIXED: now that reusable-build.yml declares an `environment` input,
+      # the caller actually supplies it -- this is the missing wiring.
+      environment: production
+    secrets:
+      deploy-token: ${{ secrets.DEPLOY_TOKEN }}

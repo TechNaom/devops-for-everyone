@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.2 Designing a Build Pipeline — DevOps for Everyone</title>
+<meta name="description" content="Designing a build pipeline: stage order and fail-fast, what actually gets cached (and why cache invalidation is the hard part), build artifacts and build-once-deploy-many, and a worked pipeline for a real service.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.2</span>
+    <span class="badge-difficulty">Core + Pro</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Designing a Build Pipeline</h1>
+  <p><em>Session 3.1 made the case that CI's real product is a fast, trustworthy feedback loop. This chapter turns that principle into an actual pipeline: what stages exist and why their order isn't arbitrary, what actually gets cached between runs (and why cache invalidation is the hard part, not caching itself), what a build artifact really is, and why "build once, deploy many times" is one of the most consequential decisions a pipeline design makes.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#anatomy-of-a-pipeline">1. The Anatomy of a Build Pipeline</a>
+    <a href="#caching">2. Caching: What Gets Cached, and Why Invalidation Is Hard</a>
+    <a href="#artifact-management">3. Artifact Management: Build Once, Deploy Many Times</a>
+    <a href="#worked-example">4. A Worked Example: invoicing-api</a>
+  </nav>
+
+  <div class="hook">
+    Ask ten engineers "what does our CI pipeline actually cache?" and a
+    surprising number won't have a confident answer &mdash; not because it
+    doesn't matter, but because caching tends to get bolted onto a pipeline
+    ad hoc, one frustrated engineer at a time, with no one ever stepping
+    back to ask what the cache key strategy actually guarantees. That gap
+    is where the most dangerous kind of CI bug lives: the one that doesn't
+    fail loudly. A pipeline with a badly-keyed cache doesn't crash &mdash;
+    it stays green, while silently testing something slightly different
+    from what's actually specified in your lockfile. This chapter is about
+    designing a pipeline precisely enough that this never happens by
+    accident.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="anatomy-of-a-pipeline">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. The Anatomy of a Build Pipeline</h2>
+
+    <p>
+      A build pipeline is nothing more exotic than an ordered list of
+      stages, each one a gate the change has to pass before the next stage
+      runs. For a typical service, that list looks like this:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">pipeline-stages.txt</span>
+      </div>
+      <pre><code>checkout -> install dependencies -> lint / static analysis
+         -> build / compile -> test -> package artifact</code></pre>
+    </div>
+
+    <p>
+      <strong>Checkout</strong> pulls the exact commit under test &mdash;
+      obvious, but worth naming, because "which commit, exactly" is the
+      thing every later stage inherits and every later artifact gets
+      stamped with. <strong>Install dependencies</strong> resolves and
+      downloads whatever the code needs to run. <strong>Lint / static
+      analysis</strong> runs fast, purely textual checks &mdash; syntax,
+      style, type-checking &mdash; none of which requires the code to
+      actually run. <strong>Build / compile</strong> turns source into
+      something executable; for an interpreted language this stage can
+      collapse into something smaller, but it still exists conceptually
+      because it can fail independently of both linting and testing.
+      <strong>Test</strong> actually runs the code against assertions.
+      <strong>Package artifact</strong> takes everything that just
+      succeeded and produces one immutable, versioned thing that a later
+      delivery pipeline (Week 8's territory) will actually deploy.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the ordering principle behind this sequence?</span>
+      Order by cost and information density, cheapest and most informative
+      first &mdash; the exact fail-fast instinct from Session 3.1, applied
+      at the stage level instead of the test-suite level. Lint takes
+      seconds and needs no dependencies installed beyond a linter itself;
+      it catches an entire class of trivial mistakes before you've spent a
+      second compiling or testing anything. Testing is the most expensive
+      and most informative stage, so it runs last among the "is this
+      change good" checks &mdash; packaging only happens after everything
+      upstream has already said yes, because packaging is expensive and
+      pointless for code that was never going to pass anyway.
+    </div>
+
+    <p>
+      Get this order backwards &mdash; running the full test suite before
+      linting &mdash; and a one-character typo costs you the full test
+      suite's runtime to discover, every single time someone makes that
+      exact class of mistake. At a handful of runs a day, that's an
+      annoyance. At the hundreds of pipeline runs a day a mid-sized
+      engineering org generates, that's real, compounding CI-minutes cost
+      for a mistake linting would have caught in seconds.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">pipeline-order-cost.txt</span>
+      </div>
+      <pre><code>Stage                  Typical cost       What it catches
+---------------------  -----------------  --------------------------------
+checkout                ~1-5s              wrong commit, missing branch
+install deps            5s (cached) /      missing/broken dependency
+                        30-120s (cold)
+lint/static analysis    5-20s              style, type errors, banned
+                                           patterns -- no execution needed
+build/compile           10s-several min    code that doesn't even compile
+test                    30s-tens of min    actual behavioral correctness
+package artifact        10s-several min    (only reached if everything
+                                           above already passed)</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Core-scale vs. org-scale, right from here</span>
+      <ul>
+        <li><strong>Core path:</strong> for a single service with one pipeline, getting the order right is a one-time design decision &mdash; write the stages in the sequence above, and you're most of the way to a sane pipeline.</li>
+        <li><strong>Pro path:</strong> at organization scale, this becomes a platform decision. If every team hand-writes its own stage ordering, some team eventually ships a pipeline that runs its slow integration suite before linting, and nobody notices until CI-minutes billing becomes a line item in a budget review. The architect's answer is usually a shared, reusable pipeline template (Session 3.5, Pipeline-as-Code) that encodes the right order once, so teams inherit it instead of re-deriving it &mdash; and re-deriving it wrong.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A build pipeline is checkout, install, lint, build, test, package &mdash; in that order, not an arbitrary one.</li>
+        <li>The order exists to fail fast: cheapest, most informative checks first, so a doomed change dies as early and cheaply as possible.</li>
+        <li>At scale, stage ordering becomes a platform-level template decision, not something every team re-derives from scratch.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="caching">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Caching: What Gets Cached, and Why Invalidation Is Hard</h2>
+
+    <p>
+      Caching in a build pipeline almost always targets one of three
+      things: <strong>dependency downloads</strong> (the packages your
+      install stage pulls down &mdash; usually unchanged between commits),
+      <strong>compiled build artifacts</strong> (intermediate compiler
+      output, incremental build state &mdash; recompiling unchanged code
+      for an identical result is wasted CPU), and <strong>Docker layer
+      caches</strong> (unchanged Dockerfile layers, like installing system
+      packages, reused instead of rebuilt from scratch).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a cache key, and why does it have to be a hash?</span>
+      A cache key is the string a CI system uses to decide "is there
+      already a cached copy of this thing I can reuse?" For a dependency
+      cache, the correct strategy is to <strong>hash the lockfile</strong>
+      (<code>requirements.txt</code>, <code>package-lock.json</code>,
+      <code>poetry.lock</code>) and use that hash as part of the key:
+      something like <code>pip-${{ hashFiles('requirements.txt') }}</code>.
+      If the lockfile hasn't changed, the hash is identical and the cache
+      hits &mdash; safely, because "the lockfile is identical" is exactly
+      the condition under which previously cached packages are still
+      correct. If the lockfile changed even slightly, the hash changes, the
+      key no longer matches anything, and the pipeline correctly falls
+      through to a real download.
+    </div>
+
+    <p>
+      Caching itself is trivial to implement badly: store something after
+      a run, restore it on the next one. The hard part is making sure a
+      cache is only reused when it's still <em>valid</em> &mdash; and the
+      naive way most teams get this wrong is picking a cache key that's
+      too coarse, one that doesn't actually change when the thing being
+      cached needs to change.
+    </p>
+
+    <div class="real-world">
+      <span class="label">A concrete, common failure mode</span>
+      A pipeline caches its dependency directory under a static key like
+      <code>pip-cache</code> &mdash; no lockfile hash, no version pin, just
+      a fixed string. The first run populates the cache. Every run after
+      that restores it &mdash; even after a teammate bumps a package
+      version in <code>requirements.txt</code> to pull in a security fix.
+      The install step "succeeds," tests pass against the
+      <strong>stale, pre-fix dependency version</strong> the cache
+      silently preserved, and the build ships. Nothing in the pipeline's
+      output says this happened &mdash; the run is green. The gap between
+      "what this pipeline tested" and "what's actually specified in the
+      lockfile" only surfaces later, often as a security or behavior
+      difference nobody can immediately explain.
+    </div>
+
+    <p>
+      The fix is exactly the hashed-lockfile key above, paired with one
+      more detail worth being explicit about: <strong>caching should speed
+      up the install step, never replace it.</strong> The install command
+      itself should still run on every single build; a cache hit just
+      means that command finds most of what it needs already downloaded
+      locally instead of pulling it over the network, so it finishes in
+      seconds instead of minutes. Most CI systems also support
+      <code>restore-keys</code> &mdash; a fallback prefix search when the
+      exact hash misses, so a run with a slightly changed lockfile can
+      still restore the closest previous cache and only download the
+      difference. This is safe precisely because it's a fallback for
+      <em>speed</em>, not for <em>correctness</em> &mdash; the install
+      command still runs and still resolves against the real, current
+      lockfile regardless of which cache entry got restored underneath it.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why a cache should never gate correctness</summary>
+      <p>
+        It's tempting to think of a cache hit as "we already know this
+        step passed, skip it" &mdash; that instinct is exactly backwards
+        for a dependency cache. A cache should only ever answer "do I
+        already have these bytes locally," never "did this step already
+        succeed." The moment a cache starts making correctness decisions
+        (skipping an install, skipping a test) instead of purely speed
+        decisions (avoiding a redundant download), you've built a system
+        where a caching bug can silently corrupt what the pipeline is
+        actually verifying &mdash; which is precisely the stale-dependency
+        failure mode above, and precisely why this chapter is careful to
+        say caching should make the real command faster, never stand in
+        for it.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Cache dependency downloads, compiled build output, and Docker layers &mdash; expensive to produce, usually unchanged between runs.</li>
+        <li>The correct cache key for a dependency cache is a hash of the lockfile, not a static string.</li>
+        <li>A stale, coarse cache key is dangerous because it fails silently: the build stays green while quietly testing against dependency versions that no longer match the lockfile.</li>
+        <li>Caching should make the real install command faster, never replace it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="artifact-management">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Artifact Management: Build Once, Deploy Many Times</h2>
+
+    <div class="what-is">
+      <span class="label">What is... a build artifact?</span>
+      A build artifact is the <strong>versioned, immutable output of a
+      single successful build</strong> &mdash; a compiled binary, a
+      container image, a language package (a wheel, a JAR, an npm
+      tarball). "Immutable" is load-bearing: once built and tagged, an
+      artifact's contents never change again. If you need different
+      contents, you build a <em>new</em> artifact with a new version
+      &mdash; you never mutate an existing one in place.
+    </div>
+
+    <p>
+      The principle that follows directly from artifact immutability:
+      <strong>build the artifact exactly once per change, then promote
+      that same artifact through every environment</strong> &mdash; dev,
+      staging, production &mdash; rather than rebuilding from source at
+      each stage.
+    </p>
+
+    <p>
+      "Just rebuild it again for staging" sounds harmless and usually
+      isn't. Rebuilding introduces the risk that what you tested is not
+      exactly what you deploy. A second build, even from the identical
+      source commit, can legitimately produce different bytes: a floating
+      dependency version resolved slightly differently between build one
+      and build two, a different build-tool version on a different
+      runner, or a base-image tag that moved underneath you between the
+      two builds. Every one of those is a way for "tested" and "deployed"
+      to quietly stop meaning the same thing &mdash; and the failure mode
+      that follows is one of the hardest to debug in the discipline: an
+      incident where staging was fine and production isn't, and the
+      honest answer to "did we test this exact artifact" turns out to be
+      no.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">build-once-vs-rebuild.txt</span>
+      </div>
+      <pre><code>Rebuild-per-stage (risky):
+  commit X -> build for staging  -> image A -> tests pass on image A
+  commit X -> build for prod     -> image B -> deployed to prod
+  "same commit" does NOT guarantee image A and image B are byte-identical
+
+Build-once-deploy-many (correct):
+  commit X -> build once -> image A (tagged by git SHA)
+  staging   pulls image A by tag -> tests pass on image A
+  prod      pulls the SAME image A by the SAME tag
+  what was tested IS, byte for byte, what's deployed</code></pre>
+    </div>
+
+    <p>
+      A finished artifact needs somewhere durable, versioned, and
+      access-controlled to live between "built" and "deployed" &mdash; an
+      <strong>artifact registry</strong>. For container images
+      specifically, that's a container registry; Week 4.5, Container
+      Registries, goes deep on image promotion pipelines and retention
+      policy. This chapter only needs to plant the idea: the registry is
+      the handoff point between "CI built this" and "CD deploys this," and
+      it's what makes an artifact addressable by a stable, versioned
+      reference instead of "whatever's currently on this build server's
+      disk."
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A build artifact is a versioned, immutable output of one successful build.</li>
+        <li>Build once, promote many times: rebuilding at each environment risks "tested" and "deployed" silently diverging, even from an identical source commit.</li>
+        <li>Artifacts live in a registry between build and deploy; Week 4.5 covers container registries and promotion pipelines in depth.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="worked-example">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. A Worked Example: <code>invoicing-api</code></h2>
+
+    <p>
+      Take a concrete small service: <code>invoicing-api</code>, a Python
+      FastAPI service with dependencies pinned in
+      <code>requirements.txt</code>, unit and integration tests under
+      <code>pytest</code>, and a final deployable form of a container
+      image. Here's the actual pipeline, stage by stage:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">invoicing-api-pipeline.txt</span>
+      </div>
+      <pre><code>1. checkout             git checkout &lt;commit sha&gt;
+2. install deps         pip install -r requirements.txt
+                        [cached: keyed on hash(requirements.txt)]
+3. lint/static analysis ruff check . &amp;&amp; mypy invoicing_api/
+4. test                 pytest --cov=invoicing_api
+5. package artifact     docker build -t invoicing-api:&lt;sha&gt; .
+                        [cached: Docker layer cache for base image +
+                         dependency-install layers]
+6. publish              push invoicing-api:&lt;git-sha&gt; to the registry
+                        tag invoicing-api:&lt;semver&gt; only on a release commit</code></pre>
+    </div>
+
+    <p>
+      Notice there's no separate "build/compile" stage listed on its own
+      here &mdash; for an interpreted language like Python, that stage
+      effectively collapses into "install dependencies plus package,"
+      which is a real and common variation on the canonical six-stage
+      list, not a violation of it. A compiled-language service (Go, Rust,
+      Java) would have a genuine, independent build stage between install
+      and test.
+    </p>
+
+    <p>
+      <strong>What gets cached, concretely:</strong> the pip download
+      cache, keyed on a hash of <code>requirements.txt</code>, so an
+      unchanged dependency set restores in seconds instead of
+      re-downloading over the network; and the Docker layer cache for the
+      image's base-OS and dependency-install layers, so a change to
+      application code alone doesn't force a full image rebuild from the
+      first <code>FROM</code> line down.
+    </p>
+
+    <p>
+      <strong>How the artifact gets versioned and stored:</strong> every
+      successful pipeline run on every commit produces an image tagged
+      with the immutable git SHA (<code>invoicing-api:a3f9c21</code>) and
+      pushes it to the registry &mdash; this is the build-once artifact,
+      produced exactly once, regardless of how many environments it will
+      eventually run in. A second, human-meaningful tag
+      (<code>invoicing-api:v1.4.2</code>) is applied only on an actual
+      release commit, as a convenience pointer <em>at</em> that same
+      immutable image, not a separate build. Staging and production
+      deployments (Week 8's territory) pull this exact image by its
+      SHA-based tag; neither environment ever triggers a rebuild from
+      source.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The architect-level question: what's actually worth caching?</span>
+      <p>
+        Caching is a trade-off between the time it saves and the
+        complexity and staleness-risk it introduces &mdash; and that
+        trade-off changes shape once you're not looking at one pipeline
+        but at dozens of them, potentially sharing caching infrastructure
+        (a shared GitHub Actions cache namespace, a shared
+        Nexus/Artifactory instance proxying upstream package registries,
+        a shared Docker layer-cache backend).
+      </p>
+      <ul>
+        <li><strong>Aggregate time saved is real and large.</strong> Shaving 60&ndash;90 seconds off a dependency install, multiplied across hundreds of pipeline runs a day across dozens of teams, is genuine, measurable engineer waiting-time and compute cost saved.</li>
+        <li><strong>Every cache is a place a staleness bug can hide.</strong> A badly-scoped shared cache key can leak across projects that shouldn't share a cache at all, turning one team's cache-invalidation mistake into a cross-team incident with a confusing blast radius.</li>
+        <li><strong>Shared caching infrastructure is itself a new system to run.</strong> A shared package-proxy cache becomes a new dependency with its own uptime and on-call burden &mdash; Flow and Feedback apply to the caching layer itself now, not just to the pipelines using it.</li>
+      </ul>
+      <p>
+        The practical rule: cache things that are <strong>expensive to
+        reproduce, deterministic, and infrequently invalidated</strong>
+        &mdash; dependency downloads and Docker base-image layers are close
+        to ideal, because a correct hash-based key makes staleness
+        detectable and rare. Be far more conservative about caching things
+        that are cheap to redo or where a stale hit is hard to detect
+        &mdash; most teams should not cache test <em>results</em>
+        themselves keyed on source-file hashes alone, because a subtly
+        wrong key there means skipping tests that should have run, often
+        with no failure signal pointing back at the cache as the cause.
+      </p>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>invoicing-api</code>'s pipeline: checkout, install (cached on requirements.txt hash), lint, test, package (Docker layer-cached), publish (SHA-tagged, immutable) &mdash; with a human-meaningful version tag applied only at release, pointing at the same image.</li>
+        <li>Build once, promote many times: staging and production pull the same SHA-tagged image; neither rebuilds from source.</li>
+        <li>At org scale, caching decisions are a genuine trade-off &mdash; cache what's expensive, deterministic, and detectably invalid; be conservative about what's cheap to redo or fails silently when stale.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Stage order in a build pipeline follows the fail-fast principle:</strong> checkout, install, lint/static analysis, build/compile, test, package &mdash; cheapest and most informative checks first.</li>
+      <li><strong>Caching targets three things:</strong> dependency downloads, compiled build output, and Docker layers &mdash; all expensive to reproduce and usually unchanged between runs.</li>
+      <li><strong>The correct cache key for a dependency cache is a hash of the lockfile,</strong> not a static string &mdash; this is what makes invalidation automatic and safe instead of silent and stale.</li>
+      <li><strong>A build artifact is a versioned, immutable output</strong> of one successful build &mdash; build it once, then promote that same artifact through every environment.</li>
+      <li><strong>Artifacts live in a registry</strong> between build and deploy; Week 4.5 covers container registries and promotion pipelines specifically.</li>
+      <li><strong>At organization scale, caching is a genuine trade-off,</strong> not a free win &mdash; cache what's expensive, deterministic, and detectably invalid; be conservative where a stale cache hit would fail silently.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    caching exercise hands you a real, naive GitHub Actions workflow to
+    fix.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

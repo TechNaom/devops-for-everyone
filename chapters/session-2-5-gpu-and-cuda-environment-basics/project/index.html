@@ -102,6 +102,49 @@ ALERT: sustained low GPU utilization detected.
     <li>Write down, in a comment, how you'd translate "sustained low utilization" into an actual dollar figure for a real team &mdash; what would you need to know (instance hourly cost, how many hours per week this pattern repeats) to turn this alert into a cost estimate instead of just a flag?</li>
   </ul>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "track GPU utilization over time" alone gets you an average, not a streak detector &mdash; the actual signal here is consecutive low-utilization samples crossing a minimum-length bar, not just "average was low," since a bursty-but-legitimate workload can have the same average as a genuinely wasteful one.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Given a series of (timestamp, utilization_pct) snapshots, find the longest run of consecutive samples at or below a threshold and flag it only if it meets a minimum-length bar..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it correctly distinguish "average utilization was
+        low" from "there was one sustained consecutive streak," and would it
+        avoid false-flagging a bursty-but-legitimate workload with short,
+        non-consecutive idle gaps? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write two Python functions for a GPU utilization trend tracker:
+
+1. `compute_utilization_series(scenario, build_snapshot_text, parse_utilization)`
+   -- given a scenario name, render each simulated snapshot with the
+   provided `build_snapshot_text` helper, parse each snapshot's utilization
+   with the provided `parse_utilization` helper, and return an ordered list
+   of `(label, utilization_pct)` pairs, one per snapshot, preserving time
+   order.
+
+2. `detect_sustained_low_utilization(series, low_threshold_pct, min_consecutive)`
+   -- walk the series ONCE, tracking a running streak of consecutive
+   snapshots at or below `low_threshold_pct`. Return the longest such streak
+   found: its length, the label where it started, and a boolean for whether
+   it meets or exceeds `min_consecutive` (only then does it count as an
+   alert). A single sample above the threshold must reset the running
+   streak count back to zero -- do not just compute an overall average and
+   compare that to the threshold, since that would treat a workload with
+   short, non-consecutive idle gaps between real bursts of work the same as
+   one that's genuinely idle for one long, unbroken stretch.
+
+Then explain in 1-2 sentences why "average utilization was 8.9%" and "8
+consecutive snapshots below 15%" are different claims, and why only the
+second is a reliable enough signal to alert on.</pre></div>
+    </details>
+  </div>
+
   <div class="points-to-remember">
     <h2>Why this project matters</h2>
     <p>Expensive GPU hardware being technically "not broken" and being "worth what you're paying for it" are two completely different claims, and most monitoring stops at the first one. A job that never errors, never falls back to CPU, and never crosses a memory threshold can still be quietly wasting a meaningful fraction of an expensive instance's capacity, and that waste is invisible to any check that only looks at a single point in time. Tracking utilization as a trend &mdash; not just a snapshot &mdash; is the first step toward the kind of GPU cost accountability Week 11's FinOps content builds out in full, including showback/chargeback models for exactly this kind of underused, shared, expensive resource.</p>
@@ -125,5 +168,6 @@ ALERT: sustained low GPU utilization detected.
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

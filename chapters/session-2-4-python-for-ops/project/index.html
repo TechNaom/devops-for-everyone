@@ -115,6 +115,47 @@ python solution.py --config config.json -vv</code></pre>
     <li>Consider what should happen if <code>--config</code> is given but a path inside it no longer exists on this host (a config written for one server, copied to another). Does silently skipping it hide a real problem, or is failing loudly the safer default for an ops tool? There's a real trade-off here, not a single right answer.</li>
   </ul>
 
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "add config file support and logging" gets you a tool that reads a JSON file but doesn't define precedence when both a config value and a CLI flag are given, and it gets you print statements dressed up as "logging" rather than genuine level-based `logging` module usage with a real stderr/stdout split. The spec has to nail down both the merge precedence rule and the exact verbosity-to-level mapping.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Extend a disk-usage CLI tool with a JSON config file for paths/threshold (CLI always wins) and -v/-vv verbosity mapped to WARNING/INFO/DEBUG via the logging module, all to stderr..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does CLI input genuinely win over the config file when
+        both are supplied, and do the INFO/DEBUG log lines stay on stderr so
+        they never contaminate the CRITICAL/OK result lines on stdout? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Extend a Python 3 disk-usage-checking CLI tool (it already has
+`build_parser()`, `check_path()` using `shutil.disk_usage`, and `main()`)
+with three functions:
+
+1. `configure_logging(verbosity)` -- map a `-v` count (0, 1, 2+) to logging
+   levels WARNING, INFO, DEBUG respectively via `logging.basicConfig`,
+   writing all log output to stderr, never stdout.
+2. `load_config(path)` -- load a JSON config file of the form
+   `{"paths": [...], "threshold": <int>}`, handling `FileNotFoundError`,
+   `PermissionError`, and `json.JSONDecodeError` specifically, each logged
+   via `log.error(...)` with a clear message instead of a raw traceback.
+3. `resolve_settings(args, config)` -- merge CLI arguments and the config
+   dict into final `(paths, threshold)` settings. CLI values must always win
+   when both are supplied (e.g. `--threshold 95` overrides the config file's
+   `threshold` even if `--config` was also given); config values are only
+   used as a fallback when the corresponding CLI argument wasn't given.
+
+At `-v`, print one INFO line per path as it's checked; at `-vv`, additionally
+print DEBUG lines showing the fully resolved settings and each path check as
+it starts. The tool's actual CRITICAL/OK result output must stay on stdout,
+completely unaffected by verbosity level.</pre></div>
+    </details>
+  </div>
+
   <div class="points-to-remember">
     <h2>Why this project matters</h2>
     <p>This is the actual gap between a script and a tool. The Core-path exercise proves you can write a correct, well-structured CLI from scratch. This project asks a harder, more architect-shaped question: what does this same tool need so a team of five engineers, running it against a dozen different hosts with different tolerances, can actually adopt it without everyone hand-editing the script itself? Externalized configuration and real, level-based logging are two of the most common answers to that question in production tooling &mdash; and they're the same two answers that show up again and again once you start writing operational tooling that outlives the person who wrote it.</p>
@@ -138,5 +179,6 @@ python solution.py --config config.json -vv</code></pre>
 <script src="../../../assets/progress.js"></script>
 <script src="../../../assets/chapters-data.js"></script>
 <script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
 </body>
 </html>

@@ -1,0 +1,98 @@
+name: Shared Release Pipeline (starter)
+
+# Intended location in the shared "platform" repo:
+#   .github/workflows/shared-release.yml
+#
+# Three application repos need to call this: repo-frontend, repo-internal-tools,
+# and repo-payments-api. All three want the same lint -> test -> build -> deploy
+# shape. The only real difference between them: repo-payments-api needs a human
+# approval step before its deploy job runs; the other two don't.
+#
+# Your task: fill in the TODOs so this single file can serve all three callers,
+# using `workflow_call` inputs to parameterize the difference -- not by forking
+# this file into three near-identical copies.
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: "Node.js version to use for build and test"
+        required: false
+        type: string
+        default: "20"
+      environment:
+        description: "Deployment environment name (e.g. staging, internal, production)"
+        required: true
+        type: string
+      # TODO: declare a boolean input here, e.g. `require-approval`, defaulting
+      # to false, that a calling repo can set to true to gate its deploy job
+      # behind a manual approval step.
+    secrets:
+      deploy-token:
+        description: "Token used to authenticate against the deployment target"
+        required: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run lint
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+
+  # TODO: add an `approval` job here that:
+  #   - only runs `if:` the require-approval input is true
+  #   - depends on `build` via `needs:`
+  #   - targets a protected `environment:` (e.g. an env named after
+  #     `inputs.environment` with required reviewers configured in the
+  #     platform repo's settings) so the job actually pauses for a human
+  #   - has some minimal step, since a job needs at least one step
+
+  deploy:
+    # TODO: this job currently only depends on `build`. Once the `approval`
+    # job exists, this needs to also depend on it via `needs:`, and its `if:`
+    # condition needs to allow the job to proceed whether `approval` actually
+    # ran (result: success) or was skipped entirely because require-approval
+    # was false (result: skipped) -- but NOT proceed if approval ran and was
+    # rejected/failed.
+    needs: build
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+      - name: Deploy
+        env:
+          DEPLOY_TOKEN: ${{ secrets.deploy-token }}
+        run: ./deploy.sh --env ${{ inputs.environment }} --token "$DEPLOY_TOKEN"

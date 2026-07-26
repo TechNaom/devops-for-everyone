@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 3.2: Designing a Build Pipeline — strong-answer, red-flag, and follow-up breakdowns on stage ordering, cache key design, and build artifact management, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-3-2" data-chapter-id="session-3-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 3.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Designing a Build Pipeline</h1>
+  <p>
+    Pipeline-design questions are a common way interviewers separate
+    candidates who've configured a CI file from candidates who've actually
+    reasoned about it &mdash; anyone can paste a working
+    <code>.github/workflows/build.yml</code>, but far fewer can explain
+    why a cache key is shaped the way it is, or why an artifact gets built
+    exactly once. These questions probe exactly that gap. Each includes
+    what a strong answer sounds like, common red flags, and a natural
+    follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through why stage order matters in a build pipeline &mdash; specifically, why does lint run before test, and not after?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Stage order should follow fail-fast: cheapest and most informative checks first, so a doomed change dies as early and cheaply as possible &mdash; the same principle Session 3.1 applies to the testing pyramid itself, just applied one level up, at the stage level. Lint takes seconds and needs nothing but the source code; it catches an entire class of trivial mistakes (a stray import, a type mismatch) before you've spent any time compiling or testing. Running the full test suite before lint means a one-character typo now costs the full suite's runtime to surface, every single time someone makes that class of mistake &mdash; a real, compounding cost at the scale of hundreds of pipeline runs a day.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating stage order as arbitrary or purely stylistic, or being unable to name a concrete cost difference between catching an error at the lint stage versus discovering the same category of error only after a full test run.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you had to choose only one place in the pipeline to invest more engineering effort &mdash; making lint faster, or making the test suite faster &mdash; which would you pick, and why?" (A thoughtful answer recognizes lint already runs first and fast, so speeding it up further has diminishing returns; the bigger win is usually making the test stage itself faster or more parallelized, since it's both the most expensive stage and the one every change has to get through.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Design a cache key strategy for a dependency cache. What's wrong with a static key like <code>deps-cache</code>, and how would you fix it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A static key never changes, so it never invalidates &mdash; a pipeline using it will happily restore the exact same cached dependency directory forever, even after a lockfile is updated to bump a package version for a security fix. If the install step treats already-present cached packages as satisfying its requirements, the pipeline can silently test and ship against a stale dependency version while the lockfile on disk says something different &mdash; and the build stays green the entire time, because nothing distinguishes "installed exactly what the lockfile says" from "found something already cached and used that instead." The fix: key the cache on a hash of the lockfile itself (e.g., <code>pip-${{ hashFiles('requirements.txt') }}</code>), so the key changes exactly when the cached content needs to become invalid &mdash; no sooner, no later &mdash; paired with a <code>restore-keys</code> prefix fallback for a warm start on partial matches, and with the actual install command always still running regardless of cache hit or miss.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing a key based on something that changes every single run (like a commit SHA or run ID), which guarantees a permanent cache miss and defeats the entire point of caching &mdash; or not recognizing that the install command itself must always run, cache hit or not.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your <code>restore-keys</code> fallback just restored a cache from an older lockfile version. Is that safe? Why or why not?" (Strong answer: yes, safe, because <code>restore-keys</code> is purely a speed optimization &mdash; the real install command still runs and still resolves against the actual current lockfile; the fallback cache just gives it a warm start on whatever packages happen to already be present locally.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What's the actual difference between a build artifact and "whatever a build happens to produce"? Why does immutability matter?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A build artifact is specifically a versioned, immutable output of one successful build &mdash; a compiled binary, a container image, a language package. Immutability isn't a nice-to-have; it's what makes "this exact artifact passed these exact tests" a coherent, checkable claim at all. If an artifact's contents could silently change under the same tag or version after the fact, you'd lose any way to know whether what's currently deployed under that reference is actually the thing that was tested &mdash; the whole point of treating it as a distinct, addressable artifact collapses. If the contents genuinely need to change, that's a new build with a new version, never a mutation of the one already sitting in a registry.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing an artifact as just "the deployable file" with no mention of versioning or immutability, or suggesting it's fine to overwrite an existing tag's contents "as long as you document it."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Someone on your team wants to 'just patch the image in place' after a hotfix, keeping the same tag, to save a rebuild. What do you tell them?" (Strong answer: don't &mdash; that's exactly the mutation immutability exists to prevent; anyone currently referencing that tag, including whatever's already running in production, silently changes underneath them with no new version to signal it happened.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Explain "build once, deploy many times." What specifically goes wrong if a team rebuilds the artifact separately for staging and production instead?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Build once, deploy many times means building an artifact exactly once per change, then promoting that same artifact through every environment, rather than rebuilding from source at each stage. Rebuilding introduces real risk that what you tested isn't exactly what you deploy: two separate builds from the identical source commit can still legitimately produce different bytes &mdash; a floating dependency version resolving slightly differently between the two builds, a different build-tool version on a different runner, or a base-image tag that moved underneath one build but not the other. That gap surfaces as one of the hardest failure modes to debug: an incident in production that never reproduced in staging, where the honest answer to "did we test this exact artifact" turns out to be no. Building once and promoting the same immutable, SHA-tagged artifact through every environment closes that gap by construction &mdash; it's the same file, just promoted, never regenerated.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming "it's the same commit, so it's the same build" without acknowledging that non-determinism can enter even from identical source &mdash; floating dependency versions, moved base-image tags, differing build environments.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you actually verify, after an incident, whether 'rebuild per environment' was the root cause?" (Strong answer: compare the actual image digests, not just tags, between what staging tested and what production ran &mdash; if they differ despite both claiming to be built from the same commit, that's direct evidence of the gap; a build-once pipeline makes this check moot because there's only ever one digest per commit to begin with.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> You're advising a platform team supporting 40 different teams' pipelines on what's worth caching organization-wide. How do you decide?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Caching at that scale is a genuine trade-off, not a free win: the aggregate time saved (shaving even a minute off dependency installs, multiplied across hundreds of runs a day across 40 teams) is real and substantial, but every shared cache is a new place a staleness bug can hide, and shared caching infrastructure itself becomes a new system the platform team now has to operate, monitor, and keep available. The practical rule: cache things that are expensive to reproduce, deterministic, and where a correct hash-based key makes staleness detectable and rare &mdash; dependency downloads keyed on each team's own lockfile, and genuinely identical Docker base-image layers. Be conservative about caching things that are cheap to redo or where a stale hit fails silently &mdash; test results are the clearest example, since a bad cache hit there means a test that should have run gets silently skipped, often with no signal at all pointing back at the cache as the cause. Scope matters too: a cache key must be specific enough that one team's build can never accidentally restore a different team's cache entry.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>"Cache everything, it's always faster" with no acknowledgment of staleness risk, cross-team blast radius, or the operational burden of running shared caching infrastructure at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"One team's build just restored a cache entry that turns out to have been written by a completely different team's pipeline. How does that happen, and how do you prevent it?" (Strong answer: an overly generic shared cache key &mdash; missing something like the service or team name in the key &mdash; caused a partial or exact match across projects that should never share a cache; the fix is scoping every shared cache key explicitly by the boundary that actually determines validity, e.g., embedding the service name and its own lockfile hash, not just a generic ecosystem-wide key.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Build pipeline stages should run cheapest and most informative first, so a doomed change fails as early and <code>____</code> as possible.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="cheaply,cheap" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A correct dependency cache key is a hash of the <code>____</code>, so it only invalidates exactly when the dependency set actually changes.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="lockfile" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A build artifact must be <code>____</code> &mdash; once built and tagged, its contents never change again.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="immutable" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> "Build once, deploy many times" exists because rebuilding per environment risks "tested" and "deployed" quietly becoming two <code>____</code> things.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="different" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> At organization scale, caching decisions are a real <code>____</code> between time saved and staleness risk plus new operational surface &mdash; not a free win.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="trade-off,tradeoff" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk about build pipeline design in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listen for a concrete cache key or a specific tagging scheme, not textbook recall &mdash; always be ready to write an actual <code>key:</code> line, not just describe caching in the abstract.</li>
+    <li>Pair this set with Session 3.1's fail-fast questions and Session 3.5's Pipeline-as-Code questions for a complete picture of CI pipeline design by the end of Week 3.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-3-3-testing-automation-in-ci/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

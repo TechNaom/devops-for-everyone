@@ -1,0 +1,67 @@
+name: Reusable Build and Deploy
+
+# In a real repository, this file lives at:
+#   .github/workflows/reusable-build.yml
+# in the shared "platform" repo that owns the common pipeline shape.
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: "Node.js version to use for build and test"
+        required: false
+        type: string
+        default: "20"
+      environment:
+        description: "Deployment environment (e.g. staging or production)"
+        required: true
+        type: string
+    secrets:
+      deploy-token:
+        description: "Token used to authenticate against the deployment target"
+        required: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run lint
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci
+      - run: npm run build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # FIXED: `environment` is now declared in `workflow_call.inputs` above,
+    # so this reference resolves to whatever the caller passes in.
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Deploy
+        env:
+          DEPLOY_TOKEN: ${{ secrets.deploy-token }}
+        run: ./deploy.sh --env ${{ inputs.environment }} --token "$DEPLOY_TOKEN"
