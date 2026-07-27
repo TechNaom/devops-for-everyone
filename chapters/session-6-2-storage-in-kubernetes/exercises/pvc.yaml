@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: training-dataset-claim
+  namespace: training
+spec:
+  accessModes:
+    - ReadWriteOnce      # <-- this is the bug this exercise asks you to find
+  storageClassName: shared-nfs
+  resources:
+    requests:
+      storage: 500Gi

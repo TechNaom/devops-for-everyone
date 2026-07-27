@@ -1,0 +1,28 @@
+# Project template -- Session 6.4: fill in the TODO below.
+#
+# This is the traffic-split manifest concept for rolling out recsys-ranker
+# v2 behind the existing v1 InferenceService, in KServe's style: one
+# object, one field controlling what fraction of live traffic reaches the
+# new revision, with the remainder staying on the already-proven revision.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: recsys-ranker
+  annotations:
+    # TODO (optional, for your own documentation): note the rollback
+    # criteria you designed in rollout-plan-template.md here, e.g.
+    # rollback-if: "error_rate>0.5% OR p95_latency>150ms OR ndcg_drop>3%"
+    rollout-notes: ""
+spec:
+  predictor:
+    # TODO: fill in the STARTING canary traffic percentage for v2 -- the
+    # percentage this rollout begins at, before any step-up. Use the value
+    # you justified in rollout-plan-template.md, not an arbitrary number.
+    canaryTrafficPercent: 0  # <-- TODO: replace 0 with your starting percentage
+    model:
+      modelFormat:
+        name: sklearn
+      storageUri: "s3://model-registry/recsys-ranker/v2"
+  # v1 is the existing, already-serving revision. KServe/Knative retains it
+  # automatically and routes the remaining (100 - canaryTrafficPercent)% of
+  # traffic to it until this rollout is promoted to 100% or rolled back to 0%.

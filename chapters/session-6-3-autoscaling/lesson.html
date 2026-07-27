@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.3 Autoscaling — DevOps for Everyone</title>
+<meta name="description" content="HPA, VPA, and the Cluster Autoscaler — what each one actually changes, why HPA and VPA fight when pointed at the same metric, and why autoscaling GPU-backed inference workloads is a genuinely different problem than scaling a stateless web API.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.3</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Autoscaling</h1>
+  <p><em>Session 5.4 taught you how the scheduler decides whether a Pod fits on a node right now, given its requests, limits, and any GPU it's asking for &mdash; a static, one-shot question. This chapter is about the mechanism that keeps asking that question over time: deciding, continuously, whether you have the right number of replicas, the right size of Pod, and the right number of nodes for the load you're actually carrying right now.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hpa">1. The Horizontal Pod Autoscaler (HPA)</a>
+    <a href="#vpa">2. The Vertical Pod Autoscaler (VPA)</a>
+    <a href="#cluster-autoscaler">3. The Cluster Autoscaler</a>
+    <a href="#inference-autoscaling">4. Autoscaling Inference Workloads</a>
+  </nav>
+
+  <div class="hook">
+    Kubernetes ships three distinct autoscalers, and conflating them is the
+    single most common autoscaling mistake: the <strong>Horizontal Pod
+    Autoscaler (HPA)</strong> changes <em>how many</em> replicas of a
+    Deployment exist, the <strong>Vertical Pod Autoscaler (VPA)</strong>
+    changes <em>how big</em> a single Pod's own requests/limits are, and the
+    <strong>Cluster Autoscaler</strong> changes <em>how many nodes</em> the
+    cluster itself has. None of them were designed with a GPU-backed
+    inference workload in mind &mdash; the exact same traffic spike that a
+    stateless CPU web API absorbs in seconds can mean minutes of degraded
+    service on a GPU-backed model-serving Deployment while a brand-new GPU
+    node boots and a multi-gigabyte model loads into memory, and the
+    standard autoscaling playbook, unmodified, will make bad decisions
+    against that reality unless you understand exactly where it breaks.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="hpa">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. The Horizontal Pod Autoscaler (HPA) &mdash; Scaling Replica Count</h2>
+
+    <h3>What HPA actually does, mechanically</h3>
+    <p>
+      The HPA is a control loop, running inside the cluster, that
+      periodically (every 15 seconds by default) checks one or more metrics
+      for a target Deployment and adjusts its <strong>replica count</strong>
+      to try to bring that metric back to a target value. It does not touch
+      a Pod's own <code>resources</code> block at all &mdash; it only ever
+      changes <em>how many copies</em> of the existing Pod template are
+      running.
+    </p>
+    <p>
+      The core formula HPA uses, for a single metric, is deliberately
+      simple:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">hpa-formula.txt</span>
+      </div>
+      <pre><code>desiredReplicas = ceil(currentReplicas × (currentMetricValue / targetMetricValue))</code></pre>
+    </div>
+
+    <p>
+      A Deployment running 4 replicas, each averaging 80% CPU utilization
+      against a target of 50%, gets <code>ceil(4 &times; (80/50)) =
+      ceil(6.4) = 7</code> replicas. The same Deployment sitting at 20% CPU
+      against the same 50% target gets <code>ceil(4 &times; (20/50)) =
+      ceil(1.6) = 2</code> replicas (subject to a configured
+      <code>minReplicas</code> floor). This is the entire mechanism at its
+      core &mdash; everything else in HPA (metrics sources, stabilization
+      windows, multiple metrics) is refinement around this one calculation.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">web-api-hpa.yaml</span>
+      </div>
+      <pre><code>apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web-api-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web-api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50</code></pre>
+    </div>
+
+    <h3>CPU/memory metrics, and why custom metrics exist at all</h3>
+    <p>
+      HPA's default, built-in metric sources are CPU and memory
+      utilization, sourced from the <strong>Kubernetes Metrics Server</strong>
+      (a cluster add-on that samples kubelet resource usage). This works
+      fine for a genuinely CPU-bound workload. It works badly, or not at
+      all, for workloads where CPU utilization isn't the thing that
+      actually predicts whether the service is falling behind &mdash; a
+      queue-worker whose CPU sits low while a backlog of unprocessed
+      messages grows, or, the case this chapter cares about most, an
+      <strong>inference server whose GPU is the actual bottleneck resource
+      while CPU utilization stays unremarkable</strong>.
+    </p>
+    <p>
+      This is what the <strong>custom metrics API</strong> and
+      <strong>external metrics API</strong> exist to solve: HPA can scale
+      on <em>any</em> metric your monitoring stack exposes through those
+      APIs &mdash; queue depth, requests-in-flight, GPU utilization, p95
+      latency, anything &mdash; not just CPU/memory. The formula doesn't
+      change; only the metric being plugged into it does. Getting this
+      pipeline wired up is real, non-trivial infrastructure work, but it's
+      the difference between an HPA that reacts to the thing that actually
+      predicts load, and one that reacts to a proxy that happens to be
+      convenient because it's built in.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the tolerance band and stabilization window, and why HPA doesn't scale on every single sample?</span>
+      Two dampening mechanisms keep HPA from thrashing. First, a
+      <strong>tolerance band</strong> (10% by default): HPA only acts if
+      the computed desired replica count differs from the current count by
+      more than that tolerance &mdash; a metric bouncing between 48% and
+      52% against a 50% target produces no scaling event at all. Second, a
+      <strong>stabilization window</strong>, applied specifically to
+      scale-<em>down</em> decisions (5 minutes by default): HPA looks back
+      over that window and picks the highest recommended replica count seen
+      in it, rather than immediately shrinking the moment load dips. This
+      exists because scaling down too eagerly, only to immediately need to
+      scale back up when load returns a minute later, is worse than briefly
+      running a couple of extra replicas &mdash; the asymmetry is
+      deliberate: scale up fast, scale down cautiously.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>HPA changes replica count via <code>ceil(currentReplicas &times; (metric/target))</code>, checked periodically.</li>
+        <li>Built-in metrics are CPU/memory; custom/external metrics let HPA scale on queue depth, GPU utilization, or anything else your monitoring stack exposes.</li>
+        <li>A tolerance band and an asymmetric stabilization window (scale up fast, down cautiously) prevent thrashing.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="vpa">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The Vertical Pod Autoscaler (VPA) &mdash; Resizing a Pod's Own Requests/Limits</h2>
+
+    <h3>What VPA actually does, and why it's a fundamentally different lever</h3>
+    <p>
+      Where HPA changes <em>how many</em> Pods exist, the
+      <strong>Vertical Pod Autoscaler</strong> changes <em>how big</em>
+      each individual Pod's own <code>resources.requests</code> (and
+      optionally <code>limits</code>) are &mdash; the exact numbers Session
+      5.4 taught you the scheduler uses to place a Pod and the kubelet uses
+      to enforce it. VPA watches a workload's actual historical resource
+      usage and recommends (or, depending on its <code>updateMode</code>,
+      automatically applies) revised requests/limits values that better
+      match real consumption, rather than whatever number a developer
+      guessed when they first wrote the manifest.
+    </p>
+    <p>
+      This solves a real, common problem: a team writes
+      <code>requests.memory: 4Gi</code> for a service on day one, out of
+      caution or guesswork, and the service actually uses 800Mi in steady
+      state &mdash; a wasteful over-request that eats cluster capacity other
+      Pods could have used, and directly costs money on GPU-adjacent nodes
+      where capacity is expensive.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">web-api-vpa.yaml</span>
+      </div>
+      <pre><code>apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: web-api-vpa
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web-api
+  updatePolicy:
+    updateMode: "Auto"
+  resourcePolicy:
+    containerPolicies:
+      - containerName: "*"
+        minAllowed:
+          cpu: "100m"
+          memory: "128Mi"
+        maxAllowed:
+          cpu: "2"
+          memory: "4Gi"</code></pre>
+    </div>
+
+    <h3>The sharp edge: VPA cannot resize a running Pod in place</h3>
+    <p>
+      This is the single most important operational fact about VPA:
+      <strong>VPA cannot change a running container's resource allocation
+      while it keeps running.</strong> Kubernetes has no live in-place
+      resize primitive for a container's cgroup limits triggered by VPA
+      &mdash; to apply a new recommendation in <code>Auto</code> mode, VPA
+      has to <strong>evict and recreate the Pod</strong> with the new
+      <code>resources</code> block. Every VPA-driven resize is a
+      disruption: the Pod restarts, briefly leaves the Service's endpoint
+      pool, and (for anything holding in-memory state, warmed caches, or
+      &mdash; directly relevant to this program &mdash; a loaded model)
+      pays a real cold-start cost on the way back up. This is exactly why
+      <code>updateMode: "Off"</code> (recommendation-only) or
+      <code>"Initial"</code> (apply only at Pod creation) are common,
+      deliberate choices in production &mdash; for a workload where
+      restarts are expensive, "advise me, don't act automatically" is often
+      the right call, not a compromise.
+    </p>
+
+    <h3>Why HPA and VPA fight each other on the same metric</h3>
+    <p>
+      The single most important interaction to understand, and a frequent
+      real-world misconfiguration: <strong>do not point HPA and VPA at the
+      same resource metric (typically CPU) for the same workload
+      simultaneously.</strong> HPA's response to rising CPU utilization is
+      to add more replicas, spreading load so each Pod's utilization comes
+      back down. VPA's response to the same signal, if it's also watching
+      CPU on the same workload, is to conclude each Pod needs a
+      <em>bigger</em> CPU request/limit, and resize the Pods themselves.
+      Run both against the same metric at once and you get two control
+      loops correcting the same signal through two different mechanisms,
+      each one's action changing the input the other is reacting to &mdash;
+      in practice this produces flapping, restart storms, or a genuinely
+      undefined steady state rather than a clean convergence to the right
+      answer.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the safe way to actually use both together?</span>
+      Point them at <em>different</em> metrics, or restrict VPA to a
+      resource HPA isn't scaling on. A common, safe pattern: HPA scales
+      replica count on a custom metric like queue depth or
+      requests-in-flight, while VPA (often in recommendation-only mode)
+      right-sizes memory &mdash; a resource HPA in this setup isn't
+      touching at all. What's never safe is both autoscalers automatically
+      acting on the <em>same</em> metric for the <em>same</em> workload at
+      the <em>same</em> time.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>VPA resizes a Pod's own requests/limits based on observed real usage &mdash; a fundamentally different lever than HPA's replica count.</li>
+        <li>Applying a VPA recommendation in <code>Auto</code> mode requires evicting and recreating the Pod &mdash; a real disruption, which is why <code>Off</code>/<code>Initial</code> modes are common.</li>
+        <li>Never point HPA and VPA at the same metric for the same workload &mdash; their corrective actions interfere with each other's input.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="cluster-autoscaler">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Cluster Autoscaler &mdash; Adding and Removing Nodes</h2>
+
+    <h3>What triggers it: unschedulable Pods, not utilization</h3>
+    <p>
+      The <strong>Cluster Autoscaler</strong> operates one layer below HPA
+      and VPA: it doesn't watch CPU or memory utilization percentages at
+      all. Its trigger is structural and binary &mdash; it watches for
+      Pods sitting in the <strong><code>Pending</code></strong> state
+      because no existing node in the cluster has enough unclaimed capacity
+      to schedule them (exactly the <code>Pending</code>-Pod diagnostic
+      Session 5.4 walked through), and, when it finds one, it provisions a
+      new node from the cloud provider's node pool and adds it to the
+      cluster. On the way down, it identifies nodes that are significantly
+      underutilized <em>and</em> whose Pods could all be safely
+      rescheduled elsewhere, cordons and drains them, and removes them from
+      the cluster to stop paying for idle capacity.
+    </p>
+    <p>
+      This is a genuinely different question from "is this node busy"
+      &mdash; the Cluster Autoscaler doesn't scale up because a node's CPU
+      is at 95%; it scales up because a <strong>Pod couldn't be placed
+      anywhere at all</strong>. A cluster with plenty of idle CPU headroom
+      but zero free GPUs, with a GPU-requesting Pod stuck
+      <code>Pending</code>, is exactly the trigger condition it's built to
+      react to &mdash; the automated version of the "add a GPU node"
+      resolution Session 5.4's worked scenario described a human doing
+      manually.
+    </p>
+
+    <h3>The GPU-specific sharp edge: node provisioning time is not a rounding error</h3>
+    <p>
+      Here is where cluster autoscaling and AI infrastructure genuinely
+      diverge from the generic case. Adding a new <strong>CPU-only</strong>
+      node to most cloud-managed clusters is fast &mdash; on the order of a
+      minute or two. Adding a new <strong>GPU</strong> node is a
+      meaningfully slower, heavier operation: provisioning GPU-attached
+      compute (often a scarcer instance type with its own quota and
+      availability constraints), booting it, and completing GPU driver and
+      device-plugin initialization before the node can actually advertise
+      <code>nvidia.com/gpu</code> as schedulable capacity routinely takes
+      <strong>several minutes</strong>, and in capacity-constrained regions
+      or for less common GPU SKUs, the underlying instance may not even be
+      immediately available at all. A Pod that triggers a GPU-node
+      scale-up event is not getting help in seconds; it's waiting through a
+      real, multi-minute provisioning pipeline before that new capacity
+      exists at all.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... what a properly configured Cluster Autoscaler actually buys you, concretely?</span>
+      It removes the need for a human to manually watch for
+      <code>Pending</code> Pods and provision nodes by hand. What it does
+      <em>not</em> buy you is instant capacity: it fixes the <em>toil</em>
+      of node provisioning, not the <em>physics</em> of how long a GPU node
+      genuinely takes to become ready. Relying on it alone, with no other
+      mitigation, to absorb a sudden GPU-workload traffic spike means
+      genuinely accepting that gap as your worst-case latency during a
+      spike.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The Cluster Autoscaler reacts to <code>Pending</code> Pods, not utilization percentages, adding/removing whole nodes.</li>
+        <li>GPU node provisioning (instance availability, driver/device-plugin init) is a materially slower operation than CPU-node provisioning &mdash; minutes, not seconds.</li>
+        <li>The Cluster Autoscaler removes manual toil; it does not remove the physical scale-up delay.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="inference-autoscaling">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Why Autoscaling Inference Workloads Is a Genuinely Different Problem</h2>
+
+    <p>
+      Parts 1&ndash;3 described three real, useful mechanisms &mdash; and
+      all three were designed against an implicit mental model of a
+      stateless CPU web service: fast-booting replicas, a CPU/memory metric
+      that tracks load reasonably well, and node provisioning measured in
+      seconds to low minutes. Model-serving inference workloads violate
+      every one of those assumptions at once.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the three assumptions inference workloads break?</span>
+      <strong>Replicas are not fast or cheap to bring up</strong> &mdash; a
+      new model-serving Pod has to get scheduled (possibly waiting for an
+      entire new GPU node per Part 3), initialize GPU drivers, and load a
+      multi-gigabyte model's weights into GPU memory before serving a
+      single request &mdash; the <strong>cold-start cost</strong>, routinely
+      tens of seconds to several minutes, stacking directly on top of any
+      node-provisioning delay. <strong>CPU utilization doesn't predict
+      inference load well</strong> &mdash; the real bottleneck is the GPU,
+      and even GPU utilization is an imperfect proxy for what actually
+      matters to users: how long a request waits. Metrics like
+      <strong>queue depth</strong> and <strong>requests-in-flight</strong>
+      predict user-facing degradation far better than CPU, but they aren't
+      what HPA watches out of the box. <strong>The scale-up lag is now the
+      headline risk, not a footnote</strong> &mdash; put the first two
+      together and a real spike means every request already in flight
+      queues behind capacity that takes minutes to become real, a
+      user-visible latency or error-rate event for GPU-backed inference,
+      not a rounding order like it would be for a stateless web API.
+    </div>
+
+    <h3>The real trade-off: a warm pool vs. slow reactive scale-up</h3>
+    <p>
+      There is no mechanism-level fix for cold-start and node-provisioning
+      lag &mdash; you cannot make a GPU node boot instantly or a
+      multi-gigabyte model load faster than its actual I/O and
+      initialization time allow. The lever that's actually available is a
+      genuine trade-off an architect has to own explicitly:
+    </p>
+
+    <div class="real-world">
+      <span class="label">Warm pool vs. reactive scaling &mdash; the honest trade-off</span>
+      <ul>
+        <li><strong>Over-provision a warm pool</strong> &mdash; keep some GPU replicas running and model-loaded at all times, above steady-state need, so a spike is absorbed by already-warm capacity while the autoscaler provisions more in the background. This costs real, continuous money for GPU capacity that may sit partially idle &mdash; an idle-but-claimed GPU is exactly the visible cost Session 5.4 flagged, deliberately accepted here as insurance.</li>
+        <li><strong>Scale reactively and accept the lag</strong> &mdash; run leaner, let the autoscaler react to real demand, and accept that a sharp, unpredicted spike means a real window of degraded latency or dropped requests while capacity catches up.</li>
+        <li><strong>Predictive/scheduled scaling</strong> &mdash; pre-warming ahead of a known traffic pattern (a product launch, a daily peak hour) is a real middle path, useful when the pattern is genuinely predictable and useless against a spike that isn't.</li>
+      </ul>
+    </div>
+
+    <p>
+      Neither of the first two options is universally "correct." A
+      latency-SLA-bound customer-facing inference endpoint with spiky,
+      hard-to-predict traffic usually justifies real warm-pool spend. A
+      batch or asynchronous inference workload that can tolerate a
+      multi-minute queue with no user staring at a spinner usually doesn't
+      need one at all.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... what an architect actually does with this trade-off, concretely?</span>
+      Pick the metric deliberately (queue depth or requests-in-flight over
+      raw CPU, for an inference workload), size a warm pool deliberately
+      based on the honest cost of under-provisioning during your worst
+      realistic spike versus the honest cost of the idle GPU capacity
+      sitting there most of the time, and never assume the Cluster
+      Autoscaler alone closes that gap fast enough for a latency-sensitive
+      service &mdash; because, per Part 3, it structurally can't for GPU
+      node pools. This is exactly the reasoning this session's project has
+      you work through concretely, with real numbers, comparing a
+      CPU/utilization-style scaler against a queue-depth-based one.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Inference replicas are slow to bring up (GPU boot + model-load cold start), CPU is often the wrong scaling metric, and the resulting scale-up lag is a genuine user-facing risk.</li>
+        <li>Queue depth / requests-in-flight / GPU utilization are better inference-scaling signals than raw CPU.</li>
+        <li>A deliberately sized warm pool, weighed honestly against its own idle-capacity cost, is a real architectural lever &mdash; not an optional nicety.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: The Traffic Spike That Outran the Autoscaler</span>
+    <p>
+      An inference service runs 3 GPU replicas, HPA configured on CPU
+      utilization at a 60% target, <code>minReplicas: 3</code>,
+      <code>maxReplicas: 12</code>, with no warm buffer beyond the 3
+      already-running replicas. A marketing push drives a 6x traffic spike
+      in under two minutes.
+    </p>
+    <p>
+      CPU utilization on the existing 3 replicas barely moves &mdash; the
+      GPUs are saturated well before CPU is. HPA never fires. Meanwhile,
+      queue depth balloons, and end users start seeing multi-second to
+      multi-minute response times, with no scale-up event happening at all,
+      because the only metric being watched isn't the one actually
+      degrading.
+    </p>
+    <p>
+      An on-call engineer investigates, finds GPU utilization pegged at
+      100% and CPU unremarkable, and manually reconfigures the HPA to scale
+      on a custom <code>requests_in_flight</code> metric instead. The new
+      config correctly computes that 9 replicas are needed &mdash; but the
+      GPU node pool only had capacity for 3 nodes provisioned; the Cluster
+      Autoscaler now has to provision new GPU nodes for the other 6
+      replicas, which takes several minutes, and each new replica
+      additionally has to load the model before serving traffic. Total time
+      from "traffic spike begins" to "service is genuinely caught up" is
+      well over ten minutes &mdash; an outage-grade user experience, not a
+      graceful autoscaling event.
+    </p>
+    <p>
+      The postmortem's real finding isn't "HPA is broken" &mdash; it's that
+      the team scaled on the wrong metric and ran with zero warm buffer
+      above steady-state on a workload with genuinely slow scale-up
+      physics. The fix going forward: switch the HPA's metric to
+      <code>requests_in_flight</code> permanently, and deliberately
+      provision a small warm buffer (say, 5 replicas instead of 3 as the
+      floor) sized against the worst realistic spike the team is willing to
+      pay to protect against.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>HPA changes replica count</strong>, computed from <code>ceil(currentReplicas &times; (currentMetricValue / targetMetricValue))</code>, checked periodically with a tolerance band and an asymmetric stabilization window. By default it only sees CPU/memory &mdash; custom/external metrics require deliberately wiring in a metrics adapter.</li>
+      <li><strong>VPA changes a Pod's own requests/limits</strong> based on observed real usage &mdash; but applying a new recommendation to a running Pod in <code>Auto</code> mode requires evicting and recreating it, a real disruption with a real cold-start cost.</li>
+      <li><strong>Never point HPA and VPA at the same metric for the same workload</strong> &mdash; their corrective actions change the very signal the other is reacting to, producing flapping rather than convergence.</li>
+      <li><strong>The Cluster Autoscaler reacts to <code>Pending</code> Pods, not utilization percentages</strong>, adding/removing whole nodes. GPU node provisioning is a materially slower operation than CPU-node provisioning &mdash; a physical constraint no autoscaler configuration can wish away.</li>
+      <li><strong>Inference workloads break every standard autoscaling assumption at once</strong>: replicas are slow and expensive to bring up, CPU utilization is frequently the wrong metric, and the resulting scale-up lag is a genuine, user-facing risk &mdash; which is why a deliberately sized warm pool, weighed honestly against its own idle-capacity cost, is a real architectural lever.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing what each of the three autoscalers does and where they conflict is Core-path fluency. Designing the metric choice, warm-pool sizing, and scale-up-lag trade-off for a real GPU-backed model-serving Deployment is the Pro-path, architect-owned extension this session's project takes on directly.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the HPA Decision-Loop Simulator exercise puts this chapter's scaling
+    formula and dampening logic to work against a synthetic metric trace.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

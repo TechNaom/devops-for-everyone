@@ -1,0 +1,14 @@
+{
+  "capacity_per_replica": 20,
+  "boot_lag_ticks": 4,
+  "min_replicas": 2,
+  "max_replicas": 12,
+  "target_utilization": 0.8,
+  "target_queue_depth_per_replica": 15,
+  "incoming_requests": [
+    30, 30, 30, 30, 30,
+    220, 200, 200, 200, 200,
+    150, 150, 150, 150,
+    30, 30, 30, 30, 30, 30
+  ]
+}

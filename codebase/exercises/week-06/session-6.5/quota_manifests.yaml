@@ -1,0 +1,85 @@
+# Session 6.5 exercise -- two namespaces sharing an 8-GPU node pool.
+#
+# This is a realistic (if trimmed-down) pair of ResourceQuota + LimitRange
+# manifests for two teams -- "research" (training/fine-tuning jobs) and
+# "inference-serving" (live model-serving traffic) -- sharing one GPU node
+# pool. `status.used` on each ResourceQuota is included here so the checker
+# has a realistic starting point to simulate admission against, exactly
+# like `kubectl describe resourcequota` would show against a live cluster.
+#
+# research: hard cap of 4 GPUs, inference-serving: hard cap of 4 GPUs --
+# together they exactly cover an assumed 8-GPU node pool for this exercise.
+
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: research-quota
+  namespace: research
+spec:
+  hard:
+    requests.cpu: "16"
+    requests.memory: "64Gi"
+    requests.nvidia.com/gpu: "4"
+    pods: "10"
+status:
+  used:
+    requests.cpu: "10"
+    requests.memory: "40Gi"
+    requests.nvidia.com/gpu: "3"
+    pods: "6"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: research-limits
+  namespace: research
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: "1"
+        memory: "4Gi"
+      default:
+        cpu: "2"
+        memory: "8Gi"
+      max:
+        cpu: "8"
+        memory: "32Gi"
+        nvidia.com/gpu: "2"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: inference-serving-quota
+  namespace: inference-serving
+spec:
+  hard:
+    requests.cpu: "16"
+    requests.memory: "64Gi"
+    requests.nvidia.com/gpu: "4"
+    pods: "10"
+status:
+  used:
+    requests.cpu: "6"
+    requests.memory: "24Gi"
+    requests.nvidia.com/gpu: "2"
+    pods: "4"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: inference-serving-limits
+  namespace: inference-serving
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: "1"
+        memory: "2Gi"
+      default:
+        cpu: "2"
+        memory: "4Gi"
+      max:
+        cpu: "4"
+        memory: "16Gi"
+        nvidia.com/gpu: "1"

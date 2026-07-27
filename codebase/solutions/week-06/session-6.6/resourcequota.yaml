@@ -1,0 +1,22 @@
+# Session 6.5: the hard ceiling on this tenant's slice of a shared
+# cluster. Every number here is a real constraint this build's Deployments
+# have to fit inside -- in particular, `requests.nvidia.com/gpu: "3"` is
+# the whole reason model-server-v1 (2 replicas x 1 GPU) and
+# model-server-v2 (1 replica x 1 GPU) add up to exactly 3, not 4 or 5.
+# A ResourceQuota with a `hard` GPU ceiling is what turns "please don't
+# use more than your fair share" from a polite request into something the
+# API server actually enforces at admission time.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: inference-lab-quota
+  namespace: inference-lab
+spec:
+  hard:
+    requests.cpu: "6"
+    requests.memory: 12Gi
+    limits.cpu: "10"
+    limits.memory: 20Gi
+    requests.nvidia.com/gpu: "3"
+    pods: "10"
+    count/deployments.apps: "5"

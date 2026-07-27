@@ -1,0 +1,16 @@
+# Given -- correct, don't edit.
+# Two namespaces: the model-serving tier, and the platform tier that owns
+# the API gateway allowed to call into it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ml-serving
+  labels:
+    team: ml-platform
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform
+  labels:
+    team: platform

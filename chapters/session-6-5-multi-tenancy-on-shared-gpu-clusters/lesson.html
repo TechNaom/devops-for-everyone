@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.5 Multi-Tenancy on Shared GPU Clusters — DevOps for Everyone</title>
+<meta name="description" content="Namespaces, ResourceQuota, LimitRange, and PriorityClass/preemption — how multiple teams share one expensive, scarce GPU node pool without one team starving another, plus a worked two-team example.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.5</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Multi-Tenancy on Shared GPU Clusters</h1>
+  <p><em>Session 5.4 established a hard, physical fact about GPUs: they are whole, non-fractional, exclusively-claimed resources &mdash; a node with 8 GPUs can run at most 8 Pods that each request one, full stop. That chapter looked at the problem from a single team's point of view: does <em>my</em> Pod get scheduled. This chapter asks the question a real organization actually has to answer: what happens when <strong>multiple teams</strong> are all pointing GPU-hungry workloads at the <em>same</em> physical pool of hardware, all at once, all convinced their work is the priority.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#namespaces">1. Namespaces</a>
+    <a href="#resourcequota">2. ResourceQuota</a>
+    <a href="#limitrange">3. LimitRange</a>
+    <a href="#priority-preemption">4. PriorityClasses and Preemption</a>
+    <a href="#worked-example">5. Worked Example: Two Teams, One 8-GPU Node Pool</a>
+  </nav>
+
+  <div class="hook">
+    GPUs are scarce and expensive in a way CPU and memory rarely are &mdash;
+    a single high-end GPU can cost more than an entire rack of commodity
+    CPU servers, and most organizations buy far fewer of them than every
+    team would ideally want. That scarcity creates a specific, recurring
+    operational problem with two equally bad failure modes. An <strong>idle,
+    claimed GPU</strong> &mdash; reserved by a team's Pod but sitting mostly
+    unused &mdash; is not a neutral, harmless waste; on hardware this
+    expensive, idle time is money burning in real time, every hour, whether
+    or not anyone notices. A <strong>starved team</strong> &mdash; one that
+    genuinely needs GPU capacity and can't get it because another team is
+    holding more than its fair share &mdash; is blocked work, missed
+    deadlines, and a real business cost on the other side of the same coin.
+    Multi-tenancy on a shared GPU cluster is the set of Kubernetes
+    mechanisms that exist specifically to keep both of those failure modes
+    in check at the same time: <strong>Namespaces</strong> to draw a
+    boundary between teams, <strong>ResourceQuota</strong> to cap what each
+    boundary can consume in total, <strong>LimitRange</strong> to keep any
+    single Pod from asking for an unreasonable slice, and
+    <strong>PriorityClasses with preemption</strong> to decide who wins
+    when demand genuinely exceeds supply, on purpose, instead of by
+    accident of arrival order.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="namespaces">
+    <span class="subtopic-label">Sub-topic 1 of 5</span>
+    <h2>1. Namespaces &mdash; The Tenancy Boundary</h2>
+
+    <p>
+      Everything else in this chapter attaches to a <strong>Namespace</strong>,
+      so it's worth being precise about what a Namespace actually is and
+      isn't before layering quotas and priorities on top of it.
+    </p>
+
+    <p>
+      A Namespace is a Kubernetes object that creates a <strong>logically
+      isolated scope</strong> for names and for policy &mdash; most
+      Kubernetes objects (Pods, Deployments, Services, ConfigMaps,
+      ResourceQuotas, LimitRanges) live <em>inside</em> exactly one
+      Namespace, and two objects with the same name can coexist peacefully
+      in two different Namespaces without colliding. In a shared-cluster,
+      multi-team setup, the conventional pattern is one Namespace per team
+      (or per team-per-environment) &mdash; <code>research</code>,
+      <code>inference-serving</code>, <code>platform-experiments</code>
+      &mdash; giving each team a scope that's theirs to operate in, that
+      RBAC can restrict access to, and that quota and limit policy (Parts 2
+      and 3) can attach to.
+    </p>
+
+    <p>
+      <strong>What a Namespace is <em>not</em>, and this matters a lot on a
+      shared GPU cluster:</strong> it is not a hard resource boundary on its
+      own, and it provides zero network or resource isolation by default.
+      Two Pods in two different Namespaces, with no quota configured, are
+      still competing for the exact same underlying node capacity &mdash; a
+      Namespace by itself doesn't stop the <code>research</code> namespace
+      from consuming every GPU in the cluster, leaving
+      <code>inference-serving</code> with nothing. A Namespace is a
+      <strong>naming and policy-attachment boundary</strong>, not an
+      enforcement mechanism &mdash; the enforcement is Part 2 and Part 3's
+      job entirely.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a Namespace, precisely?</span>
+      A scope for object names and policy attachment &mdash; the "which
+      team does this belong to, and what rules apply to it" boundary. It is
+      the prerequisite every other mechanism in this chapter attaches to,
+      but on its own it enforces nothing: no CPU/memory/GPU cap, no network
+      isolation, no automatic fairness. Treating "we created namespaces for
+      each team" as if it solved multi-tenancy is one of the most common
+      and consequential mistakes teams make setting up a shared cluster
+      &mdash; it's step one of a multi-step story, not the whole story.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A Namespace is a scope for object names and policy attachment &mdash; most Kubernetes objects live inside exactly one Namespace.</li>
+        <li>The conventional shared-GPU-cluster pattern is one Namespace per team.</li>
+        <li>A Namespace, by itself, enforces zero resource limits &mdash; it is a prerequisite for Parts 2&ndash;4's mechanisms, not a substitute for them.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="resourcequota">
+    <span class="subtopic-label">Sub-topic 2 of 5</span>
+    <h2>2. ResourceQuota &mdash; Capping the Total a Namespace Can Consume</h2>
+
+    <p>
+      A <strong>ResourceQuota</strong> is the object that turns a Namespace
+      from a naming convention into an actual, enforced resource budget. It
+      sets a <strong>hard, cumulative cap</strong> on the total amount of a
+      resource every Pod <em>combined</em>, in that Namespace, is allowed
+      to request &mdash; cpu, memory, GPU count, and even object counts
+      like the number of Pods or PersistentVolumeClaims.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">research-quota.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: research-quota
+  namespace: research
+spec:
+  hard:
+    requests.cpu: "16"
+    requests.memory: "64Gi"
+    requests.nvidia.com/gpu: "4"
+    requests.storage: "500Gi"
+    pods: "10"</code></pre>
+    </div>
+
+    <p>
+      This says, in full: across <em>every</em> Pod in the
+      <code>research</code> Namespace, combined, the sum of CPU requests
+      can never exceed 16 cores, memory requests can never exceed 64Gi,
+      GPU requests can never exceed 4, total requested storage across all
+      PersistentVolumeClaims can never exceed 500Gi, and the Namespace can
+      never contain more than 10 Pods at once. A new Pod's admission is
+      checked against this budget the moment it's submitted &mdash; if
+      admitting it would push any one of these cumulative totals past its
+      hard cap, the Pod is <strong>rejected outright at admission time</strong>,
+      before the scheduler is ever even consulted. This is a different,
+      earlier gate than Session 5.4's scheduling filter: ResourceQuota
+      either lets a Pod exist in this Namespace at all, or it doesn't; the
+      scheduler's job of finding it a node only starts after that question
+      is already settled.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the practical consequence of a cumulative, namespace-wide cap?</span>
+      It means a Namespace's ResourceQuota doesn't care whether one huge
+      Pod or ten small ones consumed the budget &mdash; only the running
+      total. This has a sharp, easy-to-miss edge: a genuinely tiny,
+      reasonable Pod request can be rejected purely because everything
+      admitted <em>ahead of it</em> in that Namespace already consumed the
+      remaining headroom, even if the tiny Pod's own resource ask is
+      completely unremarkable on its own. "My Pod is small, why was it
+      rejected?" is almost always answered by checking
+      <code>kubectl describe resourcequota</code> in that Namespace, not by
+      re-examining the rejected Pod's own manifest.
+    </div>
+
+    <div class="real-world">
+      <span class="label">Why GPU count belongs on a ResourceQuota specifically</span>
+      <ul>
+        <li>CPU and memory quotas existed in Kubernetes long before GPU scheduling was common, and teams often set them up without ever revisiting them for GPU-heavy workloads.</li>
+        <li>An extended resource like <code>requests.nvidia.com/gpu</code> can be capped by a ResourceQuota exactly the same way cpu/memory can &mdash; and on a shared GPU cluster, this is arguably the single most important line in the whole manifest, since it's the one enforcing "your team gets at most N of the M physical GPUs in this shared pool," in writing, checked automatically on every Pod submission.</li>
+        <li>A cluster with per-team CPU/memory quotas but no GPU quota at all has, in practice, no real multi-tenancy protection for the one resource that matters most on an AI-infrastructure cluster.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>ResourceQuota sets a hard, cumulative cap per Namespace across cpu, memory, GPU count, storage, and object counts like Pod count.</li>
+        <li>It's checked at admission time &mdash; before the scheduler is ever consulted &mdash; and it's the running total that matters, not any single Pod's own request.</li>
+        <li>A reasonable, small Pod can be rejected purely because the Namespace's quota headroom was already consumed by Pods admitted ahead of it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="limitrange">
+    <span class="subtopic-label">Sub-topic 3 of 5</span>
+    <h2>3. LimitRange &mdash; Capping What Any Single Pod Can Ask For</h2>
+
+    <p>
+      ResourceQuota caps the <em>total</em>; <strong>LimitRange</strong>
+      caps the <em>individual</em> &mdash; the largest single container's
+      request/limit a Namespace will accept, checked independently of
+      anything else already running there. The two mechanisms answer
+      genuinely different questions, and a real cluster needs both.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">research-limits.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: LimitRange
+metadata:
+  name: research-limits
+  namespace: research
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: "1"
+        memory: "4Gi"
+      default:
+        cpu: "2"
+        memory: "8Gi"
+      max:
+        cpu: "8"
+        memory: "32Gi"
+        nvidia.com/gpu: "2"</code></pre>
+    </div>
+
+    <p>
+      <code>max</code> is a <strong>per-pod ceiling</strong>, not a
+      namespace-wide budget: no single container in the
+      <code>research</code> Namespace may request more than 8 CPU, 32Gi
+      memory, or 2 GPUs, regardless of how much of the Namespace's overall
+      ResourceQuota headroom is still unused. A container asking for 3 GPUs
+      is rejected by LimitRange even if the Namespace's ResourceQuota has
+      plenty of GPU headroom left &mdash; the two checks are independent,
+      and a real cluster's admission controllers check
+      <strong>LimitRange first</strong>: a Pod that fails its per-pod
+      ceiling is rejected immediately, and ResourceQuota is never even
+      consulted for it. <code>default</code> and <code>defaultRequest</code>
+      solve a separate, quieter problem: a container that omits its
+      <code>resources</code> block entirely doesn't get treated as
+      "unbounded" &mdash; LimitRange silently injects these default values,
+      so a Pod submitted with no resource fields at all still gets a sane,
+      namespace-appropriate request/limit rather than landing in the
+      BestEffort QoS class (Session 5.4, Part 2) by accident.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... why a cluster needs both ResourceQuota AND LimitRange, not just one?</span>
+      ResourceQuota alone stops a Namespace from consuming more than its
+      total budget, but it does nothing to stop one single, enormous Pod
+      from legitimately consuming the <em>entire</em> budget by itself in
+      one shot &mdash; a Namespace with a 4-GPU quota and no LimitRange
+      would happily admit one Pod requesting all 4 GPUs at once, leaving
+      zero room for anyone else on that team for as long as it runs.
+      LimitRange alone stops any one Pod from being unreasonably large, but
+      does nothing to stop a Namespace from being flooded with many small,
+      individually-reasonable Pods that collectively exceed what the team
+      should get. Together, they answer "how big can one thing be" and "how
+      much can everything add up to" &mdash; two different, both-necessary
+      questions.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>LimitRange <code>max</code> is a per-pod ceiling, checked independently of the Namespace's cumulative usage &mdash; and checked before ResourceQuota, not after.</li>
+        <li>LimitRange <code>default</code>/<code>defaultRequest</code> inject sane values into a Pod that omits its <code>resources</code> block, preventing an accidental BestEffort QoS Pod.</li>
+        <li>ResourceQuota and LimitRange solve genuinely different problems &mdash; total budget vs. per-Pod ceiling &mdash; and a real shared cluster needs both together, not either alone.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="priority-preemption">
+    <span class="subtopic-label">Sub-topic 4 of 5</span>
+    <h2>4. PriorityClasses and Preemption &mdash; Deciding Who Wins When Demand Exceeds Supply</h2>
+
+    <p>
+      Namespaces, ResourceQuota, and LimitRange all answer questions about
+      <em>admission</em> &mdash; is this Pod even allowed to exist. None of
+      them answer a question that's unavoidable the moment total demand
+      across teams exceeds the physical GPU pool: when there genuinely
+      isn't enough capacity for everyone who's been admitted, <strong>who
+      gets it</strong>? That's what <strong>PriorityClass</strong> and
+      <strong>preemption</strong> are for.
+    </p>
+
+    <p>
+      A <code>PriorityClass</code> is a cluster-scoped object assigning an
+      integer priority value to Pods that reference it by name. Higher
+      value means higher priority.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">inference-critical-priority.yaml</span>
+      </div>
+      <pre><code>apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: inference-critical
+value: 1000000
+preemptionPolicy: PreemptLowerPriority
+globalDefault: false
+description: "Live model-serving traffic -- must never be preempted by lower-priority work."</code></pre>
+    </div>
+
+    <p>
+      When the scheduler can't find room for a Pod with a
+      preemption-enabled PriorityClass, it doesn't just leave that Pod
+      <code>Pending</code> the way an ordinary Pod would sit (Session 5.4,
+      Part 4). Instead, it looks for a node where evicting one or more
+      <strong>lower-priority</strong> Pods would free enough capacity, and
+      &mdash; if it finds one &mdash; evicts (preempts) just enough of
+      those lower-priority Pods to make room, then schedules the new,
+      higher-priority Pod in their place. The evicted Pods go back to
+      <code>Pending</code> and get rescheduled elsewhere later, exactly
+      like any other unscheduled Pod. This is the concrete mechanism behind
+      "a high-priority training job can bump a lower-priority batch job"
+      &mdash; it isn't a metaphor, it's the scheduler's literal, designed
+      behavior once PriorityClasses are in play.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the preemption rule, precisely?</span>
+      A Pod can only preempt Pods with <strong>strictly lower</strong>
+      priority than its own &mdash; never equal, never higher. Two Pods at
+      the same PriorityClass value are never preemption targets for each
+      other, no matter how badly one of them needs the room. This is why
+      priority tiers are usually set deliberately far apart (six figures
+      vs. three figures vs. hundreds, for instance) rather than clustered
+      close together &mdash; it removes any realistic chance that two
+      intended tiers accidentally collide at the same value and stop
+      preempting each other the way they were meant to.
+    </div>
+
+    <h3>The real danger: a misconfigured PriorityClass doesn't just misbehave &mdash; it can starve everyone</h3>
+    <p>
+      This is the sharpest, most consequential edge in this whole chapter,
+      and it's worth stating plainly: <strong>Kubernetes does not stop a
+      Pod in a low-value team's Namespace from being submitted with a
+      high-value PriorityClass.</strong> Nothing about a Namespace, a
+      ResourceQuota, or even a ResourceQuota's <code>scopeSelector</code>
+      restricting which PriorityClasses it <em>counts</em> actually
+      prevents a Pod from <em>using</em> an unintended PriorityClass in the
+      first place &mdash; a <code>scopeSelector</code> only changes which
+      quota bucket a Pod's usage gets counted against, it is not an
+      access-control mechanism. A single mislabeled batch job &mdash; say,
+      exploratory work in a low-priority team's Namespace that someone (or
+      some copy-pasted manifest) gave the top-tier
+      <code>inference-critical</code> PriorityClass &mdash; becomes, from
+      the scheduler's point of view, indistinguishable from genuine,
+      business-critical inference traffic. It can never be preempted by
+      real inference-critical work (same priority, never a preemption
+      target), and if there are enough copies of it, it can occupy GPU
+      capacity indefinitely while lower-tier, <em>legitimately</em>
+      important work (real research training, say) gets preempted to make
+      room for it instead &mdash; the exact inverse of the intended
+      tiering, and a genuinely dangerous, silent failure mode because
+      nothing about it looks broken from the outside: every Pod is
+      Running, every check is green, and the cluster is just quietly
+      starving the wrong team.
+    </p>
+    <p>
+      The real fix is not a ResourceQuota trick &mdash; it's restricting
+      <strong>who is allowed to reference a PriorityClass at all</strong>,
+      using Kubernetes' native RBAC support for a <code>use</code> verb on
+      the <code>priorityclasses</code> resource in the
+      <code>scheduling.k8s.io</code> API group, so only the right service
+      accounts or users in a given Namespace can even submit a Pod naming a
+      given PriorityClass. Getting this wrong is not a hypothetical edge
+      case for a course chapter &mdash; it is exactly the kind of
+      misconfiguration this session's project has you find and reason
+      through concretely.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Fair-share scheduling beyond a single PriorityClass check</span>
+      <ul>
+        <li>Priority and preemption answer "who wins a single contested moment," but a large multi-team cluster running many concurrent batch and training jobs often needs something more structured: fair-share <strong>queueing</strong>, where jobs wait in a managed queue and are admitted according to each team's configured fair share of the cluster over time, not just a one-shot priority comparison at scheduling time.</li>
+        <li><a href="https://kueue.sigs.k8s.io/">Kueue</a> is the leading Kubernetes-native project in this space &mdash; it layers job queueing, quota-aware admission, and fair-sharing policies across teams on top of the primitives this chapter covers, specifically for batch and ML training workloads where jobs queue for GPU capacity rather than expecting immediate scheduling.</li>
+        <li>This chapter deliberately does not teach Kueue's mechanics in depth &mdash; the goal here is that you recognize fair-share queueing as a real, named layer that exists above ResourceQuota/LimitRange/PriorityClass for exactly the scenarios where those three, on their own, aren't structured enough.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>PriorityClass assigns an integer priority to Pods; preemption lets a higher-priority Pod evict strictly-lower-priority Pods to make room for itself when the cluster is full.</li>
+        <li>A Pod can never preempt another Pod at equal or higher priority &mdash; only strictly lower.</li>
+        <li>Nothing about Namespaces, ResourceQuota, or scopeSelectors stops a Pod from referencing an unintended PriorityClass &mdash; that requires RBAC's <code>use</code> verb on the <code>priorityclasses</code> resource, and getting it wrong can silently starve the wrong team while every Pod looks perfectly healthy.</li>
+        <li>Kueue-style fair-share queueing exists as a further layer above these primitives for large multi-team batch/training scheduling &mdash; recognize the name and the problem it solves, without needing its mechanics yet.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 5 ============ -->
+  <div class="subtopic" id="worked-example">
+    <span class="subtopic-label">Sub-topic 5 of 5</span>
+    <h2>5. Worked Example: Two Teams, One 8-GPU Node Pool</h2>
+
+    <p>
+      Put Parts 1&ndash;4 together against a concrete, shared cluster: an
+      8-GPU node pool split between <code>research</code>
+      (fine-tuning/training jobs &mdash; can checkpoint and resume, so
+      preemption is an acceptable trade-off) and
+      <code>inference-serving</code> (live model-serving traffic &mdash;
+      must never be starved).
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two-team-scheme.yaml</span>
+      </div>
+      <pre><code># research: 4-GPU hard cap, 2-GPU-per-pod ceiling, mid-tier priority
+apiVersion: v1
+kind: ResourceQuota
+metadata: { name: research-quota, namespace: research }
+spec:
+  hard: { requests.nvidia.com/gpu: "4" }
+---
+apiVersion: v1
+kind: LimitRange
+metadata: { name: research-limits, namespace: research }
+spec:
+  limits: [{ type: Container, max: { nvidia.com/gpu: "2" } }]
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: { name: research-training }
+value: 500000
+preemptionPolicy: PreemptLowerPriority
+---
+# inference-serving: 4-GPU hard cap, 1-GPU-per-pod ceiling, top-tier priority
+apiVersion: v1
+kind: ResourceQuota
+metadata: { name: inference-serving-quota, namespace: inference-serving }
+spec:
+  hard: { requests.nvidia.com/gpu: "4" }
+---
+apiVersion: v1
+kind: LimitRange
+metadata: { name: inference-serving-limits, namespace: inference-serving }
+spec:
+  limits: [{ type: Container, max: { nvidia.com/gpu: "1" } }]
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: { name: inference-critical }
+value: 1000000
+preemptionPolicy: PreemptLowerPriority</code></pre>
+    </div>
+
+    <p>
+      Two ResourceQuota hard caps (4 + 4 = 8) exactly cover the 8-GPU pool
+      &mdash; a clean, non-overlapping split where each team's ceiling is a
+      real, physical reservation. Walk through what happens as Pods arrive.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the sequence, step by step?</span>
+      <strong>Steady state.</strong> <code>research</code> submits three
+      training Pods requesting 2, 1, and 1 GPU (4 total) &mdash; all
+      admitted, <code>research</code>'s quota is now fully consumed at
+      4/4. <code>inference-serving</code> submits two serving Pods
+      requesting 2 GPUs each (4 total) &mdash; all admitted,
+      <code>inference-serving</code>'s quota is also fully consumed at
+      4/4. The 8-GPU pool is now completely claimed, split exactly as
+      designed: 4 to each team.
+      <br><br>
+      <strong>Contention.</strong> A new <code>inference-serving</code>
+      Pod arrives needing 1 more GPU for a traffic spike.
+      <code>inference-serving</code>'s own quota is already at its 4/4
+      hard cap &mdash; this new Pod is <strong>rejected at admission</strong>,
+      before priority or preemption ever enters the picture, because
+      ResourceQuota is checked first and it has no headroom left in its
+      <em>own</em> Namespace's budget. Priority and preemption never get a
+      chance to help here, because the constraint that's actually binding
+      is <code>inference-serving</code>'s own quota ceiling, not a lack of
+      physical GPUs the scheduler could free up by preempting someone else
+      &mdash; this is the sharp edge worth internalizing: <strong>a
+      per-namespace ResourceQuota hard cap is a firm ceiling for that team,
+      regardless of PriorityClass</strong>, and raising it (not preemption)
+      is the real fix if <code>inference-serving</code> legitimately needs
+      more than its current 4-GPU share.
+      <br><br>
+      <strong>A genuinely useful preemption scenario</strong> looks
+      different: imagine the quota split were softer &mdash; say, both
+      namespaces are allowed to request up to 6 GPUs each (an
+      intentionally <em>overlapping</em> budget, since 6+6=12 exceeds the
+      physical pool of 8), trusting PriorityClass and preemption, not a
+      hard non-overlapping split, to resolve real contention. Now
+      <code>inference-serving</code>'s new 1-GPU Pod is <em>not</em>
+      blocked by its own quota (it has headroom up to 6), but the physical
+      pool has zero free GPUs. The scheduler looks for a lower-priority Pod
+      to preempt: <code>research</code>'s training Pods (priority 500,000)
+      are all strictly lower than <code>inference-critical</code> (priority
+      1,000,000), so one of them &mdash; say, the smallest, a 1-GPU
+      training Pod &mdash; is evicted, freeing exactly enough room, and the
+      new inference Pod schedules in its place. The evicted training Pod
+      returns to <code>Pending</code> and reschedules once GPU capacity
+      frees up again &mdash; an acceptable trade-off, per this scheme's own
+      design, because training jobs checkpoint and resume, while live
+      inference traffic must not be starved.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A non-overlapping quota split (per-team caps summing to exactly the physical pool) makes each team's ceiling a hard, quota-enforced reservation &mdash; priority/preemption never even gets consulted, because quota is checked first and is the binding constraint.</li>
+        <li>An overlapping quota split (per-team caps summing to more than the physical pool) is a deliberate design choice that hands real contention-resolution to PriorityClass and preemption instead of a static reservation &mdash; more flexible, but only safe if the priority tiers and the "who's allowed to preempt whom" story are actually reasoned through, which is exactly this session's project.</li>
+        <li>Whichever design a team picks, it should be a conscious choice, not an accident of whatever quota numbers got typed in first.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A Namespace is a naming and policy-attachment boundary, not an enforcement mechanism</strong> &mdash; it enforces zero resource limits on its own; ResourceQuota and LimitRange are what actually turn it into a real multi-tenancy boundary.</li>
+      <li><strong>ResourceQuota caps the cumulative total</strong> a Namespace can consume (cpu, memory, GPU count, storage, object counts), checked at admission time, before the scheduler is ever consulted &mdash; and a reasonable, small Pod can be rejected purely because everything admitted ahead of it already consumed the remaining headroom.</li>
+      <li><strong>LimitRange caps what any single Pod can ask for</strong> (<code>max</code>), independent of the Namespace's cumulative usage, and is checked <em>before</em> ResourceQuota &mdash; it also injects sane <code>default</code>/<code>defaultRequest</code> values into Pods that omit their <code>resources</code> block. A real cluster needs both ResourceQuota and LimitRange together; neither alone solves both "how big can one thing be" and "how much can everything add up to."</li>
+      <li><strong>PriorityClass and preemption decide who wins when admitted demand exceeds physical supply</strong> &mdash; a Pod can preempt only strictly-lower-priority Pods, never equal or higher, and preempted Pods return to <code>Pending</code> to reschedule later, not to failure.</li>
+      <li><strong>Nothing about Namespaces, ResourceQuota, or scopeSelectors stops a Pod from referencing an unintended PriorityClass</strong> &mdash; that requires RBAC's <code>use</code> verb restriction on the <code>priorityclasses</code> resource, and a misconfigured PriorityClass can silently starve the wrong team while every Pod looks perfectly healthy, which is the single most dangerous failure mode this chapter covers.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing what ResourceQuota and LimitRange do, and reading an admission rejection correctly, is Core-path fluency every developer submitting workloads to a shared cluster needs. Designing a full multi-namespace priority/preemption scheme &mdash; reasoning explicitly about starvation risk, quota overlap, and PriorityClass access control &mdash; is the Pro-path, architect-owned extension this session's project takes on directly.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the Quota Gatekeeper exercise puts this chapter's admission-check logic
+    to work against a small simulated two-team cluster.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

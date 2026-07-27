@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.5 Project: Three-Team GPU Sharing Scheme — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 6.5 — audit a 3-team, 8-GPU sharing scheme against a live pod census, find a planted PriorityClass misconfiguration, work out a real preemption scenario, and write an explicit starvation-prevention argument.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.5 Project</span>
+    <span class="reading-time">45&ndash;55 min, hands-on</span>
+  </div>
+  <h1>Three-Team GPU Sharing Scheme: Audit &amp; Starvation-Prevention Argument</h1>
+  <p>
+    The Core exercise had you build a checker for two namespaces and one
+    clean, non-overlapping quota split. The Pro-path build for this session
+    is the architect's version of the same problem, at real-world scale and
+    real-world messiness: a <strong>3-team, 8-GPU cluster</strong> with a
+    <em>deliberately overlapping</em> quota design, a full set of
+    PriorityClasses with preemption wired up, and &mdash; because real
+    clusters drift from their own policy over time &mdash; a census of
+    pods that are claimed to already be running, which you have to audit
+    against the scheme rather than take at face value. One of those pods
+    hides a real, dangerous misconfiguration. Finding it, explaining
+    exactly why it's dangerous, and writing a concrete argument for why the
+    fixed scheme actually prevents starvation for all three teams is the
+    deliverable.
+  </p>
+
+  <div class="download-links">
+    <a href="three_team_scheme.yaml">three_team_scheme.yaml (the governance scheme &mdash; 3 namespaces, quotas, limits, priorities)</a>
+    <a href="running_pods.json">running_pods.json (5 pods claimed to be running, requesting exactly 8 GPUs total)</a>
+    <a href="solution/SOLUTION.md">solution/SOLUTION.md (full reference walkthrough)</a>
+  </div>
+
+  <div class="what-is">
+    <span class="label">The scheme you're auditing, at a glance</span>
+    Three namespaces &mdash; <code>research</code> (training/fine-tuning,
+    mid priority, checkpoint-and-resume), <code>inference-serving</code>
+    (live traffic, top priority, must never be starved), and
+    <code>platform-experiments</code> (ad-hoc exploratory work, lowest
+    priority, the first thing that should ever be preempted). Each
+    namespace has a <code>ResourceQuota</code> scoped to its own
+    <code>PriorityClass</code> via a <code>scopeSelector</code>, and a
+    <code>LimitRange</code> capping the largest single Pod it will accept.
+    The three quota hard caps (4 + 4 + 3 = 11) deliberately <strong>sum to
+    more than</strong> the 8-GPU physical pool &mdash; an overlapping
+    design that hands real contention-resolution to PriorityClass and
+    preemption rather than a rigid, non-overlapping reservation (the
+    lesson's Part 5 walks through exactly this trade-off).
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Audit every running pod against the scheme, by hand</h3>
+    <p>
+      For each of the 5 pods in <code>running_pods.json</code>, in file
+      order, work out &mdash; using the exact same two-stage check as the
+      Core exercise, adapted for a scoped quota &mdash; whether it should
+      actually have been admitted: (a) does it pass its namespace's
+      <code>LimitRange</code> <code>max</code> for <code>nvidia.com/gpu</code>,
+      on its own shape? (b) does its <code>priorityClassName</code>
+      actually match the <code>scopeSelector</code> on its own namespace's
+      <code>ResourceQuota</code> &mdash; and if it doesn't, what does that
+      mean for whether its usage is capped by <em>anything</em> in that
+      namespace at all? Build a table: pod, namespace, GPU, PriorityClass,
+      LimitRange result, quota-scope match, and your conclusion.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 2 &mdash; Two Pods Don't Add Up. Find Both, and Explain Why They're Different Problems</h3>
+    <p>
+      One pod in the census fails outright at the LimitRange stage &mdash;
+      identify which one, and explain precisely why (compare its GPU
+      request against its own namespace's LimitRange <code>max</code>).
+      A second, completely different pod passes LimitRange cleanly but its
+      <code>priorityClassName</code> does not match its own namespace's
+      ResourceQuota <code>scopeSelector</code> &mdash; identify it, and
+      explain precisely what that mismatch actually means operationally:
+      does the <code>scopeSelector</code> <em>reject</em> this pod, or does
+      it just fail to <em>count</em> it? Are those the same thing? Why or
+      why not, and what does that imply about how much protection a
+      <code>scopeSelector</code> alone actually provides against a pod
+      simply choosing the wrong <code>PriorityClass</code>?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Work out the preemption scenario</h3>
+    <p>
+      Treat the census as fully accurate for this task &mdash; all 5 pods
+      are running, the pool is fully committed at 8/8 GPUs (2+3+1+1+1). A
+      new, entirely legitimate <code>inference-serving</code> pod,
+      requesting 2 GPUs at <code>inference-critical</code> priority,
+      arrives. Using the strict "only strictly-lower-priority pods are
+      eligible preemption targets" rule from the lesson, work out by hand:
+      which of the 5 running pods are even <em>eligible</em> to be
+      preempted? Among the eligible ones, which specific pod (or pods) does
+      the scheduler most plausibly evict to free the 2 GPUs needed, given
+      it prefers evicting as few pods as possible? Is the pod you found in
+      Task 2 (the mismatched one) ever a candidate? What does that tell you
+      about who actually pays the price for that misconfiguration?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Design the real fix</h3>
+    <p>
+      A <code>ResourceQuota</code> <code>scopeSelector</code> is not an
+      access-control mechanism &mdash; Task 2 should have made that
+      concrete. Write the actual Kubernetes objects that would have
+      stopped the Task 2 misconfiguration from ever being submittable in
+      the first place: a <code>ClusterRole</code> granting the RBAC
+      <code>use</code> verb on the <code>priorityclasses</code> resource
+      (<code>scheduling.k8s.io</code> API group) for a specific
+      PriorityClass, and a <code>RoleBinding</code> in the correct
+      namespace binding it to that namespace's service accounts &mdash;
+      one such pair per (namespace, allowed PriorityClass) combination in
+      this 3-team scheme.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Write the starvation-prevention argument</h3>
+    <p>
+      This is the actual deliverable. In your own words, with the RBAC fix
+      from Task 4 assumed in place, write a structured argument (a
+      paragraph per point is enough) covering all of the following,
+      concretely, not in the abstract:
+    </p>
+    <ul>
+      <li>Why <code>inference-serving</code> can never be starved by either of the other two teams.</li>
+      <li>Why <code>research</code> can be preempted by <code>inference-serving</code> (and why that's an accepted trade-off per this scheme's own design) but can never be preempted by <code>platform-experiments</code>.</li>
+      <li>Why <code>platform-experiments</code> is the only tier that can be preempted by both other teams, and why that's the correct, intended behavior rather than something to "fix."</li>
+      <li>Why the overlapping quota design (4 + 4 + 3 = 11 against 8 physical GPUs) is a deliberate choice, not an oversight &mdash; what it buys the cluster that a non-overlapping split wouldn't.</li>
+      <li>One concrete, remaining risk this scheme still carries even after the Task 4 fix, and how you'd monitor for it going forward.</li>
+    </ul>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a PriorityClass and quota scheme for 3 teams" and getting back a scheme that looks complete and reasonable but was never actually audited against a real (or even hypothetical) pod census &mdash; so a mismatch exactly like Task 2's never gets caught, and the "starvation-prevention argument" ends up being a generic restatement of what PriorityClass does rather than a specific, evidence-based argument about THIS scheme. A good prompt has to force the audit step and ask for the argument to reference specific pods, specific priority values, and a specific preemption outcome &mdash; not just definitions.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Given this 3-team quota/priority scheme and this pod census, audit every pod against the scheme and find any that shouldn't have been admitted or don't match their namespace's intended priority tier..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever
+        assistant you use, and compare what it produces against this
+        project's own <a href="solution/SOLUTION.md">solution/SOLUTION.md</a>
+        &mdash; does it actually catch both planted issues (the LimitRange
+        violation and the PriorityClass/namespace mismatch), does it
+        correctly explain that a ResourceQuota scopeSelector only changes
+        accounting and provides no access control, and does its
+        starvation-prevention argument reference specific pods and specific
+        priority values rather than restating generic PriorityClass
+        concepts? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a Kubernetes multi-tenancy scheme for 3 teams sharing an 8-GPU pool:
+[paste three_team_scheme.yaml] -- 3 namespaces, each with a LimitRange
+(per-pod GPU max) and a ResourceQuota scoped via scopeSelector to a specific
+PriorityClass, plus 3 PriorityClasses with very different values.
+
+Here's a census of pods claimed to already be running: [paste
+running_pods.json] -- each has a namespace, a gpu count, and a
+priorityClassName.
+
+For EACH pod, in order, tell me:
+1. Does it pass its own namespace's LimitRange max for nvidia.com/gpu, on
+   its own resource shape alone?
+2. Does its priorityClassName actually match the scopeSelector on its own
+   namespace's ResourceQuota? If NOT, does that mean the pod is rejected,
+   or does it mean its usage simply isn't counted by that quota at all --
+   be precise about the difference, since those are not the same thing.
+
+Then: assuming all 5 pods really are running (the pool is fully committed
+at 8/8 GPUs), a new pod arrives in inference-serving requesting 2 GPUs at
+inference-critical priority. Using the rule that a pod can ONLY preempt
+pods with STRICTLY LOWER priority than its own (never equal, never higher),
+tell me exactly which existing pod(s) are even eligible to be preempted,
+and which one the scheduler most plausibly evicts to free 2 GPUs while
+evicting as few pods as possible. Is the pod with the priorityClassName/
+namespace mismatch from step 2 ever a valid preemption target? Explain why
+or why not, and what that implies about who actually bears the cost of that
+misconfiguration.
+
+Finally, write a concrete starvation-prevention argument for this scheme,
+assuming I've since locked down PriorityClass access with RBAC's "use" verb
+per namespace: cover why the top tier can never be starved, why the middle
+tier can be preempted by the top tier but never by the bottom tier, why the
+bottom tier is the only one preemptable by both others (and why that's
+correct), why the quota caps deliberately sum to MORE than the physical
+pool (11 vs 8), and one concrete risk that remains even after the RBAC fix.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      The lesson's Part 4 named the danger in the abstract: a misconfigured
+      PriorityClass can silently starve the wrong team while every Pod
+      looks perfectly healthy. This project makes that concrete &mdash;
+      you found the actual pod, traced the actual mechanism
+      (<code>scopeSelector</code> failing to count it, not rejecting it),
+      worked out the actual preemption outcome (a legitimate research job
+      evicted while the mislabeled experiment survives untouched), and
+      designed the actual fix (RBAC's <code>use</code> verb, not another
+      quota rule). Knowing what ResourceQuota and LimitRange do in
+      isolation is Core-path fluency; auditing a real, deliberately messy
+      scheme against a live pod census, tracing a concrete starvation
+      mechanism end to end, and writing a defensible, evidence-based
+      argument for why a fixed scheme actually holds up is the
+      architect-level extension this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

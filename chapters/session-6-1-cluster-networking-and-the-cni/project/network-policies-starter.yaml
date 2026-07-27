@@ -1,0 +1,271 @@
+# Session 6.1 Project -- Multi-Tenant NetworkPolicy Suite (starter).
+#
+# Four requirements this whole file has to satisfy AT THE SAME TIME:
+#   1. team-vision and team-nlp must never reach each other, directly, ever.
+#   2. Both tenants may reach model-registry's `app: registry` Pods, port 443 only.
+#   3. monitoring's `app: prometheus` Pods may reach ANY Pod in either tenant
+#      namespace, port 9100 only.
+#   4. Everything else is denied -- these rules are the COMPLETE allow-list.
+#
+# Every "___FILL_ME___" is something you need to fill in. Comments above
+# each one tell you exactly what belongs there and where to find it in
+# namespaces.yaml / shared-workloads.yaml. This file is valid YAML as
+# given -- `python -c "import yaml; list(yaml.safe_load_all(open(...)))"`
+# will already succeed. That only checks syntax; it says nothing about
+# whether your values actually satisfy the four requirements above.
+
+# ============================================================
+# team-vision -- deny-all baseline (given, complete, don't edit)
+# ============================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-ingress
+  namespace: team-vision
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-egress
+  namespace: team-vision
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+
+# ============================================================
+# team-vision -- allow DNS egress (given, complete, don't edit)
+#
+# GOTCHA: a default-deny-egress policy blocks DNS resolution too, since
+# DNS lookups are themselves outbound (egress) traffic to CoreDNS. Without
+# this rule, EVERY other policy below would fail in practice, because a
+# Pod that can't resolve names can't reach anything by name either --
+# even things a later rule explicitly allows by IP-reachable selector.
+# CoreDNS runs in kube-system and listens on port 53 (UDP for lookups,
+# TCP for larger responses).
+# ============================================================
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: team-vision
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+
+# ============================================================
+# team-vision -- allow egress to the shared registry (TODO)
+# ============================================================
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-to-registry
+  namespace: team-vision
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          role: ___FILL_ME___     # TODO: model-registry namespace's own label
+                                  # (check namespaces.yaml -- match by label, not name)
+      podSelector:
+        matchLabels:
+          app: ___FILL_ME___      # TODO: the registry Deployment's Pod label
+                                  # (check shared-workloads.yaml)
+    ports:
+    - protocol: TCP
+      port: ___FILL_ME___          # TODO: the port the registry actually listens on
+
+# ============================================================
+# team-vision -- allow ingress from monitoring (TODO)
+# ============================================================
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-monitoring
+  namespace: team-vision
+spec:
+  podSelector: {}                  # any Pod in team-vision may be scraped
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          role: ___FILL_ME___      # TODO: monitoring namespace's own label
+      podSelector:
+        matchLabels:
+          app: ___FILL_ME___       # TODO: the Prometheus Deployment's Pod label
+    ports:
+    - protocol: TCP
+      port: ___FILL_ME___           # TODO: the metrics-scrape port (see scenario.md)
+
+# ============================================================
+# team-nlp -- the SAME four policies, mirrored into team-nlp.
+#
+# Don't just copy team-vision's answers blindly -- work out, for each
+# placeholder, whether the correct value here is IDENTICAL to team-vision's
+# (because it points at the same shared service) or DIFFERENT (because it's
+# describing team-nlp itself). The "Debug the reasoning" task on this
+# project's page asks you to justify that distinction explicitly.
+# ============================================================
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-ingress
+  namespace: team-nlp
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-egress
+  namespace: team-nlp
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: team-nlp
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-to-registry
+  namespace: team-nlp
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          role: ___FILL_ME___
+      podSelector:
+        matchLabels:
+          app: ___FILL_ME___
+    ports:
+    - protocol: TCP
+      port: ___FILL_ME___
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-monitoring
+  namespace: team-nlp
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          role: ___FILL_ME___
+      podSelector:
+        matchLabels:
+          app: ___FILL_ME___
+    ports:
+    - protocol: TCP
+      port: ___FILL_ME___
+
+# ============================================================
+# model-registry -- deny-all baseline (given, complete, don't edit)
+# ============================================================
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-ingress
+  namespace: model-registry
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+
+# ============================================================
+# model-registry -- allow ingress from BOTH tenants (TODO)
+#
+# This is the one policy in the whole suite where a single rule has to
+# admit traffic from two DIFFERENT namespaces at once. Requirement 1 says
+# team-vision and team-nlp must never reach EACH OTHER -- but both are
+# independently allowed to reach model-registry. Two separate `from` list
+# entries are OR'd together (Part 4 / this project's README explains why
+# that's different from combining selectors inside ONE entry) -- exactly
+# what you need here.
+# ============================================================
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-tenants
+  namespace: model-registry
+spec:
+  podSelector:
+    matchLabels:
+      app: ___FILL_ME___         # TODO: which Pods in model-registry does this protect?
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          tenant: ___FILL_ME___   # TODO: team-vision's own namespace label
+    - namespaceSelector:
+        matchLabels:
+          tenant: ___FILL_ME___   # TODO: team-nlp's own namespace label
+                                   # (two separate list entries = OR, not AND --
+                                   # this is what lets BOTH tenants in without
+                                   # ever letting them reach each other)
+    ports:
+    - protocol: TCP
+      port: ___FILL_ME___          # TODO: the port the registry listens on

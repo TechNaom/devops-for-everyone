@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 6.5: Multi-Tenancy on Shared GPU Clusters — strong-answer, red-flag, and follow-up breakdowns on Namespaces, ResourceQuota, LimitRange, and PriorityClass/preemption, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-5" data-chapter-id="session-6-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Multi-Tenancy on Shared GPU Clusters</h1>
+  <p>
+    Interviewers lean on these questions because ResourceQuota, LimitRange,
+    and PriorityClass are exactly where "I know Kubernetes objects" turns
+    into "I can design a real, defensible sharing scheme for expensive,
+    scarce hardware" &mdash; a candidate who's actually reasoned through a
+    misconfigured-PriorityClass scenario names the RBAC <code>use</code>
+    verb without prompting; a candidate who's only skimmed the docs
+    describes vague generalities about "namespaces keep teams separate."
+    Each question below includes what a strong answer sounds like, common
+    red flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> A cluster has per-team Namespaces but no ResourceQuota anywhere. Is this actually a multi-tenancy setup? Why or why not?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Not a real one, no — a Namespace is a naming and policy-attachment boundary, not an enforcement mechanism. It provides zero automatic resource isolation: two Pods in two different Namespaces, with no quota configured, are still competing for exactly the same underlying node capacity. Without a ResourceQuota, nothing stops one team's Namespace from consuming every GPU in a shared pool, leaving another team with nothing — the Namespace boundary is a prerequisite for real tenancy controls (ResourceQuota, LimitRange, PriorityClass), not a substitute for them. "We created namespaces per team" is step one of a multi-step story, and treating it as the whole story is one of the most common mistakes teams make setting up a shared cluster.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming Namespaces provide any automatic resource isolation, fairness, or network isolation by default — none of that is true without additional objects (ResourceQuota/LimitRange for resources, NetworkPolicy for network) explicitly configured on top.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's the minimum set of objects you'd add to make this a real, enforced multi-tenancy boundary for GPUs specifically?" (Strong answer: at least a ResourceQuota capping <code>requests.nvidia.com/gpu</code> per Namespace, and a LimitRange capping the per-pod GPU ceiling — ResourceQuota alone doesn't stop one enormous Pod from claiming the entire team budget in one shot.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain the difference between what ResourceQuota and LimitRange each cap, and why a real shared cluster needs both together.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>ResourceQuota caps the cumulative total a Namespace can consume across every Pod combined — it's a namespace-wide budget, checked at admission time, and it doesn't care whether one huge Pod or ten small ones consumed it, only the running total. LimitRange caps what any single Pod can ask for — a per-pod ceiling, checked independently of the Namespace's running total, and checked before ResourceQuota in a real cluster's admission flow. A cluster with only ResourceQuota is vulnerable to one enormous Pod legitimately consuming an entire team's quota in a single shot, leaving nothing for anyone else on that team. A cluster with only LimitRange is vulnerable to many small, individually-reasonable Pods collectively exceeding what a team should get, since nothing tracks their cumulative total. They answer genuinely different questions — "how big can one thing be" versus "how much can everything add up to" — and a real cluster needs both.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating ResourceQuota and LimitRange as interchangeable or redundant, or getting the check order backwards (ResourceQuota is not checked before LimitRange in a real cluster's admission flow — it's the other way around).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A Pod fails both checks at once — what does the rejection report actually show?" (Strong answer: since LimitRange runs first, the Pod is rejected there and ResourceQuota is never even consulted for it — the rejection reasons shown will be purely the LimitRange per-pod violations, not a combined report of both.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Walk me through exactly what happens when a Pod with a preemption-enabled PriorityClass can't be scheduled because the cluster is full.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The scheduler doesn't just leave it Pending the way an ordinary Pod would sit — it looks for a node where evicting one or more strictly-lower-priority Pods would free enough capacity, and if it finds one, evicts just enough of them (preemption) to make room, then schedules the new, higher-priority Pod in their place. The evicted Pods return to Pending and get rescheduled elsewhere later, exactly like any other unscheduled Pod — this isn't a failure state for them, just a return to the normal scheduling queue. The critical rule: only Pods with strictly lower priority than the pending Pod's own priority are eligible preemption targets — never equal, never higher, no matter how urgently either side needs the room.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying a higher-priority Pod can preempt any Pod, or that preempted Pods are deleted/failed rather than simply returned to Pending to reschedule. Also a red flag: not mentioning the strictly-lower-priority constraint at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Two Pods share the exact same PriorityClass value, and the cluster is full. Can either one preempt the other?" (Strong answer: no — equal priority is never a valid preemption relationship in either direction, which is exactly why real priority tiers are conventionally spaced far apart, e.g. six figures vs. three figures vs. hundreds, to avoid two intended tiers accidentally colliding at the same value.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A batch job in a low-priority team's Namespace ends up with the top-tier PriorityClass meant only for live inference traffic, and it's admitted without error. What can go wrong, and what should have prevented it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>From the scheduler's point of view, this mislabeled batch job is now indistinguishable from genuine, business-critical inference traffic. It can never be preempted by real inference-critical work, since preemption only targets strictly lower priority — same priority is never a target. Worse, if the scheme's other tiers (e.g., a mid-tier training PriorityClass) are strictly lower than this mislabeled job's priority, the mislabeled job can preempt genuinely more important, legitimately-tiered work to make room for itself, or simply occupy GPU capacity indefinitely — the exact inverse of the intended tiering. This is dangerous specifically because nothing about it looks broken from the outside: every Pod shows Running, every health check is green, and the cluster is just quietly starving the wrong team. Neither Namespaces nor ResourceQuota, nor even a ResourceQuota <code>scopeSelector</code> restricting which PriorityClasses it counts, actually prevents a Pod from referencing an unintended PriorityClass in the first place — a <code>scopeSelector</code> only changes which quota bucket usage gets counted against, it's not an access-control mechanism. What should have prevented this is Kubernetes' native RBAC support for a <code>use</code> verb on the <code>priorityclasses</code> resource in the <code>scheduling.k8s.io</code> API group, restricting which service accounts or users in a given Namespace are even allowed to reference a given PriorityClass at all.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing a ResourceQuota-based fix (like a scopeSelector) as if it were an access-control mechanism — it isn't; it only changes accounting, not admissibility of the PriorityClass reference itself. Also a red flag: not recognizing that this failure mode is silent (no crash, no error, no obviously broken Pod).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you actually detect this had already happened on a live cluster, before it caused visible starvation?" (Strong answer: audit which PriorityClass every running Pod actually references against which Namespace it's in and what that Namespace is supposed to be allowed to use — a scripted or policy-engine-based check, since nothing in the default Kubernetes UI surfaces this mismatch on its own.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> As an architect, would you design per-team GPU quotas that sum to exactly the physical pool, or quotas that deliberately overlap and sum to more? Justify your choice.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Both are legitimate, deliberate design choices with a real trade-off, not a right-or-wrong answer. Non-overlapping caps (summing to exactly the pool) make each team's ceiling a hard, quota-enforced reservation — ResourceQuota is checked first and is always the binding constraint, so PriorityClass and preemption never even need to get involved to protect a team's share; simple and predictable, at the cost of rigidity — an idle team's unused GPU headroom can't be temporarily borrowed by a busy team. Overlapping caps (summing to more than the pool) are more flexible — any team can burst above its "fair" static share when others aren't using theirs — but the entire burden of preventing starvation shifts onto the priority/preemption scheme being correctly designed, since quota alone won't reliably block anyone. I'd pick overlapping caps only if I'd also locked down PriorityClass access via RBAC's <code>use</code> verb per Namespace — otherwise a misconfigured or misused PriorityClass under an overlapping scheme has no quota ceiling backstopping the damage the way a non-overlapping scheme's hard caps would.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Picking one design as unconditionally "correct" without naming the actual trade-off (flexibility vs. rigidity), or recommending overlapping quotas without mentioning the PriorityClass access-control dependency that makes it safe.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your overlapping-quota design results in the inference team's traffic-spike Pod repeatedly preempting the research team's training jobs, every single day. Is that a bug?" (Strong answer: not necessarily a bug in the mechanism — it may be working exactly as designed if inference truly is meant to win contention every time; but repeatedly preempted research work never actually making progress is a real signal the priority scheme, or the underlying capacity, needs revisiting — worth distinguishing "working as designed" from "the design itself may be wrong for this workload mix.")</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A Namespace by itself enforces <code>____</code> resource limits &mdash; it's a naming/policy boundary, not an enforcement mechanism.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="zero,no,none" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The admission check that's checked FIRST, before ResourceQuota, is <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="LimitRange,limit range" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A Pod can preempt only Pods with <code>____</code> priority, never equal or higher.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="strictly lower,lower" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Restricting who can reference a PriorityClass at all requires RBAC's <code>____</code> verb on the <code>priorityclasses</code> resource.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="use" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A preempted Pod returns to <code>____</code> to reschedule later &mdash; it is not a failure state.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="Pending,pending" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through quota, limits, and preemption in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the exact mechanism and the exact fix (RBAC's <code>use</code> verb, not a quota trick) — always be ready to walk through a real or specific hypothetical failure, not just define the terms.</li>
+    <li>Pair this set with Session 6.4's model-serving questions and Session 5.4's scheduling questions for a fuller picture of real Kubernetes operational reasoning across this stretch of the course.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-6-6-week-6-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

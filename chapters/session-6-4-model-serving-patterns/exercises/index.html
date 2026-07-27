@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 6.4: Model Serving Patterns — implement the dynamic-batching algorithm and compare throughput/latency across a no-batching baseline, a small-batch config, and a large-batch config.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-4" data-chapter-id="session-6-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.4 Exercises</span>
+    <span class="reading-time">30&ndash;40 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Request-Batching Simulator</h1>
+  <p>
+    Implement the dynamic-batching algorithm from Part 2 of the chapter
+    &mdash; the same mechanism Triton (and any dynamic-batching-capable
+    model server) uses to group concurrent inference requests into batches
+    that make efficient use of a GPU, instead of running each request
+    through the model one at a time. You'll fill in one function, then run
+    it against a deliberately bursty 18-request dataset under three
+    configs and compare real throughput/latency numbers.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No live cluster or GPU is wired up for this exercise, and none is
+    needed. This is a pure, deterministic discrete-event simulation over a
+    fixed list of request arrival times (<code>requests.json</code>) &mdash;
+    validated by simply running it with <code>python</code>, the same
+    constraint noted throughout this program's Kubernetes-adjacent
+    exercises. Nothing here talks to a network, a real model, or real
+    infrastructure.
+  </div>
+
+  <div class="download-links">
+    <a href="batching_sim.py">batching_sim.py (starter &mdash; one TODO)</a>
+    <a href="requests.json">requests.json (18-request dataset)</a>
+    <a href="README.md">README.md (full instructions)</a>
+    <a href="solution/batching_sim.py">solution/batching_sim.py</a>
+    <a href="solution/requests.json">solution/requests.json</a>
+    <a href="solution/README.md">solution/README.md (full reference walkthrough + real output)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the docstring before writing any code</h3>
+    <p>
+      Open <code>batching_sim.py</code> and read <code>form_batches</code>'s
+      docstring in full &mdash; it spells out the algorithm step by step:
+      sort by arrival time, track a single <code>server_free_at</code>
+      pointer (one server, one batch at a time), compute a
+      <code>window_start</code> and <code>deadline</code> for each new
+      batch, and keep adding requests until either the batch is full or the
+      next request arrives too late.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>form_batches</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the-two-dispatch-rules.txt</span>
+      </div>
+      <pre><code>If the batch reached max_batch_size exactly:
+    dispatch_time = max(window_start, last_request_in_batch.arrival_time_ms)
+    -- dispatch immediately, no reason to wait out the rest of the window
+
+Otherwise (deadline hit first, batch still has room):
+    dispatch_time = deadline
+    -- the server gave the batch its full allowed wait and nothing more
+       showed up in time</code></pre>
+    </div>
+    <p>
+      Every request in a batch shares the same <code>dispatch_time_ms</code>
+      and <code>finish_time_ms = dispatch_time_ms + processing_time_ms</code>
+      &mdash; a fixed per-batch cost regardless of how many requests are in
+      it (up to <code>max_batch_size</code>), which is the entire reason
+      batching improves throughput.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Run all three configs and compare</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python batching_sim.py requests.json --config no_batching
+python batching_sim.py requests.json --config small_batch
+python batching_sim.py requests.json --config large_batch
+python batching_sim.py requests.json --config all</code></pre>
+    </div>
+    <p>
+      <code>no_batching</code> (<code>max_batch_size=1</code>,
+      <code>max_queue_delay_ms=0</code>) is the latency/throughput
+      baseline. <code>small_batch</code>
+      (<code>max_batch_size=4</code>, <code>max_queue_delay_ms=10</code>)
+      and <code>large_batch</code> (<code>max_batch_size=8</code>,
+      <code>max_queue_delay_ms=30</code>) are the two batched configs to
+      compare it against.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Answer, in your own words, before checking the solution</h3>
+    <ul>
+      <li>Which config has the best (lowest) average latency, and why?</li>
+      <li>Which config has the best (highest) throughput, and why?</li>
+      <li>Is a bigger <code>max_queue_delay_ms</code> always better for throughput? Look closely at what actually happens in <code>large_batch</code> versus <code>small_batch</code> on this specific dataset before answering &mdash; the honest answer here is more interesting than "bigger window = better."</li>
+    </ul>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate proposes: "let's just set <code>max_queue_delay_ms</code>
+      to something huge, like 500ms &mdash; that way we always get the
+      biggest possible batches and the best possible GPU efficiency."
+      What's wrong with that reasoning, and what would you actually observe
+      in the simulator's p95 latency number if you tried it against this
+      dataset &mdash; especially for request #18, which arrives alone at
+      <code>t=260ms</code> with nothing else nearby?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "implement dynamic batching" gets back a plausible-looking function that might silently get the dispatch-trigger priority wrong (waiting out the full deadline even after the batch is already full, or vice versa) &mdash; and produce numbers that look reasonable without actually being correct. The skill this exercise teaches is verifying the two dispatch rules against a hand-traced example, not just accepting code that runs without a traceback.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Implement this dynamic-batching function from the docstring spec, then trace through what it does for the first 10 requests in requests.json by hand..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it get both dispatch triggers right
+        (full-batch dispatches at the last arrival, deadline-hit dispatches
+        exactly at the deadline), and does it reproduce the same throughput
+        numbers against this exact dataset? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Here is a Python function stub with a docstring spec for a dynamic-batching
+simulator (single server, one batch at a time, max_batch_size and
+max_queue_delay_ms as the two dispatch triggers):
+
+[paste form_batches's docstring and signature]
+
+Implement `form_batches` exactly to this spec. Then, without running the
+code yet, trace through by hand what it should produce for the first 10
+requests in this dataset (arriving at 0, 2, 3, 5, 6, 7, 9, 10, 12, 14ms),
+under small_batch (max_batch_size=4, max_queue_delay_ms=10,
+processing_time_ms=50) -- tell me exactly how many batches those 10
+requests form, which requests land in each batch, and the dispatch time for
+each batch, explaining which of the two dispatch triggers (batch full vs.
+deadline hit) fired each time. Then run the actual code against
+requests.json and confirm the real output matches your hand trace.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your implementation's output and your Task 5 answer against
+    <a href="solution/README.md">solution/README.md</a>, once you've made
+    a genuine attempt &mdash; it includes the real, verified output of the
+    reference implementation against this exact dataset, not just the
+    finished code.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

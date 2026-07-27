@@ -1,0 +1,35 @@
+# ONE Service in front of BOTH model-server-v1 and model-server-v2 --
+# Session 6.4's canary pattern, and the one place this build has to be
+# explicit about a real limitation rather than pretend it away.
+#
+# selector: {app: model-server} matches Pods from BOTH Deployments
+# on purpose, because a Service has no concept of "which Deployment" --
+# only labels (Session 5.2's rule, still true here). kube-proxy then
+# load-balances across every matching Endpoint essentially equally, so
+# with 2 v1 replicas and 1 v2 replica, traffic lands roughly 2:1 (~67%
+# v1 / ~33% v2) -- an artifact of the replica *count*, not a configured
+# percentage.
+#
+# THIS IS A REAL TRADE-OFF, NOT A SIMPLIFICATION TO IGNORE: a plain
+# Kubernetes Service cannot express "route exactly 5% of traffic to v2,"
+# and it has no notion of weighted routing at all. Achieving an actual,
+# independently-adjustable weighted split (5/95, 50/50, whatever a real
+# canary rollout needs) requires either a service mesh's traffic-split
+# object (Istio VirtualService weight fields, Linkerd TrafficSplit, SMI
+# TrafficSplit) or an ingress controller with canary annotations (e.g.
+# NGINX ingress's `nginx.ingress.kubernetes.io/canary-weight`). This
+# manifest set deliberately does NOT reach for either -- it approximates
+# a canary split via replica ratio alone, and documents that this is an
+# approximation, not a substitute.
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-server-svc
+  namespace: inference-lab
+spec:
+  type: ClusterIP
+  selector:
+    app: model-server
+  ports:
+    - port: 80
+      targetPort: 8080

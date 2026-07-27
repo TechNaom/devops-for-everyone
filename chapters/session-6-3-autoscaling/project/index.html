@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.3 Project: Autoscaler Showdown — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 6.3 — simulate a synthetic inference traffic spike against a CPU/utilization-style HPA and a queue-depth-based custom scaler, both constrained by realistic GPU boot-and-model-load lag, and quantify which one actually serves the spike better.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.3 Project</span>
+    <span class="reading-time">40&ndash;50 min, hands-on</span>
+  </div>
+  <h1>Autoscaler Showdown: CPU-Style HPA vs. Queue-Depth Scaling</h1>
+  <p>
+    The Pro-path build for this session: quantify, with real numbers, the
+    exact failure mode Part 4 of the lesson describes in prose &mdash; an
+    HPA scaling on a CPU/utilization-style signal reacting too slowly and
+    too coarsely to an inference traffic spike, versus a custom scaler
+    reacting directly to backlog. Both strategies run against the
+    <strong>identical</strong> synthetic traffic trace and the
+    <strong>identical</strong> GPU node boot-and-model-load delay &mdash;
+    neither gets to cheat by scaling instantly. The only difference is
+    <strong>what signal each one reacts to</strong>, and this project has
+    you measure exactly what that difference costs in unserved backlog and
+    in replica-ticks spent.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">The two strategies under test</span>
+    <pre><code>"hpa"          -- CPU/utilization-style: scale relative to current
+                  committed replica count, based on how saturated
+                  existing capacity is (utilization = served / capacity).
+                  This is what HPA does by default when pointed at CPU,
+                  applied here to a utilization proxy instead.
+
+"queue_depth"  -- custom-metrics-style: scale directly off how large the
+                  backlog of unserved requests actually is, targeting a
+                  fixed backlog-per-replica number -- the metric Part 4
+                  argues is a better fit for inference workloads.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    <code>autoscaler_showdown.py</code> is the starter you'll complete
+    &mdash; the JSON loading, per-tick report printer, and CLI entry point
+    are done for you; four <code>TODO</code> functions
+    (<code>hpa_style_desired_total</code>,
+    <code>queue_depth_desired_total</code>, <code>simulate</code>,
+    <code>compare_strategies</code>) are left for you to implement. Both
+    strategies share the same <code>boot_lag_ticks</code> constraint from
+    <code>traffic_trace_project.json</code> &mdash; a newly ordered
+    replica does not serve a single request until that many ticks have
+    passed, exactly Part 4's cold-start point. Check your work against
+    <a href="solution/autoscaler_showdown.py">solution/autoscaler_showdown.py</a>
+    once you've made a genuine attempt.
+  </div>
+
+  <div class="download-links">
+    <a href="autoscaler_showdown.py">autoscaler_showdown.py (starter &mdash; complete the 4 TODOs)</a>
+    <a href="traffic_trace_project.json">traffic_trace_project.json (the synthetic traffic trace)</a>
+    <a href="solution/autoscaler_showdown.py">solution/autoscaler_showdown.py (reference solution)</a>
+  </div>
+
+  <h2>What to implement</h2>
+  <ul>
+    <li><strong><code>hpa_style_desired_total(current_committed, utilization, target_utilization, min_replicas, max_replicas)</code></strong> &mdash; mirror HPA's real formula, applied to a utilization ratio instead of raw CPU%: <code>ceil(current_committed * (utilization / target_utilization))</code>, clamped into <code>[min_replicas, max_replicas]</code>.</li>
+    <li><strong><code>queue_depth_desired_total(backlog_after, target_queue_depth_per_replica, min_replicas, max_replicas)</code></strong> &mdash; compute directly how many replicas would bring the current backlog down to the target backlog-per-replica: <code>ceil(backlog_after / target_queue_depth_per_replica)</code>, clamped the same way.</li>
+    <li><strong><code>simulate(trace, strategy)</code></strong> &mdash; the full per-tick loop: land any replicas whose boot lag has elapsed, compute demand/capacity/served/backlog, compute utilization, then call whichever <code>*_desired_total</code> function matches the chosen strategy to decide whether to order new replicas (subject to <code>boot_lag_ticks</code> before they're ready) or shrink running capacity immediately. Follow the exact per-tick sequence spelled out in the docstring above the function.</li>
+    <li><strong><code>compare_strategies(trace)</code></strong> &mdash; run <code>simulate</code> for both <code>"hpa"</code> and <code>"queue_depth"</code> against the identical trace, and return each strategy's results plus three summary numbers: <code>total_backlog_ticks</code> (sum of backlog_after across all ticks &mdash; a proxy for cumulative user-facing latency/pain), <code>peak_backlog</code> (worst single-tick backlog), and <code>total_replica_ticks</code> (sum of replicas_ready across all ticks &mdash; a proxy for what you paid in running GPU capacity).</li>
+  </ul>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Run it and read the head-to-head summary</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python -m py_compile autoscaler_showdown.py
+python autoscaler_showdown.py traffic_trace_project.json</code></pre>
+    </div>
+    <p>
+      The script runs the identical 20-tick traffic trace (a flat
+      baseline, then a sharp spike from tick 5, then a cooldown back to
+      baseline) against both strategies and prints a per-tick report for
+      each, followed by a head-to-head summary of
+      <code>total_backlog_ticks</code>, <code>peak_backlog</code>, and
+      <code>total_replica_ticks</code>.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Compare the numbers, and explain why they land where they do</h3>
+    <p>
+      Against this project's reference trace, the reference solution
+      produces <code>total_backlog_ticks = 7600</code> for the
+      <code>hpa</code> strategy versus <code>3930</code> for
+      <code>queue_depth</code> &mdash; roughly half &mdash; and
+      <code>peak_backlog = 930</code> versus <code>660</code>. The
+      <code>hpa</code> strategy also spends <em>more</em> total
+      replica-ticks (<code>102</code> vs. <code>92</code>) while serving
+      the spike <em>worse</em>: it scales relative to current committed
+      replicas one step at a time (each undersized order triggering
+      another undersized order next tick, each one waiting out the same
+      <code>boot_lag_ticks</code> delay in sequence), while
+      <code>queue_depth</code> looks directly at the actual backlog size
+      and orders enough replicas in one shot to clear it. Run your own
+      implementation and confirm you get the same numbers &mdash; then
+      write, in your own words, exactly why reacting to committed-replica
+      ratio one step behind the real backlog costs both more delay
+      <em>and</em> more replica-ticks, rather than trading one for the
+      other.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 3 &mdash; Debug the Reasoning</h3>
+    <p>
+      Look specifically at ticks 5&ndash;10 in your <code>hpa</code>
+      strategy output: <code>replicas_committed</code> climbs 2 &rarr; 3
+      &rarr; 4 &rarr; 5 &rarr; 7 &rarr; 9 &rarr; 12, one incremental order
+      after another, while backlog keeps growing the entire time because
+      each order is sized off the <em>previous</em> tick's committed
+      count, not off how large the backlog actually is right now. Compare
+      that against the same ticks in your <code>queue_depth</code> output,
+      where the very first order at tick 5 jumps straight to 12 replicas.
+      Explain, mechanically, why an HPA-style formula anchored to current
+      committed replicas is structurally incapable of "catching up in one
+      jump" the way a backlog-anchored formula can, even though both
+      strategies are constrained by the identical <code>boot_lag_ticks</code>.
+      Then answer: is there any <code>target_utilization</code> value you
+      could set that would make the <code>hpa</code> strategy jump to 12
+      replicas in one shot on tick 5 the way <code>queue_depth</code> does?
+      Justify your answer with the formula, not intuition.
+    </p>
+  </div>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Add a third strategy, <code>"warm_pool"</code>, that starts <code>replicas_ready</code> well above <code>min_replicas</code> (e.g. at a fixed floor sized against the known spike) and otherwise behaves like <code>queue_depth</code> &mdash; then measure how much <code>total_backlog_ticks</code> improves against how many more idle <code>total_replica_ticks</code> it costs during the flat baseline periods. This is Part 4's warm-pool trade-off, made concrete with your own numbers.</li>
+    <li>Vary <code>boot_lag_ticks</code> in <code>traffic_trace_project.json</code> (try 1 and try 8) and re-run both strategies &mdash; work out, from the numbers, at what point the boot-lag delay itself (not the choice of metric) becomes the dominant driver of backlog, regardless of which strategy is used.</li>
+    <li>Write a short paragraph connecting your own <code>total_backlog_ticks</code> numbers back to the lesson's worked scenario (the marketing-push traffic spike that outran a CPU-based HPA) &mdash; in your own words, what would switching that team's HPA metric from CPU to <code>requests_in_flight</code> have actually bought them, quantified the way this project quantifies it?</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "compare HPA and queue-depth autoscaling" and getting back two disconnected toy simulations that aren't actually constrained by the same boot-lag delay, or that silently let one strategy scale instantly &mdash; which would make the comparison meaningless rather than a genuine measurement. A good prompt has to insist both strategies run against the identical trace and the identical boot-lag physics, and ask for the specific summary numbers (total backlog, peak backlog, total replica-ticks) rather than a vague "which one is better" verdict with no evidence behind it.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Simulate a CPU-style HPA and a queue-depth scaler against the identical traffic trace and boot-lag delay, and compare total backlog and replica-ticks between them..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        reference solution &mdash; does it run both strategies against the
+        exact same trace and boot-lag constraint (neither gets to scale
+        instantly), size the HPA-style strategy off current committed
+        replicas versus the queue-depth strategy off actual backlog size,
+        and report the same three summary numbers (total backlog, peak
+        backlog, total replica-ticks) rather than an unquantified verdict?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python, stdlib-only simulator comparing two autoscaling strategies
+for a GPU-backed inference service, both constrained by the SAME realistic
+node-boot-and-model-load delay so neither can cheat by scaling instantly.
+
+Load a JSON trace with: capacity_per_replica, boot_lag_ticks, min_replicas,
+max_replicas, target_utilization, target_queue_depth_per_replica, and a
+list of incoming_requests (one integer per tick).
+
+State to track across ticks: replicas_ready (starts at min_replicas),
+pending (list of [ready_tick, count] pairs -- replicas ordered but not yet
+booted), and backlog (unserved requests carried into the next tick).
+
+For each tick: land any pending replicas whose ready_tick has arrived;
+compute backlog_before + incoming = demand; capacity = replicas_ready *
+capacity_per_replica; served = min(demand, capacity); backlog_after =
+demand - served; utilization = served / capacity.
+
+Strategy "hpa": desired_total = ceil(current_committed_replicas *
+(utilization / target_utilization)), clamped to [min, max] -- mirrors real
+HPA scaling relative to CURRENT replica count.
+
+Strategy "queue_depth": desired_total = ceil(backlog_after /
+target_queue_depth_per_replica), clamped to [min, max] -- scales directly
+off the actual backlog size, with no dependency on current replica count.
+
+If desired_total is higher than committed replicas, schedule new replicas
+to become ready boot_lag_ticks in the future (don't cancel anything
+already pending). If desired_total is lower than replicas currently
+ready, shrink immediately (never cancel replicas already booting).
+
+Run BOTH strategies against the identical trace, then report for each:
+total_backlog_ticks (sum of backlog_after across all ticks), peak_backlog
+(max single-tick backlog), and total_replica_ticks (sum of replicas_ready
+across all ticks). Then explain in plain English why a strategy anchored
+to CURRENT replica count structurally can't "catch up in one jump" to a
+sudden backlog the way a strategy anchored directly to backlog size can,
+using the actual numbers from your run as evidence.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Part 4's warm-pool trade-off and worked scenario describe, in prose,
+      exactly what this project measures in numbers: a CPU/utilization-style
+      autoscaler reacting one increment behind the actual backlog costs
+      both more user-facing delay <em>and</em>, counterintuitively, more
+      total replica-ticks than a scaler that reacts directly to the metric
+      that actually predicts inference load. Knowing that HPA, VPA, and
+      the Cluster Autoscaler exist and what each one changes is Core-path
+      fluency; being able to quantify, with real per-tick numbers, exactly
+      how much a wrong metric choice costs against an identical
+      boot-lag-constrained workload is the architect-level extension this
+      project is built to teach &mdash; the same reasoning Session 6.4's
+      model-serving-patterns content assumes you can already do.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

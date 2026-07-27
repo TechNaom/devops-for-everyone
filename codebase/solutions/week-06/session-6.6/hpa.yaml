@@ -1,0 +1,48 @@
+# Session 6.3's autoscaling pattern, aimed only at the STABLE serving
+# path. This HPA targets model-server-v1 specifically -- never the v2
+# canary, which stays fixed at 1 replica by design (see
+# model-server-v2-deployment.yaml) so its blast radius doesn't grow just
+# because traffic did.
+#
+# The metric is `requests_in_flight` -- a custom, application-emitted
+# metric (how many inference requests this Pod is currently handling at
+# once), not raw CPU. That's a deliberate choice for a model-serving
+# workload: an inference request's cost is dominated by time spent
+# waiting on the GPU/accelerator, which frequently does NOT show up as
+# high CPU utilization at all -- a Pod can be maxed out on concurrent
+# requests while its CPU graph looks nearly idle. Scaling on CPU alone
+# would under-react to real load for exactly this kind of workload.
+#
+# `type: Pods` + a custom metric requires a metrics pipeline that
+# actually exposes `custom.metrics.k8s.io` (commonly the Prometheus
+# Adapter, scraping a `requests_in_flight` gauge the application itself
+# emits) -- this does not work against a bare cluster's built-in
+# metrics-server, which only ever exposes CPU/memory. No live cluster or
+# metrics adapter is wired up for this exercise; this manifest documents
+# the *shape* of the autoscaling rule, not a tested-against-a-real-
+# adapter claim.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: model-server-v1-hpa
+  namespace: inference-lab
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: model-server-v1
+  minReplicas: 2
+  maxReplicas: 6
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+    scaleUp:
+      stabilizationWindowSeconds: 30
+  metrics:
+    - type: Pods
+      pods:
+        metric:
+          name: requests_in_flight
+        target:
+          type: AverageValue
+          averageValue: "10"

@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.2 Storage in Kubernetes — DevOps for Everyone</title>
+<meta name="description" content="PersistentVolumes and PersistentVolumeClaims, StorageClasses and dynamic provisioning, access modes, and StatefulSets vs Deployments — with a worked AI example of a shared read-only training dataset versus a stateful model-serving cache.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Storage in Kubernetes</h1>
+  <p><em>Session 6.1 gave you the CNI's answer to how Pods talk to each other. This chapter answers the question right behind it: what happens to a Pod's data when the Pod itself disappears? Every Pod is implicitly disposable &mdash; wonderful for a stateless API server, dangerous for a database's files, a vector index, or a model checkpoint that took a fleet of GPUs all night to produce. Kubernetes solves this with its own object model for storage &mdash; PersistentVolumes, PersistentVolumeClaims, StorageClasses, and StatefulSets &mdash; that outlives any individual Pod, and it matters more, not less, once GPUs are involved.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#ephemeral-pods">1. Why Pods Are Ephemeral, and Why Storage Can't Be</a>
+    <a href="#pv-pvc">2. PersistentVolume and PersistentVolumeClaim</a>
+    <a href="#storageclass">3. StorageClass and Dynamic Provisioning</a>
+    <a href="#access-modes">4. Access Modes &amp; StatefulSets vs Deployments</a>
+    <a href="#worked-example">5. Worked Example</a>
+  </nav>
+
+  <div class="hook">
+    A distributed fine-tuning job scales from one GPU worker Pod to four.
+    The first worker schedules fine and mounts its dataset volume. The
+    second, third, and fourth workers &mdash; each on a different node
+    &mdash; sit stuck in <code>ContainerCreating</code>, going nowhere, GPUs
+    idling, meter running. Nothing crashed. Nothing logged an error the
+    application could catch. The PersistentVolumeClaim behind that dataset
+    was provisioned <code>ReadWriteOnce</code> &mdash; mountable by exactly
+    one node at a time &mdash; for a workload that needed four nodes reading
+    it at once. This chapter exists so that the difference between
+    <code>ReadWriteOnce</code> and <code>ReadOnlyMany</code> is something
+    you reason about deliberately, before it costs you GPU-hours, not
+    something you discover from a stuck Pod at 2 a.m.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="ephemeral-pods">
+    <span class="subtopic-label">Sub-topic 1 of 5</span>
+    <h2>1. Why Pods Are Ephemeral, and Why Storage Can't Be</h2>
+
+    <p>
+      Go back to what a Pod actually is: a thin wrapper around one or more
+      containers, scheduled onto whichever node has room for it right now,
+      with no promise about which node that is or how long it stays there.
+      A Deployment's entire job is to reconcile "how many replicas should
+      exist" against reality &mdash; if a node dies, if a Pod crashes, if
+      you roll out a new image version, the Deployment controller deletes
+      and creates Pods freely to make the actual state match the desired
+      state. None of that machinery asks "but does this Pod have data on it
+      that matters?" By default, the answer is assumed to be no.
+    </p>
+
+    <p>
+      And by default, that assumption is <em>correct</em> in one crucial
+      sense: anything written to a container's own writable filesystem layer
+      &mdash; the layer added on top of the read-only image layers &mdash;
+      vanishes the instant that container is removed. Not "eventually," not
+      "unless you're careful" &mdash; it is gone, immediately, as a direct
+      consequence of how a container's filesystem is constructed.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual mechanism that makes container filesystems disposable?</span>
+      A container image is a stack of read-only layers. When a container
+      starts, the container runtime adds one more layer on top &mdash; a
+      writable layer, unique to that specific container instance &mdash;
+      and everything the running process writes goes there. Delete the
+      container, and that writable layer is deleted with it; the read-only
+      image layers underneath are untouched (they're shared, immutable, and
+      reused for the next container started from the same image), but
+      whatever the process wrote during its life is gone. This is a
+      deliberate design property, not a bug &mdash; it's exactly what makes
+      a container instance safely interchangeable with a fresh one built
+      from the same image.
+    </div>
+
+    <p>
+      So the real question isn't "how do we stop Pods from being ephemeral"
+      &mdash; that would undo the entire operational model Kubernetes is
+      built on. The real question is: <strong>for the specific data that
+      does need to survive a Pod's death, restart, or rescheduling onto a
+      different node, how does that data get attached to whichever Pod
+      needs it, wherever that Pod happens to be running?</strong>
+    </p>
+
+    <div class="real-world-note">
+      This distinction is exactly why Pods, Deployments, and Services work
+      perfectly well without a single mention of storage &mdash; a stateless
+      API server, a request router, most inference-serving front ends: none
+      of them have any data that needs to outlive the Pod. The moment you
+      introduce a database, a vector store, or a training job checkpointing
+      its progress, "just let Kubernetes reschedule me anywhere" stops being
+      free, and you need the object model the rest of this chapter covers.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A container's writable filesystem layer is deleted the instant the container is removed &mdash; deliberate, not a bug.</li>
+        <li>Kubernetes doesn't make Pods less disposable; it separates the data that needs to survive into its own object model.</li>
+        <li>Storage matters exactly when data can't simply be regenerated by starting a fresh Pod &mdash; a database, a vector index, a model checkpoint.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="pv-pvc">
+    <span class="subtopic-label">Sub-topic 2 of 5</span>
+    <h2>2. PersistentVolume and PersistentVolumeClaim</h2>
+
+    <p>
+      Kubernetes splits storage into two objects with a deliberate
+      separation of concerns, mirroring the same admin/developer split
+      you've already seen with namespaces and resource quotas.
+    </p>
+
+    <p>
+      A <strong>PersistentVolume (PV)</strong> is a piece of real storage
+      capacity in the cluster &mdash; an actual disk, a network-attached
+      volume, an NFS export, a cloud block-storage volume &mdash;
+      represented as a Kubernetes API object. Provisioning a PV is normally
+      a cluster-admin concern.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">pv.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: model-checkpoints-pv
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: fast-ssd
+  nfs:
+    server: nfs.internal.example.com
+    path: /exports/model-checkpoints</code></pre>
+    </div>
+
+    <p>
+      A <strong>PersistentVolumeClaim (PVC)</strong> is the developer-facing
+      side: a <em>request</em> for storage, made from inside a namespace,
+      that says "I need 100Gi, ReadWriteOnce, ideally on fast SSD" without
+      saying one word about which specific disk, node, or storage backend
+      fulfills it.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">pvc.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-checkpoints-claim
+  namespace: training
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: fast-ssd
+  resources:
+    requests:
+      storage: 100Gi</code></pre>
+    </div>
+
+    <p>
+      Kubernetes's control plane matches PVCs to PVs the same way a
+      matchmaking service works: it looks for a PV whose capacity, access
+      modes, and storage class satisfy the claim, and <strong>binds</strong>
+      them together &mdash; a one-to-one relationship for the lifetime of
+      the claim. Once bound, a Pod references the <em>claim</em>, never the
+      PV directly:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">pod-volume.yaml</span>
+      </div>
+      <pre><code>    volumeMounts:
+    - name: checkpoint-storage
+      mountPath: /checkpoints
+  volumes:
+  - name: checkpoint-storage
+    persistentVolumeClaim:
+      claimName: model-checkpoints-claim</code></pre>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... the point of this two-object indirection instead of just one "volume" object?</span>
+      The PV/PVC split exists so that a developer writing a Pod spec never
+      has to know or care which physical disk, which cloud provider's
+      block-storage API, or which specific node's local storage actually
+      backs their data &mdash; they ask for a <em>capability</em> ("100Gi,
+      fast, exclusive access") and the cluster resolves it to a
+      <em>resource</em>. This is the same abstraction that a Service
+      provides over a shifting set of Pod IPs, applied to storage: the Pod
+      spec stays stable and portable even as the actual underlying storage
+      implementation changes underneath it.
+    </div>
+
+    <p>
+      If a Pod is rescheduled onto a different node, the PVC binding is
+      what survives &mdash; Kubernetes reattaches the <em>same</em>
+      underlying storage to wherever the Pod ends up running (subject to
+      the access mode's constraints, covered next), which is precisely the
+      property that made this worth building: <strong>the claim, not the
+      Pod, is the durable handle onto the data.</strong>
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A PersistentVolume is real, admin-provisioned storage capacity; a PersistentVolumeClaim is a developer's request for storage capability.</li>
+        <li>Kubernetes binds a matching PV to a PVC; a Pod spec always references the claim by name, never the volume directly.</li>
+        <li>The claim, not the Pod, is the durable handle onto the data &mdash; it survives Pod restarts and rescheduling.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="storageclass">
+    <span class="subtopic-label">Sub-topic 3 of 5</span>
+    <h2>3. StorageClass and Dynamic Provisioning</h2>
+
+    <p>
+      Manually pre-creating a PV for every PVC a team might ever request
+      doesn't scale &mdash; it puts a cluster admin in the critical path of
+      every new database, every new training job's checkpoint volume, every
+      new PVC anyone writes. <strong>Dynamic provisioning</strong> removes
+      that bottleneck: instead of an admin hand-authoring PV objects ahead
+      of time, a <strong>StorageClass</strong> describes <em>how</em> to
+      provision storage on demand, and the cluster automatically creates a
+      matching PV the moment a PVC asks for that class.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">storageclass.yaml</span>
+      </div>
+      <pre><code>apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast-ssd
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  iops: "6000"
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer</code></pre>
+    </div>
+
+    <p>
+      A <code>provisioner</code> (a CSI &mdash; Container Storage Interface
+      &mdash; plugin, almost always, in a modern cluster) is the piece of
+      software that actually knows how to call out to a cloud provider's or
+      storage system's API and create real capacity. When a PVC names a
+      <code>storageClassName</code>, the provisioner is invoked
+      automatically, creates the backing volume, and creates and binds the
+      matching PV &mdash; no admin ticket, no manual YAML for that PV ever
+      written by a human.
+    </p>
+
+    <div class="real-world-note">
+      <code>volumeBindingMode: WaitForFirstConsumer</code> is worth calling
+      out specifically because it's the setting that keeps dynamic
+      provisioning from silently breaking scheduling. With immediate
+      binding, a volume can get provisioned in an availability zone before
+      Kubernetes has decided which node the consuming Pod will run on
+      &mdash; and then the Pod can only be scheduled onto a node in that
+      same zone, sometimes stranding the Pod entirely.
+      <code>WaitForFirstConsumer</code> delays provisioning until a Pod
+      claiming the volume is actually being scheduled, so the provisioner
+      can place the volume in the same zone the scheduler already picked
+      for the Pod, instead of the other way around.
+    </div>
+
+    <p>
+      A cluster typically has several StorageClasses side by side &mdash; a
+      <code>fast-ssd</code> class for latency-sensitive workloads, a
+      cheaper <code>standard-hdd</code> class for archival data, sometimes
+      a <code>shared-nfs</code> class for storage that needs to be readable
+      by many Pods at once (next section is about exactly when that
+      matters). A PVC that omits <code>storageClassName</code> gets
+      whichever class the cluster marks as its default &mdash; worth
+      checking explicitly (<code>kubectl get storageclass</code>) rather
+      than assuming.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A StorageClass describes how to provision storage automatically via a CSI provisioner, removing an admin from the critical path of every new PVC.</li>
+        <li><code>WaitForFirstConsumer</code> delays provisioning until the Pod is scheduled, so the volume lands in the same zone/node group as the Pod &mdash; not the other way around.</li>
+        <li>Clusters typically offer several StorageClass tiers; check which one is marked default rather than assuming.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="access-modes">
+    <span class="subtopic-label">Sub-topic 4 of 5</span>
+    <h2>4. Access Modes &amp; StatefulSets vs Deployments</h2>
+
+    <p>
+      A PV and PVC don't just negotiate capacity &mdash; they negotiate
+      <strong>how many Pods, on how many nodes, can mount the volume at
+      once, and whether they can write to it.</strong> This is the
+      <strong>access mode</strong>, and it is the single detail most likely
+      to actually break a distributed AI workload if you get it wrong.
+    </p>
+
+    <ul>
+      <li><strong>ReadWriteOnce (RWO)</strong> &mdash; mountable read-write by a single node at a time. Most block-storage volumes are RWO-only by their underlying hardware nature.</li>
+      <li><strong>ReadOnlyMany (ROX)</strong> &mdash; mountable read-only by many nodes simultaneously. Nobody writes to it once it's populated.</li>
+      <li><strong>ReadWriteMany (RWX)</strong> &mdash; mountable read-write by many nodes simultaneously. Requires a backend actually built for concurrent multi-writer access &mdash; NFS, cloud "file storage," or a distributed filesystem.</li>
+    </ul>
+
+    <div class="what-is">
+      <span class="label">What is... a concrete failure this actually causes for an AI workload?</span>
+      A distributed training job spins up ten GPU worker Pods, each needing
+      to read the same 200GB dataset, and someone provisions the dataset
+      volume with a StorageClass backed by ordinary RWO block storage. The
+      first worker Pod schedules fine and mounts it. The second worker Pod,
+      scheduled onto a different node, tries to mount the <em>same</em>
+      PVC &mdash; and fails, stuck in <code>ContainerCreating</code>,
+      because an RWO volume is only attachable to one node at a time and
+      it's already attached elsewhere. This isn't a Kubernetes bug or a
+      flaky scheduler; it's the access mode doing exactly what it was
+      configured to do. The fix isn't retrying &mdash; it's realizing the
+      workload's actual requirement was ReadOnlyMany.
+    </div>
+
+    <p>
+      A shared training dataset or a shared base-model artifact that
+      multiple GPU worker Pods need to read concurrently is a textbook
+      ReadOnlyMany use case &mdash; while a single stateful serving Pod's
+      local inference cache, or a single training job's own checkpoint
+      directory that only <em>it</em> writes to, is a textbook
+      ReadWriteOnce case. Picking RWO by habit, because it's the default
+      most tutorials show, for a workload that's actually
+      shared-read-many is one of the more common and more expensive
+      storage mistakes in a GPU cluster, because the failure doesn't show
+      up in a code review &mdash; it shows up at scale-out time.
+    </p>
+
+    <h3>StatefulSets vs. Deployments: identity and storage per replica</h3>
+
+    <p>
+      Everything so far assumes one Pod per PVC. But some workloads &mdash;
+      a distributed vector database, a multi-node training job where each
+      worker needs its <em>own</em> private checkpoint volume &mdash; need
+      each replica to have <strong>its own stable identity and its own
+      stable storage</strong>, not a pool of interchangeable Pods.
+    </p>
+
+    <p>
+      A <strong>Deployment</strong>'s replicas are deliberately anonymous
+      and interchangeable: random name suffixes, any replica can be killed
+      and replaced by an identical one. A <strong>StatefulSet</strong>
+      gives you three things a Deployment doesn't:
+    </p>
+
+    <div class="real-world">
+      <span class="label">What a StatefulSet adds</span>
+      <ul>
+        <li><strong>Stable, predictable Pod names</strong> &mdash; <code>vector-db-0</code>, <code>vector-db-1</code>, <code>vector-db-2</code>, created and scaled in that numeric order, one at a time.</li>
+        <li><strong>A stable network identity per replica</strong> &mdash; a predictable DNS name via a headless Service.</li>
+        <li><strong>A <code>volumeClaimTemplate</code>, not a single shared PVC</strong> &mdash; Kubernetes creates one distinct PVC per replica, and if a specific replica is deleted and recreated, it reattaches to its own previous PVC, not a fresh empty volume and not another replica's data.</li>
+      </ul>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">statefulset.yaml</span>
+      </div>
+      <pre><code>apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vector-db
+spec:
+  serviceName: vector-db
+  replicas: 3
+  selector:
+    matchLabels:
+      app: vector-db
+  template:
+    metadata:
+      labels:
+        app: vector-db
+    spec:
+      containers:
+      - name: vector-db
+        image: registry.example.com/vector-db:2.1.0
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/vector-db
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: fast-ssd
+      resources:
+        requests:
+          storage: 50Gi</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why can't a Deployment just use one shared PVC per replica manually?</summary>
+      <p>
+        Nothing stops you from hand-authoring three separate PVCs and
+        wiring each to a distinct hand-authored Deployment, but that's
+        exactly the maintenance burden a StatefulSet exists to remove:
+        `volumeClaimTemplates` generates the per-replica PVCs
+        automatically from one template, keeps their naming consistent
+        with the replica's own stable identity, and guarantees a
+        recreated replica finds its own volume without any manual
+        bookkeeping. The moment you're hand-wiring N separate PVCs to N
+        separate single-replica Deployments to fake per-replica storage,
+        you've reinvented a worse version of what a StatefulSet already
+        does natively.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Access modes (RWO/ROX/RWX) govern how many nodes can mount a volume at once, and whether they can write &mdash; matching the mode to the real workload matters, especially for shared GPU datasets.</li>
+        <li>A Deployment's replicas are anonymous and interchangeable; a StatefulSet gives each replica a stable name, stable network identity, and its own distinct PVC.</li>
+        <li>A StatefulSet's <code>volumeClaimTemplate</code> means a recreated replica reattaches to its own previous storage &mdash; exactly what a shardable, stateful system like a vector database needs.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 5 ============ -->
+  <div class="subtopic" id="worked-example">
+    <span class="subtopic-label">Sub-topic 5 of 5</span>
+    <h2>5. Worked Example</h2>
+
+    <p>
+      Put the previous sections together against one realistic scenario: an
+      ML platform running two different workloads that need storage for two
+      genuinely different reasons.
+    </p>
+
+    <p>
+      <strong>Workload A</strong> &mdash; a distributed fine-tuning job,
+      four GPU worker Pods, all reading the same 500GB dataset. Nobody
+      writes to it once it's staged. Textbook ReadOnlyMany:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">training-dataset-claim.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: training-dataset-claim
+  namespace: training
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: shared-nfs
+  resources:
+    requests:
+      storage: 500Gi</code></pre>
+    </div>
+
+    <p>
+      All four worker Pods' specs reference this exact same
+      <code>training-dataset-claim</code> &mdash; Kubernetes has no problem
+      attaching one ROX-mode PVC to four Pods on four different nodes
+      simultaneously, because the access mode explicitly allows it.
+    </p>
+
+    <p>
+      <strong>Workload B</strong> &mdash; a single stateful model-serving
+      Pod, keeping a local on-disk cache of recently-served embeddings.
+      Exactly one Pod ever reads or writes it; if rescheduled, it should
+      reattach to the <em>same</em> cache. Textbook ReadWriteOnce:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">embedding-cache-claim.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: embedding-cache-claim
+  namespace: serving
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: fast-ssd
+  resources:
+    requests:
+      storage: 20Gi</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">What would go wrong if these two were swapped</span>
+      <ul>
+        <li>Provisioning the 500GB training dataset as ReadWriteOnce would let the first worker Pod mount it and strand the other three in <code>ContainerCreating</code> &mdash; the exact failure from the previous section.</li>
+        <li>Provisioning the serving cache as ReadWriteMany wouldn't break anything outright (RWX is a superset of what a single-writer workload needs), but it would be requesting capability the workload doesn't use, likely on a more expensive, network-backed storage tier than a local RWO block disk would need to be &mdash; a real, if quieter, cost mistake.</li>
+        <li>Matching the access mode to how many Pods and nodes genuinely need to touch the data &mdash; not defaulting to whatever a tutorial happened to show first &mdash; is the actual skill this chapter is testing.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A shared, read-only training dataset for many GPU workers is a ReadOnlyMany PVC; a single stateful cache or checkpoint volume is a ReadWriteOnce PVC.</li>
+        <li>Swapping the two either breaks scheduling outright (RWO for a shared dataset) or quietly overpays for capability the workload never needed (RWX for a single-writer cache).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A container's own writable filesystem layer is deleted the instant the container is removed</strong> &mdash; deliberate, not a bug, and exactly why anything that needs to survive a Pod's death needs storage modeled as its own object, separate from the Pod.</li>
+      <li><strong>A PersistentVolume (PV) is real provisioned storage capacity; a PersistentVolumeClaim (PVC) is a developer's request for storage capability</strong> &mdash; Kubernetes binds a PVC to a matching PV, and a Pod spec always references the claim, never the PV directly.</li>
+      <li><strong>A StorageClass makes provisioning automatic (dynamic provisioning)</strong> &mdash; a CSI provisioner creates real backing storage and a matching PV the moment a PVC asks for that class.</li>
+      <li><strong>Access modes &mdash; ReadWriteOnce, ReadOnlyMany, ReadWriteMany &mdash; decide how many nodes can mount a volume at once, and whether they can write</strong> &mdash; picking RWO by habit for a shared-read-many workload is a common, expensive mistake that surfaces as a stuck <code>ContainerCreating</code> Pod at scale-out time.</li>
+      <li><strong>A StatefulSet gives each replica a stable name, a stable network identity, and its own distinct PVC via a <code>volumeClaimTemplate</code></strong> &mdash; a restarted replica reattaches to its own previous volume, which is exactly what a shardable stateful system needs and a Deployment structurally cannot provide.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing to wire a Pod to a PVC with the right access mode is Core-path fluency; deciding whether a workload needs a Deployment with a shared ROX dataset volume versus a StatefulSet with per-replica RWO storage is the Pro-path, architect-owned extension.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the Fix
+    the Access-Mode Mismatch exercise puts this chapter's exact diagnostic
+    process to work against a real, misconfigured training Deployment.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

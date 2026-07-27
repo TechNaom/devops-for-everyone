@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.6 Week 6 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 6's lab day: design and build one coherent model-serving manifest set on a shared GPU cluster — Namespace/ResourceQuota/PriorityClass, a NetworkPolicy, a PV/PVC-backed model-weights mount, a v1/v2 canary Deployment pair behind one Service, and an HPA.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 6 · Session 6.6</span>
+    <span class="badge-difficulty">Kubernetes at Production Scale</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 6 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of production-scale Kubernetes theory, one coherent manifest set for a model-serving platform sharing a single namespace on a shared GPU cluster.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, Week 6 has taken everything Week 5 built and pushed it toward what a shared,
+    production-scale cluster actually demands: how traffic really moves between Pods once you stop
+    assuming every Pod can reach every other Pod, and what a CNI plugin and a NetworkPolicy actually
+    do about it (Session 6.1); how Kubernetes gives a Pod durable storage without baking
+    multi-gigabyte files into a container image (Session 6.2); how the cluster decides,
+    continuously, whether the number of replicas you have right now is the number you actually need
+    (Session 6.3); how serving a model is never &ldquo;just a Deployment&rdquo; &mdash; dynamic
+    batching, dedicated serving platforms, and versioned rollouts with canary traffic (Session 6.4);
+    and how a shared GPU cluster stays fair and bounded across multiple tenants at once, through
+    Namespaces, ResourceQuotas, and PriorityClasses (Session 6.5). Today, <strong>none of that is
+    new information</strong> &mdash; today is about proving to yourself that it connects, by
+    designing and writing one coherent manifest set for a small model-serving platform sharing a
+    single namespace on a shared cluster, the kind of thing a real MLOps or platform team actually
+    reviews and applies.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Today's build is a small, real model-serving platform: a stable <code>model-server-v1</code>
+      and a canary <code>model-server-v2</code>, sharing a single Service, running inside one
+      bounded, prioritized, network-restricted namespace on a cluster that also serves other
+      tenants.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">System shape</span>
+      <p class="diagram-note">A quota-bounded namespace, two PriorityClasses, a NetworkPolicy, a shared read-only PVC, a v1/v2 canary pair behind one Service, and an HPA targeting only the stable version.</p>
+      <pre><code>Namespace: inference-lab
+|
++-- ResourceQuota: inference-lab-quota      (requests.nvidia.com/gpu: "3", among others)
++-- PriorityClass: inference-high-priority   (for v1)
++-- PriorityClass: inference-canary-priority (for v2, deliberately lower)
++-- NetworkPolicy: model-server-allow-gateway-only
+|     podSelector: app=model-server   allows ingress from: role=gateway, port 8080
++-- StorageClass: fast-model-storage  --&gt;  PVC: model-weights-pvc (ReadOnlyMany, 50Gi)
+|
++-- Deployment: model-server-v1 (x2, GPU x1 each = 2 GPUs)  --+
+|     priorityClassName: inference-high-priority              |
+|     mounts model-weights-pvc read-only                      +--&gt;  Service: model-server-svc (ClusterIP)
+|                                                              |        selector: app=model-server
++-- Deployment: model-server-v2 (x1, GPU x1 = 1 GPU, canary) -+        (matches BOTH v1 and v2 Pods)
+      priorityClassName: inference-canary-priority
+      mounts model-weights-pvc read-only
+      (fixed at 1 replica -- never autoscaled)
+
+HPA: model-server-v1-hpa  --&gt;  targets model-server-v1 only, on custom metric requests_in_flight</code></pre>
+    </div>
+
+    <p>
+      <strong>An <code>inference-lab</code> namespace.</strong> Session 6.5's multi-tenancy pattern
+      made literal &mdash; every object below carries <code>namespace: inference-lab</code>, and
+      it's the ResourceQuota and PriorityClasses that turn this from a naming convention into an
+      actually-bounded, fair slice of a shared cluster.
+    </p>
+
+    <p>
+      <strong>One <code>ResourceQuota</code> (<code>inference-lab-quota</code>).</strong> A hard
+      ceiling on this tenant's CPU, memory, Pod count, Deployment count, and &mdash; critically
+      &mdash; <code>requests.nvidia.com/gpu: "3"</code>. Every number in this build's Deployments is
+      designed to fit inside that ceiling, not chosen independently of it.
+    </p>
+
+    <p>
+      <strong>Two <code>PriorityClass</code> objects.</strong> <code>inference-high-priority</code>
+      for the stable v1 serving path, <code>inference-canary-priority</code> &mdash; deliberately
+      lower &mdash; for the v2 canary, so that under GPU contention on a shared cluster, the
+      version actually taking customer traffic preempts before the small-blast-radius experiment
+      does, never the other way around.
+    </p>
+
+    <p>
+      <strong>One <code>NetworkPolicy</code> (<code>model-server-allow-gateway-only</code>).</strong>
+      By default every Pod in a cluster can reach every other Pod, in every namespace &mdash; this
+      policy is what actually restricts that, selecting every Pod labeled <code>app:
+      model-server</code> and allowing ingress only from Pods labeled <code>role: gateway</code>, on
+      port 8080.
+    </p>
+
+    <p>
+      <strong>One <code>StorageClass</code> (<code>fast-model-storage</code>) and one
+      <code>PersistentVolumeClaim</code> (<code>model-weights-pvc</code>).</strong>
+      <code>ReadOnlyMany</code>, shared by both model-server versions, so model weights live on one
+      mounted volume instead of being baked into either container image.
+    </p>
+
+    <p>
+      <strong>Two Deployments behind one Service &mdash; the canary pattern.</strong>
+      <code>model-server-v1</code> (2 replicas, high priority) and <code>model-server-v2</code> (1
+      replica, canary priority), both labeled <code>app: model-server</code>, both selected by the
+      same <code>model-server-svc</code> Service &mdash; because a Service has no concept of
+      &ldquo;which Deployment,&rdquo; only labels, so one Service in front of two Deployments
+      naturally load-balances across both.
+    </p>
+
+    <p>
+      <strong>One <code>HorizontalPodAutoscaler</code> (<code>model-server-v1-hpa</code>).</strong>
+      Targeting <code>model-server-v1</code> only &mdash; never the canary, which stays fixed at 1
+      replica by design &mdash; scaling on a custom <code>requests_in_flight</code> metric instead
+      of CPU, because an inference request's cost is dominated by time spent waiting on the
+      accelerator, which frequently doesn't show up as high CPU at all.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What this deliberately is, and isn't</span>
+      It isn't a real inference workload &mdash; <code>model-server</code>'s image is a stand-in,
+      the same honest-stub spirit as every prior lab day's services. It <em>is</em> a real,
+      complete, reviewable set of Kubernetes API objects, every one of which was covered by name in
+      this week's other five sessions, wired together the way a shared-cluster platform team would
+      actually have to reason about them: does the total GPU request across every Deployment in
+      this namespace actually fit the quota, and does the thing meant to restrict network access
+      actually restrict anything real? Those two questions are exactly what Part 3 walks through.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Eleven objects: a namespace, a ResourceQuota, two PriorityClasses, a NetworkPolicy, a StorageClass, a PVC, two Deployments, one Service, and one HPA.</li>
+        <li>v1 (2 replicas) plus v2 (1 replica) request exactly 3 GPUs total, matching the namespace's ResourceQuota ceiling precisely.</li>
+        <li>One Service selects Pods from both Deployments at once, approximating a canary split via replica ratio, not a configured percentage.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Nine steps take you from a bare quota decision to a fully wired, validated manifest set.
+    </p>
+
+    <ol>
+      <li><strong>Decide the namespace and its quota before writing a single Deployment.</strong>
+        <code>inference-lab</code> is where everything lives, but the number that actually matters
+        is <code>inference-lab-quota</code>'s <code>requests.nvidia.com/gpu: "3"</code> &mdash;
+        every Deployment written after this has to be designed against that ceiling.</li>
+      <li><strong>Write both PriorityClasses before either Deployment references them.</strong>
+        They're cluster-scoped &mdash; no <code>namespace:</code> field at all &mdash; but the
+        Deployments reference them by name via <code>spec.template.spec.priorityClassName</code>.</li>
+      <li><strong>Write the NetworkPolicy, and get the selector right the first time.</strong>
+        <code>podSelector: {app: model-server}</code> has to match the <code>app</code> label
+        actually stamped onto both model-server Deployments' Pod templates &mdash; Session 5.2's
+        Service-selector lesson, one layer down.</li>
+      <li><strong>Write the StorageClass and PVC, with the access mode named honestly.</strong>
+        <code>ReadOnlyMany</code> lets every model-server Pod &mdash; both versions &mdash; mount
+        the same model weights concurrently. <code>WaitForFirstConsumer</code> delays provisioning
+        until a GPU-scheduled Pod actually lands somewhere.</li>
+      <li><strong>Write <code>model-server-v1</code>, with its GPU math done deliberately.</strong>
+        2 replicas &times; <code>nvidia.com/gpu: "1"</code> each = 2 GPUs, leaving exactly 1 GPU of
+        the namespace's 3-GPU quota for the canary. <code>priorityClassName:
+        inference-high-priority</code>.</li>
+      <li><strong>Write <code>model-server-v2</code>, fixed deliberately at 1 replica.</strong> 1
+        replica &times; <code>nvidia.com/gpu: "1"</code> = the 3rd and final GPU the quota allows.
+        <code>priorityClassName: inference-canary-priority</code>, the deliberately lower class.</li>
+      <li><strong>Write one Service in front of both Deployments, and say out loud what it
+        can't do.</strong> <code>model-server-svc</code>'s selector is <code>{app:
+        model-server}</code>, matching Pods from both Deployments on purpose &mdash; a plain
+        Service cannot express &ldquo;route exactly 5% of traffic to v2.&rdquo;</li>
+      <li><strong>Write the HPA, targeting only the stable path.</strong>
+        <code>model-server-v1-hpa</code> targets <code>model-server-v1</code> by name &mdash; never
+        the canary &mdash; scaling on a custom <code>requests_in_flight</code> metric rather than
+        CPU.</li>
+      <li><strong>Validate the whole manifest set before trusting it.</strong> Does every
+        Deployment selector match its own Pod template, does the canary Service's selector cover
+        both versions, does every container have a resources block, do GPU requests equal GPU
+        limits, does the total requested GPU fit the ResourceQuota, does every PriorityClass and
+        StorageClass reference actually exist, does the NetworkPolicy's selector match a real
+        workload, and does the HPA target an existing Deployment sanely?</li>
+    </ol>
+
+    <p>Here's the ResourceQuota that every Deployment below has to fit inside:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">resourcequota.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: inference-lab-quota
+  namespace: inference-lab
+spec:
+  hard:
+    requests.cpu: "6"
+    requests.memory: 12Gi
+    limits.cpu: "10"
+    limits.memory: 20Gi
+    requests.nvidia.com/gpu: "3"
+    pods: "10"
+    count/deployments.apps: "5"</code></pre>
+    </div>
+
+    <p><code>model-server-v1</code>'s resources block &mdash; 2 GPUs total across its 2 replicas:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">model-server-v1-deployment.yaml (excerpt)</span>
+      </div>
+      <pre><code>      priorityClassName: inference-high-priority
+      containers:
+        - name: model-server
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "1"
+              memory: "2Gi"
+              nvidia.com/gpu: "1"</code></pre>
+    </div>
+
+    <p>And the Service that has to agree with <em>both</em> Deployments' Pod template labels, not either one's name:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">model-server-service.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: Service
+metadata:
+  name: model-server-svc
+  namespace: inference-lab
+spec:
+  type: ClusterIP
+  selector:
+    app: model-server
+  ports:
+    - port: 80
+      targetPort: 8080</code></pre>
+    </div>
+
+    <p>
+      With 2 v1 replicas and 1 v2 replica behind that one selector, <code>kube-proxy</code>
+      load-balances across every matching Endpoint roughly equally &mdash; about 67% of traffic to
+      v1, about 33% to v2. That's an artifact of replica <em>count</em>, not a configured
+      percentage, and it's worth naming as a real limitation rather than glossing over it.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: what a validation script can and can't catch on a shared cluster</summary>
+      <p>
+        With no live cluster required, a validation script can catch every silent, no-error mistake
+        this specific build invites: selector-to-template matches, resource completeness,
+        GPU-request-equals-limit, and &mdash; new this week &mdash; whether the <em>total</em>
+        requested GPU across every Deployment in the namespace actually fits the ResourceQuota, and
+        whether the NetworkPolicy's selector matches a real workload. That script &mdash;
+        <code>validate_manifests.py</code> &mdash; is part of this session's exercise. It cannot
+        replace <code>kubectl apply --dry-run=server</code> against a real API server, and it can't
+        tell you whether the cluster it's eventually applied to actually has a
+        NetworkPolicy-enforcing CNI, an RWX-capable storage backend, a GPU device plugin, or a
+        custom-metrics adapter installed.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Nine steps: quota &rarr; PriorityClasses &rarr; NetworkPolicy &rarr; StorageClass/PVC &rarr; v1 Deployment &rarr; v2 Deployment &rarr; Service &rarr; HPA &rarr; validate.</li>
+        <li>A NetworkPolicy's podSelector must match real Pod labels exactly, the same rule Session 5.2 taught for Services, one layer down.</li>
+        <li>The GPU-quota check is namespace-wide: it sums every Deployment's requests, not just one file's.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to write every object this build needs &mdash; the right kinds, the
+      right names, nothing missing &mdash; and still ship something that silently fails to protect
+      anything, or silently gets rejected by the very quota meant to keep this namespace fair, with
+      <code>kubectl apply</code> reporting success for every single object it does manage to
+      create.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      Every object exists, spelled correctly enough to look right at a skim.
+      <code>model-server-allow-gateway-only</code>'s <code>podSelector</code> reads <code>app:
+      model-serverr</code> &mdash; one extra letter, introduced by a typo nobody caught in review.
+      The NetworkPolicy is created successfully, matches zero real Pods, and enforces nothing
+      &mdash; every Pod that was supposed to be locked down to gateway traffic only is left exactly
+      as open as it would be with no NetworkPolicy at all, and nothing anywhere in
+      <code>kubectl apply</code>'s output says so. Separately, <code>model-server-v2</code> ships
+      with <code>replicas: 2</code> instead of <code>1</code> &mdash; a change made to &ldquo;give
+      the canary a bit more headroom&rdquo; without re-checking the quota math. Now this namespace's
+      total requested <code>nvidia.com/gpu</code> is 4 (2 from v1, 2 from v2), one over the
+      ResourceQuota's hard ceiling of 3. Every individual Deployment file is still perfectly valid
+      YAML. <code>kubectl apply -f .</code> applies both without complaint, one at a time &mdash;
+      right up until whichever Deployment happens to be created <em>last</em> gets rejected at
+      admission time with a quota-exceeded error, a failure that depends entirely on apply order,
+      not on which file is &ldquo;wrong.&rdquo;
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      The NetworkPolicy's <code>podSelector</code> is checked against the actual <code>app</code>
+      label on both Deployments' Pod templates, not assumed correct because the file &ldquo;looks
+      right&rdquo; &mdash; the same mechanical comparison Session 5.2 first demanded of a Service
+      selector, applied one layer down. Every Deployment's GPU request is summed <em>across the
+      whole namespace</em>, not read one file at a time, and checked against the ResourceQuota's
+      hard ceiling before anything is applied &mdash; 2 GPUs from v1 plus 1 GPU from v2 equals
+      exactly 3, matching the quota precisely, with zero headroom left to spare for a mistake. And
+      the whole manifest set gets run through something like <code>validate_manifests.py</code>
+      before anyone calls it done, specifically because this script's two hardest-to-eyeball checks
+      &mdash; a NetworkPolicy selector against real Pod labels, and a <em>sum</em> of GPU requests
+      across every Deployment in the namespace against a single quota number &mdash; are exactly the
+      two categories of mistake a human reviewer, looking at files one at a time, is most likely to
+      miss.
+    </div>
+
+    <p>
+      The gap between these two versions isn't more objects &mdash; the same eleven Kubernetes
+      objects exist either way, in files that are individually valid YAML and would each pass
+      <code>kubectl apply</code> without a single error in isolation. It's whether the
+      <em>relationships between</em> those objects &mdash; a selector matching real Pod labels, a
+      sum of resource requests fitting inside a shared ceiling, a priority class actually existing,
+      a storage class actually existing &mdash; were verified mechanically, or assumed correct
+      because nothing crashed on the first pass. That's the same lesson Session 5.6 taught at the
+      end of Week 5, now one layer deeper into what a <em>shared</em>, production-scale cluster
+      actually demands: the parts existing is not the bar. The parts being correctly wired together,
+      and something actually checking that they are &mdash; across the whole namespace, not just
+      within one file &mdash; is.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A NetworkPolicy selector typo produces zero errors and enforces nothing &mdash; the exact same silent-failure shape as a mismatched Service selector.</li>
+        <li>A namespace-wide GPU-quota overrun is invisible from reading any single Deployment file &mdash; it only exists in the sum across all of them.</li>
+        <li>Every object existing isn't the finish line &mdash; whether the relationships spanning the whole namespace are mechanically verified is.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before Week 6's written exam, take five honest minutes to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, why a NetworkPolicy with a
+        typo'd <code>podSelector</code> produces zero errors anywhere &mdash; not &ldquo;it's like
+        the Service selector bug,&rdquo; but the actual mechanical reason a CNI's dataplane never
+        gets told anything is wrong? If that's fuzzy, Session 6.1 is worth a second pass.</li>
+      <li>When you summed <code>model-server-v1</code> and <code>model-server-v2</code>'s GPU
+        requests against <code>inference-lab-quota</code>, did it feel obvious that this was a
+        <em>namespace-wide</em> check, not a per-Deployment one &mdash; or did it take a second
+        look to notice the bug wasn't inside either Deployment file at all?</li>
+      <li>If someone handed you this exact manifest set right now and asked &ldquo;will this
+        actually enforce the network restriction it claims to, and will it actually fit the
+        cluster's quota,&rdquo; could you answer both from reading the YAML alone &mdash; or would
+        you need <code>kubectl describe networkpolicy</code> and <code>kubectl describe
+        resourcequota</code> against a real cluster to know for sure?</li>
+    </ul>
+    <p>
+      This isn't busywork. Week 7 builds directly on top of the assumption that you can already read
+      a whole manifest set &mdash; not just one file &mdash; and reason about the relationships that
+      span every object in it, because Infrastructure as Code raises the same stakes again: a
+      Terraform module that looks correct in isolation can still silently conflict with another
+      module's state, the same shape of bug this session just spent an entire build day teaching you
+      to hunt for by hand.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+        <li>Shaky on NetworkPolicy enforcement &rarr; Session 6.1. Shaky on quota-sum reasoning &rarr; Session 6.5.</li>
+        <li>Being able to answer "will this actually work, across the whole namespace" from YAML alone is the specific skill this build builds.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Real platform teams treat "does this NetworkPolicy's selector actually match a real workload" as a mandatory, mechanical review step &mdash; a security control that silently enforces nothing is arguably worse than no control at all, because it creates false confidence.</li>
+      <li>ResourceQuota-sum checks are exactly the kind of thing real organizations wire into a CI gate before any manifest reaches a shared cluster, precisely because the failure only shows up at admission time, depends on apply order, and can otherwise ambush whichever team's Deployment happens to land last.</li>
+      <li>A replica-ratio canary split (this build's approach) is genuinely how many smaller teams start canarying traffic before investing in a service mesh &mdash; it's a real, defensible pattern, as long as everyone involved understands it's an approximation, not a precise weighted split.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A NetworkPolicy's <code>podSelector</code> that matches zero real Pods is created successfully and enforces nothing</strong> &mdash; the same silent-failure shape as a mismatched Service selector, one layer down at the network layer, and it depends on the cluster's CNI actually enforcing NetworkPolicy at all.</li>
+      <li><strong>On a shared cluster, correctness includes whether your namespace's <em>total</em> resource footprint fits inside its ResourceQuota</strong> &mdash; not just whether each Deployment is individually valid. A GPU-quota overrun only shows up as an admission-time rejection of whichever Deployment happens to be applied last.</li>
+      <li><strong>PriorityClasses give a shared, contended cluster a deliberate answer to "who gets preempted first"</strong> &mdash; the stable, traffic-serving path should sit higher than a canary or experiment, so scarce GPU capacity is reclaimed from the small-blast-radius workload first.</li>
+      <li><strong>A single Service in front of two Deployments approximates a canary split via replica ratio, not a configurable percentage</strong> &mdash; a real, weighted traffic split needs a service mesh or an ingress controller's canary feature.</li>
+      <li><strong>This build reuses every earlier session's rules as one connected system, not five separate facts.</strong> The CNI/NetworkPolicy model explains what actually restricts Pod-to-Pod traffic; PV/PVC/StorageClass explain how model weights get mounted without living in an image; the HPA explains how replica count responds to real load; the canary pattern explains how two versions share one Service; and ResourceQuota/PriorityClass explain how all of it stays fair and bounded on a cluster this namespace doesn't have entirely to itself.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
+    was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../session-6-5-multi-tenancy-on-shared-gpu-clusters/lesson.html">&larr; Session 6.5</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

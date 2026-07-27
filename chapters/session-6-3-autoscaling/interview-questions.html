@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 6.3: Autoscaling — strong-answer, red-flag, and follow-up breakdowns on HPA, VPA, the Cluster Autoscaler, and autoscaling GPU-backed inference workloads, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-3" data-chapter-id="session-6-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.3 Interview Prep</span>
+    <span class="reading-time">9 min read</span>
+  </div>
+  <h1>Interview Questions: Autoscaling</h1>
+  <p>
+    Interviewers lean on these questions because autoscaling is where "I
+    know what HPA is" turns into "I can be trusted to run autoscaling on a
+    production model-serving cluster" &mdash; a candidate who's actually
+    debugged a GPU deployment that never scaled during a spike describes
+    the exact mechanism (CPU utilization staying flat while GPU is
+    saturated, HPA never crossing its threshold); a candidate who's only
+    skimmed the docs describes vague generalities about "scaling up when
+    load increases." Each question below includes what a strong answer
+    sounds like, common red flags, and a natural follow-up. Click any
+    question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through HPA's core scaling formula, and explain why it has a tolerance band and an asymmetric stabilization window instead of scaling on every single metric sample.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>HPA's formula is <code>desiredReplicas = ceil(currentReplicas &times; (currentMetricValue / targetMetricValue))</code> &mdash; a Deployment running 4 replicas at 80% CPU against a 50% target computes <code>ceil(4 &times; (80/50)) = 7</code>. Applied on every single sample, this would thrash constantly, because real metrics bounce around their target from ordinary noise, not genuine load change. Two dampening mechanisms fix that. A <strong>tolerance band</strong> (10% by default) means HPA only acts if the computed desired count differs from the current count by more than that fraction &mdash; a metric bouncing between 48% and 52% against a 50% target produces no scaling event at all. A <strong>stabilization window</strong>, applied specifically to scale-down decisions (5 minutes by default), has HPA look back over that window and pick the highest recommended replica count seen in it, rather than shrinking the instant load dips. The asymmetry is deliberate: scale up immediately when the formula says to, but scale down only cautiously, because briefly running a couple of extra replicas is cheaper than flapping back up a minute after shrinking.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing HPA as scaling on a fixed schedule or a hard threshold rule ("if CPU &gt; 80%, add a replica") rather than the actual ratio-based formula. Also a red flag: claiming the stabilization window applies symmetrically to scale-up and scale-down &mdash; it doesn't, and that asymmetry is the entire point.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If HPA's target were CPU utilization but the metric it actually reads is total millicores across all replicas, would the formula still work the same way?" (Strong answer: yes structurally &mdash; the formula is metric-agnostic; whatever value is plugged in for current/target, the ratio-based scaling math is unchanged, only the meaning of the number differs.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why can't VPA resize a running Pod's resources in place, and what does that mean for how you'd actually deploy it against a stateful or expensive-to-restart workload?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Kubernetes has no live in-place resize primitive for a container's cgroup resource limits triggered by VPA &mdash; there's no mechanism to hand a running container a bigger CPU/memory allocation without touching the process itself. So to apply a new recommendation in <code>Auto</code> mode, VPA has to evict the existing Pod and let it be recreated with an updated <code>resources</code> block, which is a real disruption: the Pod restarts, briefly leaves the Service's endpoint pool, and loses any in-memory state or warmed cache &mdash; for a model-serving Pod specifically, that means paying the model-load cold-start cost all over again. For a stateful or expensive-to-restart workload, that makes <code>updateMode: "Off"</code> (recommendation-only, a human applies changes deliberately) or <code>"Initial"</code> (apply only at Pod creation, never touch a running Pod) the sensible defaults &mdash; you get VPA's real-usage-based sizing intelligence without accepting an automatic, unscheduled restart on a workload where restarts are expensive.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating <code>Off</code>/<code>Initial</code> modes as "not really using VPA" or a workaround &mdash; they're legitimate, deliberate production choices, not a half-measure. Also a red flag: claiming VPA can resize in place under any circumstance in the version of Kubernetes this program targets.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team wants VPA's memory recommendations applied automatically but never wants CPU touched, is that possible?" (Strong answer: yes, via <code>resourcePolicy.containerPolicies</code> scoping which resources VPA controls per container, letting you narrow automatic action to a specific resource.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Explain exactly why running HPA and VPA against the same metric on the same workload is dangerous — what specifically goes wrong, mechanically?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>They're two separate control loops reacting to the same signal, and each one's corrective action changes the very input the other is watching. Rising CPU utilization triggers HPA to add replicas, spreading the same total load across more Pods and lowering the average per-Pod CPU utilization VPA sees. At roughly the same time, VPA sees that same rising CPU signal and concludes each Pod needs a bigger CPU request, and in <code>Auto</code> mode evicts and recreates Pods with the larger request &mdash; resizing and restarting the very Pods HPA is trying to count and manage. The result is restart churn and replica-count oscillation, not convergence to a stable state. The fix is pointing the two autoscalers at different signals for the same workload &mdash; e.g., HPA on queue depth or requests-in-flight, VPA (often recommendation-only) on memory &mdash; never both automatically acting on the same metric for the same workload at the same time.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing this as "a bug" in HPA or VPA rather than an inherent consequence of two independent control loops correcting the same signal through different mechanisms. Also a red flag: suggesting the fix is disabling one of the two entirely, rather than pointing them at different signals.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Could this same interference happen between HPA and the Cluster Autoscaler?" (Strong answer: less directly &mdash; the Cluster Autoscaler reacts to Pending Pods, a structurally different trigger than a metric ratio, so it doesn't fight HPA the same way VPA does, though HPA scaling up faster than nodes can be provisioned is its own real timing problem, covered by Part 3/4 of the lesson.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A GPU-requesting Deployment's HPA fires, computing that it needs 6 more replicas — walk me through everything that has to happen, in order, before those replicas can actually serve traffic, and roughly how long each step realistically takes.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>First, the scheduler has to place the new Pods &mdash; if the existing GPU node pool has no free GPUs (very likely, since HPA is asking for more capacity precisely because existing capacity is saturated), those Pods sit <code>Pending</code> and trigger the Cluster Autoscaler. Second, the Cluster Autoscaler provisions new GPU nodes: a scarcer, often quota-constrained instance type, which routinely takes several minutes to boot and complete GPU driver and device-plugin initialization before the node can advertise <code>nvidia.com/gpu</code> as schedulable capacity &mdash; materially longer than a CPU-only node. Third, once the Pod actually schedules onto that new node, it still has to initialize GPU drivers/CUDA context and load a multi-gigabyte (sometimes tens-of-gigabytes) model's weights into GPU memory before it can serve a single real request &mdash; itself tens of seconds to several minutes depending on model size and storage throughput. Stacked together, this is a real multi-minute (sometimes much longer) chain, not a seconds-scale event the way a stateless CPU web API scaling up would be.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering as if new replicas serve traffic the moment HPA computes the new count &mdash; skipping node provisioning and model-load cold start entirely. Also a red flag: treating GPU node provisioning time as roughly equal to CPU node provisioning time.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If the existing GPU node pool already had 6 idle GPUs free, would this whole chain still apply?" (Strong answer: the node-provisioning step drops out entirely since no new node is needed, but Pod scheduling and, critically, the model-load cold start on each new replica still apply &mdash; cold start is a property of the replica, not of node provisioning.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> As an architect, how would you decide whether a given inference service needs a warm pool of pre-loaded replicas, versus relying on reactive autoscaling alone?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>There's no mechanism-level fix for GPU node boot time or model-load cold start &mdash; a warm pool trades continuous, real money (GPU replicas kept running and model-loaded above steady-state need, sitting partially idle much of the time) against protection from a scale-up lag that can run into many minutes end to end. The honest trade-off: the cost of idle warm capacity versus the cost of a real, user-visible latency or error-rate event during an unpredicted spike. Characteristics that push toward a warm pool: a hard latency SLA, customer-facing traffic, spiky or hard-to-predict demand, and a business cost to a bad user experience that clearly outweighs idle-GPU spend. Characteristics that push toward reactive scaling alone: asynchronous or batch inference work where a multi-minute queue delay is tolerable, cost-sensitive workloads with no hard SLA, or traffic patterns predictable enough that scheduled/predictive pre-warming can cover known peaks instead of a permanent warm pool.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering "always keep a warm pool, it's safer" without acknowledging its real, continuous cost &mdash; that's not an architectural decision, it's avoiding one. Also a red flag: assuming the Cluster Autoscaler alone closes the gap fast enough for any latency-sensitive service; per the lesson, it structurally can't for GPU node pools.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"The team has a predictable daily traffic peak at 9am, not a genuinely random spike — does that change the recommendation?" (Strong answer: yes &mdash; that's exactly the case for scheduled/predictive pre-warming instead of a permanent warm pool: pre-warm ahead of the known peak, scale back down afterward, capturing most of the latency protection without paying for idle capacity around the clock.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> HPA computes desired replicas as <code>ceil(currentReplicas &times; (currentMetricValue / ____))</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="targetMetricValue,target metric value,target" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> VPA applying a recommendation in <code>Auto</code> mode requires evicting and <code>____</code> the running Pod, since there's no live in-place resize.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="recreating,recreate" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> HPA and VPA must never both act on the <code>____</code> metric for the same workload, or their corrective actions interfere with each other.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="same" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> The Cluster Autoscaler's trigger is a Pod stuck <code>____</code>, not a node utilization percentage.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="Pending,pending" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> For inference workloads, queue depth or requests-in-flight is usually a better HPA metric than raw <code>____</code>, since it often stays flat while the GPU is actually saturated.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="CPU,CPU utilization,cpu" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through HPA, VPA, the Cluster Autoscaler, and inference autoscaling trade-offs in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual mechanism (the ratio-based formula, why eviction is required for VPA, why two loops on one metric interfere) and concrete numbers (minutes, not seconds, for GPU node and model-load cold start), not just topic recall &mdash; always be ready to walk through a real or specific hypothetical failure, not just define the terms.</li>
+    <li>Pair this set with Session 6.4's model-serving-patterns content for a fuller picture of how KServe/Triton/Seldon-style architectures are purpose-built around exactly the cold-start problem this session raises.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-6-4-model-serving-patterns/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

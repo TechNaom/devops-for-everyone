@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 6.2: Storage in Kubernetes — find and fix a PVC access-mode mismatch stranding GPU training worker Pods in ContainerCreating.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-2" data-chapter-id="session-6-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.2 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Fix the Access-Mode Mismatch</h1>
+  <p>
+    <code>training-worker</code> is a 4-replica GPU training Deployment
+    where every worker Pod needs to read the same 500Gi shared dataset
+    &mdash; nobody writes to it once it's staged. Someone provisioned the
+    <code>PersistentVolumeClaim</code> backing that dataset, but got the
+    access mode wrong. Your job: find the mismatch using the same reasoning
+    this session's lesson walked through &mdash; how many Pods, on how many
+    nodes, actually need to touch this data, and does any of them write to
+    it? &mdash; and fix it.
+  </p>
+
+  <div class="what-is">
+    <span class="label">A note on tooling for this exercise</span>
+    These manifests are designed to be <strong>reviewed and reasoned
+    about</strong>, not claimed as tested against a live cluster &mdash;
+    there's no live cluster provisioned for this exercise environment. If
+    you do have access to a local cluster (<code>kind</code>,
+    <code>minikube</code>, <code>k3d</code> with an NFS-capable CSI driver),
+    you're encouraged to actually <code>kubectl apply -f</code> these files
+    and watch the real failure happen; the steps below describe exactly
+    what you'd see if you do. A small Python script,
+    <code>validate_storage.py</code>, is included so you can check your
+    reasoning mechanically even without a cluster &mdash; it doesn't touch a
+    cluster either, it just reads the YAML files and cross-checks access
+    mode against replica count the same way you're asked to by hand.
+  </div>
+
+  <div class="download-links">
+    <a href="storageclass.yaml">storageclass.yaml (correct, don't edit)</a>
+    <a href="deployment.yaml">deployment.yaml (correct, don't edit)</a>
+    <a href="pvc.yaml">pvc.yaml (the buggy manifest)</a>
+    <a href="validate_storage.py">validate_storage.py (review script)</a>
+    <a href="solution/pvc.yaml">solution/pvc.yaml (reference fix)</a>
+    <a href="solution/README.md">solution/README.md (full reference walkthrough)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read all three manifests before touching anything</h3>
+    <p>
+      Look at <code>deployment.yaml</code>. How many replicas does
+      <code>training-worker</code> run? Does the Pod template mount
+      <code>training-dataset-claim</code> as read-only or read-write? Look at
+      <code>pvc.yaml</code>. What access mode does it request? Write down, in
+      your own words, what you'd expect to happen when four replicas of this
+      Deployment try to schedule across four different nodes, all
+      referencing the same PVC.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Apply and observe (or trace by hand)</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-2.sh</span>
+      </div>
+      <pre><code>kubectl apply -f storageclass.yaml
+kubectl apply -f pvc.yaml
+kubectl apply -f deployment.yaml
+kubectl get pods -l app=training-worker -o wide
+kubectl describe pod &lt;one-of-the-stuck-pods&gt;</code></pre>
+    </div>
+    <p>
+      If you have a cluster, you should see one Pod <code>Running</code> and
+      the other three stuck in <code>ContainerCreating</code>, each on a
+      different node. Read the Events section at the bottom of
+      <code>describe pod</code>'s output &mdash; it names the volume-attach
+      failure directly. If you don't have a cluster, trace it by hand (or run
+      the validator):
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-2b.sh</span>
+      </div>
+      <pre><code>python validate_storage.py pvc.yaml deployment.yaml</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Confirm the root cause directly</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-3.sh</span>
+      </div>
+      <pre><code>grep -A2 "accessModes" pvc.yaml
+grep -B2 -A3 "replicas" deployment.yaml</code></pre>
+    </div>
+    <p>
+      Compare what these two show you side by side &mdash; a single-node-only
+      access mode against a workload that runs more than one replica, with no
+      guarantee those replicas land on the same node. That comparison is the
+      entire bug.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Fix it</h3>
+    <p>
+      Edit <code>pvc.yaml</code> so its <code>accessModes</code> reflects how
+      the workload actually uses the volume: every replica only reads from
+      it, and any number of them may do so concurrently, on any number of
+      nodes. Re-run the validator to confirm:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-4.sh</span>
+      </div>
+      <pre><code>python validate_storage.py pvc.yaml deployment.yaml</code></pre>
+    </div>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      Would switching the access mode to <code>ReadWriteMany</code> instead
+      of <code>ReadOnlyMany</code> also have fixed the scheduling failure in
+      Task 2? Explain why or why not &mdash; and then explain why
+      <code>ReadOnlyMany</code> is still the <em>better</em> choice for this
+      specific workload even though <code>ReadWriteMany</code> would
+      technically also work. What does that difference tell you about
+      matching an access mode to what a workload actually needs, versus just
+      to what makes the error go away?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt
+    like "write Kubernetes storage manifests for a training job" gets you
+    generically correct YAML with no diagnostic value at all &mdash; the
+    actual skill this exercise teaches is the <em>debugging sequence</em>
+    (compare replica count against access mode, read the
+    <code>FailedAttachVolume</code> Event, pick the narrowest mode that still
+    satisfies the workload), not just a correct final file. A good prompt has
+    to ask for both: a PVC/Deployment pair, and the exact reasoning for why an
+    access mode that's technically "more permissive" (RWX) isn't automatically
+    the right fix compared to the narrowest mode that actually matches the
+    workload (ROX).</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a PVC and a 4-replica Deployment for a shared read-only training dataset, and explain exactly why ReadWriteOnce breaks it and why ReadOnlyMany is the better fix over ReadWriteMany..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it name the exact
+        <code>FailedAttachVolume</code> / <code>Multi-Attach error</code>
+        message a real cluster would show, and does it explain why
+        <code>ReadOnlyMany</code> beats <code>ReadWriteMany</code> here even
+        though both would clear the scheduling error? That comparison is the
+        real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a PersistentVolumeClaim `training-dataset-claim` (500Gi, StorageClass
+`shared-nfs`) and a 4-replica Deployment `training-worker` where every
+replica mounts that same PVC read-only at `/data/training-set` and requests
+one GPU each.
+
+Then walk me through, step by step, what happens on a real cluster if the
+PVC is provisioned with accessModes `ReadWriteOnce` instead of the correct
+mode: what `kubectl get pods -o wide` shows (which Pods reach Running, which
+don't, and why), the exact Event message `kubectl describe pod` would show
+for a stuck replica (name the actual reason string, e.g.
+FailedAttachVolume/Multi-Attach error), and why the container-level
+`readOnly: true` mount flag does NOT prevent this failure.
+
+Finally, explain explicitly: would ReadWriteMany also fix the scheduling
+failure? If so, why is ReadOnlyMany still the better choice for this
+specific workload, given that nothing in it ever writes to the dataset?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for a Kubernetes manifest exercise like this
+    one. Compare your fixed <code>pvc.yaml</code> and your Task 5 answer
+    against <a href="solution/README.md">solution/README.md</a>, once you've
+    made a genuine attempt.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# Given -- correct, don't edit.
+# Four namespaces: two tenants sharing a GPU cluster, a shared model
+# registry both tenants may pull from, and a cluster-wide monitoring
+# namespace that scrapes every tenant workload.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-vision
+  labels:
+    tenant: vision
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-nlp
+  labels:
+    tenant: nlp
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: model-registry
+  labels:
+    role: shared-registry
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    role: monitoring

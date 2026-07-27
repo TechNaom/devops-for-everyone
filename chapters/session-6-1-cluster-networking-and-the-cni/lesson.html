@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.1 Cluster Networking &amp; the CNI — DevOps for Everyone</title>
+<meta name="description" content="What the CNI actually does, why the choice of CNI plugin (Calico, Cilium, AWS VPC CNI) is a real architectural decision, and how NetworkPolicy and DNS let you secure and name the flat Pod network.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Cluster Networking &amp; the CNI</h1>
+  <p><em>Week 5 gave you Pods, Deployments, and Services, and quietly assumed that any Pod can talk to any other Pod, on its own IP, no matter which node either one lands on. That assumption is a specific, deliberate design decision Kubernetes delegates to something called the CNI &mdash; and this chapter is about what it actually does, why picking a CNI plugin is a real architectural trade-off, and the two mechanisms built on top of the flat network, NetworkPolicy and DNS, that let you say who's allowed to talk to whom and how anything finds anything else by name.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#flat-network">1. The Flat Network Model Kubernetes Assumes</a>
+    <a href="#cni-job">2. What a CNI Plugin Actually Does</a>
+    <a href="#cni-choice">3. Choosing a CNI at Scale</a>
+    <a href="#networkpolicy-dns">4. NetworkPolicy and DNS</a>
+  </nav>
+
+  <div class="hook">
+    Every Pod calls a Service by name, traffic shows up at a healthy Pod,
+    and it just works &mdash; on any node, cluster-wide, with no port
+    mapping and no NAT rewriting an address along the way. That's a much
+    stronger guarantee than Docker's default single-host networking gives
+    you, and Kubernetes doesn't implement it itself. It delegates the
+    entire job to a pluggable piece of software called a CNI plugin, and
+    which plugin you install is a genuine architectural decision &mdash;
+    one that matters more, not less, once GPU workloads and multi-tenant
+    clusters are in the mix.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="flat-network">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. The Flat Network Model Kubernetes Assumes</h2>
+
+    <p>
+      Kubernetes networking rests on one foundational rule: <strong>every
+      Pod gets its own unique IP address, and every Pod can reach every
+      other Pod's IP directly, without NAT, regardless of which node
+      either one is running on.</strong> Not "every Pod on the same
+      node" &mdash; every Pod, cluster-wide. <code>webapp-a1</code> on
+      <code>node-1</code> can open a connection directly to
+      <code>webapp-b2</code> on <code>node-3</code> the same way it would
+      connect to anything else on a normal network. This is the
+      <strong>IP-per-Pod model</strong>, and every other networking
+      feature &mdash; Services, DNS, NetworkPolicy, Ingress &mdash; is a
+      layer built on top of this one flat, routable address space, not a
+      replacement for it.
+    </p>
+
+    <p>
+      "No NAT between Pods" is worth taking seriously, not skimming past.
+      If Pod-to-Pod traffic needed NAT, every component that needs to know
+      "who is actually talking to whom" &mdash; logging, NetworkPolicy
+      enforcement, service meshes, observability tooling &mdash; would
+      have to unwind that translation first. A flat address space instead
+      lets every one of those components just look at the real, unmangled
+      Pod IP and trust it. The cost of that guarantee is that
+      <em>something</em> has to actually make a flat, routable,
+      cluster-wide address space real, across however many nodes and
+      however many Pods are being created and destroyed continuously.
+      Kubernetes itself does not implement that. It delegates it &mdash;
+      to the CNI.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the CNI, precisely?</span>
+      The <strong>Container Network Interface (CNI)</strong> is a
+      <em>specification</em> &mdash; a standard contract describing how a
+      container runtime should call out to a network plugin to set up (or
+      tear down) networking for a container, and what that plugin is
+      expected to hand back (an IP address, routes, and so on).
+      Kubernetes itself doesn't ship a built-in implementation of Pod
+      networking; it ships support for the CNI <em>spec</em>, and expects
+      you to install a <strong>CNI plugin</strong> &mdash; a separate
+      piece of software (Calico, Cilium, the AWS VPC CNI, and others) that
+      actually fulfills the IP-per-Pod, no-NAT guarantee. This is a
+      deliberate, pluggable boundary: exactly like the container-runtime
+      interface from Week 4, Kubernetes defines what has to be true and
+      leaves the how to interchangeable plugins.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Every Pod gets its own IP, reachable from every other Pod cluster-wide, with no NAT &mdash; a much stronger guarantee than single-host Docker networking.</li>
+        <li>Services, DNS, NetworkPolicy, and Ingress are all layers built on top of this one flat address space, not replacements for it.</li>
+        <li>Kubernetes delegates making that flat network real to a pluggable CNI plugin &mdash; it doesn't implement Pod networking itself.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="cni-job">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. What a CNI Plugin Actually Does</h2>
+
+    <p>
+      When the kubelet on a node needs to start a new Pod, it doesn't set
+      up that Pod's networking itself. It calls out to the installed CNI
+      plugin and asks it to do three specific jobs, every single time a
+      Pod is created: <strong>allocate an IP address to the Pod</strong>
+      from a pool it owns for its node, making sure that address is
+      unique cluster-wide; <strong>wire up routes</strong> so that address
+      is reachable from every other node without NAT &mdash; handing out
+      an IP is useless if nothing else in the cluster knows how to reach
+      it; and <strong>enforce NetworkPolicy, if any policy applies</strong>.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">cni-plugin-job.txt</span>
+      </div>
+      <pre><code>kubelet decides: Pod "model-server-x7q2" needs to start on this node
+
+kubelet -> calls the installed CNI plugin's binary, passing Pod metadata
+
+CNI plugin:
+  1. ALLOCATE   pick an unused IP from this node's range, e.g. 10.244.4.17
+  2. WIRE ROUTES  update local routing (and/or the network fabric) so
+                  10.244.4.17 is reachable from every other node, no NAT
+  3. ENFORCE      if any NetworkPolicy selects this Pod, program the
+                  node's packet filtering so only allowed traffic reaches it
+
+CNI plugin -> hands the assigned IP back to the kubelet
+kubelet    -> finishes starting the Pod's containers with that networking in place</code></pre>
+    </div>
+
+    <p>
+      That third job is the one worth pausing on:
+      <strong>NetworkPolicy objects are meaningless without a CNI plugin
+      that actually enforces them.</strong> Kubernetes lets you
+      <em>declare</em> a NetworkPolicy through the API server exactly like
+      any other object, but the API server does not enforce traffic
+      rules &mdash; that enforcement is, again, delegated to the CNI
+      plugin. A cluster running a CNI plugin with no NetworkPolicy support
+      will silently accept NetworkPolicy objects (they'll sit validly in
+      etcd) and simply never enforce a single one of them. This is a
+      real, common production mistake, and it's exactly why the choice of
+      CNI plugin (Sub-topic 3) is a decision with actual teeth, not a
+      formality.
+    </p>
+
+    <p>
+      Different CNI plugins implement "wire up routes so this works
+      cluster-wide" in genuinely different ways &mdash; some build an
+      <strong>overlay network</strong> (wrapping real Pod traffic inside
+      another layer of packets that tunnels between nodes, at some CPU
+      and latency cost), others program routes directly into the
+      underlying cloud network fabric so Pod IPs are natively routable
+      with no extra encapsulation at all. That difference is the single
+      biggest lever on network throughput and latency for anything moving
+      serious volumes of data between Pods &mdash; which, for a GPU
+      training or serving workload synchronizing large tensors between
+      nodes, is not a hypothetical concern.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Every Pod creation triggers three CNI plugin jobs: allocate a unique IP, wire up cluster-wide routing without NAT, and enforce NetworkPolicy if supported.</li>
+        <li>NetworkPolicy objects validate and sit in etcd regardless of CNI support &mdash; enforcement only happens if the installed plugin actually implements it.</li>
+        <li>Overlay networks (encapsulation) trade CPU/latency for portability; native routing avoids that cost but needs a network fabric that supports it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="cni-choice">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Choosing a CNI at Scale &mdash; Calico, Cilium, and the AWS VPC CNI</h2>
+
+    <p>
+      There is no single "correct" CNI plugin &mdash; the right choice is
+      a genuine architectural trade-off, and it matters more, not less,
+      once GPU workloads and multi-tenant clusters are involved. Three
+      widely used options illustrate the actual axes of that trade-off:
+    </p>
+
+    <div class="real-world">
+      <span class="label">Calico, Cilium, and the AWS VPC CNI</span>
+      <ul>
+        <li><strong>Calico</strong> &mdash; one of the most established CNI plugins, and a common default. Can run in a "pure routing" mode (using BGP to program real routes, avoiding encapsulation overhead) or in an overlay mode (IP-in-IP or VXLAN) when the underlying network can't support native routing. Its NetworkPolicy support is mature and goes beyond the Kubernetes-native spec, with its own richer policy CRDs (global policies, ordered rule evaluation).</li>
+        <li><strong>Cilium</strong> &mdash; a newer generation of CNI built on <strong>eBPF</strong>, a Linux kernel technology that lets Cilium implement packet filtering and load-balancing directly inside the kernel, without the extra hop through traditional <code>iptables</code>-based rule chains many older plugins rely on. This generally gives Cilium a real throughput and latency advantage at high connection counts and rule-set sizes &mdash; genuinely relevant for a busy model-serving cluster with a lot of concurrent inference traffic. Cilium also supports transparent Pod-to-Pod encryption (IPsec or WireGuard) and rich, identity-aware NetworkPolicy beyond the native spec.</li>
+        <li><strong>AWS VPC CNI</strong> &mdash; instead of building an overlay network, assigns Pods real IP addresses directly out of the AWS VPC's own address space, making every Pod natively routable on the underlying cloud network with no encapsulation at all. Tends to give the best raw throughput on AWS specifically, at the cost of consuming real VPC IP addresses (a genuine capacity-planning constraint at scale) and needing careful subnet sizing up front.</li>
+      </ul>
+    </div>
+
+    <div class="real-world">
+      <span class="label">The axes that actually matter for a GPU/model-serving cluster</span>
+      <ul>
+        <li><strong>Throughput and latency overhead.</strong> An overlay network costs real CPU and adds real latency compared to native routing &mdash; the single most consequential axis for a GPU-heavy cluster specifically.</li>
+        <li><strong>NetworkPolicy support and expressiveness.</strong> Not every CNI plugin enforces NetworkPolicy at all, and among those that do, the depth of what they can express varies widely.</li>
+        <li><strong>Encryption overhead.</strong> Encrypting Pod-to-Pod traffic costs real CPU on every node doing the encrypting and decrypting &mdash; worth benchmarking for your actual traffic volume, not assuming away.</li>
+        <li><strong>IP address capacity.</strong> A cloud-native CNI like AWS VPC CNI consumes real VPC IP addresses per Pod &mdash; a genuine subnet-sizing constraint at the scale of a large GPU cluster.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why does the CNI choice specifically affect GPU workloads more than typical web workloads?</summary>
+      <p>
+        A typical stateless web service exchanges small requests and
+        responses &mdash; network overhead measured in microseconds
+        rarely shows up in its actual latency budget. A distributed
+        training job synchronizing gradients across many GPU nodes, or a
+        model-serving deployment moving multi-megabyte tensors per
+        inference request under high concurrency, moves far more data,
+        far more often, between Pods that may be on different nodes.
+        Encapsulation overhead, extra hops through <code>iptables</code>
+        rule chains, or encryption cost &mdash; each individually small
+        &mdash; compound at that volume in a way they simply don't for a
+        typical CRUD service. This is exactly why "which CNI" graduates
+        from an installation footnote to a genuine architectural decision
+        the moment GPU workloads are the thing actually running on the
+        cluster.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Calico, Cilium, and the AWS VPC CNI trade off throughput/overlay cost, NetworkPolicy expressiveness, encryption cost, and IP capacity differently &mdash; no universal winner.</li>
+        <li>There's no CNI that wins on every axis simultaneously &mdash; this is a real trade-off table an architect works through for a specific cluster's actual workload.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="networkpolicy-dns">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. NetworkPolicy and DNS &mdash; Securing and Naming the Flat Network</h2>
+
+    <p>
+      Here's the fact that surprises almost everyone the first time they
+      hear it stated plainly: <strong>by default, with no NetworkPolicy
+      objects defined at all, every Pod in a Kubernetes cluster can reach
+      every other Pod.</strong> The flat, no-NAT network from Sub-topic 1
+      is, by default, also a fully open one. That's a reasonable default
+      for a small, single-team, trusted cluster &mdash; and a real
+      liability the moment multiple teams, multiple trust levels, or
+      multiple tenants share the same cluster.
+    </p>
+
+    <p>
+      <strong>NetworkPolicy</strong> objects are how you move away from
+      that default. A NetworkPolicy selects a set of Pods (via label
+      selectors, the same mechanism Services use) and then declares rules
+      about what traffic is allowed to or from those Pods &mdash;
+      everything not explicitly allowed is denied, for any policy type
+      the object actually specifies.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... "default-allow" vs. "default-deny," precisely?</span>
+      Before any NetworkPolicy selects a Pod, that Pod is
+      <strong>default-allow</strong> &mdash; all ingress and egress
+      traffic is permitted, because nothing has restricted it. The moment
+      <em>any</em> NetworkPolicy's <code>podSelector</code> matches a Pod
+      for a given direction (<code>Ingress</code>, <code>Egress</code>, or
+      both, declared in that policy's <code>policyTypes</code>), that Pod
+      flips to <strong>default-deny for that direction</strong> &mdash;
+      only traffic explicitly allowed by <em>some</em> matching policy's
+      rules gets through; everything else is dropped. This is why the
+      common pattern is to deploy an explicit "deny-all" policy first (an
+      empty <code>podSelector</code>, matching every Pod in the namespace,
+      and no <code>ingress</code>/<code>egress</code> rules at all) and
+      then add narrower "allow" policies on top of it.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">deny-all-then-allow.yaml</span>
+      </div>
+      <pre><code># Step 1: deny-all-ingress -- flips every Pod in this namespace to default-deny
+podSelector: {}                # matches every Pod in the namespace
+policyTypes: [Ingress]
+# no `ingress:` rules at all -- nothing is explicitly allowed
+
+# Step 2: a narrow allow, layered on top of the deny-all above
+podSelector:
+  matchLabels: {app: model-server}
+policyTypes: [Ingress]
+ingress:
+- from:
+  - namespaceSelector: {matchLabels: {team: platform}}
+    podSelector: {matchLabels: {app: api-gateway}}
+  ports:
+  - port: 8443</code></pre>
+    </div>
+
+    <p>
+      Notice the shape of that second policy: it doesn't just say "allow
+      traffic from <code>api-gateway</code>" &mdash; it names <em>both</em>
+      a <code>namespaceSelector</code> and a <code>podSelector</code>,
+      plus a specific port. Real NetworkPolicy rules are almost always
+      this specific in a production, multi-tenant cluster &mdash; a rule
+      that only checks the Pod label and ignores which namespace it's in
+      would accidentally allow a same-named Pod in an unrelated,
+      untrusted namespace straight through.
+    </p>
+
+    <p>
+      Everything so far has been about IP addresses, but nobody writes
+      application code that hardcodes <code>10.244.4.17</code>. Kubernetes
+      runs an in-cluster DNS service &mdash; almost universally
+      <strong>CoreDNS</strong> on modern clusters &mdash; specifically so
+      Pods can find each other, and Services, by a stable name instead of
+      a fragile IP. Every Service gets a predictable DNS name of the form
+      <code>&lt;service-name&gt;.&lt;namespace&gt;.svc.cluster.local</code>
+      (often just <code>&lt;service-name&gt;</code> works too, from
+      within the same namespace). When a Pod resolves that name, CoreDNS
+      answers with the Service's stable <strong>ClusterIP</strong> &mdash;
+      the same virtual IP that transparently load-balances across
+      whichever real Pod IPs are currently healthy behind that Service.
+      This is precisely why Services exist on top of the flat Pod network
+      at all: individual Pod IPs come and go constantly as Pods are
+      replaced; a Service's DNS name and ClusterIP stay stable across
+      every one of those replacements.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Default Kubernetes networking is default-allow, cluster-wide, with no NetworkPolicy defined &mdash; a real liability once a cluster is shared across teams or trust levels.</li>
+        <li>A NetworkPolicy flips a matched Pod to default-deny <em>for whichever direction it specifies</em>; the common pattern is an explicit deny-all baseline, then narrow allow-policies naming both namespace and Pod selectors.</li>
+        <li>CoreDNS gives every Service a stable, predictable DNS name that resolves to its stable ClusterIP &mdash; the actual mechanism behind "call it by name" service discovery.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: The Model Server Nobody Can Reach</span>
+    <p>
+      <code>model-server</code> runs in the <code>ml-serving</code>
+      namespace, serving inference requests over port 8443.
+      <code>api-gateway</code> runs in the <code>platform</code> namespace
+      and is the only thing that should ever call it. A platform engineer
+      deploys a namespace-wide <code>deny-all-ingress</code> NetworkPolicy
+      across every application namespace, <code>ml-serving</code>
+      included, as a baseline security posture. The next morning,
+      <code>api-gateway</code> starts failing every call to
+      <code>model-server</code> with connection timeouts. Nothing about
+      <code>model-server</code>'s Deployment, image, or resource limits
+      changed.
+    </p>
+    <p>
+      Here's the trace an architect actually runs through, in order:
+      (1) <strong>confirm it's not a Pod-health problem first</strong>
+      &mdash; <code>kubectl get pods -n ml-serving</code> shows the Pods
+      <code>Running</code> and passing readiness checks; (2)
+      <strong>check what changed</strong> &mdash; the deny-all-ingress
+      policy landed in <code>ml-serving</code> recently, the actual
+      suspect; (3) <strong>confirm the diagnosis</strong> &mdash;
+      <code>kubectl get networkpolicy -n ml-serving</code> shows
+      <code>deny-all-ingress</code>, matching every Pod, with no
+      <code>ingress</code> rules at all &mdash; the default-deny baseline,
+      with nothing explicitly allowing anything in; (4)
+      <strong>write the missing allow-rule, specifically, not broadly
+      </strong> &mdash; a second, narrow policy allowing ingress to Pods
+      labeled <code>app: model-server</code>, only from Pods labeled
+      <code>app: api-gateway</code> in the <code>platform</code> namespace
+      specifically, only on port <code>8443</code>; (5)
+      <strong>confirm the fix is scoped correctly</strong> &mdash; a
+      policy without the <code>namespaceSelector</code> would technically
+      "fix" the timeout, and would also accidentally let any other team's
+      Pod that happened to also carry the label <code>app:
+      api-gateway</code> straight through.
+    </p>
+    <p>
+      <strong>Core path vs. Pro path in this session.</strong> The
+      Core-path takeaway: Kubernetes gives every Pod its own routable IP
+      with no NAT, a CNI plugin is what actually makes that true, and
+      NetworkPolicy is how you move a cluster from its default fully-open
+      posture to an explicit allow-list, one narrow rule at a time. The
+      Pro-path judgment: picking a CNI is a standing trade-off between
+      throughput, NetworkPolicy expressiveness, encryption cost, and IP
+      capacity that has to be reasoned about specifically for the
+      workload actually running, and writing NetworkPolicy rules that are
+      precisely scoped &mdash; namespace <em>and</em> Pod selector, not
+      one or the other &mdash; is what separates "traffic works again"
+      from "traffic works again, and the isolation this policy exists for
+      is still intact."
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Every Pod gets its own IP, reachable from every other Pod, cluster-wide, with no NAT</strong> &mdash; the foundation everything else (Services, DNS, NetworkPolicy) is built on top of.</li>
+      <li><strong>The CNI is a specification, not an implementation</strong> &mdash; Kubernetes delegates the actual work of making the flat network real to a separate, pluggable CNI plugin you choose and install.</li>
+      <li><strong>A CNI plugin does three jobs on every Pod creation:</strong> allocate a unique IP, wire up routing so it's reachable cluster-wide without NAT, and enforce any NetworkPolicy that selects that Pod, if it supports it.</li>
+      <li><strong>NetworkPolicy objects do nothing on a CNI plugin that doesn't enforce them</strong> &mdash; they'll validate and sit in etcd regardless, silently unenforced.</li>
+      <li><strong>Calico, Cilium, and the AWS VPC CNI trade off differently</strong> across throughput/overlay cost, NetworkPolicy expressiveness, encryption cost, and IP-address capacity &mdash; there's no universally "correct" choice.</li>
+      <li><strong>Kubernetes networking defaults to fully open:</strong> a NetworkPolicy flips a matched Pod to default-deny for whichever direction it declares; the standard pattern is an explicit deny-all baseline plus narrow, specifically-scoped allow-rules on top.</li>
+      <li><strong>CoreDNS gives every Service a stable name resolving to a stable ClusterIP</strong>, the actual mechanism behind "call it by name" service discovery.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    exercise puts a real NetworkPolicy suite in your hands, no live cluster
+    required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

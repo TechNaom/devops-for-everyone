@@ -1,0 +1,55 @@
+# The stable, traffic-serving version -- Session 6.4's model-serving
+# pattern, with Session 6.5's PriorityClass and Session 6.2's read-only
+# shared PVC layered on. 2 replicas x nvidia.com/gpu: "1" each = 2 GPUs,
+# leaving exactly 1 GPU of this namespace's 3-GPU ResourceQuota for the
+# v2 canary below -- these numbers are meant to be read together, not in
+# isolation.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-server-v1
+  namespace: inference-lab
+  labels:
+    app: model-server
+    version: v1
+    tier: serving
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: model-server
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: model-server
+        version: v1
+        tier: serving
+    spec:
+      priorityClassName: inference-high-priority
+      containers:
+        - name: model-server
+          image: ghcr.io/example/mini-model-server:1.0.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: MODEL_VERSION
+              value: "v1"
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "1"
+              memory: "2Gi"
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: model-weights
+          persistentVolumeClaim:
+            claimName: model-weights-pvc
+            readOnly: true

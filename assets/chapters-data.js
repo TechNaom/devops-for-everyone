@@ -232,12 +232,44 @@ window.GFE_MODULES = [
     title: "Week 6 — Kubernetes at Production Scale",
     examPath: "assessments/written-exams/week-06-exam.md",
     chapters: [
-      { id: "session-6-1", num: "6.1", title: "Cluster Networking & the CNI", path: null, subtopics: [] },
-      { id: "session-6-2", num: "6.2", title: "Storage in Kubernetes", path: null, subtopics: [] },
-      { id: "session-6-3", num: "6.3", title: "Autoscaling", path: null, subtopics: [] },
-      { id: "session-6-4", num: "6.4", title: "Model Serving Patterns", path: null, subtopics: [] },
-      { id: "session-6-5", num: "6.5", title: "Multi-Tenancy on Shared GPU Clusters", path: null, subtopics: [] },
-      { id: "session-6-6", num: "6.6", title: "Week 6 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-6-1", num: "6.1", title: "Cluster Networking & the CNI", path: "chapters/session-6-1-cluster-networking-and-the-cni/lesson.html", subtopics: [
+        { id: "flat-network", title: "The Flat Network Model Kubernetes Assumes" },
+        { id: "cni-job", title: "What a CNI Plugin Actually Does" },
+        { id: "cni-choice", title: "Choosing a CNI at Scale" },
+        { id: "networkpolicy-dns", title: "NetworkPolicy and DNS" }
+      ] },
+      { id: "session-6-2", num: "6.2", title: "Storage in Kubernetes", path: "chapters/session-6-2-storage-in-kubernetes/lesson.html", subtopics: [
+        { id: "ephemeral-pods", title: "Why Pods Are Ephemeral, and Why Storage Can't Be" },
+        { id: "pv-pvc", title: "PersistentVolume and PersistentVolumeClaim" },
+        { id: "storageclass", title: "StorageClass and Dynamic Provisioning" },
+        { id: "access-modes", title: "Access Modes & StatefulSets vs Deployments" },
+        { id: "worked-example", title: "Worked Example" }
+      ] },
+      { id: "session-6-3", num: "6.3", title: "Autoscaling", path: "chapters/session-6-3-autoscaling/lesson.html", subtopics: [
+        { id: "hpa", title: "The Horizontal Pod Autoscaler (HPA)" },
+        { id: "vpa", title: "The Vertical Pod Autoscaler (VPA)" },
+        { id: "cluster-autoscaler", title: "The Cluster Autoscaler" },
+        { id: "inference-autoscaling", title: "Autoscaling Inference Workloads" }
+      ] },
+      { id: "session-6-4", num: "6.4", title: "Model Serving Patterns", path: "chapters/session-6-4-model-serving-patterns/lesson.html", subtopics: [
+        { id: "not-just-a-deployment", title: "Why Serving a Model Is Not \"Just a Deployment\"" },
+        { id: "dynamic-batching", title: "Dynamic Batching, Concretely" },
+        { id: "serving-platforms", title: "KServe, Triton & Seldon Core" },
+        { id: "versioned-rollout", title: "Versioned Rollout: Canary & Shadow Traffic" }
+      ] },
+      { id: "session-6-5", num: "6.5", title: "Multi-Tenancy on Shared GPU Clusters", path: "chapters/session-6-5-multi-tenancy-on-shared-gpu-clusters/lesson.html", subtopics: [
+        { id: "namespaces", title: "Namespaces" },
+        { id: "resourcequota", title: "ResourceQuota" },
+        { id: "limitrange", title: "LimitRange" },
+        { id: "priority-preemption", title: "PriorityClasses and Preemption" },
+        { id: "worked-example", title: "Worked Example: Two Teams, One 8-GPU Node Pool" }
+      ] },
+      { id: "session-6-6", num: "6.6", title: "Week 6 Lab — Mini Build Day", path: "chapters/session-6-6-week-6-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

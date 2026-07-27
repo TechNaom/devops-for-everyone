@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.4 Model Serving Patterns — DevOps for Everyone</title>
+<meta name="description" content="Why serving a model is not just a Deployment: model warm-up, dynamic batching, multi-model serving, KServe/Triton/Seldon Core, and canary/shadow rollout for a new model version.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.4</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Model Serving Patterns</h1>
+  <p><em>Sessions 6.1&ndash;6.3 covered how Kubernetes moves packets between Pods, keeps data alive across restarts, and scales replica counts under load &mdash; all of it treating a Pod as a Pod. A model-serving workload is happy to run on top of every bit of that machinery, and needs it. But stop at "it's a container behind a Deployment and a Service" and you'll build something that technically runs while quietly performing badly, wasting GPU spend, and rolling out new model versions with none of the safety net a code deploy gets by default.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#not-just-a-deployment">1. Why Serving a Model Isn't "Just a Deployment"</a>
+    <a href="#dynamic-batching">2. Dynamic Batching, Concretely</a>
+    <a href="#serving-platforms">3. KServe, Triton &amp; Seldon Core</a>
+    <a href="#versioned-rollout">4. Versioned Rollout: Canary &amp; Shadow Traffic</a>
+  </nav>
+
+  <div class="hook">
+    A GPU sitting mostly idle behind a single model, a new model version that
+    passes every health check and quietly ranks products worse, a readiness
+    probe that says "ready" before the weights have finished loading &mdash;
+    none of these are Kubernetes bugs. They're the predictable result of
+    treating a model server exactly like a stateless CRUD API, which is
+    exactly what KServe, Triton Inference Server, and Seldon Core exist to
+    stop teams from re-discovering by hand, one incident at a time.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="not-just-a-deployment">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Why Serving a Model Isn't "Just a Deployment"</h2>
+
+    <p>
+      Put a normal stateless API behind a Deployment and a Service and
+      you're basically done &mdash; Session 5.2's object model, unchanged.
+      A model-serving workload adds five concerns that a typical CRUD API
+      simply doesn't have, and each one breaks a Kubernetes default that
+      was never designed with a model in mind.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... actually different about a model-serving container?</span>
+      <ul>
+        <li><strong>Model loading time and warm-up.</strong> A model server has to load potentially tens of gigabytes of weights into RAM (and often onto a GPU) before it can serve a single correct prediction &mdash; seconds to minutes, not the second or two a typical process takes to start. Kubernetes' default readiness behavior &mdash; mark the Pod Ready the moment it's listening on a port &mdash; is actively wrong here.</li>
+        <li><strong>Dynamic batching.</strong> A GPU runs one batch of 16 requests dramatically more efficiently than 16 separate batches of 1. A normal web API has no equivalent concept; a model server has to deliberately hold requests for a short window to bundle them together. Part 2 covers this mechanism concretely.</li>
+        <li><strong>Multi-model serving on shared hardware.</strong> GPUs are expensive, and a single model frequently doesn't saturate one &mdash; a strict one-GPU-per-model mapping wastes expensive hardware sitting mostly idle. Real serving platforms load several models onto one running server process, sharing the GPU, process, and memory management.</li>
+        <li><strong>Versioned rollout that isn't just a code deploy.</strong> A new model version can be syntactically perfect &mdash; container starts, health check passes, requests return 200 &mdash; and still be <em>worse</em>: subtly different predictions, a regression on a specific traffic slice, output drift no HTTP metric catches. A standard rolling update has no concept of comparing prediction quality between versions.</li>
+        <li><strong>Protocol standardization.</strong> Every ML framework historically shipped its own serving story with its own request/response shape. Standardizing on one wire protocol means client code, gateways, and observability tooling only need to speak one language.</li>
+      </ul>
+    </div>
+
+    <div class="real-world">
+      <span class="label">The readiness-probe failure mode, made concrete</span>
+      <p>
+        A model server that opens its port before the weights are loaded
+        will accept a request and either hang, crash, or &mdash; worse
+        &mdash; return garbage from a partially initialized model. Getting
+        this right means a readiness probe that checks "have I actually
+        finished loading and can I run a real inference," not just "is
+        something listening on the port" &mdash; and it means autoscaling
+        and rolling-update logic (Session 6.3) has to account for the fact
+        that a brand-new replica is not immediately useful the moment it
+        exists.
+      </p>
+    </div>
+
+    <p>
+      <strong>None of these five problems is solved by Kubernetes
+      primitives alone.</strong> Each one is exactly why a dedicated
+      model-serving layer &mdash; KServe, Triton, or Seldon Core, Part 3
+      &mdash; exists <em>on top of</em> Kubernetes rather than being
+      reinvented by hand inside every team's own Deployment YAML.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Model loading/warm-up, dynamic batching, multi-model serving, versioned rollout, and protocol standardization are five concerns a typical stateless API doesn't have.</li>
+        <li>A readiness probe that only checks "is the port open" is actively wrong for a model server &mdash; it must check "can I run a real inference right now."</li>
+        <li>None of these five is solved by raw Kubernetes primitives &mdash; that's exactly the gap dedicated serving platforms fill.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="dynamic-batching">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Dynamic Batching, Concretely</h2>
+
+    <p>
+      Dynamic batching is the mechanism that turns "many concurrent
+      requests" into "fewer, larger, more GPU-efficient batches," trading a
+      small, bounded amount of added latency for a large gain in
+      throughput. The mechanism has exactly two knobs.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the two knobs, precisely?</span>
+      <ul>
+        <li><strong><code>max_batch_size</code></strong> &mdash; the largest number of requests the server will group into one batch. Once a batch reaches this size, it's dispatched to the model immediately &mdash; there's no reason to wait for more.</li>
+        <li><strong><code>max_queue_delay</code></strong> (a max wait window) &mdash; the longest amount of time the <em>oldest</em> request currently waiting is allowed to sit before the server gives up waiting for the batch to fill and dispatches whatever it currently has.</li>
+      </ul>
+      A batch is dispatched the instant <strong>either</strong> condition
+      is met &mdash; whichever happens first. A larger
+      <code>max_batch_size</code> and a longer <code>max_queue_delay</code>
+      improve GPU efficiency but increase the worst-case latency a single
+      unlucky request can experience.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">batching-timeline.txt</span>
+      </div>
+      <pre><code>Requests arrive:      r1    r2  r3      r4                  r5
+Time (ms):            0     3   5       40                  95
+
+max_batch_size=4, max_queue_delay=20ms:
+
+  Batch A: [r1, r2, r3] -- only 3 requests arrived by the 20ms deadline
+           (oldest, r1, hit its wait limit at t=20ms; dispatch now,
+            don't wait for a 4th that hasn't shown up)
+  Batch B: [r4]         -- r4 arrives alone at t=40, waits its full
+                            20ms window with nothing else arriving,
+                            dispatched at t=60 with just itself
+  Batch C: [r5]         -- same story, dispatched at t=115</code></pre>
+    </div>
+
+    <p>
+      Notice what this example makes concrete: batching helps the most
+      exactly when traffic is bursty &mdash; several requests genuinely
+      overlapping in time get grouped and processed together, multiplying
+      GPU throughput for that burst. It helps least (and costs the most in
+      added latency, for no batching benefit) when requests arrive in
+      isolation, each one paying the full wait window with nobody to share
+      a batch with.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Tuning <code>max_queue_delay</code> against real traffic</span>
+      <ul>
+        <li>A low-traffic, latency-sensitive endpoint should keep the window tiny (or disable batching outright) &mdash; there's rarely anyone else to batch with, so a long window is pure added latency.</li>
+        <li>A high-throughput, latency-tolerant batch-inference workload can afford a much longer window in exchange for dramatically better GPU utilization.</li>
+        <li>This session's exercise builds exactly this simulator, so you can see the throughput/latency trade-off in real numbers instead of just as a description.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A batch dispatches the instant it hits <code>max_batch_size</code> OR the oldest waiting request hits <code>max_queue_delay</code>, whichever comes first.</li>
+        <li>Batching helps most under bursty, overlapping traffic and least (while still costing latency) under isolated, spaced-out requests.</li>
+        <li>Tuning <code>max_queue_delay</code> is a direct trade-off against your system's real traffic pattern and latency budget, not a dial to simply turn up.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="serving-platforms">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. KServe, Triton &amp; Seldon Core</h2>
+
+    <p>
+      All three of these platforms exist to solve Part 1's five problems
+      in a standardized, reusable way instead of every team rebuilding some
+      version of them by hand. They overlap significantly, and real
+      production stacks frequently combine pieces of more than one (Triton
+      commonly runs <em>underneath</em> KServe, for instance, as the actual
+      serving runtime).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... each platform actually responsible for?</span>
+      <p>
+        <strong>KServe</strong> is Kubernetes-native by design. Built on
+        Knative Serving, its core API surface is a Custom Resource
+        Definition called <code>InferenceService</code> &mdash; describe a
+        model (storage location, framework, resource requests) as one
+        declarative object, and KServe's controllers handle provisioning
+        the Deployment, Service, autoscaling (including scale-to-zero when
+        idle), and traffic splitting between multiple model versions as a
+        first-class field on the same object.
+      </p>
+      <p>
+        <strong>Triton Inference Server</strong> (NVIDIA) is the
+        multi-framework, high-performance serving <em>runtime</em> itself
+        &mdash; the process that loads models and runs inference, rather
+        than a Kubernetes-level orchestration layer. Triton organizes what
+        it serves around a <strong>model repository</strong> &mdash; a
+        directory layout convention Triton watches and loads from, making
+        "add a new model" a file-system operation rather than a code
+        change. It implements dynamic batching and multi-model serving
+        natively as configuration, not custom code.
+      </p>
+      <p>
+        <strong>Seldon Core</strong> treats serving as a <strong>graph</strong>,
+        not a single model behind a single endpoint. Its core abstraction,
+        the <code>SeldonDeployment</code>, composes a request pipeline out
+        of multiple components &mdash; a model, a preprocessor, an
+        <strong>explainer</strong> (why a model produced a given
+        prediction), an <strong>outlier/drift detector</strong> (flags
+        input that looks statistically unlike training data), and even A/B
+        or multi-armed-bandit routing &mdash; as first-class, individually
+        deployable graph nodes.
+      </p>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">three-layers.txt</span>
+      </div>
+      <pre><code>KServe:        Kubernetes-native orchestration -- InferenceService CRD,
+               built on Knative, scale-to-zero, native traffic-splitting
+               between model versions.
+
+Triton:        The serving RUNTIME itself -- multi-framework, dynamic
+               batching, model-repository layout -- frequently running
+               INSIDE what KServe (or anything else) orchestrates.
+
+Seldon Core:   Serving as an inference GRAPH -- explainers and outlier
+               detectors are first-class graph nodes, not afterthoughts,
+               built for pipelines that need more than "input -> output."</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">The practical takeaway</span>
+      <p>
+        These aren't three competing ways to do the exact same thing
+        &mdash; they answer different questions ("how do I orchestrate this
+        on Kubernetes," "what actually runs the model efficiently," "how do
+        I compose a whole inference pipeline, not just one model") and a
+        real platform team's stack is much more likely to combine them
+        (KServe orchestrating, Triton serving underneath) than to treat the
+        choice as mutually exclusive.
+      </p>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>KServe: Kubernetes-native orchestration via the <code>InferenceService</code> CRD, built on Knative.</li>
+        <li>Triton: the multi-framework serving runtime itself, organized around a model-repository layout.</li>
+        <li>Seldon Core: serving as a composable graph, with explainers and drift detectors as first-class nodes.</li>
+        <li>Real stacks frequently combine all three rather than picking exactly one.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="versioned-rollout">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Versioned Rollout: Canary &amp; Shadow Traffic</h2>
+
+    <p>
+      Part 1 named the core problem: a new model version can look
+      perfectly healthy by every standard Kubernetes signal and still be
+      <em>worse</em> in a way none of that surfaces. The fix borrows the
+      same mechanism Week 8 covers in depth for code deploys &mdash; canary
+      rollout &mdash; but applies it to something a Deployment's rolling
+      update has no concept of at all: routing a <em>controlled
+      percentage</em> of real traffic to a new model version while the old
+      version keeps serving the rest, and watching model-specific signals
+      (not just HTTP status codes) before shifting more traffic over.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... canary traffic splitting vs. shadow traffic?</span>
+      <p>
+        <strong>Canary traffic splitting.</strong> Instead of an
+        all-at-once cutover, a small percentage of traffic (commonly
+        starting around 5&ndash;10%) is routed to the new model version,
+        with the rest continuing to hit the known-good current version. If
+        the canary's metrics hold up over an evaluation window, the
+        percentage is increased in steps (10% &rarr; 25% &rarr; 50% &rarr;
+        100%) rather than jumped straight to full traffic.
+      </p>
+      <p>
+        <strong>Shadow traffic.</strong> An even more conservative option:
+        send a <strong>copy</strong> of live traffic to the new model
+        version, but never return its response to the real caller &mdash;
+        the old version's response is what the client actually sees, while
+        the new version's output is logged and compared offline. Shadow
+        traffic carries zero user-facing risk at the cost of not testing
+        the new version under truly live response conditions &mdash; it's a
+        useful step <em>before</em> a canary, not a replacement for one.
+      </p>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">inferenceservice-canary.yaml</span>
+      </div>
+      <pre><code>apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: recsys-ranker
+spec:
+  predictor:
+    canaryTrafficPercent: 10
+    model:
+      modelFormat:
+        name: sklearn
+      storageUri: "s3://model-registry/recsys-ranker/v2"
+  # The previous revision (v1) is retained automatically by KServe/Knative
+  # and continues to receive the remaining 90% of traffic until the
+  # canaryTrafficPercent is raised or the rollout is rolled back.</code></pre>
+    </div>
+
+    <p>
+      <code>canaryTrafficPercent: 10</code> is the whole mechanism in one
+      field: 10% of requests hitting <code>recsys-ranker</code>'s stable
+      endpoint get routed to the new (<code>v2</code>) revision described in
+      this manifest, while the remaining 90% continue to hit the previous,
+      already-proven revision &mdash; with no client anywhere needing to
+      know two versions exist, exactly the same "one stable address in
+      front of a changing backend" idea Session 5.2 built with label
+      selectors, extended here to a weighted split instead of an
+      all-or-nothing set of Endpoints.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Rollback criteria &mdash; decided before the rollout starts</span>
+      <p>
+        A canary rollout without concrete, pre-agreed rollback triggers is
+        not actually a safety mechanism, just a rollout with extra steps.
+        The criteria that matter for a model version, specifically:
+      </p>
+      <ul>
+        <li><strong>Error rate and latency</strong> &mdash; the same signals a code deploy would watch; the easiest to automate.</li>
+        <li><strong>Prediction distribution drift</strong> &mdash; is the new version's output distribution statistically similar to the old version's, on the same live inputs?</li>
+        <li><strong>A business or task-specific quality metric</strong>, not just an infrastructure metric &mdash; click-through rate for a ranking model, false-positive rate for a fraud classifier &mdash; since "the server responded successfully" and "the model is right" are genuinely different claims.</li>
+      </ul>
+      <p>
+        If any rollback criterion is breached during the evaluation window,
+        <code>canaryTrafficPercent</code> goes back to <code>0</code> (or
+        the object is deleted/reverted) and 100% of traffic returns to the
+        known-good version &mdash; a decision that should be automatable,
+        not something a human has to remember to do under pressure at 2
+        a.m.
+      </p>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Canary splitting routes a controlled, stepped-up percentage of real traffic to a new model version; shadow traffic copies live traffic to the new version without ever serving its response.</li>
+        <li><code>canaryTrafficPercent</code> is KServe's single-field mechanism for this &mdash; the previous revision automatically absorbs the remainder.</li>
+        <li>Rollback criteria &mdash; error rate/latency, prediction drift, a task-specific quality metric &mdash; must be concrete and numeric, decided before the rollout starts, and automatable.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Serving a model is not "just a Deployment"</strong> &mdash; model loading time and warm-up, dynamic batching, multi-model serving on shared GPUs, versioned rollout with model-specific evaluation, and protocol standardization are five concerns a typical stateless API doesn't have, and none of them is solved by Kubernetes primitives alone.</li>
+      <li><strong>Dynamic batching trades a small, bounded added latency for a large GPU-throughput gain</strong> &mdash; a batch dispatches the instant it hits <code>max_batch_size</code> OR the oldest waiting request hits <code>max_queue_delay</code>, whichever comes first; it helps most under bursty traffic and least (while still costing latency) under isolated, spaced-out requests.</li>
+      <li><strong>KServe, Triton, and Seldon Core solve different layers of the same overall problem</strong> &mdash; KServe is Kubernetes-native orchestration, Triton is the multi-framework serving runtime itself, Seldon Core treats serving as a composable graph. Real stacks frequently combine them rather than choosing exactly one.</li>
+      <li><strong>A model-version rollout needs canary or shadow traffic, not just a rolling update</strong> &mdash; a new version can pass every standard health check and still be a meaningfully worse model; <code>canaryTrafficPercent</code>-style splitting routes a controlled percentage of real traffic to the new version while the proven version keeps serving the rest.</li>
+      <li><strong>Rollback criteria must be concrete and decided before the rollout starts</strong> &mdash; error rate and latency, prediction-distribution drift, and a task-specific quality metric, not just "the server responded successfully."</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> understanding why serving needs these five extra concerns and reasoning through a dynamic-batching trade-off is Core-path fluency; designing a full canary rollout plan for a model version &mdash; traffic-split progression, concrete rollback triggers, and the monitoring signals to back them &mdash; is the architect-level extension, and a direct forward-pointer to Week 8's progressive-delivery content for code deploys generally.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the Request-Batching Simulator exercise puts Part 2's algorithm to
+    work against a real, bursty dataset.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

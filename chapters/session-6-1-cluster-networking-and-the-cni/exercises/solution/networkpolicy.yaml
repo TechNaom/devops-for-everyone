@@ -1,0 +1,40 @@
+# Session 6.1 Exercise -- NetworkPolicy Suite (reference solution).
+#
+# model-server (ml-serving) is reachable ONLY from api-gateway (platform),
+# on port 8443 -- nothing else, from nowhere else.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-ingress
+  namespace: ml-serving
+spec:
+  podSelector: {}          # matches every Pod in ml-serving
+  policyTypes:
+  - Ingress
+  # No `ingress:` rules at all -- nothing is explicitly allowed.
+  # This flips every Pod in ml-serving to default-deny for Ingress.
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-model-server-from-api-gateway
+  namespace: ml-serving
+spec:
+  podSelector:
+    matchLabels:
+      app: model-server        # protects Pods matching model-server's own label
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          team: platform        # the `platform` namespace's own label (namespaces.yaml)
+      podSelector:
+        matchLabels:
+          app: api-gateway       # only Pods labeled app: api-gateway, within that namespace
+    ports:
+    - protocol: TCP
+      port: 8443                # the exact port model-server's container listens on

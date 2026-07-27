@@ -1,0 +1,7 @@
+[
+  { "name": "rp-1",  "namespace": "research",             "gpu": 2, "priorityClassName": "research-training" },
+  { "name": "inf-1", "namespace": "inference-serving",    "gpu": 3, "priorityClassName": "inference-critical" },
+  { "name": "inf-2", "namespace": "inference-serving",    "gpu": 1, "priorityClassName": "inference-critical" },
+  { "name": "exp-1", "namespace": "platform-experiments", "gpu": 1, "priorityClassName": "inference-critical" },
+  { "name": "exp-2", "namespace": "platform-experiments", "gpu": 1, "priorityClassName": "experiment-batch" }
+]

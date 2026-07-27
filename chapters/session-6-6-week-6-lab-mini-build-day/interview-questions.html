@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.6 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Synthesis interview prep for all of Week 6 — cluster networking and the CNI, storage in Kubernetes, autoscaling, model serving patterns, and multi-tenancy on shared GPU clusters.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-6" data-chapter-id="session-6-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.6 Interview Prep</span>
+    <span class="reading-time">10 min read</span>
+  </div>
+  <h1>Interview Questions: Synthesizing Week 6</h1>
+  <p>
+    These are scenario-based questions that pull together everything from Week 6 &mdash; cluster
+    networking and the CNI, storage in Kubernetes, autoscaling, model serving patterns, and
+    multi-tenancy on shared GPU clusters &mdash; the kind an interviewer uses to check whether you
+    can actually reason about a production-scale Kubernetes manifest set as one connected system on
+    a shared cluster, not just define each object in isolation. Interviewers consistently say
+    they're listening for trade-off reasoning and concrete examples, not textbook recall. Each
+    question includes what a strong answer sounds like, common red flags, and a natural follow-up.
+    Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Design, at a high level, a manifest set for a model-serving platform on a shared GPU cluster, with a stable version and a canary. What objects do you need, and what's the one relationship between two of them that's most likely to silently break?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer names the object list directly: a namespace to bound the tenant, a ResourceQuota to cap its shared-cluster footprint (including GPUs), one or more PriorityClasses so the scheduler knows what to preempt first under contention, a NetworkPolicy to restrict which Pods can actually reach the serving Pods, a StorageClass and PVC for shared model weights, a stable Deployment and a canary Deployment both behind one Service, and an HPA targeting only the stable Deployment. The relationship most likely to silently break is the NetworkPolicy's `podSelector` against the actual `app` label stamped onto both Deployments' Pod templates — a NetworkPolicy with a typo'd selector is created successfully and enforces nothing, with no error anywhere, the exact same silent-failure shape Session 5.2 introduced for a Service selector, one layer down at the network layer. A strong answer volunteers this without being prompted for "what could go wrong."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a NetworkPolicy as something that "blocks bad traffic" without naming that it only ever selects Pods by label, with no awareness of what it was intended to protect. Not being able to name the specific field-level relationship (podSelector to Pod template labels) when asked what's fragile.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you had ten of these NetworkPolicies across ten namespaces, how would you make sure none of them has this exact selector mismatch, without reading all ten by eye?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> A NetworkPolicy exists, `kubectl apply` reported no errors, and yet traffic that should be blocked is getting through. Walk me through your diagnostic process.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer starts by confirming the cluster's CNI actually enforces NetworkPolicy at all — not every CNI plugin does, and a NetworkPolicy on a non-enforcing CNI is accepted by the API server and does literally nothing. If the CNI does enforce it, the next check is `kubectl get networkpolicy <name> -o yaml` compared label-by-label against `kubectl get pods --show-labels` for the Pods it was meant to select — an empty or wrong match here means the policy protects nothing, the same class of bug as a Service with zero Endpoints. Only after confirming the selector actually matches the intended Pods would a strong answer move on to checking the policy's `ingress`/`egress` rules themselves for a rule that's more permissive than intended (e.g., an `ipBlock` that's broader than meant, or a missing `policyTypes` entry). The strong answer treats "the selector doesn't match" as the first and most common hypothesis, not an afterthought.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "the rule must be wrong" without first confirming the selector matches real Pods, or without checking whether the CNI enforces NetworkPolicy at all. Treating "no errors from kubectl apply" as evidence the policy must be working.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Suppose the selector matches correctly and the CNI does enforce NetworkPolicy. What's the next thing you'd check in the rule itself?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Two Deployments in the same namespace each look individually correct, but applying both together gets one of them rejected by the API server. What's going on, and how would you have caught it before ever running `kubectl apply`?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer identifies this as a ResourceQuota overrun — most commonly on `requests.nvidia.com/gpu`, `requests.cpu`, or `pods` — where each Deployment's YAML is independently valid, but the *sum* of what they request across the namespace exceeds the quota's hard ceiling. The rejection happens at admission time, for whichever Deployment (or ReplicaSet) happens to be evaluated once the running total already exceeds the limit — meaning which Deployment "fails" depends on apply order, not on which one is actually wrong. Catching this before `kubectl apply` requires a check that sums resource requests across every Deployment in the manifest set and compares that sum against the ResourceQuota object, rather than validating each Deployment file in isolation — exactly the kind of cross-object, namespace-wide check a script like `validate_manifests.py` is built to do offline, without needing a live cluster to reject anything.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Assuming the rejected Deployment must be the "buggy" one without checking the ResourceQuota math first. Not recognizing that this class of bug requires a namespace-wide sum, not a per-file check.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If your fix is just lowering the failed Deployment's replica count, is that actually the right fix — or could it just as easily be the *other* Deployment that should give up capacity?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why can't a plain Kubernetes Service express "send 5% of traffic to the canary," and what would you actually reach for if a team needed that?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A Kubernetes Service has no concept of weighted routing at all — it only ever selects Pods by label and lets `kube-proxy` load-balance roughly equally across every matching Endpoint. The only lever available through a plain Service is replica count: 2 stable replicas and 1 canary replica behind one selector produces roughly a 2:1 split, not a precise, independently-tunable percentage, and that ratio moves in awkward whole-Pod increments, not smooth percentages. A strong answer names what actually provides true weighted routing: a service mesh's traffic-split primitive (an Istio VirtualService's weighted `route` entries, a Linkerd or SMI TrafficSplit object) or an ingress controller with canary-specific annotations (e.g., NGINX ingress's canary-weight annotation), both of which route already-load-balanced traffic by a configured percentage independent of how many replicas of each version happen to be running.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Suggesting a plain Service already supports weighted routing (it does not), or not being able to name a specific real mechanism (service mesh traffic-split, ingress canary annotation) that actually solves this.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If your team isn't running a service mesh and doesn't want to adopt one just for this, is the replica-ratio approach ever good enough in practice? When would you actually accept it?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A teammate says a Kubernetes manifest set for a shared cluster is "done" because every object applies without an error. What would you check before agreeing, specifically for a multi-tenant, GPU-scheduled workload?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer treats "applied without error" as necessary, not sufficient, and names the checks that are specific to a shared, multi-tenant, GPU-scheduled context beyond the selector/resources checks Week 5 already established: does every NetworkPolicy's `podSelector` actually match a real workload (checked by comparing selectors against Pod labels directly, since a mismatch produces no error); does the *sum* of GPU (and CPU/memory) requests across every Deployment in the namespace actually fit inside the namespace's ResourceQuota (checked namespace-wide, not per-Deployment); does every PriorityClass reference actually resolve to an object that exists, and are priorities assigned so that stable/traffic-serving workloads outrank canaries and experiments under contention; and does a canary Deployment stay off the HPA that targets its stable counterpart, so scaling the stable path doesn't accidentally scale the canary's blast radius too. A strong answer frames all of this as checks that require looking at the *whole namespace* together, not any object in isolation — which is exactly what distinguishes a shared-cluster review from a single-tenant one.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Only naming the selector-matching and resources-block checks from Week 5 without adding the namespace-wide, multi-tenant-specific checks (quota sums, PriorityClass ordering) this week introduced.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your validator passes every check today. Six months from now, three more teams have joined this cluster with their own namespaces. What in your validation strategy, if anything, needs to change?"</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check across the whole week &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> By default, every Pod in a Kubernetes cluster
+      can reach every other Pod, in every namespace &mdash; a <code>____</code> is how you actually
+      restrict that, and it only takes effect on a cluster whose CNI plugin enforces it.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="NetworkPolicy,networkpolicy" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A <code>____</code> describes *how* a
+      PersistentVolume gets provisioned when a PVC asks for one; it is cluster-scoped and carries
+      no <code>namespace:</code> field.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="StorageClass,storageclass" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> An HPA scaling on CPU alone would
+      <code>____</code>-react to real load for a GPU-bound inference workload, since request cost
+      is often dominated by accelerator wait time rather than CPU usage.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="under" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A <code>____</code> caps a namespace's total
+      resource footprint on a shared cluster &mdash; CPU, memory, Pod count, and even
+      <code>nvidia.com/gpu</code> &mdash; and is enforced by the API server at admission time.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="ResourceQuota,resourcequota" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A <code>____</code> is a cluster-scoped object
+      that tells the scheduler which Pods should preempt others first under contention &mdash; a
+      canary should sit lower on this than the stable version it's testing against.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="PriorityClass,priorityclass" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you can talk about Week 6 as a connected whole, not five separate facts.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>For scenario questions, think out loud: naming the concrete `kubectl` command you'd run first, and why, is what interviewers are actually listening for &mdash; not a definition recited from memory.</li>
+    <li>When asked about a shared cluster's fairness controls, the strongest move is naming the specific namespace-wide check (a quota sum, a selector-to-label match) rather than repeating a single-object rule from Week 5 as if it were the whole story &mdash; that scope shift is exactly what "production scale" means in this week's title.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="exercises/index.html">&larr; Back to Exercises</a>
+    <a href="../../assessments/written-exams/week-06-exam.md">Week 6 Written Exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

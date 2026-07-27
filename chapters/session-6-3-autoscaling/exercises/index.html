@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 6.3: Autoscaling — build an HPA decision-loop simulator with a tolerance band and asymmetric stabilization window, and see exactly when HPA would scale up, scale down, or hold off.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-3" data-chapter-id="session-6-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.3 Exercises</span>
+    <span class="reading-time">25&ndash;35 min, hands-on</span>
+  </div>
+  <h1>Exercise: HPA Decision-Loop Simulator</h1>
+  <p>
+    The Horizontal Pod Autoscaler's core decision is one formula &mdash;
+    <code>ceil(currentReplicas &times; (currentMetricValue /
+    targetMetricValue))</code> &mdash; but real HPA doesn't apply that
+    formula blindly on every single metric sample. It dampens the result
+    with a <strong>tolerance band</strong> (small deviations from target
+    are treated as noise, not a signal to act on) and an
+    <strong>asymmetric stabilization window</strong> that lets it scale up
+    immediately but makes it wait before scaling back down, so it doesn't
+    shrink capacity the moment load dips only to need it back a tick
+    later. This exercise has you replay a synthetic time series of metric
+    samples through that exact logic, so you can see precisely when HPA
+    would scale up, scale down, hold off because of the stabilization
+    window, or do nothing because the signal is within tolerance.
+  </p>
+
+  <div class="what-is">
+    <span class="label">The dampening rules you're implementing</span>
+    HPA takes no action at all if the raw desired replica count is within a
+    <code>tolerance</code> fraction of the current count &mdash; that's
+    noise, not a real signal. Outside tolerance, HPA scales <strong>up
+    immediately</strong> whenever the formula says to. Scaling
+    <strong>down</strong> is different: it's only allowed once at least
+    <code>scale_down_stabilization_ticks</code> ticks have passed since the
+    last scale-down (or since the start, if there hasn't been one yet)
+    &mdash; otherwise the candidate scale-down is <strong>held</strong>,
+    and replica count doesn't change that tick. This asymmetry (fast up,
+    cautious down) is deliberate and is the single most important thing to
+    get right in your implementation.
+  </div>
+
+  <div class="download-links">
+    <a href="hpa_sim.py">hpa_sim.py (starter &mdash; complete the 4 TODOs)</a>
+    <a href="metric_trace.json">metric_trace.json (the synthetic metric trace)</a>
+    <a href="solution.py">solution.py (reference solution)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the metric trace first</h3>
+    <p>
+      Open <code>metric_trace.json</code>. It defines an HPA config
+      (<code>target_metric_value: 50</code>, <code>min_replicas: 2</code>,
+      <code>max_replicas: 10</code>, <code>tolerance: 0.1</code>,
+      <code>scale_down_stabilization_ticks: 3</code>) plus 15 ticks of a
+      synthetic metric trace built to exercise every branch of the
+      decision logic: a rise, a spike, a cooldown, a dip, and a second
+      smaller rise. Before writing any code, skim the sequence of metric
+      values and get a rough feel for where you'd expect scaling events.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>raw_desired_replicas</code> and <code>within_tolerance</code></h3>
+    <p>
+      <code>raw_desired_replicas(current_replicas, metric_value,
+      target_metric_value)</code> is HPA's core formula, unclamped:
+      <code>ceil(current * (metric_value / target_metric_value))</code>
+      &mdash; do not clamp to min/max or apply tolerance here, that
+      happens later. <code>within_tolerance(current_replicas, raw_desired,
+      tolerance)</code> returns <code>True</code> if
+      <code>abs(raw_desired - current_replicas) / current_replicas &lt;=
+      tolerance</code> &mdash; close enough that real HPA would treat it
+      as noise and do nothing.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>clamp_replicas</code> and <code>run_hpa_loop</code></h3>
+    <p>
+      <code>clamp_replicas(desired, min_replicas, max_replicas)</code>
+      clamps a desired count into <code>[min_replicas, max_replicas]</code>.
+      <code>run_hpa_loop(samples, config)</code> is the full per-tick
+      control loop: compute the raw desired count, clamp it, then decide
+      <code>NO_CHANGE</code>, <code>SCALE_UP</code>,
+      <code>SCALE_DOWN</code>, or <code>HELD_STABILIZATION</code> following
+      the exact rules in the docstring above the function &mdash; scale up
+      immediately if outside tolerance; scale down only if also outside
+      the stabilization window since the last scale-down.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python -m py_compile hpa_sim.py
+python hpa_sim.py metric_trace.json</code></pre>
+    </div>
+    <p>
+      The first command produces no output if the file is syntactically
+      valid. The second should print one decision line per tick (15
+      total), plus a summary count of scale-ups, scale-downs, and
+      stabilization holds &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      Ticks 8&ndash;11 are the interesting part of this trace: the metric
+      drops sharply at tick 8, and HPA scales down immediately &mdash;
+      nothing blocks a <em>first</em> scale-down. But the next scale-down
+      candidate, one tick later, gets <strong>held</strong> by the
+      stabilization window, and stays held for a second tick, before
+      finally being allowed through once enough ticks have passed. Once
+      your implementation is working, look at your own output and identify
+      exactly which ticks get held and why, using the
+      <code>scale_down_stabilization_ticks</code> value in the config.
+      Then answer: ticks 13&ndash;14 show a second, smaller scale-up right
+      after those held ticks &mdash; explain why scale-up is never blocked
+      by the stabilization window the way scale-down is, even though a
+      scale-down was held just a couple of ticks earlier.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "simulate HPA scaling" gets back a script that applies the ratio formula on every sample with no dampening at all &mdash; technically the right formula, but missing the exact behavior that keeps real HPA from thrashing. A good prompt has to state both dampening rules explicitly, and specifically the asymmetry between scale-up and scale-down, or the assistant will very plausibly apply the stabilization window to both directions, or skip the tolerance band and produce a class of bug that only shows up as a wrong action on a few specific ticks.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write an HPA decision-loop simulator with a tolerance band and a stabilization window that only applies to scale-down..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it apply the tolerance band before
+        deciding anything else, apply the stabilization window ONLY to
+        scale-down decisions (never scale-up), and correctly track "ticks
+        since the last scale-down" across the whole run rather than
+        resetting it incorrectly? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python, stdlib-only HPA decision-loop simulator. It loads a JSON
+file with a config (initial_replicas, target_metric_value, min_replicas,
+max_replicas, tolerance, scale_down_stabilization_ticks) and a list of
+per-tick metric samples, then replays HPA's real scaling logic tick by
+tick:
+
+1. Compute the raw desired replica count: ceil(current_replicas *
+   (metric_value / target_metric_value)) -- do not clamp or dampen yet.
+2. Clamp that raw value into [min_replicas, max_replicas].
+3. If the clamped value is within `tolerance` (a fraction, e.g. 0.1 = 10%)
+   of the CURRENT replica count -- i.e. abs(clamped - current) / current
+   <= tolerance -- take NO action this tick (this is noise, not signal).
+4. Otherwise, if the clamped value is GREATER than current: scale up
+   IMMEDIATELY, no matter how recently a scale-up or scale-down happened.
+5. Otherwise (clamped value is LESS than current): only scale down if at
+   least `scale_down_stabilization_ticks` ticks have passed since the
+   LAST scale-down action (or none has happened yet in this run). If not
+   enough ticks have passed, this is a "held" tick -- record it as held,
+   make NO change to replica count, and do NOT reset the stabilization
+   clock.
+
+Track "ticks since last scale-down" across the entire run, not per-tick in
+isolation. Print, for every tick: the metric value, replicas before,
+raw desired, replicas after, and one of these four action labels:
+NO_CHANGE, SCALE_UP, SCALE_DOWN, HELD_STABILIZATION. Then explain, from
+your own output, exactly why the stabilization window only ever blocks
+scale-down actions and never scale-up ones.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your implementation and its output against
+    <a href="solution.py">solution.py</a> &mdash; run it against the same
+    <code>metric_trace.json</code> and confirm your output matches line
+    for line.
+  </div>
+
+  <div class="real-world">
+    <span class="label">A note on realism</span>
+    <ul>
+      <li>This simulator captures HPA's actual scaling formula and its two real dampening mechanisms (tolerance band, asymmetric stabilization window) correctly.</li>
+      <li>It deliberately leaves out everything else real HPA has to deal with in production: multiple simultaneous metrics, the metrics-server/custom-metrics-API plumbing that produces the metric value in the first place, and the fact that a "tick" here is instantaneous while real HPA polls on an interval (15 seconds by default) against metrics that are themselves already an average over a sampling window.</li>
+      <li>This is for building correct intuition about the decision logic, not a claim that it's a complete HPA implementation &mdash; and, as with every exercise in this program, there's no live Kubernetes cluster involved; this is a pure logic simulation you can run and validate entirely offline.</li>
+    </ul>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

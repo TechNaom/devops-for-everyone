@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vecdb
+  namespace: vectordb
+spec:
+  serviceName: vecdb    # names the headless Service in service.yaml
+  replicas: 3
+  selector:
+    matchLabels:
+      app: vecdb
+  template:
+    metadata:
+      labels:
+        app: vecdb
+    spec:
+      containers:
+      - name: vecdb
+        image: registry.example.com/vecdb:1.0.0
+        ports:
+        - name: grpc
+          containerPort: 7000
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/vecdb
+        env:
+        - name: VECDB_REPLICA_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: fast-ssd
+      resources:
+        requests:
+          storage: 50Gi

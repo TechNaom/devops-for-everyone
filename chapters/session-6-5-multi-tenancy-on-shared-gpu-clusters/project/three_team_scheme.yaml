@@ -1,0 +1,160 @@
+# Session 6.5 PROJECT -- a 3-team fair-share scheme for one 8-GPU node pool.
+#
+# Three teams share the pool:
+#   - inference-serving   : live model-serving traffic. Never acceptable to
+#                            starve. Highest priority tier.
+#   - research             : fine-tuning / training jobs. Can checkpoint and
+#                            resume, so it's acceptable (if not ideal) for
+#                            these to be preempted under real pressure.
+#                            Middle priority tier.
+#   - platform-experiments : ad-hoc, exploratory, easily-restartable batch
+#                            work. Lowest priority tier -- the first thing
+#                            that should ever be preempted.
+#
+# PriorityClass values below are deliberately far apart (six figures vs.
+# three figures vs. hundreds) so there's no realistic way two intended
+# tiers could ever collide by accident -- a real, common piece of PriorityClass
+# hygiene, since Kubernetes itself does not stop you from picking two
+# PriorityClasses with values close enough to be confused for each other.
+#
+# NOTE: `ClusterGPUPool` below is NOT a real Kubernetes API kind -- there is
+# no single built-in object representing "how many physical GPUs exist
+# across a node pool." It's included here purely so this exercise's Python
+# script has one, explicit, easy-to-read number to simulate against. Don't
+# try to `kubectl apply` it against a real cluster.
+
+apiVersion: v1
+kind: ClusterGPUPool
+metadata:
+  name: shared-gpu-pool
+spec:
+  totalGpu: 8
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: inference-critical
+value: 1000000
+preemptionPolicy: PreemptLowerPriority
+globalDefault: false
+description: >
+  Live model-serving traffic in the inference-serving namespace. Highest
+  tier -- may preempt research-training or experiment-batch work, but must
+  never itself be preempted by anything running in this scheme.
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: research-training
+value: 500000
+preemptionPolicy: PreemptLowerPriority
+globalDefault: false
+description: >
+  Fine-tuning/training jobs in the research namespace. Middle tier -- may
+  preempt experiment-batch work, may itself be preempted by
+  inference-critical work, but should never be preempted by
+  experiment-batch work.
+
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: experiment-batch
+value: 100
+preemptionPolicy: PreemptLowerPriority
+globalDefault: true
+description: >
+  Ad-hoc, easily-restartable exploratory work in the platform-experiments
+  namespace. Lowest tier -- the first and only thing that should ever be
+  preempted to make room for research-training or inference-critical work.
+
+---
+# research namespace: quota + LimitRange + a scopeSelector restricting which
+# PriorityClass this namespace's pods are even ALLOWED to use. This last
+# part is the real, concrete guard against the "danger of a misconfigured
+# PriorityClass" this project is built to teach: a ResourceQuota with a
+# scopeSelector on PriorityClass only counts (and only admits) pods using
+# one of the listed PriorityClasses in THIS namespace -- a pod in
+# `research` trying to launch with `inference-critical` would be rejected
+# by this quota's scope, not silently allowed through.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: research-quota
+  namespace: research
+spec:
+  hard:
+    requests.nvidia.com/gpu: "4"
+  scopeSelector:
+    matchExpressions:
+      - operator: In
+        scopeName: PriorityClass
+        values: ["research-training"]
+
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: research-limits
+  namespace: research
+spec:
+  limits:
+    - type: Container
+      max:
+        nvidia.com/gpu: "2"
+
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: inference-serving-quota
+  namespace: inference-serving
+spec:
+  hard:
+    requests.nvidia.com/gpu: "4"
+  scopeSelector:
+    matchExpressions:
+      - operator: In
+        scopeName: PriorityClass
+        values: ["inference-critical"]
+
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: inference-serving-limits
+  namespace: inference-serving
+spec:
+  limits:
+    - type: Container
+      max:
+        nvidia.com/gpu: "1"
+
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: platform-experiments-quota
+  namespace: platform-experiments
+spec:
+  hard:
+    requests.nvidia.com/gpu: "3"
+  scopeSelector:
+    matchExpressions:
+      - operator: In
+        scopeName: PriorityClass
+        values: ["experiment-batch"]
+
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: platform-experiments-limits
+  namespace: platform-experiments
+spec:
+  limits:
+    - type: Container
+      max:
+        nvidia.com/gpu: "1"

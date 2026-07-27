@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.3 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 6.3: Autoscaling — HPA, VPA, the Cluster Autoscaler, and why inference workloads break the standard autoscaling playbook, with instant Check-button feedback.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-3" data-chapter-id="session-6-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Session 6.3 Quiz</span>
+  <h1>Autoscaling</h1>
+  <p>
+    Fill in each blank, then press its <strong>Check</strong> button (or press
+    Enter) to see instantly if you're right. There's no penalty for guessing
+    again &mdash; try until you get it. Answer from memory first; that's the
+    whole point of a recall check.
+  </p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> A Deployment has 5 replicas, each averaging 90% CPU
+      utilization, against an HPA target of 60%. HPA computes
+      <code>ceil(5 &times; (90/60))</code> = <code>____</code> replicas.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="8" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> To apply a new recommendation in <code>Auto</code> mode, VPA
+      has to <code>____</code> and recreate the running Pod, since Kubernetes has no live in-place resize
+      primitive for a container's cgroup limits triggered by VPA.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="evict,evicting,evict the pod" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> HPA and VPA should never both be configured to act on the
+      <code>____</code> metric for the same workload, because each one's corrective action changes the very
+      signal the other is reacting to.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="same" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> The Cluster Autoscaler's trigger to add a node is a Pod
+      stuck in the <code>____</code> state because no existing node has enough unclaimed capacity to
+      schedule it &mdash; not a utilization percentage crossing a threshold.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="Pending,pending" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> An inference Deployment's HPA is configured on CPU
+      utilization, but during a real spike, GPU utilization hits 100% and queue depth grows sharply while CPU
+      barely moves. HPA never fires because CPU utilization is frequently a poor <code>____</code> for how
+      loaded a GPU-bound replica actually is.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="proxy,proxy metric,signal" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> Adding a new GPU node takes meaningfully longer than adding
+      a CPU-only node because provisioning the instance and completing GPU driver and
+      <code>____</code> initialization must finish before the node can advertise
+      <code>nvidia.com/gpu</code> as schedulable capacity.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="device-plugin,device plugin" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> Beyond a GPU node becoming schedulable, a new inference
+      replica still has to load a multi-gigabyte model's weights into GPU memory before serving a single
+      request &mdash; this full chain is the workload's <code>____</code> cost.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="cold-start,cold start" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> To absorb a sharp inference spike without waiting through
+      GPU node boot and model-load lag, an architect can keep a <code>____</code> of already-loaded replicas
+      running above steady-state need &mdash; at the real, continuous cost of partially idle GPU capacity.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="warm pool,warm buffer" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 Perfect score! You've got HPA, VPA, the Cluster Autoscaler, and inference autoscaling's sharp edges down &mdash; on to the exercises.
+    </div>
+
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

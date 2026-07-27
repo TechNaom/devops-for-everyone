@@ -1,0 +1,27 @@
+{
+  "config": {
+    "initial_replicas": 3,
+    "target_metric_value": 50,
+    "min_replicas": 2,
+    "max_replicas": 10,
+    "tolerance": 0.1,
+    "scale_down_stabilization_ticks": 3
+  },
+  "samples": [
+    { "tick": 0,  "metric_value": 45 },
+    { "tick": 1,  "metric_value": 48 },
+    { "tick": 2,  "metric_value": 52 },
+    { "tick": 3,  "metric_value": 90 },
+    { "tick": 4,  "metric_value": 95 },
+    { "tick": 5,  "metric_value": 88 },
+    { "tick": 6,  "metric_value": 60 },
+    { "tick": 7,  "metric_value": 50 },
+    { "tick": 8,  "metric_value": 22 },
+    { "tick": 9,  "metric_value": 15 },
+    { "tick": 10, "metric_value": 10 },
+    { "tick": 11, "metric_value": 10 },
+    { "tick": 12, "metric_value": 10 },
+    { "tick": 13, "metric_value": 55 },
+    { "tick": 14, "metric_value": 58 }
+  ]
+}

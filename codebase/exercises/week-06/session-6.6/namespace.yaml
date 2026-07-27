@@ -1,0 +1,13 @@
+# The shared cluster tenant this whole build lives inside -- Session 6.5's
+# multi-tenancy pattern made literal. Every other object below carries
+# `namespace: inference-lab`, and the ResourceQuota + PriorityClasses in
+# this same directory are what make this namespace a genuinely bounded,
+# fair-share slice of a shared cluster, not just a naming convention.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: inference-lab
+  labels:
+    week: "6"
+    purpose: mini-build-day
+    tenant: model-serving-team

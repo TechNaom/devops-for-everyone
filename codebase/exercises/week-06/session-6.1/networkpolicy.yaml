@@ -1,0 +1,56 @@
+# Session 6.1 Exercise -- NetworkPolicy Suite (starter).
+#
+# Goal: model-server (in ml-serving) should be reachable ONLY from
+# api-gateway (in platform), on port 8443 -- nothing else, from nowhere else.
+#
+# Policy 1 (deny-all-ingress) is already correct -- it establishes the
+# default-deny baseline for the whole ml-serving namespace. Don't edit it.
+#
+# Policy 2 (allow-model-server-from-api-gateway) is what you need to
+# complete. Every place you see a "___FILL_ME___" placeholder, replace it
+# with the correct value -- the surrounding comments tell you exactly what
+# belongs there. The file is valid YAML as given (the placeholders are just
+# strings), so `python -c "import yaml; yaml.safe_load(...)"` will already
+# succeed before you touch anything -- that only checks syntax, not whether
+# your answer is actually correct. Compare against
+# ../../solutions/week-06/session-6.1/networkpolicy.yaml once you're done.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-ingress
+  namespace: ml-serving
+spec:
+  podSelector: {}          # matches every Pod in ml-serving
+  policyTypes:
+  - Ingress
+  # No `ingress:` rules at all -- nothing is explicitly allowed.
+  # This flips every Pod in ml-serving to default-deny for Ingress.
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-model-server-from-api-gateway
+  namespace: ml-serving
+spec:
+  podSelector:
+    matchLabels:
+      app: ___FILL_ME___     # TODO: which Pods in ml-serving does this policy protect?
+                              # (check model-server-deployment.yaml's Pod labels)
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          team: ___FILL_ME___   # TODO: which namespace label does the CALLER's
+                                 # namespace carry? (check namespaces.yaml)
+      podSelector:
+        matchLabels:
+          app: ___FILL_ME___    # TODO: which Pods, within that namespace, are
+                                 # allowed to call in? (check api-gateway-deployment.yaml)
+    ports:
+    - protocol: TCP
+      port: ___FILL_ME___        # TODO: which port does model-server actually
+                                  # listen on? (check model-server-deployment.yaml)

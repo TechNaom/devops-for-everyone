@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 6.4: Model Serving Patterns — strong-answer, red-flag, and follow-up breakdowns on dynamic batching, KServe/Triton/Seldon Core, and canary rollout for model versions, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-4" data-chapter-id="session-6-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.4 Interview Prep</span>
+    <span class="reading-time">10 min read</span>
+  </div>
+  <h1>Interview Questions: Model Serving Patterns</h1>
+  <p>
+    Model-serving questions separate candidates who've only trained models
+    from candidates who've actually run them in production: a strong
+    candidate can explain exactly why a healthy-looking model server can
+    still be silently wrong, and names the concrete mechanism (a readiness
+    probe checking real inference, a drift computation, a
+    <code>canaryTrafficPercent</code> field) rather than gesturing at
+    "monitoring." Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why is a standard Kubernetes readiness probe ("is something listening on the port") actively wrong for a model-serving container?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A typical container is considered ready the moment its process is up and listening — a fine default for a stateless API with nothing else to initialize. A model-serving container has a real, often lengthy initialization step: loading potentially tens of gigabytes of weights into RAM or onto a GPU, which can take anywhere from several seconds to several minutes and has nothing to do with whether the port is open. If the port opens before that finishes, a request can hit a process that will hang, crash, or — worse — return output from a partially initialized model. The fix is a readiness probe that checks "can I actually run a real inference right now," not just "is the socket open," and this also affects autoscaling and rolling-update logic: a brand-new replica isn't immediately useful the moment it exists.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "the container started" and "the model is ready to serve" as the same event, or being unable to name what actually takes time during model-server startup (loading weights into RAM/onto a GPU) — both suggest the candidate hasn't actually operated a model-serving workload under load.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you actually put in that readiness probe's check — what does it mean concretely to 'run a real inference'?" (Strong answer: a lightweight, deterministic warm-up inference against a known input, run once loading completes, whose success flips the readiness endpoint to healthy — not just a flag set the instant the model file finishes reading from disk, since deserialization/GPU placement can still fail after that point.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain dynamic batching and its two configuration knobs, and describe the trade-off it makes.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Dynamic batching groups multiple concurrent inference requests into one forward pass through the model, because a GPU runs one batch of N requests dramatically more efficiently than N separate batches of 1 — the fixed per-forward-pass overhead is largely independent of batch size up to a point. The two knobs are <code>max_batch_size</code> (dispatch immediately once a batch reaches this size — no reason to wait for more) and <code>max_queue_delay</code> (the longest the oldest waiting request is allowed to sit before the server gives up and dispatches whatever it has). A batch dispatches the instant either condition is met, whichever comes first. The trade-off: a larger batch size and longer delay window improve GPU throughput but increase the worst-case latency a single unlucky request can experience — and the gain is entirely traffic-pattern-dependent, helping most under bursty, overlapping arrivals and least (while still costing latency) against sparse, isolated requests.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing batching as "just processing multiple requests at once" without naming the two specific dispatch triggers, or claiming a bigger <code>max_queue_delay</code> is unconditionally better for throughput — a strong candidate immediately qualifies that with "it depends on whether traffic is actually bursty enough to fill the window."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A teammate wants to set max_queue_delay to 500ms for 'maximum efficiency' — what's wrong with that, concretely?" (Strong answer: an isolated request with nothing to batch with gets zero throughput benefit from a longer window and simply pays the entire window as pure added latency before being dispatched alone anyway — the setting has to match the real traffic pattern, not be maximized blindly.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A platform team is deciding between KServe, Triton Inference Server, and Seldon Core. How would you explain the actual relationship between the three?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>They solve genuinely different layers of the serving problem rather than competing for the same job. KServe is Kubernetes-native orchestration — the <code>InferenceService</code> CRD, built on Knative, handling scale-to-zero and native traffic splitting between model versions. Triton is the actual multi-framework serving runtime — the process that loads models and runs inference, organized around a model-repository directory layout, with native dynamic batching and multi-model serving. Seldon Core treats serving as a composable inference graph, with explainers and outlier/drift detectors as first-class nodes rather than bolted-on afterthoughts. It's routine, not unusual, for a real stack to combine them — Triton running as the serving runtime inside Pods that KServe orchestrates is a common real-world pairing.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Presenting the three as mutually exclusive competitors a team must choose exactly one of, or being unable to say what's actually different about what each one does (all three collapsed into "they serve models").</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a platform team already runs Triton directly on raw Deployments and wants Kubernetes-native traffic splitting and scale-to-zero without changing the serving runtime — what would you suggest?" (Strong answer: put KServe in front of the existing Triton runtime rather than replacing it — KServe orchestrates and can run Triton as the underlying predictor, which is exactly the "Triton running inside what KServe orchestrates" pairing.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A new model version passes every standard Kubernetes health check — the container starts, the readiness probe passes, requests return 200 — but a canary rollout still flags it for rollback. How is that possible?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>HTTP-level health signals only tell you the server is running correctly, not that the model itself is producing good predictions. A model can be syntactically and operationally perfect while being behaviorally worse — different predictions, a regression on a specific traffic slice, or an output-distribution drift — none of which shows up as an error or a non-200 response. That's exactly why a canary evaluation for a model version has to watch model-specific signals beyond infrastructure metrics: prediction-distribution drift (is the new version's output distribution statistically similar to the old version's on the same live inputs?) and a task-specific business/quality metric (click-through rate for a ranking model, false-positive rate for a fraud classifier) that actually measures whether the model is doing its job well.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only with more infrastructure metrics ("add more logging," "check the logs more carefully") without naming a genuinely model-specific signal — that misses the entire point that HTTP-level health and model quality are different claims.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you actually compute 'prediction-distribution drift' in practice, without a human eyeballing charts?" (Strong answer: a scheduled job that scores the same live inputs through both the old and new model versions and computes a statistical divergence measure — e.g. KL divergence or a population stability index between the two score distributions — logged as a time series and alerted on with a numeric threshold, the same way an infra metric would be.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Design the rollback mechanism for a canaried model version: what specifically happens, and why should it be automated rather than manual?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Rollback criteria have to be concrete and numeric, decided before the rollout starts — across at least infrastructure (error rate/latency thresholds), model-quality (a drift-score threshold), and business/task-specific signals (a quality-metric drop threshold) — because "watch it closely" isn't an actionable trigger. Mechanically, on an <code>InferenceService</code>, breaching any criterion during the evaluation window means <code>canaryTrafficPercent</code> goes back to <code>0</code> (or the object is reverted), returning 100% of traffic to the known-good previous revision immediately. This should be automated, not manually triggered, because a rollback decision made under pressure in the middle of an incident is unreliable — a pre-agreed numeric threshold wired to an automatic revert removes the dependency on a specific person noticing and acting correctly at 2 a.m., which is the entire point of deciding rollback criteria before the rollout starts rather than improvising them during one.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing rollback as something an on-call engineer "would notice and handle" rather than a wired, automatic mechanism, or giving only vague thresholds ("if it looks bad") instead of concrete numbers agreed upon in advance.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If the canary is at 35% traffic and a rollback criterion breaches, does it revert to 0% or step back down one level (say, to 15%)?" (Strong answer: all the way back to 0% — a breached rollback criterion means the new version has been judged unsafe, and the previous, already-proven revision should absorb 100% of traffic immediately rather than leaving any live users exposed to the version that just triggered the safety mechanism.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A model server's readiness probe must check whether it can actually run a real <code>____</code>, not just whether its port is open.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="inference" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A batch dispatches the instant it reaches <code>max_batch_size</code> OR the oldest waiting request hits <code>____</code>, whichever comes first.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="max queue delay,max_queue_delay,max wait window" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The serving platform that treats inference as a composable graph, with explainers and drift detectors as first-class nodes, is <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="Seldon Core,seldon core,Seldon" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Sending a copy of live traffic to a new model version without ever serving its response to the real caller is <code>____</code> traffic.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="shadow" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> If a rollback criterion is breached mid-canary, <code>canaryTrafficPercent</code> should be set back to <code>____</code>, automatically.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="0,zero" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through model warm-up, dynamic batching, KServe/Triton/Seldon Core, and canary rollout in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual mechanism (a readiness probe checking real inference, a drift-divergence computation, <code>canaryTrafficPercent</code>) and concrete numbers, not just topic recall &mdash; always be ready to name a specific threshold or command, not just define the terms.</li>
+    <li>Pair this set with Session 6.5's multi-tenancy and GPU-sharing questions for a fuller picture of "running ML workloads on shared Kubernetes infrastructure" by the end of Week 6.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-6-5-multi-tenancy-on-shared-gpu-clusters/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

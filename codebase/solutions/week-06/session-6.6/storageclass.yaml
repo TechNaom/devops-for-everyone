@@ -1,0 +1,19 @@
+# Session 6.2: StorageClasses are cluster-scoped (no `namespace:` field),
+# and describe *how* a PersistentVolume gets provisioned when a PVC asks
+# for one -- not a specific volume. `model-weights-pvc` in pvc.yaml points
+# at this StorageClass by name.
+#
+# `volumeBindingMode: WaitForFirstConsumer` matters here specifically:
+# it delays actually provisioning storage until a Pod that uses the PVC is
+# scheduled, so the volume gets created in the same zone/node-pool the
+# GPU-scheduled model-server Pod actually lands in, instead of guessing
+# up front and risking a Pod that can't be scheduled next to its own
+# volume.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast-model-storage
+provisioner: csi.example.com/fast-ssd
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true

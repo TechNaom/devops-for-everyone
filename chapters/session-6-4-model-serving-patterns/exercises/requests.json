@@ -1,0 +1,23 @@
+{
+  "processing_time_ms": 50,
+  "requests": [
+    { "id": 1,  "arrival_time_ms": 0 },
+    { "id": 2,  "arrival_time_ms": 2 },
+    { "id": 3,  "arrival_time_ms": 3 },
+    { "id": 4,  "arrival_time_ms": 5 },
+    { "id": 5,  "arrival_time_ms": 6 },
+    { "id": 6,  "arrival_time_ms": 7 },
+    { "id": 7,  "arrival_time_ms": 9 },
+    { "id": 8,  "arrival_time_ms": 10 },
+    { "id": 9,  "arrival_time_ms": 12 },
+    { "id": 10, "arrival_time_ms": 14 },
+    { "id": 11, "arrival_time_ms": 80 },
+    { "id": 12, "arrival_time_ms": 95 },
+    { "id": 13, "arrival_time_ms": 110 },
+    { "id": 14, "arrival_time_ms": 130 },
+    { "id": 15, "arrival_time_ms": 150 },
+    { "id": 16, "arrival_time_ms": 175 },
+    { "id": 17, "arrival_time_ms": 200 },
+    { "id": 18, "arrival_time_ms": 260 }
+  ]
+}

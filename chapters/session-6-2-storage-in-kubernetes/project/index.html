@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.2 Project: A Small Distributed Vector Database — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 6.2 — design a StatefulSet + per-replica PersistentVolumeClaim template for a small distributed vector database, including stable identity, per-shard storage, and the scale-down PVC-retention gotcha.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.2 Project</span>
+    <span class="reading-time">40&ndash;50 min, written + manifests</span>
+  </div>
+  <h1>A Small Distributed Vector Database</h1>
+  <p>
+    The Pro-path build for this session: design a
+    <strong>StatefulSet + per-replica PersistentVolumeClaim</strong> template
+    for <code>vecdb</code>, a small distributed vector database where each of
+    three replicas owns its own shard of the index, on its own volume, and
+    must never lose track of which shard is which across a restart. This is
+    the exact question an architect owns that the Core exercise's single
+    access-mode fix never has to think about: not "is this one PVC's access
+    mode correct," but "what entire object model does a workload with
+    per-replica state actually need, and what happens to that state across
+    scaling events the lesson's worked example never covered."
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  1 shared PVC, 1 wrong access mode, 1 clear fix, done
+This project:   3 replicas each needing their OWN volume and OWN stable
+                identity -- you have to design the Service, the
+                StatefulSet, and the volumeClaimTemplate together, and
+                reason through what a scale-down actually does to a
+                replica's data (it's not what most people guess)</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it lays out
+    the four hard requirements and four design questions this project expects
+    a real answer to, not just working YAML. Then open
+    <a href="manifests-template.yaml">manifests-template.yaml</a> and fill in
+    the four <code>TODO</code> comments across the headless Service and the
+    StatefulSet. Compare against <a href="solution.md">solution.md</a> once
+    you've made a genuine attempt &mdash; it includes the full reasoning for
+    all four questions, plus the finished
+    <a href="service.yaml">service.yaml</a> and
+    <a href="statefulset.yaml">statefulset.yaml</a>.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="manifests-template.yaml">manifests-template.yaml</a>
+    <a href="solution.md">solution.md (reference)</a>
+    <a href="service.yaml">service.yaml (reference)</a>
+    <a href="statefulset.yaml">statefulset.yaml (reference)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>Which single field gives each replica its own persistent, exclusive volume that reattaches on restart</strong> &mdash; and why a Deployment's Pod template structurally cannot express this, no matter how it's hand-wired.</li>
+    <li><strong>Which access mode belongs in the <code>volumeClaimTemplate</code>, and why it's a different answer than the shared training dataset from this session's lesson and Core exercise</strong> &mdash; even though both scenarios involve multiple replicas, the number of Pods that ever touch the <em>same individual volume</em> is what actually decides the access mode, not the replica count.</li>
+    <li><strong>What actually happens to a replica's PVC when the StatefulSet is scaled down, and then back up</strong> &mdash; this is a real, commonly-surprising default behavior, and this project specifically wants you to reason it through (and verify it) rather than assume.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Try designing this as a 3-replica Deployment with one shared PVC first (the "obvious" simplification most people reach for) and write down, requirement by requirement, exactly which of the four hard requirements from <code>scenario.md</code> breaks and why &mdash; before reading <code>solution.md</code>'s own answer to the same question.</li>
+    <li>Look up <code>persistentVolumeClaimRetentionPolicy</code> in the Kubernetes documentation (a StatefulSet field added in 1.27+) and decide whether <code>vecdb</code> should actually use <code>whenScaled: Delete</code> instead of the default retain-on-scale-down behavior &mdash; and write down the operational trade-off either way (accidental data loss on an intentional scale-down vs. orphaned, silently-billed storage from a permanent decommission).</li>
+    <li>Sketch what changes if <code>vecdb</code> needed to scale from 3 shards to 5 while the cluster is live and serving traffic &mdash; does the existing shard-ownership metadata on <code>vecdb-0</code> through <code>vecdb-2</code> need to change when <code>vecdb-3</code> and <code>vecdb-4</code> come online with empty volumes? (This is a genuinely hard distributed-systems question or a "not this chapter" placeholder — it's honest to notice you don't know, and to name specifically what you'd need to find out.)</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> asking an AI assistant for "a StatefulSet for a database" gets you syntactically correct boilerplate that skips the actual design reasoning &mdash; which field does what, why this access mode and not that one, and what a scale-down really does to a replica's data. A prompt that doesn't demand the reasoning gets you a YAML file with no justification behind any of its choices, which is exactly what this project is grading against.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a headless Service + StatefulSet for a 3-replica distributed vector database where each replica owns its own shard on its own volume, and explain exactly what happens to a replica's PVC on scale-down..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        reference solution &mdash; does it explain <em>why</em>
+        <code>ReadWriteOnce</code> is correct here even though the lesson's
+        shared-dataset example used <code>ReadOnlyMany</code>, and does it get
+        the scale-down PVC-retention behavior right without you having to ask
+        a follow-up? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Design a headless Service and a StatefulSet for `vecdb`, a distributed
+vector database with 3 replicas, where each replica owns its own shard of
+the index on its own 50Gi fast-SSD volume, must reattach to that same volume
+on restart, and needs a stable, individually-addressable network identity
+(not a load-balanced one) so peer replicas and an admin tool can reach
+`vecdb-0`, `vecdb-1`, and `vecdb-2` directly.
+
+Show me the exact field responsible for each of: (1) per-replica exclusive
+storage that survives a restart, (2) stable per-replica DNS identity, (3)
+ordered startup on a fresh cluster bring-up.
+
+Then explain, explicitly: what access mode belongs on each replica's PVC,
+and why is that a different answer than a PVC shared by many replicas of a
+stateless workload? And: if I scale this StatefulSet from 3 replicas down to
+2 and then back up to 3, does `vecdb-2`'s original PVC and its data come
+back, or does scaling down delete it? Name the actual default Kubernetes
+behavior, not a guess.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Most real distributed, shardable systems on Kubernetes &mdash; a
+      vector database, a Kafka-style broker, most databases run natively in
+      the cluster rather than consumed as a managed service &mdash; look far
+      more like this project than like the Core exercise's single access-mode
+      fix: multiple replicas, each needing its own storage and its own
+      identity, with real operational gotchas (like PVC retention across
+      scale-down) that only show up once you go past a single worked example.
+      Knowing that a StatefulSet exists is Core-path knowledge; knowing which
+      exact field does which exact job, correctly reasoning about access mode
+      per-volume rather than per-workload, and being able to predict what
+      happens to data across a scaling event before it happens on a real
+      cluster is the difference between a lesson's diagram and an architect's
+      actual design.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Session 6.2's PV/PVC pattern, applied to model weights specifically: one
+# PVC, mounted read-only by every model-server Pod (both v1 and v2, in
+# model-server-v1-deployment.yaml / model-server-v2-deployment.yaml),
+# instead of baking multi-gigabyte weight files into the container image
+# or downloading them at Pod startup.
+#
+# `ReadOnlyMany` is the honest access mode here, and it's a real
+# constraint worth naming out loud: not every StorageClass's underlying
+# backend actually supports RWX/ROX (a plain block-storage backend like
+# AWS EBS gp2/gp3 does not -- it's ReadWriteOnce, one node at a time). A
+# real cluster serving this pattern typically needs a network filesystem
+# (NFS, EFS, Filestore) or an object-storage-backed CSI driver behind the
+# StorageClass for this to actually work with multiple Pods reading the
+# same volume concurrently. That's a deliberate, load-bearing assumption
+# of `fast-model-storage` in storageclass.yaml, not a detail this build
+# glosses over.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-weights-pvc
+  namespace: inference-lab
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: fast-model-storage
+  resources:
+    requests:
+      storage: 50Gi

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.4 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 6.4: Model Serving Patterns — instant Check-button feedback.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-4" data-chapter-id="session-6-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Session 6.4 Quiz</span>
+  <h1>Model Serving Patterns</h1>
+  <p>
+    Fill in each blank, then press its <strong>Check</strong> button (or press
+    Enter) to see instantly if you're right. There's no penalty for guessing
+    again &mdash; try until you get it. Answer from memory first; that's the
+    whole point of a recall check.
+  </p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> A model server's readiness probe should check whether the model has actually finished loading and can run a real inference, not just whether something is <code>____</code> on the port.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="listening" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> <code>____</code> groups multiple concurrent inference requests together so a GPU processes them in one forward pass instead of many, trading a bounded amount of added latency for higher throughput.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="Dynamic batching,dynamic batching" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> A batch is dispatched the instant either it reaches <code>max_batch_size</code>, or the oldest waiting request has waited the full <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="max queue delay,max_queue_delay,max wait window,max_queue_delay_ms" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> KServe's core API object, describing a served model declaratively including its traffic-split percentage, is the <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="InferenceService,inferenceservice" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> Sending a copy of live traffic to a new model version without ever returning its response to the real caller is called <code>____</code> traffic.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="shadow" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> Loading and running several models within one serving process, sharing a single GPU, memory manager, and process, is called <code>____</code> serving &mdash; the fix for a strict one-GPU-per-model mapping wasting expensive hardware.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="multi-model,multi model" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> Triton Inference Server organizes what it serves around a <code>____</code> &mdash; a directory layout convention it watches and loads from, making "add a new model" a file-system operation rather than a code change.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="model repository,model-repository" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> On an <code>InferenceService</code>, the field <code>____</code> is the single field controlling what percentage of live traffic reaches the new model revision, with the remainder staying on the already-proven revision.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="canaryTrafficPercent,canarytrafficpercent" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 Perfect score! You've got model warm-up, dynamic batching, the three serving platforms, and canary/shadow rollout down &mdash; on to the exercises.
+    </div>
+
+  </form>
+
+  <p>
+    Prefer the full mixed-format quiz (multiple choice, short answer, and
+    scenario questions)? See
+    <a href="../../assessments/quizzes/week-06/session-6.4-quiz.md">the written quiz</a>
+    and its
+    <a href="../../assessments/answer-keys/week-06/session-6.4-quiz-answers.md">answer key</a>.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

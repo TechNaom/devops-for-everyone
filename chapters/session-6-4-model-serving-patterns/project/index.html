@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.4 Project: Rolling Out recsys-ranker v2 — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 6.4 — design a full canary rollout plan and traffic-split manifest for a new model version, including concrete rollback criteria and a shadow-traffic decision.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.4 Project</span>
+    <span class="reading-time">45&ndash;60 min, written + manifest</span>
+  </div>
+  <h1>Rolling Out <code>recsys-ranker</code> v2</h1>
+  <p>
+    The Pro-path build for this session: design a full <strong>canary
+    rollout plan</strong> for a new model version behind a KServe-style
+    <code>InferenceService</code> &mdash; the traffic-split progression,
+    concrete numeric rollback criteria across error rate, latency, and
+    prediction-distribution drift, and the monitoring signals that would
+    actually back each criterion in a real system. This is the
+    architect-level extension of Part 4's <code>canaryTrafficPercent</code>
+    mechanism, and a direct forward-pointer to Week 8's progressive-delivery
+    content for code deploys generally.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement the dynamic-batching algorithm and read three
+                latency/throughput reports it produces
+This project:   design (not implement) a full rollout DECISION SYSTEM --
+                a traffic-split schedule, three categories of numeric
+                rollback thresholds, the real monitoring signals behind
+                each one, and a justified shadow-traffic call -- for a
+                model that looks great offline but sits directly next to
+                checkout, where a wrong call has real business cost</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it describes
+    <code>recsys-ranker</code>, a checkout-adjacent ranking model currently
+    at v1, and a v2 that just cleared offline evaluation but hasn't been
+    proven on live traffic. Then fill in
+    <a href="rollout-plan-template.md">rollout-plan-template.md</a> section
+    by section, and fill the <code>TODO</code>s in
+    <a href="inferenceservice-template.yaml">inferenceservice-template.yaml</a>
+    with the starting canary percentage and rollback notes you justified in
+    your written plan. Compare against
+    <a href="solution/solution.md">solution/solution.md</a> once you've made
+    a genuine attempt &mdash; it includes full reasoning, not just filled-in
+    values.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="rollout-plan-template.md">rollout-plan-template.md</a>
+    <a href="inferenceservice-template.yaml">inferenceservice-template.yaml</a>
+    <a href="solution/solution.md">solution/solution.md (reference)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A traffic-split progression</strong> &mdash; what percentage of traffic v2 gets first, and the step-up schedule to reach 100%, with a stated minimum evaluation window at each step before advancing.</li>
+    <li><strong>Concrete, numeric rollback criteria</strong> across at least three categories: an infrastructure-level signal (error rate or latency), a model-quality signal (prediction-distribution drift), and a task-specific business signal (something that reflects whether the ranking is actually better or worse, not just whether the server responded).</li>
+    <li><strong>The monitoring signals that would actually back each rollback criterion</strong> &mdash; what's being measured, and how you'd know a threshold was breached in practice, not just that the threshold exists on paper.</li>
+    <li><strong>A decision on shadow traffic</strong> &mdash; would you shadow-test v2 before starting a live canary at all, given a strong offline eval but a history of live-traffic surprises? Justify the call either way.</li>
+    <li><strong>A one-paragraph answer to "why does none of this reduce to a standard Kubernetes rolling update?"</strong> &mdash; tying your answer directly back to the five concerns from Part 1 of the chapter.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out precisely what changes in your plan if <code>recsys-ranker</code>'s traffic were 10x smaller (a few hundred requests/minute instead of 4,000) &mdash; does your starting percentage or evaluation-window length still make statistical sense at that volume, or does the plan need to change shape entirely?</li>
+    <li>Consider what your plan would need to add if v2 came from a completely different model family (say, a learned neural ranker replacing a gradient-boosted tree model) rather than a retrain of the same architecture &mdash; does "prediction-distribution drift" mean the same thing to compare across two structurally different models?</li>
+    <li>Write down exactly what a fully automated rollback controller watching your thresholds would need read access to (which metrics, at what granularity, tagged by which label) to make the 0%-revert decision without a human in the loop &mdash; and what, if anything, you'd still want a human to review even after an automatic rollback fires.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking for "a canary rollout plan for a model" and getting back a generic, infrastructure-only plan (error rate and latency thresholds, nothing else) that never actually addresses whether the <em>model</em> is doing its job better or worse &mdash; exactly the gap Part 1 and Part 4 spend the whole chapter on. A prompt that doesn't explicitly demand a model-quality drift criterion AND a task-specific business criterion, with real numbers and real monitoring signals behind both, gets back a plausible-looking plan that would pass a standard code-deploy checklist while missing the entire point of this project.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a canary rollout plan for a new ranking model version with numeric rollback criteria across infra, drift, and business metrics, plus a shadow-traffic decision..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it give you a concrete starting
+        percentage and step schedule (not just "start small and increase
+        gradually"), numeric thresholds in all three categories, a named
+        monitoring signal behind each one, and an explicit, justified
+        shadow-traffic decision? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I'm rolling out `recsys-ranker` v2 behind a KServe-style `InferenceService`,
+replacing v1 which currently serves 100% of ~4,000 requests/minute at a
+checkout-adjacent ranking widget, with p95 latency of 80ms and error rate
+under 0.1%. v2 just cleared offline evaluation with a measurable NDCG lift,
+but this team has been burned before by a model that looked better offline
+and turned out worse on live traffic.
+
+Design a full canary rollout plan. I need:
+1. A specific starting traffic percentage for v2 and a full step-up
+   schedule to 100%, each with a stated minimum evaluation window, and a
+   justification for why this progression (not a faster or slower one)
+   fits this specific scenario -- not generic "start small" advice.
+2. Concrete NUMERIC rollback thresholds in three categories: infrastructure
+   (error rate / latency), model-quality (prediction-distribution drift),
+   and business/task-specific (ranking quality, e.g. click-through rate) --
+   for each, also name the actual monitoring signal/metric that would
+   detect a breach in practice, not just state the threshold.
+3. A yes/no decision, with justification, on whether to shadow-test v2
+   before starting the live canary at all, given the offline-eval strength
+   and the live-traffic-surprise history.
+4. One paragraph explaining why none of this reduces to a standard
+   Kubernetes rolling update, tied to the specific ways a model version can
+   look healthy by every HTTP-level signal while still being a worse model.
+
+Fill in an InferenceService manifest's canaryTrafficPercent field and a
+rollback-notes annotation with your answers.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Every progressive-delivery pattern this program covers in depth later
+      &mdash; Week 8's canary and blue-green deploys for application code
+      &mdash; rests on exactly this mechanic, applied here to something
+      code deploys don't have to worry about: a model that can be
+      operationally perfect and behaviorally worse at the same time.
+      Understanding <code>canaryTrafficPercent</code> as a single field is
+      Core-path fluency; designing the full decision system around it
+      &mdash; the step schedule, the three categories of numeric rollback
+      criteria, the real monitoring signals behind each, and an honest
+      shadow-traffic call &mdash; is the architect-level extension this
+      project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 6.5: Multi-Tenancy on Shared GPU Clusters — build a Quota Gatekeeper that simulates LimitRange and ResourceQuota admission checks across two namespaces sharing an 8-GPU pool.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-5" data-chapter-id="session-6-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.5 Exercises</span>
+    <span class="reading-time">25&ndash;35 min, hands-on</span>
+  </div>
+  <h1>Exercise: Quota Gatekeeper</h1>
+  <p>
+    Session 5.4 taught you the scheduler's placement filter: does a node
+    have enough unclaimed capacity for a Pod, right now. This exercise is
+    about the check that happens <em>before</em> the scheduler ever gets
+    involved, and that matters most on a shared, quota'd cluster:
+    <strong>admission control</strong>. When two teams share one
+    namespaced GPU pool, every Pod submission is checked against that
+    namespace's <code>ResourceQuota</code> (a cumulative budget) and
+    <code>LimitRange</code> (a per-pod ceiling) before it's even considered
+    for scheduling. Get either of those wrong &mdash; or not set them at
+    all &mdash; and one team can quietly monopolize an entire shared,
+    expensive GPU node pool.
+  </p>
+
+  <div class="what-is">
+    <span class="label">The rule you're implementing</span>
+    Every pending Pod is checked in this exact order, matching a real
+    cluster's admission controllers: <strong>1. LimitRange max</strong>
+    &mdash; does this ONE Pod, by itself, ask for more of any resource than
+    the namespace allows a single container to request, checked
+    independently of anything else running there? <strong>2. ResourceQuota
+    hard</strong> &mdash; if the LimitRange check passes, would admitting
+    this Pod push the namespace's cumulative usage (already-used + this
+    Pod) past its hard cap, for cpu, memory, GPU count, or Pod count? A Pod
+    that fails <strong>either</strong> check is rejected &mdash; no partial
+    credit, and LimitRange is checked first, exactly like a real cluster's
+    LimitRange admission controller running before ResourceQuota is ever
+    consulted.
+  </div>
+
+  <div class="download-links">
+    <a href="quota_checker.py">quota_checker.py (starter &mdash; complete the 4 TODOs)</a>
+    <a href="quota_manifests.yaml">quota_manifests.yaml (ResourceQuota + LimitRange manifests, two namespaces)</a>
+    <a href="pending_pods.json">pending_pods.json (7 pods requesting admission, in order)</a>
+    <a href="solution/quota_checker.py">solution/quota_checker.py (reference solution)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the manifests first</h3>
+    <p>
+      Open <code>quota_manifests.yaml</code>. It defines a
+      <code>ResourceQuota</code> and a <code>LimitRange</code> for each of
+      two namespaces &mdash; <code>research</code> (training/fine-tuning
+      jobs) and <code>inference-serving</code> (live model-serving
+      traffic) &mdash; together modeling an 8-GPU shared node pool, 4 GPUs
+      hard-capped to each. Each <code>ResourceQuota</code> includes
+      <code>status.used</code>, exactly like <code>kubectl describe
+      resourcequota</code> would show against a live cluster, so your
+      checker has a realistic starting point rather than an empty
+      namespace. Before writing any code, work out on paper roughly which
+      of the 7 pending Pods in <code>pending_pods.json</code> you'd expect
+      to be admitted or rejected, and why.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>parse_quantity</code> and <code>check_limit_range</code></h3>
+    <p>
+      <code>parse_quantity(value)</code> turns a Kubernetes-style quantity
+      string (<code>"16"</code>, <code>"64Gi"</code>) into a plain
+      <code>float</code>. <code>check_limit_range(pod, limit_max)</code>
+      returns <code>(ok, violations)</code> for whether the pod, by itself,
+      fits within the namespace's LimitRange <code>max</code> &mdash; a
+      resource with no <code>limit_max</code> entry is unbounded, nothing
+      to violate.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_resource_quota</code> and <code>admit_pending_pods</code></h3>
+    <p>
+      <code>check_resource_quota(pod, quota_used, quota_hard)</code>
+      returns <code>(ok, violations)</code> for whether admitting the pod
+      would push the namespace's cumulative usage past its ResourceQuota
+      hard cap &mdash; cpu, memory, GPU count, and pod count (+1 always).
+      <code>admit_pending_pods(namespaces, pods)</code> processes every pod
+      in order, running LimitRange first (rejecting immediately, without
+      ever checking quota, if it fails), then ResourceQuota, admitting or
+      rejecting each pod and &mdash; for admitted pods &mdash; mutating
+      that namespace's <code>quota_used</code> in place so later pods in
+      the list see the reduced headroom, exactly like Session 5.4's Core
+      exercise mutated node capacity as it scheduled each pod.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python -m py_compile quota_checker.py
+python -c "import yaml; yaml.safe_load_all(open('quota_manifests.yaml'))"
+python quota_checker.py quota_manifests.yaml pending_pods.json</code></pre>
+    </div>
+    <p>
+      The first two commands produce no output if the files are
+      syntactically valid. The third should print one
+      <code>ADMITTED</code>/<code>REJECTED</code> line per pod (with
+      reasons for every rejection), a summary count, and final quota usage
+      per namespace &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="output-block">
+    <span class="output-label">Expected output (the real output of the reference solution)</span>
+    <pre><code>Quota Gatekeeper -- admission report
+============================================================
+  [ADMITTED] research          finetune-large     (cpu=4, mem=16Gi, gpu=1)
+  [REJECTED] research          finetune-huge      (cpu=6, mem=24Gi, gpu=2)
+             -> would push requests.cpu to 20.0 but ResourceQuota hard cap is 16.0 (already using 14.0)
+             -> would push requests.memory to 80.0 but ResourceQuota hard cap is 64.0 (already using 56.0)
+             -> would push requests.nvidia.com/gpu to 6.0 but ResourceQuota hard cap is 4.0 (already using 4.0)
+  [ADMITTED] research          eval-job           (cpu=2, mem=8Gi)
+  [REJECTED] research          tiny-sidecar-test  (cpu=1, mem=2Gi)
+             -> would push requests.cpu to 17.0 but ResourceQuota hard cap is 16.0 (already using 16.0)
+             -> would push requests.memory to 66.0 but ResourceQuota hard cap is 64.0 (already using 64.0)
+  [ADMITTED] inference-serving serve-llm-a        (cpu=4, mem=16Gi, gpu=1)
+  [ADMITTED] inference-serving serve-llm-b        (cpu=4, mem=16Gi, gpu=1)
+  [REJECTED] inference-serving monster-pod        (cpu=8, mem=32Gi, gpu=2)
+             -> requests cpu=8 but namespace LimitRange max cpu=4.0 (per-pod ceiling, independent of quota)
+             -> requests memory=32 but namespace LimitRange max memory=16.0 (per-pod ceiling, independent of quota)
+             -> requests nvidia.com/gpu=2 but namespace LimitRange max nvidia.com/gpu=1.0 (per-pod ceiling, independent of quota)
+------------------------------------------------------------
+  Total: 7  |  Admitted: 4  |  Rejected: 3
+
+Final quota usage per namespace:
+  research:
+    cpu:       16.0/16.0
+    memory_gi: 64.0/64.0
+    gpu:       4.0/4.0
+    pods:      8/10
+  inference-serving:
+    cpu:       14.0/16.0
+    memory_gi: 56.0/64.0
+    gpu:       4.0/4.0
+    pods:      6/10</code></pre>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      Look at <code>tiny-sidecar-test</code> in your own output &mdash; a
+      genuinely tiny pod (1 cpu, 2Gi memory, no GPU at all) &mdash; and
+      it's still rejected. Explain, in your own words, exactly why:
+      what specifically is the binding constraint, and would this pod have
+      been admitted if it had arrived <em>earlier</em> in
+      <code>pending_pods.json</code>, ahead of <code>finetune-huge</code>
+      instead of after it? Then look at <code>monster-pod</code>, which
+      fails for a completely different reason &mdash; at a different
+      admission stage entirely. Which stage, and why does that mean
+      ResourceQuota is never even consulted for it?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a quota checker" gets back a plausible-looking script that might check ResourceQuota before LimitRange (backwards from a real cluster), or silently skip mutating usage as pods are admitted (so every pod gets checked against the same starting numbers instead of the shrinking real headroom) &mdash; both wrong, and both easy to miss if you only check "does it run without errors." A good prompt has to state the check order and the in-place mutation explicitly, and ask the assistant to explain why a specific pod is rejected, not just print a report.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python admission simulator that checks LimitRange before ResourceQuota, mutates namespace usage in place as pods are admitted, and explains why a specific pod was rejected..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it check LimitRange strictly before
+        ResourceQuota (rejecting immediately without ever consulting quota
+        if LimitRange fails), mutate each namespace's used-quota in place as
+        pods are admitted in order (so later pods see reduced headroom), and
+        correctly explain why a small, reasonable pod can still be rejected
+        purely by cumulative quota exhaustion? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python, stdlib + PyYAML "quota gatekeeper" that loads ResourceQuota
+and LimitRange manifests (multi-document YAML) for one or more Kubernetes
+namespaces, and a list of pending pods (JSON) each with a namespace, cpu,
+memory_gi, and gpu request. Simulate admission control in this EXACT order,
+per pod, in the order pods appear in the input list:
+
+1. LimitRange max check -- does this ONE pod, by itself, request more cpu,
+   memory, or gpu than its namespace's LimitRange "max" allows a single
+   container to request? Check this independently of anything else running
+   in the namespace. A resource with no max entry for that namespace is
+   unbounded. If this check fails, REJECT the pod immediately and do NOT
+   check ResourceQuota at all for it.
+2. ResourceQuota hard check -- only if LimitRange passed: would ADMITTING
+   this pod push the namespace's cumulative usage (quota_used + this pod's
+   request) past its ResourceQuota "hard" cap, for cpu, memory, gpu, AND
+   pod count (every pod adds exactly +1 to the count)? If this fails,
+   REJECT the pod, listing every resource that would be pushed over its cap
+   along with the projected value, the hard cap, and the current usage.
+3. If both checks pass, ADMIT the pod, and mutate that namespace's used
+   quota IN PLACE (add cpu/memory/gpu, +1 pod count) so the NEXT pod in the
+   list is checked against the updated, reduced headroom -- not the
+   original starting numbers.
+
+Print a report: one ADMITTED/REJECTED line per pod with reasons for every
+rejection, a total/admitted/rejected summary, and final quota usage per
+namespace. Then, given a namespace whose ResourceQuota cpu/memory headroom
+gets fully consumed by two pods admitted ahead of a third, genuinely tiny
+pod (1 cpu, 2Gi memory, no GPU) -- explain in plain English exactly why that
+tiny pod still gets rejected, purely due to cumulative quota exhaustion,
+even though its own resource request is completely unremarkable on its own.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your implementation and its output against
+    <a href="solution/quota_checker.py">solution/quota_checker.py</a>
+    &mdash; run it against the same <code>quota_manifests.yaml</code> and
+    <code>pending_pods.json</code> and confirm your output matches line for
+    line.
+  </div>
+
+  <div class="real-world">
+    <span class="label">A note on realism</span>
+    <ul>
+      <li>This simulator captures the two admission-time <em>checks</em> correctly &mdash; the per-pod LimitRange ceiling and the cumulative namespace ResourceQuota budget, checked in the same order a real cluster's admission controllers apply them.</li>
+      <li>It deliberately leaves out everything else a real cluster layers on top: LimitRange default/defaultRequest injection for pods that omit <code>resources</code> entirely, quota scopes (e.g. scoping a quota to a particular PriorityClass, which the Pro-path project takes on directly), and the physical scheduler's own node-level placement filter from Session 5.4, which runs independently, after admission has already decided whether the pod is even allowed to exist in this namespace at all.</li>
+      <li>Treat this as building correct intuition for the admission-time gate, not as a claim that this is the whole story.</li>
+    </ul>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

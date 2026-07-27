@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 6.1: Cluster Networking & the CNI — strong-answer, red-flag, and follow-up breakdowns on the CNI, CNI plugin trade-offs, and NetworkPolicy, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-1" data-chapter-id="session-6-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Cluster Networking &amp; the CNI</h1>
+  <p>
+    Interviewers reach for questions like these because "I've used
+    Kubernetes NetworkPolicy" and "I understand what actually enforces
+    it, and why" are very different claims, and the gap between them
+    shows up fast under follow-up. Each question below includes what a
+    strong answer sounds like, common red flags, and a natural follow-up.
+    Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Kubernetes guarantees every Pod can reach every other Pod's IP directly, with no NAT. What actually implements that guarantee, and why doesn't Kubernetes just do it itself?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Kubernetes ships support for the CNI (Container Network Interface) <em>specification</em> &mdash; a standard contract describing how a container runtime calls out to a network plugin when a Pod needs networking set up, and what that plugin is expected to return (an IP address, routes, and so on). Kubernetes itself doesn't implement Pod networking; it delegates that to a separately installed CNI <em>plugin</em> (Calico, Cilium, the AWS VPC CNI, and others), which actually allocates the IP, wires up cluster-wide routing without NAT, and optionally enforces NetworkPolicy. This is the same pluggable-boundary pattern as the container-runtime interface from Week 4: different environments (cloud provider networks, on-prem data centers, bare metal) genuinely need different underlying implementations, so a pluggable interface lets operators choose the plugin that fits their environment instead of Kubernetes forcing one specific networking approach on every cluster everywhere.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "Kubernetes handles networking" without ever naming the CNI or acknowledging that a separate plugin has to be installed. Also a red flag: describing the CNI itself (the spec) and a CNI plugin (Calico, Cilium, etc.) as the same thing &mdash; they're a contract and an implementation of that contract, respectively.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you install a brand-new cluster and never install a CNI plugin, what actually happens when you try to schedule a Pod?" (Strong answer: the Pod typically gets stuck in a non-Running state &mdash; the kubelet has nothing to call out to for IP allocation and route setup, so it can't finish bringing the Pod's networking up. This is why a CNI plugin is one of the very first things installed on any new cluster, not an optional add-on.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Walk me through exactly what happens, component by component, when a new Pod is created and needs networking set up.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The kubelet on the assigned node decides a Pod needs to start and calls out to the installed CNI plugin's binary, passing the Pod's metadata. The CNI plugin does three jobs: it allocates an unused IP address from its pool for that node, making sure the address is unique cluster-wide; it wires up routes &mdash; updating local routing and/or the underlying network fabric &mdash; so that IP is reachable from every other node, without NAT; and, if any NetworkPolicy selects that Pod, it programs the node's packet filtering to enforce it. The CNI plugin then hands the assigned IP back to the kubelet, which finishes starting the Pod's containers with that networking already in place.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Skipping the NetworkPolicy-enforcement step entirely, or implying the API server itself enforces NetworkPolicy &mdash; it only validates and stores the object; enforcement is always delegated to the CNI plugin. Also a red flag: describing IP allocation without mentioning that the CNI plugin also has to guarantee cluster-wide uniqueness, not just per-node uniqueness.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What happens if two different CNI plugins somehow allocated overlapping IP ranges on two different nodes?" (Strong answer: that would break the flat-network guarantee outright &mdash; two Pods with the same IP on different nodes would make routing and NetworkPolicy enforcement both fail unpredictably, since nothing could tell which Pod a given IP actually referred to. This is exactly why CNI plugins are careful about pool/range allocation per node, and why running two different CNI plugins simultaneously on one cluster is not a supported configuration.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> You inherit a cluster where NetworkPolicy objects exist and look correct, but traffic isolation clearly isn't happening. What's your first suspicion, and how do you confirm it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>My first suspicion is that the installed CNI plugin doesn't actually enforce NetworkPolicy at all. NetworkPolicy objects go through the same API server validation and etcd storage as any other Kubernetes object, regardless of what the underlying CNI plugin supports &mdash; the API server has no way to know or check whether the installed plugin will act on the policy. So a correctly-written policy can sit validly in etcd, show up fine in <code>kubectl get networkpolicy</code>, and simply never be enforced. To confirm it, I'd check which CNI plugin is actually installed and whether it documents NetworkPolicy support (the default <code>kind</code> cluster's CNI, for instance, doesn't enforce it out of the box), and then directly test the isolation the policy claims to provide &mdash; try the traffic the policy should be blocking and see if it actually gets blocked, rather than trusting the object's presence alone.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "the policy must be misconfigured" without first ruling out the CNI plugin as the actual cause &mdash; a syntactically and semantically correct policy on a non-enforcing CNI plugin looks identical, from <code>kubectl get</code>'s output, to a correctly enforced one.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you check, without applying anything, whether a given CNI plugin supports NetworkPolicy enforcement at all?" (Strong answer: check the CNI plugin's own documentation and installed feature set &mdash; some plugins (a bare "flannel-only" setup, for instance) explicitly don't implement NetworkPolicy, while Calico, Cilium, and others do. There's no generic Kubernetes API you can query cluster-wide to ask "does my CNI enforce NetworkPolicy" &mdash; it's a property of the specific plugin installed, which is exactly why this is worth confirming before relying on any NetworkPolicy for real isolation.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Compare Calico, Cilium, and the AWS VPC CNI on the specific axes that matter for a GPU-heavy, multi-tenant serving cluster.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Four axes matter most: throughput/latency overhead, NetworkPolicy expressiveness, encryption cost, and IP address capacity. Calico can run in a pure-routing (BGP) mode with no encapsulation overhead, or fall back to an overlay (IP-in-IP/VXLAN) when the network can't support native routing, and has mature NetworkPolicy support with its own richer CRDs beyond the native spec. Cilium is built on eBPF, giving it a real throughput and latency advantage over traditional iptables-based filtering at high connection counts &mdash; genuinely relevant for a busy model-serving cluster with heavy concurrent inference traffic &mdash; and it supports transparent Pod-to-Pod encryption plus rich, identity-aware policy. The AWS VPC CNI skips overlay networking entirely, assigning Pods real VPC IP addresses so they're natively routable with no encapsulation, generally the best raw throughput on AWS, but at the cost of consuming real VPC IP addresses per Pod, a genuine subnet-sizing constraint at scale. None of the three wins on every axis &mdash; the right choice depends on which axis matters most for the actual workload: raw throughput for GPU traffic, policy richness for a heavily multi-tenant cluster, or IP capacity for a very large cluster on a constrained subnet.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Naming only one CNI plugin as "the best" without qualifying it against a specific workload or constraint. Also a red flag: not knowing that encapsulation/overlay overhead is the single most consequential axis specifically for GPU workloads moving large volumes of data between nodes, as opposed to a typical small-request web service.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team tells you their model-serving cluster is CPU-bound on every node and they suspect encryption overhead, what would you actually check before recommending they turn off transparent encryption?" (Strong answer: benchmark the actual CPU cost of encryption under realistic traffic volume rather than assuming it's the cause &mdash; encryption cost is real but workload-dependent, and turning off encryption for a multi-tenant cluster carrying sensitive model inputs/outputs is a real security trade-off, not a free performance win, so it's worth confirming encryption is actually the bottleneck before giving up the protection it provides.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Explain default-allow vs. default-deny in Kubernetes NetworkPolicy, and why a rule that only checks a Pod label without a namespace selector can be a real security gap.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Before any NetworkPolicy selects a Pod, that Pod is default-allow &mdash; all ingress and egress traffic is permitted, because nothing has restricted it. The moment any NetworkPolicy's <code>podSelector</code> matches a Pod for a given direction, that Pod flips to default-deny for that direction: only traffic explicitly allowed by some matching policy's rules gets through, everything else is dropped. A rule that allows traffic from Pods labeled, say, <code>app: api-gateway</code> with no <code>namespaceSelector</code> checks only that label, cluster-wide &mdash; it doesn't care which namespace the caller is actually in. In a multi-tenant cluster where namespaces are the real trust boundary between teams, nothing stops a different, untrusted team's namespace from containing a Pod that also happens to carry that same label, whether by coincidence, a copy-pasted manifest, or a compromised Pod deliberately relabeling itself to slip through. The fix is always pairing a <code>podSelector</code> with a <code>namespaceSelector</code> inside the same <code>from</code> entry, so the rule checks both who the caller claims to be <em>and</em> which namespace &mdash; the dimension the platform team actually controls &mdash; it's really coming from.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing default-deny as the universal starting point &mdash; it isn't; default-allow is the actual Kubernetes default until a policy says otherwise. Also a red flag: treating a label-only rule as "good enough" without recognizing that Pod labels are set by whoever owns that Pod's spec, not by the platform team, making them an untrusted dimension to gate access on alone.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you combine a namespaceSelector and a podSelector as two separate entries in the same `from` list instead of inside one entry, what actually changes?" (Strong answer: two separate `from` list entries are OR'd together &mdash; the rule would then allow any Pod in the matching namespace OR any Pod anywhere with the matching label, which reopens exactly the gap a combined selector was meant to close. The two selectors have to sit inside the same single `from` list entry to be AND'd, which is the detail that most commonly gets NetworkPolicy authoring wrong in practice.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A CNI plugin does three jobs on every Pod creation: allocate an IP, wire up routes, and <code>____</code> any NetworkPolicy that selects the Pod, if it supports it.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="enforce" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A CNI plugin with no NetworkPolicy support will validate and store a NetworkPolicy object in etcd but <code>____</code> enforce it.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="never,silently never" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> <code>____</code> is the Linux kernel technology Cilium is built on, letting it filter packets and load-balance directly inside the kernel instead of through traditional iptables chains.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="eBPF" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Two separate entries in the same NetworkPolicy <code>from</code> list are combined with <code>____</code> logic, while a namespaceSelector and podSelector inside one entry are combined with AND.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="OR,or" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A default-deny-egress baseline blocks DNS resolution too, since a lookup to CoreDNS is itself outbound <code>____</code> traffic.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="egress" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the CNI, NetworkPolicy, and DNS in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (which component enforces what, and why a correctly-declared object can still do nothing), not just "NetworkPolicy secures the cluster" &mdash; always be ready to trace a real or hypothetical isolation failure step by step, the way Question 3's answer does.</li>
+    <li>Pair this set with Session 6.5's multi-tenancy questions later in Week 6 for the fuller picture of securing a shared GPU cluster.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-6-2-storage-in-kubernetes/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

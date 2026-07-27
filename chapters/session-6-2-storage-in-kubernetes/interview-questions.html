@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 6.2: Storage in Kubernetes — PV/PVC, StorageClasses, access modes, and StatefulSets, with strong-answer, red-flag, and follow-up breakdowns, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-2" data-chapter-id="session-6-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Storage in Kubernetes</h1>
+  <p>
+    Storage questions separate candidates fast, because there's a
+    genuinely common failure mode hiding in this topic &mdash; picking
+    <code>ReadWriteOnce</code> by habit for a workload that's actually
+    shared-read-many &mdash; and it's easy to tell in thirty seconds whether a
+    candidate has actually hit that failure or just memorized the PV/PVC
+    definitions. Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Explain the relationship between a PersistentVolume and a PersistentVolumeClaim, and why Kubernetes splits storage into two objects instead of one.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A PersistentVolume represents real, provisioned storage capacity &mdash; an actual disk, a network volume, a cloud block-storage volume &mdash; and is normally created by a cluster admin, directly or automatically via a StorageClass's provisioner. A PersistentVolumeClaim is a developer-facing request for storage capability (how much, which access mode, which storage class), made from inside a namespace, without naming any specific backing volume. Kubernetes binds a matching PV to a PVC, and a Pod spec always references the claim, never the volume directly, so the underlying storage implementation &mdash; which disk, which cloud provider, which backend &mdash; can change without touching the application's manifest. The split is the same abstraction a Service provides over a shifting set of Pod IPs, applied to storage: the Pod spec stays stable even as what's actually behind it changes.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a PV and PVC as basically interchangeable, or saying a Pod references the PV directly &mdash; that inverts the entire point of the abstraction. Also a red flag: no mention of who typically creates each object (this is what signals the candidate understands the admin/developer separation of concerns, not just the object names).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What actually happens, mechanically, when a PVC is deleted while a Pod is still using it?" (Reasonable answer: Kubernetes marks the PVC as `Terminating` but won't actually finalize its deletion while a Pod still references it, via a finalizer; the volume stays mounted and usable until the consuming Pod is also deleted, at which point the PVC's `persistentVolumeReclaimPolicy` &mdash; `Retain`, `Delete`, or `Recycle` &mdash; determines what happens to the underlying PV and its data.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> A distributed training job's worker Pods are stuck in <code>ContainerCreating</code> when scaling past the first replica. Walk me through how you'd diagnose it, and what a storage-related root cause would look like.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>kubectl describe pod &lt;name&gt;</code> first, and read the Events section &mdash; for a storage-related cause specifically, it shows a `FailedAttachVolume` event with a `Multi-Attach error` message naming the PVC and the Pod it's already attached to. Then confirm directly: `kubectl get pvc &lt;name&gt; -o yaml` to check the `accessModes`, and cross-reference against the workload's replica count and whether the Pods are landing on different nodes (`kubectl get pods -o wide`). If the access mode is `ReadWriteOnce` and replicas &gt; 1 are scheduled onto different nodes, that's the root cause: RWO permits exactly one node to hold the mount at a time, so the first replica claims it and every other replica scheduled elsewhere gets stuck indefinitely, not crashing, not erroring in application logs &mdash; just silently stuck.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to checking application logs or restarting Pods &mdash; the failure happens before the container process ever starts, so there's nothing in application logs to find, and restarting a Pod stuck this way just produces another stuck Pod. A candidate should recognize this as a scheduling/attach-layer failure, not a runtime one.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Once you've confirmed that's the cause, what specifically do you change, and how do you decide which fix is correct?" (Strong answer: change the PVC's accessModes to `ReadOnlyMany` if every replica only reads the volume, or `ReadWriteMany` if some of them also need to write into shared space &mdash; the decision comes from how the workload actually uses the volume, not from picking whichever mode makes the error disappear fastest.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> When would you reach for a StatefulSet instead of a Deployment, specifically because of storage?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>When each replica needs its own private, persistent volume that survives that specific replica's restart &mdash; not a volume shared across all replicas, and not a fresh empty volume every time a replica is recreated. A Deployment's replicas are anonymous and interchangeable by design: any replica can be killed and replaced by an identical one, with no concept of "replica #2 specifically," which makes per-replica state structurally impossible to track reliably. A StatefulSet's `volumeClaimTemplate` provisions one distinct PVC per replica, following a predictable naming pattern tied to the replica's own stable identity (`data-vector-db-0`, `data-vector-db-1`, ...), and critically, if a specific replica is deleted and recreated, it reattaches to its own previous PVC. A distributed vector database or a Kafka-style broker, where each node owns its own shard and must not lose track of which shard is which across a restart, is the textbook case.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>"Use a StatefulSet whenever the app is stateful" with no mention of the per-replica identity/storage mechanism specifically &mdash; that's a true but shallow answer; a strong candidate names `volumeClaimTemplates` and the stable-identity guarantee as the actual mechanism, not just a category label.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you hand-authored three separate single-replica Deployments, each with its own dedicated PVC, would that give you the same guarantee?" (Strong answer: functionally close, yes, but it's a worse version of what a StatefulSet already does natively &mdash; you'd be manually maintaining the naming consistency, the ordered rollout behavior, and the stable network identity that `volumeClaimTemplates` and a headless Service generate automatically; the moment you're hand-wiring N PVCs to N single-replica Deployments to fake this, you've reinvented a StatefulSet, worse.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What does <code>volumeBindingMode: WaitForFirstConsumer</code> actually fix, and what breaks without it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>With the default immediate binding mode, a dynamically-provisioned volume gets created (and pinned to an availability zone or node group) the moment the PVC is created &mdash; before Kubernetes has decided which node the consuming Pod will actually run on. If the scheduler later picks a node in a different zone, the Pod can only run where the volume already lives, and if no node with room exists there, the Pod can be stranded, unable to schedule at all. `WaitForFirstConsumer` delays the actual provisioning until a Pod referencing the PVC is being scheduled, so the provisioner places the volume in the same zone the scheduler already chose for the Pod &mdash; fixing the ordering problem by making volume placement follow Pod placement, instead of constraining Pod placement to wherever the volume happened to land first.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing `WaitForFirstConsumer` as just "a performance optimization" or being unable to explain the specific zone-mismatch failure it prevents &mdash; this setting exists to fix a correctness problem (Pods stranded outside the volume's zone), not a speed one.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Would this setting matter at all for a single-zone cluster with only local-node storage?" (Reasonable answer: less so &mdash; the zone-mismatch failure mode specifically requires multiple zones or node groups for the provisioner to guess wrong about; in a genuinely single-zone, uniform-storage cluster the practical risk immediate binding introduces is much smaller, though `WaitForFirstConsumer` is still a safe default with no real downside.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Design the storage strategy for a platform that needs to serve a large shared, read-only dataset to many GPU training workers, and also run a small stateful vector database &mdash; what access modes and object types would you use for each, and why?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The shared training dataset: a single PVC provisioned `ReadOnlyMany`, backed by a StorageClass whose provisioner actually supports concurrent multi-node reads (NFS, a cloud "file storage" tier, or a distributed filesystem) &mdash; not ordinary block storage, which is RWO-only by hardware nature. Every worker Pod's spec references that one PVC by name; a Deployment is the right object type here, since the workers are anonymous and interchangeable &mdash; any worker can die and be replaced without anyone caring which specific worker it was. The vector database: a StatefulSet with a `volumeClaimTemplate` requesting `ReadWriteOnce` per replica, on fast block storage (an ordinary SSD-backed StorageClass is fine, since exactly one Pod ever touches its own shard), plus a headless Service for stable per-replica network identity so replicas can find each other and shard ownership survives restarts. The dividing line in both cases is the same question: how many Pods, on how many nodes, actually touch this data, and does more than one of them write to it?</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing the same access mode or object type for both workloads &mdash; that's the exact mistake this whole chapter is built around avoiding. A candidate who reaches for `ReadWriteOnce` for the shared dataset, or a Deployment for the vector database, hasn't internalized why the two workloads are structurally different.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would go wrong, specifically, if you swapped the two — RWX for the vector database's per-shard storage, RWO for the shared dataset?" (Strong answer: RWO for the shared dataset strands every worker after the first in `ContainerCreating`, a hard scheduling failure; RWX for the vector database's shard storage wouldn't break anything outright since RWX is a superset of what a single-writer workload needs, but it likely means paying for a more expensive, network-backed storage tier the workload never needed &mdash; a quieter cost mistake instead of a visible outage.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A Pod spec always references a PersistentVolume<code>____</code> by name, never the PersistentVolume itself.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="Claim,claim" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> An access mode that permits exactly one node to mount a volume read-write at a time is <code>____</code> (abbreviation).</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="RWO,ReadWriteOnce" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A stuck-mount storage failure shows up in <code>kubectl describe pod</code>'s Events as a <code>Failed____Volume</code> / Multi-Attach error.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="Attach,attach" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> <code>volumeBindingMode: WaitForFirstConsumer</code> delays provisioning until a Pod is being <code>____</code>, so the volume lands in the right zone.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="scheduled,schedule" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A <code>____</code> gives each replica its own distinct PVC via <code>volumeClaimTemplates</code>, unlike a Deployment's anonymous, interchangeable replicas.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="StatefulSet,stateful set" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through PV/PVC, access modes, and StatefulSets in an interview without hedging.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>The RWO-by-habit trap is the single most common mistake in this topic &mdash; if you catch yourself defaulting to it, pause and ask "how many Pods, on how many nodes, actually touch this data, and does more than one of them write to it?" out loud, every time, until it's automatic.</li>
+    <li>Pair this set with Session 6.3's autoscaling questions for a fuller picture of what "scaling a stateful workload safely" actually requires by the end of this stretch of Week 6.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-6-3-autoscaling/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

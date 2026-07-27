@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 6.1: Cluster Networking & the CNI — complete a NetworkPolicy suite so a model-server Pod can only be reached by one specific api-gateway caller, and nothing else.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-1" data-chapter-id="session-6-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.1 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Complete a NetworkPolicy Suite for a Model-Serving Namespace</h1>
+  <p>
+    This chapter's whole point about NetworkPolicy is that Kubernetes
+    networking defaults to fully open &mdash; every Pod can reach every
+    other Pod, cluster-wide, until you explicitly say otherwise. You've
+    been handed a namespace layout where that default has already been
+    narrowed with a <code>deny-all-ingress</code> policy, but the one
+    connection that's actually supposed to work &mdash;
+    <code>api-gateway</code> (in the <code>platform</code> namespace)
+    calling <code>model-server</code> (in the <code>ml-serving</code>
+    namespace) on port <code>8443</code> &mdash; is currently broken too,
+    because nothing has explicitly allowed it back in yet. Your job is to
+    complete the second policy so that, and only that, connection is
+    allowed through.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No live cluster is required for this exercise, and none is wired up
+    here &mdash; these manifests are designed to be reviewed and validated
+    for syntax and structure, exactly like Week 5's manifest-based
+    exercises. If you do have access to a local cluster (<code>kind</code>,
+    <code>minikube</code>, <code>k3d</code>) with a NetworkPolicy-capable
+    CNI installed &mdash; note the default <code>kind</code> cluster's CNI
+    does <strong>not</strong> enforce NetworkPolicy out of the box, you'd
+    need to install Calico or Cilium on it first, itself a nice way to see
+    this session's Sub-topic 3 made concrete &mdash; you're encouraged to
+    actually apply these and test the connection with
+    <code>kubectl exec ... -- curl</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="namespaces.yaml">namespaces.yaml (given &mdash; don't edit)</a>
+    <a href="model-server-deployment.yaml">model-server-deployment.yaml (given &mdash; don't edit)</a>
+    <a href="api-gateway-deployment.yaml">api-gateway-deployment.yaml (given &mdash; don't edit)</a>
+    <a href="networkpolicy.yaml">networkpolicy.yaml (the file you complete)</a>
+    <a href="solution/networkpolicy.yaml">solution/networkpolicy.yaml (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the three "given" manifests first</h3>
+    <p>
+      Before touching <code>networkpolicy.yaml</code>, answer these for
+      yourself: what label does <code>model-server</code>'s Pod template
+      actually carry, and what port does its container listen on? What
+      label does <code>api-gateway</code>'s Pod template carry? What
+      namespace is <code>api-gateway</code> actually in, and what label
+      does <em>that namespace itself</em> carry (check
+      <code>namespaces.yaml</code> &mdash; namespace labels are what a
+      <code>namespaceSelector</code> matches against, not the namespace's
+      <code>name</code>)?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Fill in the four placeholders in <code>networkpolicy.yaml</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-placeholder-needs.txt</span>
+      </div>
+      <pre><code>allow-model-server-from-api-gateway's outer podSelector
+  -> the Pod label model-server's own Deployment carries
+
+namespaceSelector.matchLabels.team
+  -> the label the CALLER's namespace (platform) itself carries
+
+inner podSelector.matchLabels.app
+  -> the Pod label api-gateway's own Deployment carries
+
+ports[0].port
+  -> the exact containerPort model-server listens on</code></pre>
+    </div>
+    <p>
+      Each <code>___FILL_ME___</code> has a comment right above it telling
+      you exactly what belongs there. Get all four right and the rule
+      reads, in plain English: "allow ingress to <code>model-server</code>
+      only from <code>api-gateway</code> Pods, only when those Pods are in
+      a namespace labeled the way <code>platform</code> actually is, only
+      on the port <code>model-server</code> actually listens on."
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Validate the YAML you wrote</h3>
+    <p>
+      There's no live cluster in this environment, so validation here
+      means syntax and structure, not a real <code>kubectl apply</code>:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -c "import yaml; list(yaml.safe_load_all(open('networkpolicy.yaml')))"</code></pre>
+    </div>
+    <p>
+      If that runs with no error, your YAML is syntactically valid &mdash;
+      it does <strong>not</strong> mean your label/namespace/port values
+      are semantically correct. Task 4 is how you actually check that.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Trace it by hand</h3>
+    <p>
+      With your filled-in values, trace through: would a Pod labeled
+      <code>app: api-gateway</code>, sitting in the <code>platform</code>
+      namespace, actually match both the <code>namespaceSelector</code>
+      and <code>podSelector</code> you wrote? Would a differently-labeled
+      Pod in <code>platform</code>, or a Pod labeled
+      <code>app: api-gateway</code> sitting in some <em>other</em>
+      namespace, be correctly excluded? If you can't answer both
+      confidently, revisit your selectors before checking the solution.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the policy by dropping the
+      <code>namespaceSelector</code> entirely and only matching on
+      <code>podSelector: {matchLabels: {app: api-gateway}}</code>,
+      reasoning that "the label is specific enough, nobody else would use
+      that name." Using this chapter's Sub-topic 4 argument, explain
+      concretely what could go wrong with that simplification in a
+      cluster shared by multiple teams &mdash; and why a namespace, not a
+      label, is the actual trust boundary a NetworkPolicy should lean on.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a NetworkPolicy that only allows api-gateway in" gets you a plausible-looking rule that checks a Pod label only, cluster-wide &mdash; it silently skips the namespace boundary that's the entire point of this exercise. A good prompt has to name both dimensions explicitly (which namespace, which Pod label, within that namespace) and ask the assistant to justify why a single <code>from</code> entry combining both selectors is an AND, not two separate entries that would OR them together.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Kubernetes NetworkPolicy that allows model-server to be reached only by api-gateway Pods in the platform namespace, on port 8443..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it combine the namespaceSelector and
+        podSelector inside ONE `from` entry (AND), not two separate entries
+        (OR)? Does it explain why dropping the namespaceSelector would be a
+        real security gap, not just a simplification? That comparison is the
+        real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Kubernetes NetworkPolicy for the `ml-serving` namespace that allows
+ingress to Pods labeled `app: model-server` ONLY from Pods labeled
+`app: api-gateway` that are themselves running in a namespace labeled
+`team: platform` (not by namespace name -- by the namespace's own label),
+on TCP port 8443, and nothing else from nowhere else.
+
+Make sure the namespaceSelector and podSelector are combined inside a
+SINGLE `from` list entry (an AND: caller must match both conditions), not
+written as two separate `from` entries (which would OR them together and
+allow any Pod in the `platform` namespace OR any Pod anywhere labeled
+`app: api-gateway`, regardless of namespace). Then explain, concretely,
+why a rule that checks only the Pod label and skips the namespaceSelector
+would be a real security gap in a cluster shared by multiple teams -- not
+just a harmless simplification.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Fill in all four
+    placeholders, run the <code>yaml.safe_load_all</code> check above to
+    confirm valid syntax, complete Task 4's trace-by-hand, then compare
+    your completed file against
+    <a href="solution/networkpolicy.yaml">solution/networkpolicy.yaml</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

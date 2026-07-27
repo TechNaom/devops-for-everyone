@@ -1,0 +1,9 @@
+[
+  { "name": "finetune-large",      "namespace": "research",           "cpu": 4, "memory_gi": 16, "gpu": 1 },
+  { "name": "finetune-huge",       "namespace": "research",           "cpu": 6, "memory_gi": 24, "gpu": 2 },
+  { "name": "eval-job",            "namespace": "research",           "cpu": 2, "memory_gi": 8,  "gpu": 0 },
+  { "name": "tiny-sidecar-test",   "namespace": "research",           "cpu": 1, "memory_gi": 2,  "gpu": 0 },
+  { "name": "serve-llm-a",         "namespace": "inference-serving",  "cpu": 4, "memory_gi": 16, "gpu": 1 },
+  { "name": "serve-llm-b",         "namespace": "inference-serving",  "cpu": 4, "memory_gi": 16, "gpu": 1 },
+  { "name": "monster-pod",         "namespace": "inference-serving",  "cpu": 8, "memory_gi": 32, "gpu": 2 }
+]

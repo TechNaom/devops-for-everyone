@@ -1,0 +1,56 @@
+# The v2 canary -- Session 6.4's progressive-rollout pattern. Deliberately
+# fixed at 1 replica (never autoscaled -- see hpa.yaml, which targets only
+# model-server-v1) so a bad v2 build's blast radius stays small, and
+# deliberately on the LOWER inference-canary-priority class from
+# priorityclass.yaml, so it is never the Deployment preempting anything
+# under GPU contention. 1 replica x nvidia.com/gpu: "1" = the 3rd and
+# final GPU this namespace's ResourceQuota allows.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-server-v2
+  namespace: inference-lab
+  labels:
+    app: model-server
+    version: v2
+    tier: serving
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: model-server
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: model-server
+        version: v2
+        tier: serving
+    spec:
+      priorityClassName: inference-canary-priority
+      containers:
+        - name: model-server
+          image: ghcr.io/example/mini-model-server:2.0.0-canary
+          ports:
+            - containerPort: 8080
+          env:
+            - name: MODEL_VERSION
+              value: "v2"
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "1"
+              memory: "2Gi"
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: model-weights
+          persistentVolumeClaim:
+            claimName: model-weights-pvc
+            readOnly: true

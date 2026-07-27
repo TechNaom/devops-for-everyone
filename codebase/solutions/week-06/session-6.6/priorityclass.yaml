@@ -1,0 +1,37 @@
+# Session 6.5's fair-scheduling pattern: on a shared GPU cluster, "first
+# come, first scheduled" isn't good enough -- when GPU capacity is scarce,
+# the scheduler needs to know which Pods matter more if it has to choose.
+# PriorityClasses are cluster-scoped (no `namespace:` field), but the
+# Deployments in this same manifest set reference them by name via
+# `spec.template.spec.priorityClassName`.
+#
+# The stable v1 serving path gets the high-priority class: it's the
+# version actually taking production traffic, so under GPU contention it
+# should preempt lower-priority Pods rather than the other way around.
+# The v2 canary gets a deliberately lower priority: it's a small-blast-
+# radius experiment, not the path a customer's request depends on, so if
+# capacity gets tight, the canary is the one that should wait or be
+# evicted first -- never the stable version.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: inference-high-priority
+value: 1000000
+globalDefault: false
+description: >-
+  For the stable, traffic-serving model-server Deployment. Preempts
+  lower-priority Pods on a GPU-constrained node before this Pod is left
+  unschedulable.
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: inference-canary-priority
+value: 100000
+globalDefault: false
+description: >-
+  For the v2 canary Deployment only. Deliberately lower than
+  inference-high-priority, so a canary experiment never preempts the
+  stable serving path for scarce GPU capacity -- it's the first thing
+  that waits, or gets evicted, if the namespace's GPU quota is under
+  pressure.

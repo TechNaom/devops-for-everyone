@@ -1,0 +1,41 @@
+# Session 6.1's CNI/NetworkPolicy pattern: by default, every Pod in a
+# Kubernetes cluster can reach every other Pod, in every namespace --
+# NetworkPolicy is how you actually restrict that, and it only takes
+# effect at all on a cluster whose CNI plugin enforces it (Calico,
+# Cilium, etc. -- not every CNI does).
+#
+# `podSelector` picks which Pods this policy applies TO: every Pod
+# labeled `app: model-server` (both the v1 and v2 Deployments' Pods,
+# since both carry that label). `policyTypes: [Ingress]` means this
+# policy governs incoming traffic only. The single `ingress` rule allows
+# traffic ONLY from Pods labeled `role: gateway`, on port 8080 --
+# anything else attempting to reach a model-server Pod (another
+# tenant's Pod in this namespace, a compromised sidecar, a stray debug
+# Pod someone kubectl-ran by hand) is dropped, silently, by the CNI's
+# dataplane, not by the application.
+#
+# This is a default-deny-by-selection policy, not a default-deny-all
+# policy for the whole namespace -- it only restricts Pods matching
+# `app: model-server`. A real cluster serving many tenants usually pairs
+# this with a namespace-wide default-deny NetworkPolicy too, so every new
+# workload starts locked down instead of relying on someone remembering
+# to write one.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: model-server-allow-gateway-only
+  namespace: inference-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: model-serverr
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              role: gateway
+      ports:
+        - protocol: TCP
+          port: 8080

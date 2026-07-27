@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: training-worker
+  namespace: training
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: training-worker
+  template:
+    metadata:
+      labels:
+        app: training-worker
+    spec:
+      containers:
+      - name: training-worker
+        image: registry.example.com/training-worker:3.2.0
+        command: ["python", "train.py", "--dataset-dir", "/data/training-set"]
+        volumeMounts:
+        - name: dataset
+          mountPath: /data/training-set
+          readOnly: true
+        resources:
+          requests:
+            nvidia.com/gpu: 1
+          limits:
+            nvidia.com/gpu: 1
+      volumes:
+      - name: dataset
+        persistentVolumeClaim:
+          claimName: training-dataset-claim

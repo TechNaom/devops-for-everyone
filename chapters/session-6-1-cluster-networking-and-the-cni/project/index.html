@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.1 Project: Multi-Tenant GPU Cluster Network Isolation — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 6.1 — design a full NetworkPolicy suite for a multi-tenant, shared GPU cluster: two tenants that must never reach each other, a shared model registry both may call, and a monitoring namespace that scrapes every tenant.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-6-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 6.1 Project</span>
+    <span class="reading-time">40&ndash;50 min, written + manifests</span>
+  </div>
+  <h1>Multi-Tenant GPU Cluster Network Isolation</h1>
+  <p>
+    The Pro-path build for this session: design a <strong>full
+    NetworkPolicy suite for a multi-tenant, shared GPU cluster namespace
+    layout</strong> &mdash; multiple team namespaces that must never
+    reach each other directly, a shared <code>model-registry</code>
+    namespace every team may call on a specific port, and a
+    <code>monitoring</code> namespace that must be able to scrape every
+    team's Pods on a metrics port, without punching a hole in anything
+    else. This is exactly the shared-GPU-cluster scenario Session 6.5's
+    multi-tenancy work builds toward.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  1 allowed caller, 1 protected workload, 1 namespace pair.
+This project:   2 tenants that must never reach EACH OTHER, 1 shared
+                destination (model-registry) BOTH tenants may reach
+                without being allowed to reach each other, and 1
+                cross-cutting caller (monitoring) that must reach into
+                EVERY tenant namespace on a port neither tenant-to-
+                registry rule uses -- three genuinely different traffic
+                shapes layered into the same namespace set.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it lays
+    out the four-namespace cluster (<code>team-vision</code>,
+    <code>team-nlp</code>, <code>model-registry</code>,
+    <code>monitoring</code>) and the four requirements your policy suite
+    has to satisfy simultaneously. Then open
+    <a href="network-policies-starter.yaml">network-policies-starter.yaml</a>
+    and fill in every <code>___FILL_ME___</code> placeholder. Compare
+    against <a href="solution.md">solution.md</a> and
+    <a href="network-policies-solution.yaml">network-policies-solution.yaml</a>
+    once you've made a genuine attempt &mdash; they include the full
+    reasoning, not just the finished file.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="namespaces.yaml">namespaces.yaml (given &mdash; don't edit)</a>
+    <a href="shared-workloads.yaml">shared-workloads.yaml (given &mdash; don't edit)</a>
+    <a href="network-policies-starter.yaml">network-policies-starter.yaml (the file you complete)</a>
+    <a href="network-policies-solution.yaml">network-policies-solution.yaml (reference)</a>
+    <a href="solution.md">solution.md (full reasoning)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A deny-all baseline per tenant namespace</strong> &mdash; both <code>team-vision</code> and <code>team-nlp</code> need their own <code>deny-all-ingress</code> and <code>deny-all-egress</code> policies, plus an <code>allow-dns-egress</code> rule (already given) without which nothing else in the suite can even resolve a name to connect to.</li>
+    <li><strong>A narrowly-scoped egress rule to the shared registry</strong>, in each tenant namespace, matching <code>model-registry</code>'s own namespace label and the registry Deployment's Pod label, on the exact port it listens on &mdash; not a broader "allow this whole namespace" rule.</li>
+    <li><strong>A narrowly-scoped ingress rule allowing monitoring in</strong>, in each tenant namespace, matching the <code>monitoring</code> namespace's own label and the Prometheus Deployment's Pod label, on the exact scrape port &mdash; and nothing else.</li>
+    <li><strong>One ingress rule in <code>model-registry</code> that admits both tenants independently</strong>, using two separate <code>namespaceSelector</code> entries in the same <code>from</code> list (an OR), without ever writing a rule that lets <code>team-vision</code> and <code>team-nlp</code> reference each other as allowed peers.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out, precisely, how you'd verify Requirement 1 (tenants can never reach each other) holds &mdash; given that it's enforced <em>by omission</em>, not by any single rule, what exactly would you grep or read through in the finished manifest to confirm no allow-rule anywhere references the other tenant's namespace label?</li>
+    <li>Consider what would need to change if a third tenant, <code>team-audio</code>, joined the cluster later &mdash; does your design require touching every existing tenant's policies, or only adding a parallel set for the new tenant plus one more <code>namespaceSelector</code> entry in <code>model-registry</code>'s rule?</li>
+    <li>Trace through what would happen if someone accidentally combined the two tenant <code>namespaceSelector</code> entries in <code>model-registry</code>'s rule into a single <code>from</code> entry alongside a <code>podSelector</code>, instead of two separate list entries &mdash; would that break admitting both tenants, admit something broader than intended, or both?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      Both <code>team-vision</code> and <code>team-nlp</code> need
+      <em>identical</em> values in their <code>allow-egress-to-registry</code>
+      and <code>allow-ingress-from-monitoring</code> policies &mdash; the
+      registry's namespace label, its Pod label, its port, monitoring's
+      namespace label, Prometheus's Pod label, and its scrape port are
+      all the same in both namespaces. A teammate argues this looks
+      suspiciously like copy-paste laziness and that each tenant's policy
+      should somehow be "more specific to that tenant." Explain precisely
+      why identical values here are <em>correct</em>, not a shortcut &mdash;
+      what varies between the two tenants' policies, and what
+      deliberately doesn't, and why.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking for "NetworkPolicy for a multi-tenant cluster" and getting back a suite that either accidentally lets tenants reach each other through an over-broad `model-registry` rule, or forgets the DNS-egress rule entirely and produces a suite that would silently fail to resolve any name against a default-deny-egress baseline. The real spec needs all three traffic shapes (tenant isolation, shared-service access, cross-cutting monitoring) reasoned about together, not filed as one shared "allow" rule that quietly reopens tenant-to-tenant access.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a NetworkPolicy suite for two tenant namespaces that must never reach each other, but both need to reach a shared registry namespace and be scraped by a monitoring namespace..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        reference solution &mdash; does it include an explicit DNS-egress
+        allow rule before anything else, does it use two separate
+        `namespaceSelector` list entries (OR) in `model-registry`'s rule
+        rather than one combined entry, and does it explicitly confirm no
+        rule anywhere lets the two tenant namespaces reference each other?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Design a complete Kubernetes NetworkPolicy suite for four namespaces on a
+shared GPU cluster: `team-vision` (label `tenant: vision`), `team-nlp`
+(label `tenant: nlp`), `model-registry` (label `role: shared-registry`,
+running Pods labeled `app: registry` on port 443), and `monitoring` (label
+`role: monitoring`, running Pods labeled `app: prometheus` that scrape port
+9100 on every tenant workload).
+
+Requirements, ALL of which must hold simultaneously:
+1. team-vision and team-nlp must NEVER reach each other, directly, ever.
+2. Both tenants may reach model-registry's `app: registry` Pods on port
+   443 only -- nothing else in model-registry.
+3. monitoring's `app: prometheus` Pods may reach ANY Pod in either tenant
+   namespace, on port 9100 only.
+4. Everything else is denied -- these three rules are the COMPLETE
+   allow-list for both tenant namespaces, which should each start from a
+   deny-all-ingress and deny-all-egress baseline.
+
+Don't forget: a default-deny-egress baseline also blocks DNS resolution,
+so each tenant namespace needs an explicit allow-egress rule to CoreDNS
+(kube-system, port 53 UDP+TCP) BEFORE any other egress rule can work in
+practice, or nothing will be able to even resolve model-registry's name.
+
+For model-registry's ingress rule, use TWO separate namespaceSelector
+entries in the same `from` list (matching `tenant: vision` and
+`tenant: nlp` respectively) rather than combining them into one entry --
+explain why that's an OR that admits both tenants independently, without
+ever creating a rule where team-vision and team-nlp reference each other.
+Then explicitly verify, in writing, that no allow-rule in either tenant
+namespace's ingress or egress list references the other tenant's
+namespace label anywhere in the finished suite.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A shared GPU cluster serving multiple teams is exactly the setting
+      where NetworkPolicy stops being a nice-to-have and becomes the
+      actual trust boundary between tenants who share hardware but not
+      trust. Knowing how to write one narrow allow-rule on top of a
+      deny-all baseline is Core-path knowledge; designing a suite where
+      several genuinely different traffic shapes &mdash; mutual tenant
+      isolation, a shared destination reachable by multiple untrusted
+      parties without those parties reaching each other, and a
+      cross-cutting caller that must reach into every tenant &mdash; all
+      hold correctly <em>at the same time</em>, without any one rule
+      accidentally reopening what another rule exists to close, is the
+      architect-level extension this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

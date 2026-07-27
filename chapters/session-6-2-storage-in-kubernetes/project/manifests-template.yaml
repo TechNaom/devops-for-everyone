@@ -1,0 +1,87 @@
+# Project template: A Small Distributed Vector Database
+#
+# Fill in the four TODOs below so that:
+#   - `vecdb-0`, `vecdb-1`, `vecdb-2` each get their own persistent, exclusive
+#     50Gi volume on fast SSD storage that survives that specific replica's
+#     restart.
+#   - Each replica has a stable, individually-addressable network identity.
+#   - Replicas come up in order on a fresh cluster bring-up.
+#
+# Read scenario.md before filling these in. Compare against solution.md once
+# you've made a genuine attempt.
+
+---
+# The headless Service -- gives each replica a stable, individual DNS name
+# (vecdb-0.vecdb.<namespace>.svc.cluster.local, etc.) instead of routing
+# traffic to a random replica the way a normal ClusterIP Service would.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vecdb
+  namespace: vectordb
+  labels:
+    app: vecdb
+spec:
+  # TODO 1: what clusterIP value makes this a *headless* Service -- the
+  # thing that actually gives each replica its own stable DNS name via the
+  # StatefulSet, instead of load-balancing across all of them?
+  clusterIP: TODO
+  selector:
+    app: vecdb
+  ports:
+  - name: grpc
+    port: 7000
+    targetPort: 7000
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vecdb
+  namespace: vectordb
+spec:
+  # TODO 2: which field here has to name the headless Service above, so
+  # that Kubernetes knows which Service governs this StatefulSet's
+  # per-replica DNS entries?
+  serviceName: TODO
+  replicas: 3
+  selector:
+    matchLabels:
+      app: vecdb
+  template:
+    metadata:
+      labels:
+        app: vecdb
+    spec:
+      containers:
+      - name: vecdb
+        image: registry.example.com/vecdb:1.0.0
+        ports:
+        - name: grpc
+          containerPort: 7000
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/vecdb
+        env:
+        - name: VECDB_REPLICA_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+  # TODO 3: fill in the volumeClaimTemplates block. This is the single field
+  # that makes a StatefulSet provision one *distinct* PVC per replica
+  # (data-vecdb-0, data-vecdb-1, data-vecdb-2), instead of every replica
+  # sharing one PVC the way a Deployment's Pod template would if you just
+  # copy-pasted a `volumes:` block referencing one hardcoded claimName.
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      # TODO 4: what access mode is correct here, given that exactly one
+      # replica ever reads or writes its own shard -- and why is this a
+      # different answer than the shared training dataset PVC from this
+      # session's Core exercise?
+      accessModes: ["TODO"]
+      storageClassName: fast-ssd
+      resources:
+        requests:
+          storage: 50Gi
