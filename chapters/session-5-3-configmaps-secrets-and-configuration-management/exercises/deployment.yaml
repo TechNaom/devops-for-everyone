@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-api
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: invoice-api
+  template:
+    metadata:
+      labels:
+        app: invoice-api
+    spec:
+      containers:
+      - name: invoice-api
+        image: registry.example.com/invoice-api:1.4.2
+        envFrom:
+        - configMapRef:
+            name: invoice-api-config
+        env:
+        # BUG IS SOMEWHERE IN HERE -- this Pod will not start cleanly.
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: invoice-api-db-secret
+              key: DB_PASS
+        ports:
+        - containerPort: 8080

@@ -1,0 +1,15 @@
+# TODO: fill in the selector so this ONE Service sends traffic to Pods from
+# BOTH checkout-api-v1 and checkout-api-v2 -- use only the label the two
+# Deployments' Pod templates actually share.
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout-api-svc
+spec:
+  selector:
+    # TODO
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+  type: ClusterIP

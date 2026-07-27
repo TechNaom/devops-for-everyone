@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.3 ConfigMaps, Secrets &amp; Configuration Management — DevOps for Everyone</title>
+<meta name="description" content="Why configuration doesn't belong baked into a container image, how ConfigMaps and Secrets actually work, and the honest truth about what a Kubernetes Secret does and doesn't protect against.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.3</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>ConfigMaps, Secrets &amp; Configuration Management</h1>
+  <p><em>Session 5.2 gave you the objects that get your application's code running and reachable. This chapter is about something that sounds almost too small to deserve its own session: where does the configuration that code needs &mdash; a database hostname, a log level, a feature flag, a password &mdash; actually come from? The lazy answer is "bake it into the image," and Week 4 spent an entire week convincing you that's exactly the discipline you're building away from. Here's the real, mechanical alternative &mdash; and the single most commonly misunderstood fact in this whole area, stated as plainly as this program ever states anything: a Kubernetes Secret is not encrypted by default.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#why-not-baked-in">1. Why Configuration Doesn't Belong in the Image</a>
+    <a href="#configmaps">2. ConfigMaps</a>
+    <a href="#secrets">3. Secrets: What They Are, and What They Are NOT</a>
+    <a href="#worked-example">4. A Worked Example</a>
+  </nav>
+
+  <div class="hook">
+    A team promotes their service from staging to production the way most
+    teams eventually learn to: same image, no rebuild, just a new set of
+    environment variables and a different database to talk to. Then someone
+    new joins, sees a plaintext database password sitting in a Secret
+    object, and says "good, that's encrypted." It isn't. Nobody told them,
+    and now there's a credential everyone treats as protected that a single
+    <code>kubectl get secret -o yaml | base64 -d</code> away from anyone with
+    read access to that namespace. This chapter exists so that never happens
+    to you &mdash; ConfigMaps and Secrets are two of the simplest objects in
+    all of Kubernetes, and also two of the easiest to trust more than they
+    deserve.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="why-not-baked-in">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Why Configuration Doesn't Belong in the Image</h2>
+
+    <p>
+      Go back to Week 4's build-once-deploy-many principle for a second. The
+      entire point of that discipline was: you build a container image
+      exactly once, scan it, sign it, push it to a registry &mdash; and then
+      that <em>exact same set of bytes</em> is what runs in dev, what runs
+      in staging, and what runs in production. Nobody rebuilds the image
+      between environments. If you ever find yourself rebuilding an image
+      just to promote it from staging to prod, something has gone wrong with
+      your pipeline, because a rebuild is an opportunity for the bits to
+      differ, silently, between the version you tested and the version you
+      shipped.
+    </p>
+
+    <p>
+      Now ask: what's different between your dev, staging, and prod
+      deployments of the same service? Almost never the code. Almost always
+      the configuration &mdash; which database to talk to, which log level
+      to run at, which feature flags are on, which API keys to use.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual failure mode of baking config into an image?</span>
+      If configuration is hardcoded into the image (an environment variable
+      set with <code>ENV</code> in the <code>Dockerfile</code>, or a config
+      file <code>COPY</code>'d in at build time), you have exactly two bad
+      options. Bake three different images, one per environment &mdash; which
+      quietly breaks build-once-deploy-many, because now "the prod image"
+      and "the staging image" are different artifacts that were never
+      actually the same thing being promoted. Or bake one image with a
+      "smart" entrypoint script that tries to detect which environment it's
+      in and branch its own behavior &mdash; which just relocates the problem
+      into shell-script guesswork instead of solving it.
+    </div>
+
+    <p>
+      The correct shape is: <strong>the image is environment-agnostic, and
+      configuration is injected at deploy time.</strong> The same image,
+      unchanged, gets handed different configuration depending on where it's
+      deployed. This is precisely the extension of the twelve-factor app
+      idea that "config varies substantially across deploys, code does not"
+      &mdash; and Kubernetes gives you exactly the objects to make that
+      mechanical rather than aspirational: ConfigMaps for configuration
+      that isn't sensitive, and Secrets for configuration that is.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Pro path: two very different levels of responsibility</span>
+      <ul>
+        <li>A developer shipping one service needs to know: put non-sensitive config in a ConfigMap, put sensitive config in a Secret, wire both into the Pod spec. That's Core-path fluency.</li>
+        <li>An architect designing the platform those services run on needs to additionally decide: how many ConfigMaps per environment, whether config lives in the same Git repo as the Deployment YAML or a separate one, and &mdash; the much bigger question this chapter only introduces and Week 11 covers properly &mdash; whether raw Kubernetes Secrets are even good enough for this organization's threat model, or whether an external secrets manager needs to sit in front of them.</li>
+        <li>Same objects, two very different levels of responsibility for them &mdash; the recurring Core/Pro framing of this whole program, applied here to configuration specifically.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Build-once-deploy-many means the same image runs, unchanged, across dev/staging/prod &mdash; rebuilding an image just to change a config value defeats that discipline.</li>
+        <li>The correct shape is an environment-agnostic image with configuration injected at deploy time, not baked in or branched at runtime by a "smart" entrypoint.</li>
+        <li>ConfigMaps hold non-sensitive configuration; Secrets hold sensitive configuration &mdash; both make "inject config at deploy time" mechanical rather than aspirational.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="configmaps">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. ConfigMaps</h2>
+
+    <p>
+      A <strong>ConfigMap</strong> is a Kubernetes API object that holds
+      configuration data as key-value pairs (or whole files, as string
+      blobs), stored in <code>etcd</code> alongside every other cluster
+      object, and referenced by name from a Pod spec. It is deliberately
+      unopinionated about the shape of the data it holds &mdash; a ConfigMap
+      can hold a single short string like a log level, or an entire
+      <code>nginx.conf</code> file's contents as one value.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">configmap.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: invoice-api-config
+  namespace: default
+data:
+  LOG_LEVEL: "info"
+  FEATURE_NEW_PRICING: "true"</code></pre>
+    </div>
+
+    <p>
+      <code>data</code> is a flat map of string keys to string values (or,
+      for the file-mount pattern below, keys that look like filenames mapped
+      to entire file contents as their value). That's the whole object.
+      Nothing here is encrypted, obfuscated, or access-restricted beyond
+      ordinary Kubernetes RBAC &mdash; which is exactly right, because
+      nothing in it is sensitive.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the two real ways to consume a ConfigMap?</span>
+      <strong>As environment variables</strong>, wired up in the Pod spec's
+      <code>env</code> (one key at a time) or <code>envFrom</code> (the whole
+      ConfigMap at once) &mdash; every key becomes an environment variable
+      inside the container, visible to the application exactly the way any
+      other environment variable would be. <strong>Mounted as a volume</strong>
+      &mdash; each key in <code>data</code> becomes a file inside a directory
+      in the container's filesystem, and the key's value becomes that file's
+      contents. This pattern is especially natural for configuration that's
+      more naturally file-shaped in the first place &mdash; a whole
+      <code>nginx.conf</code>, a <code>logging.yaml</code>, a TLS trust
+      bundle &mdash; rather than a handful of short scalar values.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">env-vs-volume.yaml</span>
+      </div>
+      <pre><code># Option A -- environment variables
+    envFrom:
+    - configMapRef:
+        name: invoice-api-config
+
+# Option B -- mounted as files
+    volumeMounts:
+    - name: config-volume
+      mountPath: /etc/invoice-api
+  volumes:
+  - name: config-volume
+    configMap:
+      name: invoice-api-config</code></pre>
+    </div>
+
+    <p>
+      This is worth being precise about, because it's a genuinely different
+      runtime behavior, not just a styling preference. <strong>Environment
+      variables are read once, at container start.</strong> The kernel
+      populates a process's environment when it's created, and nothing in
+      Linux lets another process reach in and change a running process's
+      environment variables afterward. If you update the ConfigMap in the
+      API server, a Pod already running with <code>envFrom</code> keeps the
+      old values until that Pod is restarted (or replaced by a rollout).
+      Simple, predictable, but static. <strong>Mounted ConfigMap volumes can
+      update live, without a Pod restart, for most ConfigMaps.</strong> The
+      kubelet periodically syncs mounted ConfigMap volumes, and when the
+      underlying ConfigMap object changes, the files inside the mounted
+      directory get updated in place &mdash; typically within about a
+      minute &mdash; with no Pod restart required. Whether your
+      <em>application</em> actually notices is a separate question: an app
+      that reads a config file once at startup and never looks at it again
+      won't behave any differently just because the file on disk changed
+      underneath it; only an app that re-reads the file (or watches it with
+      something like <code>inotify</code>) benefits from this.
+    </p>
+
+    <div class="real-world">
+      <span class="label">So which one do you actually pick?</span>
+      <ul>
+        <li>The real decision isn't "which is better" in the abstract &mdash; it's whether this specific piece of configuration needs to change without a rollout, and whether the application actually watches for that change.</li>
+        <li>A log level you want an on-call engineer to bump from <code>info</code> to <code>debug</code> at 2 a.m. without redeploying anything is a strong argument for a mounted file plus an app that watches it.</li>
+        <li>A value that's genuinely fine to only take effect on the next rollout &mdash; most feature flags, most one-time startup settings &mdash; is simpler and more predictable as an environment variable, precisely <em>because</em> it's static: you know exactly which config version a given running Pod has, matching the Pod's own immutability story from Week 4.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: what does a broken reference actually look like?</summary>
+      <p>
+        A Pod referencing a ConfigMap or Secret that doesn't exist yet
+        won't fail immediately at <code>kubectl apply</code> time for the
+        Deployment itself &mdash; the Deployment object is accepted, but the
+        Pod it tries to create gets stuck. Its status shows
+        <code>CreateContainerConfigError</code> (for a missing key
+        referenced via <code>env</code>) or the Pod stays in
+        <code>ContainerCreating</code> indefinitely (for a missing
+        ConfigMap/Secret referenced via a volume mount).
+        <code>kubectl describe pod &lt;name&gt;</code> is where that specific
+        failure reason shows up, in the Events section at the bottom &mdash;
+        this session's exercise puts you through exactly this failure mode.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A ConfigMap is a plain, unencrypted key-value (or file) object for non-sensitive configuration, referenced by name from a Pod spec.</li>
+        <li>Consumed as environment variables (simple, but frozen at container start) or mounted as files in a volume (can update live, but only helps if the app re-reads or watches the file).</li>
+        <li>A missing ConfigMap/Secret reference shows up as <code>CreateContainerConfigError</code> or a stuck <code>ContainerCreating</code> Pod &mdash; <code>kubectl describe pod</code>'s Events section names the exact missing key.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="secrets">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Secrets: What They Are, and What They Are NOT</h2>
+
+    <p>
+      A <strong>Secret</strong> is structurally almost identical to a
+      ConfigMap &mdash; same <code>data</code> map of keys to values, same
+      reference-by-name from a Pod spec, same
+      <code>env</code>/<code>envFrom</code>/volume-mount consumption
+      patterns. The difference is intent: a Secret is meant for sensitive
+      values &mdash; passwords, API tokens, TLS private keys, anything you
+      wouldn't want casually readable.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">secret.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: Secret
+metadata:
+  name: invoice-api-db-secret
+  namespace: default
+type: Opaque
+data:
+  DB_PASSWORD: c3VwZXJzZWNyZXRwYXNzMTIz</code></pre>
+    </div>
+
+    <p>
+      Notice <code>data</code>, not a plaintext value &mdash; Secret values
+      are stored <strong>base64-encoded</strong>.
+      <code>c3VwZXJzZWNyZXRwYXNzMTIz</code> decodes to
+      <code>supersecretpass123</code>. You can do that decode yourself,
+      right now, with <code>echo "c3VwZXJzZWNyZXRwYXNzMTIz" | base64 -d</code>,
+      no key, no password, no special tooling &mdash; because base64 is not a
+      cipher. It's an <em>encoding</em>, a reversible way of representing
+      arbitrary bytes as printable ASCII text, exactly the same category of
+      transformation as writing a number in hexadecimal instead of decimal.
+      It carries zero cryptographic protection whatsoever.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual difference between "encoded" and "encrypted"?</span>
+      <strong>Encoding</strong> (base64, hex, URL-encoding) transforms data
+      into a different, standardized representation with no secret material
+      involved &mdash; anyone who knows the encoding scheme (which is
+      public, standardized, and built into every scripting language and a
+      dozen command-line tools) can reverse it instantly.
+      <strong>Encryption</strong> transforms data using a secret key, such
+      that reversing it requires possessing that key &mdash; without the
+      key, recovering the original data is computationally infeasible.
+      Base64-encoding a password protects it from literally nothing except a
+      human accidentally eyeballing it and immediately recognizing the
+      plaintext in a terminal scrollback. It does not protect it from anyone
+      with read access to the Secret object, anyone with a copy of the
+      underlying <code>etcd</code> data, or anyone who can run
+      <code>kubectl get secret ... -o jsonpath='{.data.DB_PASSWORD}'</code>
+      and pipe it through <code>base64 -d</code>.
+    </div>
+
+    <p>
+      This is the single most important, and most commonly misunderstood,
+      fact in this entire chapter, so it's worth stating it three different
+      ways so it actually sticks: <strong>a Kubernetes Secret object, on its
+      own, is not a security control.</strong> It is a naming and API
+      convention that signals "this value is sensitive" and gives Kubernetes
+      tooling a hook to treat it more carefully than a ConfigMap &mdash; but
+      the actual security of a Secret depends entirely on two things that
+      are <em>not</em> automatic:
+    </p>
+
+    <div class="real-world">
+      <span class="label">What actually protects a Secret (neither is on by default)</span>
+      <ul>
+        <li><strong>RBAC restricting who can <code>get</code>/<code>list</code> Secret objects.</strong> If any authenticated user or service account in the namespace can run <code>kubectl get secret invoice-api-db-secret -o yaml</code>, the base64 encoding buys you nothing &mdash; they read the value in one command. Real protection here is a tightly scoped Role/RoleBinding, following the same least-privilege instinct you've already seen applied to Linux service accounts back in Week 2.</li>
+        <li><strong>Encryption at rest for <code>etcd</code>.</strong> Kubernetes stores every object, Secrets included, in <code>etcd</code>. By default, many cluster distributions store that data on disk unencrypted &mdash; meaning anyone with filesystem access to an <code>etcd</code> node can read Secret values directly out of the datastore, base64 decode trivial in hand. Kubernetes supports an <code>EncryptionConfiguration</code> for the API server that encrypts Secret data before it's written to <code>etcd</code> &mdash; but it is opt-in, not a default.</li>
+      </ul>
+    </div>
+
+    <p>
+      Put those together and the honest statement is: <strong>using a
+      Kubernetes Secret object instead of a ConfigMap is good practice and
+      better than nothing</strong> &mdash; it keeps sensitive values out of
+      your Pod spec's plain-text <code>env</code> block, out of your
+      Deployment YAML committed to Git, and gives you a single object to
+      apply RBAC restrictions against &mdash; <strong>but it is not, by
+      itself, "encrypting your credential."</strong> A learner who walks
+      away from this chapter thinking "I used a Secret, so my database
+      password is secure" has absorbed exactly the wrong lesson. A Secret is
+      a container with a label on it saying "sensitive, handle carefully"
+      &mdash; the actual protection comes from who's allowed to open that
+      container and whether the shelf it sits on is itself locked.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: so what do real production systems actually do?</summary>
+      <p>
+        Most production systems don't rely on raw Kubernetes Secrets as the
+        source of truth for genuinely sensitive credentials at all. Instead,
+        they run an external <strong>secrets manager</strong> &mdash; a
+        purpose-built vault-style system (HashiCorp Vault, AWS Secrets
+        Manager, Google Secret Manager, Azure Key Vault, and similar) that
+        stores the actual credential, encrypted at rest with dedicated
+        key-management infrastructure, with fine-grained access policies,
+        audit logging of every read, and &mdash; critically &mdash;
+        automatic <strong>rotation</strong>, so a leaked credential has a
+        limited lifetime instead of being valid forever. The credential gets
+        synced into the cluster at deploy time &mdash; either injected into
+        a Kubernetes Secret object just before the Pod starts, or fetched
+        directly by the application at startup using a short-lived,
+        workload-scoped identity &mdash; so a Kubernetes Secret, if one
+        exists at all, becomes a thin, ephemeral pass-through rather than the
+        actual system of record. Week 11 ("Secrets Management") goes deep on
+        exactly how that integration works; the seed to plant here is just
+        that this chapter's Secret object is a real, useful building block,
+        and also honestly not the end of the story for anything that
+        actually matters.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A Secret is structurally the same as a ConfigMap, but intended for sensitive values &mdash; and its values are base64-<em>encoded</em>, not encrypted.</li>
+        <li>Base64 is trivially reversible by anyone, with no key required &mdash; a Secret object alone is not a real security control.</li>
+        <li>Real protection requires RBAC restricting who can read Secret objects, plus (ideally) encryption at rest for etcd &mdash; neither is automatic.</li>
+        <li>Production systems typically layer an external secrets manager in front of raw Secrets, with rotation and audit logging a bare Secret object doesn't provide &mdash; Week 11 covers this in depth.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="worked-example">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. A Worked Example</h2>
+
+    <p>
+      Time to put ConfigMap and Secret together against one concrete, small
+      app: <code>invoice-api</code>, which needs a non-sensitive log level, a
+      non-sensitive feature flag, and a sensitive database password, all
+      delivered into the same running container.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">deployment.yaml</span>
+      </div>
+      <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: invoice-api
+  template:
+    metadata:
+      labels:
+        app: invoice-api
+    spec:
+      containers:
+      - name: invoice-api
+        image: registry.example.com/invoice-api:1.4.2
+        envFrom:
+        - configMapRef:
+            name: invoice-api-config
+        env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: invoice-api-db-secret
+              key: DB_PASSWORD
+        ports:
+        - containerPort: 8080</code></pre>
+    </div>
+
+    <p>
+      Trace exactly what happens when this Deployment is applied and a Pod
+      starts:
+    </p>
+
+    <div class="real-world">
+      <span class="label">Step by step, from kubectl apply to a running process</span>
+      <ul>
+        <li>The kubelet on the chosen node asks the API server for the full Pod spec, which includes the <code>envFrom</code> and <code>env</code> blocks above referencing the ConfigMap and Secret by name.</li>
+        <li>Before starting the container, the kubelet resolves both references: it reads <code>invoice-api-config</code> and expands every key in its <code>data</code> map into an environment variable &mdash; so the container's process gets <code>LOG_LEVEL=info</code> and <code>FEATURE_NEW_PRICING=true</code> automatically.</li>
+        <li>For the Secret, the kubelet reads <code>invoice-api-db-secret</code>, takes the value under the <code>DB_PASSWORD</code> key, <strong>base64-decodes it</strong> (one of the few places Kubernetes does it for you automatically), and sets the container's <code>DB_PASSWORD</code> environment variable to the decoded plaintext, <code>supersecretpass123</code>.</li>
+        <li>The application, inside the container, does nothing special at all &mdash; it just reads <code>os.environ["DB_PASSWORD"]</code> and gets the real plaintext password. From the application's point of view, <code>LOG_LEVEL</code>, <code>FEATURE_NEW_PRICING</code>, and <code>DB_PASSWORD</code> are indistinguishable &mdash; three ordinary environment variables.</li>
+      </ul>
+    </div>
+
+    <p>
+      That last point is worth sitting with: <strong>the ConfigMap/Secret
+      distinction protects the value on its way into the container &mdash;
+      via RBAC on who can read the source object, and (if configured)
+      encryption at rest in <code>etcd</code> &mdash; not once it's inside
+      the running process.</strong> Once <code>DB_PASSWORD</code> is a
+      plaintext environment variable inside a live container, anyone who can
+      exec into that container, or read <code>/proc/&lt;pid&gt;/environ</code>
+      with sufficient privilege, or trigger the app to accidentally log its
+      own environment, can see it in plaintext &mdash; same as any other
+      environment variable. That's not a flaw specific to Kubernetes
+      Secrets; it's just the honest boundary of what "keeping configuration
+      out of the image" can protect against versus what it can't.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The kubelet resolves ConfigMap and Secret references before the container starts &mdash; expanding keys into environment variables, and base64-decoding Secret values automatically.</li>
+        <li>Once inside the running container, a value from a ConfigMap and a value from a Secret are indistinguishable &mdash; the distinction is entirely a cluster-side, API-level and storage-level protection, already erased by the time your code touches it.</li>
+        <li>Anyone who can exec into the container, or read its environment with sufficient privilege, sees the plaintext &mdash; that's the honest boundary of what this mechanism protects against.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Configuration doesn't belong baked into a container image</strong> &mdash; the same image should run unchanged across dev/staging/prod, with only its injected configuration differing; rebuilding an image just to change a config value defeats Week 4's build-once-deploy-many discipline.</li>
+      <li><strong>A ConfigMap is a Kubernetes object holding non-sensitive key-value configuration,</strong> consumed by a Pod either as environment variables (simple, but frozen at container start) or mounted as files in a volume (can update live without a Pod restart, but only helps if the application actually re-reads or watches the file).</li>
+      <li><strong>A Secret is base64-<em>encoded</em>, not encrypted, by default</strong> &mdash; base64 is a trivially reversible encoding, not a cipher; a Secret object alone is not a real security control unless it's paired with RBAC restricting who can read Secret objects and, ideally, encryption at rest configured for <code>etcd</code>.</li>
+      <li><strong>Production systems typically layer an external secrets manager</strong> (Vault, AWS/GCP/Azure equivalents) in front of raw Kubernetes Secrets, syncing credentials in at deploy time with rotation and audit logging that a bare Secret object doesn't provide on its own &mdash; Week 11 covers this in full depth.</li>
+      <li><strong>Once a value lands inside a running container as an environment variable, the ConfigMap/Secret distinction has already done its job</strong> (or hasn't) &mdash; from the application's own code, a value that came from a ConfigMap and one that came from a Secret are indistinguishable.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing to put non-sensitive config in a ConfigMap and sensitive config in a Secret, wired into a Pod spec correctly, is Core-path fluency; deciding whether raw Secrets are good enough for an organization's actual threat model &mdash; or whether an external secrets manager needs to sit in front of them &mdash; is the Pro-path, architect-owned extension.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the Fix
+    the Miswired Secret exercise puts this chapter's exact diagnostic
+    process to work against a real, misconfigured Deployment.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

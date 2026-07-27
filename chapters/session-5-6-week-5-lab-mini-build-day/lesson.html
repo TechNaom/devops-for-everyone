@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.6 Week 5 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 5's lab day: design and build one coherent multi-service Kubernetes manifest set — namespace, shared ConfigMap and Secret, a frontend Deployment+Service pair, and a GPU-requesting worker Deployment+Service pair.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 5 · Session 5.6</span>
+    <span class="badge-difficulty">Kubernetes Fundamentals</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 5 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of Kubernetes theory, one coherent manifest set for a small multi-service app that a real platform team would actually review and apply.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, you've built a real, mechanical mental model of Kubernetes: why it exists at
+    all as a control loop reconciling desired state against reality rather than a script that runs
+    once (Session 5.1), what a Pod, a Deployment, and a Service actually are and how label
+    selectors are the one thread tying all three together (Session 5.2), how configuration is
+    supposed to stay out of your container image entirely, injected at deploy time through
+    ConfigMaps and Secrets instead of baked in (Session 5.3), how the scheduler actually decides
+    where a Pod lands once you tell it what resources &mdash; including a GPU &mdash; that Pod
+    needs (Session 5.4), and how to read the specific, mundane signals Kubernetes gives you when a
+    deployment is broken instead of guessing (Session 5.5). Today, <strong>none of that is new
+    information</strong> &mdash; today is about proving to yourself that it connects, by designing
+    and writing one coherent manifest set for a small multi-service application, the kind of thing
+    a real platform team actually reviews and applies, not five disconnected YAML files that each
+    happen to be individually correct.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Today's build is a small, real multi-service application: a <code>frontend</code> service and
+      a <code>gpu-worker</code> service, sharing configuration, running in their own namespace,
+      deployed with every object type Week 5 covered.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">System shape</span>
+      <p class="diagram-note">A shared ConfigMap and Secret, two Deployment+Service pairs, one of them requesting a GPU.</p>
+      <pre><code>Namespace: mini-build-day
+|
++-- ConfigMap: app-config          (LOG_LEVEL, MODEL_NAME, REQUEST_TIMEOUT_MS)
++-- Secret:    app-secrets          (INFERENCE_API_KEY)
+|
++-- Deployment: frontend (x2)  --&gt;  Service: frontend-svc     (ClusterIP)
+|     labels: app=frontend            selector: app=frontend
+|     resources: requests+limits      ports: 80 -&gt; 8080
+|     envFrom: app-config
+|     env:     app-secrets
+|
++-- Deployment: gpu-worker (x1)  --&gt;  Service: gpu-worker-svc  (ClusterIP)
+      labels: app=gpu-worker             selector: app=gpu-worker
+      resources: requests+limits         ports: 80 -&gt; 9090
+        cpu/memory AND nvidia.com/gpu: 1
+        (requests == limits for the GPU)
+      envFrom: app-config
+      env:     app-secrets</code></pre>
+    </div>
+
+    <p>
+      <strong>A <code>mini-build-day</code> namespace.</strong> Not strictly required &mdash;
+      every object here could live in <code>default</code> &mdash; but a real platform team almost
+      never leaves application objects sitting in the default namespace, and naming this one gives
+      every other manifest somewhere deliberate to point.
+    </p>
+
+    <p>
+      <strong>One <code>ConfigMap</code> (<code>app-config</code>), shared by both services.</strong>
+      Non-sensitive settings &mdash; a log level, a model name, a request timeout &mdash; read by
+      both <code>frontend</code> and <code>gpu-worker</code> via <code>envFrom</code>, so both
+      containers see the exact same values without either one hardcoding anything. This is Session
+      5.3's core argument made literal: the same configuration object serving two completely
+      different Deployments, because configuration is a deploy-time concern, not a per-service,
+      per-image one.
+    </p>
+
+    <p>
+      <strong>One <code>Secret</code> (<code>app-secrets</code>), also shared.</strong> A single
+      sensitive value &mdash; an inference API key &mdash; read by both services the same way. As
+      Session 5.3 stressed hard enough to be worth repeating here: this Secret is
+      base64-<em>encoded</em>, not encrypted. Using a Secret instead of a ConfigMap for this value
+      is still the right call &mdash; it keeps the value out of a plain-text <code>env:</code>
+      block a reviewer might skim past, and gives a platform team exactly one kind of object to
+      apply RBAC restrictions against &mdash; but nothing about the object itself is cryptographic
+      protection.
+    </p>
+
+    <p>
+      <strong>A <code>frontend</code> Deployment (2 replicas) and its Service.</strong> The
+      public-facing half of the app. Its Pod template's labels are what its own Service's selector
+      has to match, character-for-character &mdash; Session 5.2's whole Part 3 in miniature.
+    </p>
+
+    <p>
+      <strong>A <code>gpu-worker</code> Deployment (1 replica) and its Service.</strong> The
+      simulated inference half &mdash; a container that explicitly requests
+      <code>nvidia.com/gpu: 1</code> under both <code>resources.requests</code> and
+      <code>resources.limits</code>, alongside ordinary <code>cpu</code>/<code>memory</code>
+      requests and limits, exactly the way Session 5.4 described GPU scheduling actually working:
+      an extended resource that the scheduler either can fully satisfy on some node with a GPU
+      device plugin, or can't schedule at all &mdash; there's no partial, compressible middle
+      ground the way there is with CPU.
+    </p>
+
+    <p>
+      Every container in this build carries explicit resource requests and limits &mdash; no
+      exceptions, including the GPU worker's ordinary CPU and memory footprint alongside its GPU
+      request. That's a deliberate, load-bearing choice, not decoration: Session 5.4 spent real
+      time on what happens by default when a container has none (QoS class <code>BestEffort</code>,
+      the first Pods reclaimed under node pressure), and this build's whole "done well vs. done
+      technically" contrast in Part 3 depends on that fact being fresh.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What this deliberately is, and isn't</span>
+      It isn't a real inference workload &mdash; <code>gpu-worker</code>'s image is a stand-in, the
+      same honest-stub spirit as Session 4.6's Flask service. It <em>is</em> a real, complete,
+      reviewable set of Kubernetes API objects: every field that would matter to a real cluster is
+      present and has to be correct, and the two most common, quietest ways to get this specific
+      shape wrong &mdash; a label selector that looks right but doesn't match, and a container
+      nobody remembered to give resource limits &mdash; are exactly what Part 3 walks through.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Six objects: a namespace, a shared ConfigMap, a shared Secret, and two Deployment+Service pairs.</li>
+        <li>A Service's selector must match the Pod template labels, character-for-character &mdash; not the Deployment's name.</li>
+        <li>Every container carries explicit resources.requests and resources.limits, including the GPU worker's CPU/memory alongside its nvidia.com/gpu request.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Eight steps take you from a bare namespace decision to a fully wired, validated manifest set.
+    </p>
+
+    <ol>
+      <li><strong>Decide the namespace, once, and use it everywhere.</strong> <code>mini-build-day</code>
+        isn't required by Kubernetes, but every object below carries
+        <code>metadata.namespace: mini-build-day</code> so the whole app lives together, separable
+        from anything else that might exist in the same cluster.</li>
+      <li><strong>Write the ConfigMap first, before either Deployment.</strong> Both Deployments are
+        about to reference <code>app-config</code> by name, so it needs to exist conceptually
+        before you write the containers that consume it.</li>
+      <li><strong>Write the Secret next, and say out loud what it is and isn't.</strong>
+        <code>app-secrets</code> holds <code>INFERENCE_API_KEY</code>, base64-encoded &mdash; a
+        reversible encoding, not a cipher.</li>
+      <li><strong>Write the <code>frontend</code> Deployment, and get the label story straight
+        first.</strong> Three label-shaped fields matter: <code>spec.selector.matchLabels</code>,
+        <code>spec.template.metadata.labels</code>, and the Service's own <code>spec.selector</code>
+        &mdash; which has to agree with the second of these, later. Every container gets an
+        explicit <code>resources</code> block, without exception.</li>
+      <li><strong>Write the <code>frontend</code> Service, and match its selector against the Pod
+        template labels, not the Deployment's name.</strong> A Service has no concept of a
+        Deployment at all &mdash; it only ever selects Pods, by label.</li>
+      <li><strong>Write the <code>gpu-worker</code> Deployment, with the GPU request in both
+        places.</strong> The same <code>envFrom</code>/<code>env</code> wiring and non-negotiable
+        <code>resources</code> block as Step 4, plus <code>nvidia.com/gpu: "1"</code> under both
+        <code>requests</code> and <code>limits</code>, with the identical value in each.</li>
+      <li><strong>Write the <code>gpu-worker</code> Service, with the same selector discipline as
+        Step 5.</strong> No new idea &mdash; the same rule applied a second time, which is
+        precisely the point: once you can do this correctly once, doing it correctly for every
+        Service in a real cluster is the same mechanical check, repeated.</li>
+      <li><strong>Validate the whole manifest set before trusting it.</strong> A small validation
+        script catches both classic failure modes offline &mdash; does every Service's selector
+        actually match some Deployment's Pod template labels, and does every container actually
+        have both <code>resources.requests</code> and <code>resources.limits</code> set?</li>
+    </ol>
+
+    <p>Here's the ConfigMap in full:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">configmap.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: mini-build-day
+data:
+  LOG_LEVEL: "info"
+  MODEL_NAME: "mini-sentiment-v1"
+  REQUEST_TIMEOUT_MS: "3000"</code></pre>
+    </div>
+
+    <p>Both containers pull configuration and credentials the same way:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">frontend-deployment.yaml (excerpt)</span>
+      </div>
+      <pre><code>      envFrom:
+        - configMapRef:
+            name: app-config
+      env:
+        - name: INFERENCE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: INFERENCE_API_KEY
+      resources:
+        requests:
+          cpu: "100m"
+          memory: "128Mi"
+        limits:
+          cpu: "250m"
+          memory: "256Mi"</code></pre>
+    </div>
+
+    <p>And the Service that has to agree with that Deployment's Pod template labels, not its name:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">frontend-service.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: mini-build-day
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 8080</code></pre>
+    </div>
+
+    <p><code>gpu-worker</code>'s resources block adds one thing &mdash; the GPU request, in both places, with equal values:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">gpu-worker-deployment.yaml (excerpt)</span>
+      </div>
+      <pre><code>      resources:
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+          nvidia.com/gpu: "1"
+        limits:
+          cpu: "1"
+          memory: "2Gi"
+          nvidia.com/gpu: "1"</code></pre>
+    </div>
+
+    <p>
+      Why both, and why equal? A GPU is not a compressible resource the way CPU is &mdash; a
+      container can't "borrow" 30% of a spare GPU cycle the way it can briefly burst above its CPU
+      request. Kubernetes' extended-resource model reflects that: request and limit for
+      <code>nvidia.com/gpu</code> must agree, because there's no meaningful in-between state to
+      allow for.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: what a validation script can and can't catch</summary>
+      <p>
+        With no live cluster required, a small validation script can catch both of this build's
+        classic failure modes offline: does every Service's selector actually match some
+        Deployment's Pod template labels, and does every container actually have both
+        <code>resources.requests</code> and <code>resources.limits</code> set? That script &mdash;
+        <code>validate_manifests.py</code> &mdash; is part of this session's exercise, and it's
+        worth internalizing what it can and can't do: it can catch exactly the two silent,
+        no-error mistakes above; it cannot replace <code>kubectl apply --dry-run=server</code>
+        against a real API server, which would additionally catch things like a CRD that doesn't
+        exist or an RBAC rule that would reject the object outright.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Eight steps: namespace &rarr; ConfigMap &rarr; Secret &rarr; frontend Deployment &rarr; frontend Service &rarr; gpu-worker Deployment &rarr; gpu-worker Service &rarr; validate.</li>
+        <li>A Service's selector must match spec.template.metadata.labels, never the Deployment's own name or its spec.selector.</li>
+        <li>An extended resource like nvidia.com/gpu needs identical values under requests and limits, because there's no compressible middle ground.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to write every object this build needs &mdash; the right kinds, the
+      right names, nothing missing &mdash; and still ship something that would fail the first real
+      request routed at it, with <code>kubectl apply</code> reporting success the whole time.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      Every object exists. <code>kubectl apply -f .</code> reports every object created.
+      <code>kubectl get deployments -n mini-build-day</code> shows <code>frontend</code> at
+      <code>2/2</code> and <code>gpu-worker</code> at <code>1/1</code>. And yet:
+      <code>frontend-svc</code>'s selector reads <code>app: frontend-web</code>, while the
+      <code>frontend</code> Deployment's Pod template stamps <code>app: frontend</code> &mdash; a
+      difference of exactly one suffix, introduced by someone renaming a label on one file and
+      forgetting the other. The Service creates successfully, gets a ClusterIP, and has
+      <strong>zero Endpoints</strong> &mdash; nothing anywhere in <code>kubectl apply</code>'s
+      output says so. Separately, the <code>frontend</code> container was written with no
+      <code>resources</code> block at all, because "it's just a small service, it'll be fine"
+      &mdash; which means those Pods run with QoS class <code>BestEffort</code>, the first class of
+      Pods the kubelet evicts the moment this node comes under real memory pressure, a fact that
+      will surface exactly once, during an incident, months from now.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      Every label selector is checked against the Pod template labels it's supposed to match, not
+      assumed correct because the file "looks right" &mdash; the same mechanical comparison
+      Session 5.2's worked scenario walked through, applied as a discipline rather than a one-time
+      exercise. Every single container, including the GPU worker's ordinary CPU/memory footprint
+      alongside its GPU request, carries explicit <code>resources.requests</code> and
+      <code>resources.limits</code> &mdash; so every Pod in this build has a deliberate, known QoS
+      class, not whatever the scheduler defaults to when nobody said otherwise. And the whole
+      manifest set gets run through something like <code>validate_manifests.py</code> before
+      anyone calls it done &mdash; not because that script replaces reading the YAML carefully, but
+      because a mechanical, repeatable check catches exactly the two mistakes above every single
+      time, instead of depending on whoever's reviewing it that day happening to notice a
+      one-character label difference.
+    </div>
+
+    <p>
+      The gap between these two versions isn't more objects &mdash; the same six Kubernetes objects
+      exist either way, in files that are individually valid YAML and would both pass
+      <code>kubectl apply</code> without a single error. It's whether the <em>relationships
+      between</em> those objects &mdash; a selector matching a template, a resource request
+      matching a resource limit for an extended resource, a container actually declaring what it
+      needs &mdash; were verified mechanically, or assumed correct because nothing crashed. That's
+      the same lesson Weeks 3 and 4 kept teaching in different clothes: the parts existing is not
+      the bar. The parts being correctly wired together, and something actually checking that they
+      are, is.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Every object existing isn't the finish line &mdash; whether the relationships between them are mechanically verified is.</li>
+        <li>A one-character label mismatch produces zero errors and zero Endpoints, silently.</li>
+        <li>A container with no resources block gets QoS BestEffort by default &mdash; the first thing evicted under memory pressure.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before Week 5's written exam, take five honest minutes to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, exactly which two fields on
+        exactly which two objects have to match character-for-character for a Service to have any
+        Endpoints at all &mdash; not "the Service and the Deployment need to match," but the
+        precise field names? If that's fuzzy, Session 5.2's worked scenario in Part 3 is worth a
+        second pass.</li>
+      <li>When you wrote (or read) the <code>resources</code> block on <code>gpu-worker</code>'s
+        container, did the reason <code>nvidia.com/gpu</code> needs to appear identically under
+        both <code>requests</code> and <code>limits</code> feel concrete &mdash; "oh, that's
+        <em>why</em>, GPUs aren't compressible the way CPU is" &mdash; or did it still feel like an
+        arbitrary rule you're copying because the example did it that way?</li>
+      <li>If someone handed you a Deployment and Service pair right now and asked "is this actually
+        going to work," could you answer that from reading the YAML alone, the way this session's
+        exercise asks you to &mdash; or would you need to actually apply it to a cluster and check
+        <code>kubectl get endpoints</code> to know?</li>
+    </ul>
+    <p>
+      This isn't busywork. Week 6 builds directly on top of the assumption that you can already
+      read a Service's selector and a Deployment's Pod template and know, immediately, whether they
+      agree &mdash; because networking between services gets meaningfully more complex from here,
+      and every later session assumes this specific piece of reasoning is no longer something you
+      have to think hard about.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+        <li>Shaky on selector matching &rarr; Session 5.2. Shaky on GPU request/limit equality &rarr; Session 5.4.</li>
+        <li>Being able to answer "will this actually work" from YAML alone, without applying it, is the specific skill this build builds.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Real platform teams treat "does this Service's selector actually match a Pod template" as a mandatory, mechanical review step on every manifest change &mdash; because eyeballing YAML for a one-character label difference is exactly the kind of check a human reliably misses under review-queue pressure.</li>
+      <li>A shared ConfigMap and Secret across multiple services is a completely normal, correct pattern in production &mdash; right up until the moment the two consumers' needs diverge, at which point splitting them is the correct move even though it's more objects to manage.</li>
+      <li>The offline-validator-before-live-cluster idea here generalizes directly to later sessions &mdash; a fast, no-cluster-required check catching the two most common mistakes before anything ever reaches `kubectl apply --dry-run=server` or a real admission controller.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A Service selects Pods by label, never by Deployment name</strong> &mdash; the only labels that matter are the ones physically stamped on by <code>spec.template.metadata.labels</code>, and a selector that doesn't match produces a Service with zero Endpoints, silently, with no error anywhere.</li>
+      <li><strong>Every container should carry explicit <code>resources.requests</code> and <code>resources.limits</code>, without exception</strong> &mdash; a container with neither gets QoS class <code>BestEffort</code> by default, the first class of Pods reclaimed under node memory pressure, and that's true whether or not the container also requests a GPU.</li>
+      <li><strong>An extended resource like <code>nvidia.com/gpu</code> must have identical values under <code>requests</code> and <code>limits</code></strong> &mdash; GPUs aren't a compressible resource the way CPU is, so there's no meaningful in-between state for Kubernetes to allow.</li>
+      <li><strong>A shared ConfigMap and Secret are a normal, correct pattern across multiple services</strong>, not a special case &mdash; configuration and credentials are a deploy-time concern that doesn't care how many Deployments happen to read the same values.</li>
+      <li><strong>This build reuses every earlier session's rules as one connected system, not five separate facts.</strong> The control-loop model explains why any of this self-heals at all; Pods/Deployments/Services explain what you're wiring together; ConfigMaps/Secrets explain what you're injecting; resource requests/limits and GPU scheduling explain what you're asking the scheduler for; and the debugging instincts from 5.5 are exactly what you reach for the moment any one piece of this quietly doesn't work.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
+    was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../session-5-5-debugging-a-broken-deployment/lesson.html">&larr; Session 5.5</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 5.4: Scheduling AI Workloads — build a simplified first-fit scheduler simulator and see the 'no fractional GPU' rule play out on a simulated cluster.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-4" data-chapter-id="session-5-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.4 Exercises</span>
+    <span class="reading-time">25&ndash;35 min, hands-on</span>
+  </div>
+  <h1>Exercise: Simplified Scheduler Simulator</h1>
+  <p>
+    The Kubernetes scheduler's placement decision, underneath all its
+    scoring and affinity machinery, starts with a hard filter: which nodes
+    even <em>have</em> enough <em>unclaimed</em> CPU, memory, and GPU
+    capacity to fit a given Pod at all. This exercise has you build a
+    simplified version of exactly that filter &mdash; "first-fit"
+    placement against a small simulated cluster (a JSON file of nodes and
+    Pods) &mdash; so you can run it, test it, and see the "no fractional
+    GPU" rule from the chapter play out concretely, without needing a real
+    Kubernetes cluster or any GPUs.
+  </p>
+
+  <div class="what-is">
+    <span class="label">The rule you're implementing</span>
+    A node "fits" a Pod only if it has enough free <code>cpu</code>
+    <strong>AND</strong> <code>memory_gi</code> <strong>AND</strong>
+    <code>gpu</code>, simultaneously, right now. GPUs are whole,
+    indivisible units: a Pod requesting <code>gpu: 1</code> needs a node
+    with &ge; 1 <strong>FULL</strong> free GPU of its own &mdash; there is
+    no combining leftover GPU fractions from two different nodes to
+    satisfy one Pod's request, matching how the real Kubernetes scheduler
+    treats <code>nvidia.com/gpu</code> as an extended, non-fractional
+    resource by default. Pods are scheduled in order, first-fit: the first
+    Pod in the list gets first pick of capacity; whatever it consumes is
+    gone for every Pod considered after it. A Pod that doesn't fit on
+    <strong>any</strong> node stays <code>Pending</code> &mdash; it is not
+    an error.
+  </div>
+
+  <div class="download-links">
+    <a href="scheduler_sim.py">scheduler_sim.py (starter &mdash; complete the 4 TODOs)</a>
+    <a href="cluster_data.json">cluster_data.json (the simulated cluster)</a>
+    <a href="solution.py">solution.py (reference solution)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the cluster data first</h3>
+    <p>
+      Open <code>cluster_data.json</code>. It defines 4 nodes (2 CPU-only:
+      <code>cpu-node-a</code>, <code>cpu-node-b</code>; 2 with GPUs:
+      <code>gpu-node-a</code> with 1 GPU, <code>gpu-node-b</code> with 2
+      GPUs) and 8 Pods &mdash; a mix of ordinary CPU/memory workloads and
+      GPU-requesting training/inference jobs. Before writing any code,
+      work out on paper roughly which Pods you'd expect to land where.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>node_has_capacity</code> and <code>allocate</code></h3>
+    <p>
+      <code>node_has_capacity(node, pod)</code> returns <code>True</code>
+      only if the node currently has enough free <code>cpu</code>,
+      <code>memory_gi</code>, <strong>and</strong> <code>gpu</code> to fit
+      the pod, all three simultaneously. <code>allocate(node, pod)</code>
+      mutates a node's remaining capacity in place once a Pod has been
+      scheduled onto it &mdash; subtract the pod's cpu/memory/gpu from the
+      node's available amounts.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>find_node_for_pod</code> and <code>schedule_pods</code></h3>
+    <p>
+      <code>find_node_for_pod(nodes, pod)</code> returns the first node
+      (in list order) for which <code>node_has_capacity</code> is
+      <code>True</code>, or <code>None</code> if no node fits.
+      <code>schedule_pods(nodes, pods)</code> processes every Pod in order,
+      finds it a node, allocates its resources if one is found (so later
+      Pods see reduced capacity), or records it as unschedulable
+      (<code>None</code>) if not &mdash; returning the full list of
+      <code>(pod, node_name_or_None)</code> results.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python -m py_compile scheduler_sim.py
+python scheduler_sim.py cluster_data.json</code></pre>
+    </div>
+    <p>
+      The first command produces no output if the file is syntactically
+      valid. The second should print one <code>SCHEDULED</code>/
+      <code>PENDING</code> line per Pod, a summary count, and the original
+      cluster capacity &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      <code>cluster_data.json</code> is deliberately built so that
+      <strong>two Pods end up Pending, specifically because of GPU
+      exhaustion, not CPU or memory</strong> &mdash; <code>big-inference</code>
+      (requesting 2 GPUs) and <code>greedy-gpu-job</code> (requesting 1
+      GPU) both arrive after every available GPU across the two GPU nodes
+      has already been claimed by the three <code>finetune-job-*</code>
+      Pods ahead of them in the list. Once your implementation is working,
+      look at your own output and explain, in your own words, exactly why
+      those two Pods specifically are the ones left Pending, while every
+      other Pod &mdash; including plenty with real (non-GPU) resource
+      demands &mdash; schedules successfully. Then answer: would either of
+      those two Pods have scheduled if it had arrived <em>earlier</em> in
+      the list, ahead of one of the <code>finetune-job-*</code> Pods
+      instead of after it?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a scheduler simulator" gets back a plausible-looking script that might quietly allow fractional GPU allocation, or silently combine leftover capacity across nodes to satisfy one Pod &mdash; both wrong, and both easy to miss if you only check "does it run without errors." A good prompt has to state the whole-GPU, first-fit, in-place-mutation rules explicitly, and ask the assistant to explain why a Pod ends up Pending, not just print a report.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a first-fit scheduler simulator in Python that treats GPUs as whole, indivisible units and explains why any Pod ends up Pending..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it handle GPUs as whole, indivisible
+        units with no cross-node combining, process Pods strictly in
+        first-fit input order while mutating node capacity in place, and
+        correctly leave a Pod Pending (not erroring) when nothing fits? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python, stdlib-only "scheduler simulator" that loads a cluster of
+nodes and pods from JSON. Each node and pod has cpu, memory_gi, and gpu
+fields (numbers). Implement first-fit placement:
+
+- Process pods in the order given in the input list -- earlier pods get
+  first pick of capacity.
+- A node "fits" a pod only if node.cpu >= pod.cpu AND node.memory_gi >=
+  pod.memory_gi AND node.gpu >= pod.gpu, all three simultaneously, right
+  now.
+- GPUs must be treated as whole, indivisible units -- there is no
+  combining leftover GPU fractions across two different nodes to satisfy
+  one pod's request, and no partial-GPU allocation of any kind.
+- Once a pod is placed on a node, mutate that node's remaining capacity
+  in place (subtract the pod's cpu/memory/gpu) so later pods in the list
+  see the reduced capacity.
+- A pod that doesn't fit on ANY node is not an error -- record it as
+  Pending and continue processing the rest of the list.
+
+Print a report showing SCHEDULED (with the node name) or PENDING for
+every pod, plus a total/scheduled/pending summary. Then, given this
+cluster: 4 nodes where 2 have zero GPUs and 2 have 1 and 2 GPUs
+respectively, and 8 pods where 3 request 1 GPU each and 2 more request
+GPUs after those 3 are already placed -- walk me through, in plain
+English, exactly why those last 2 GPU-requesting pods end up Pending
+while every CPU/memory-only pod still schedules successfully.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your implementation and its output against
+    <a href="solution.py">solution.py</a> &mdash; run it against the same
+    <code>cluster_data.json</code> and confirm your output matches line
+    for line.
+  </div>
+
+  <div class="real-world">
+    <span class="label">A note on realism</span>
+    <ul>
+      <li>This simulator captures the placement <em>logic</em> correctly &mdash; the filter step every real scheduler decision starts with, and the specific, whole-unit way GPUs are handled differently from CPU/memory.</li>
+      <li>It deliberately leaves out everything the real Kubernetes scheduler adds on top of that filter: scoring plugins, node affinity/anti-affinity, taints and tolerations, priority and preemption, and the actual device-plugin machinery that wires a physical GPU into a container.</li>
+      <li>Treat this as a way to build correct intuition for the filter step, not as a claim that this is the whole scheduler.</li>
+    </ul>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

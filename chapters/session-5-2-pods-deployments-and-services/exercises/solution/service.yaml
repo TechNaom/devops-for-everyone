@@ -1,0 +1,13 @@
+# FIXED: selector now matches the Deployment's Pod template label (app: hello-api)
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-api-svc
+spec:
+  selector:
+    app: hello-api
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+  type: ClusterIP

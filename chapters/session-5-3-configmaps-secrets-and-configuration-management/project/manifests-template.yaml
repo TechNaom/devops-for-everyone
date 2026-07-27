@@ -1,0 +1,55 @@
+# ============================================================================
+# invoice-api -- shared, environment-agnostic Deployment
+#
+# This file should be IDENTICAL across dev, staging, and prod. Fill in the
+# three TODOs below by reasoning about what the Deployment should reference
+# (by name) versus what it should never know (which environment it's in).
+# ============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-api
+  # TODO 1: Should `namespace:` be hardcoded here, or left out so it's set
+  # per-environment by the apply command / kustomization? Write your answer
+  # as a YAML comment directly below this line, then decide whether to add
+  # a `namespace:` field or leave it out.
+
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: invoice-api
+  template:
+    metadata:
+      labels:
+        app: invoice-api
+    spec:
+      containers:
+      - name: invoice-api
+        image: registry.example.com/invoice-api:1.4.2
+        envFrom:
+        - configMapRef:
+            name: invoice-api-config
+            # TODO 2: This Deployment references a ConfigMap named
+            # `invoice-api-config` by name only -- it has no idea whether
+            # that ConfigMap holds dev, staging, or prod values. Explain, as
+            # a YAML comment here, what has to be true about how
+            # `invoice-api-config` is deployed per-environment for that to
+            # actually work (same name, different content -- where does
+            # "different content, same name" actually live?).
+        env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: invoice-api-db-secret
+              key: DB_PASSWORD
+              # TODO 3: Same question as TODO 2, but for the Secret --
+              # and additionally: should prod's actual Secret object be
+              # created and applied the same way as dev's (e.g. checked into
+              # the same manifests repo, base64 value and all), or should it
+              # be handled differently given this chapter's point that a raw
+              # Secret's encoding isn't real protection? Write your answer
+              # as a comment here.
+        ports:
+        - containerPort: 8080

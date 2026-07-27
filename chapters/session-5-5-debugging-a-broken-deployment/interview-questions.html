@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 5.5: Debugging a Broken Deployment — strong-answer, red-flag, and follow-up breakdowns on the kubectl diagnostic toolkit and Kubernetes failure modes, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-5" data-chapter-id="session-5-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Debugging a Broken Deployment</h1>
+  <p>
+    Interviewers lean on these questions because "how do you debug a broken
+    Kubernetes Deployment" is one of the most reliable ways to separate
+    someone who's actually done this from someone who's only read the docs
+    &mdash; a candidate who's lived through a real incident names the exact
+    command sequence and the exact field that told them the answer; a
+    candidate who hasn't describes vague generalities about "checking the
+    logs." Each question below includes what a strong answer sounds like,
+    common red flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through, in order, exactly what you'd run to debug a Deployment where Pods keep failing, and why that specific order matters.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>kubectl get pods</code> first &mdash; it costs nothing, and the <code>STATUS</code> column alone narrows the problem into one of a small number of categories (<code>ImagePullBackOff</code>, <code>CrashLoopBackOff</code>, <code>Pending</code>) before I've read a single log line. Next, <code>kubectl describe pod</code> on one of the affected Pods, specifically reading the Events section top to bottom as a timeline &mdash; this alone resolves most <code>Pending</code> and <code>ImagePullBackOff</code> cases completely, since the scheduler or kubelet directly states what went wrong. Only once <code>describe</code> confirms the container actually started do I reach for <code>kubectl logs</code>, and specifically <code>--previous</code> if the container has already restarted, since the current instance's logs may be seconds old and empty. The order matters because logs are structurally useless for a Pod that never started a container at all &mdash; running them first on a <code>Pending</code> Pod wastes time looking somewhere that cannot contain the answer.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "I'd check the logs" without first confirming the Pod's status and Events &mdash; that's the single most common real mistake, and a candidate who leads with it under a debugging question hasn't internalized why the order exists.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"You run `get pods` and see `Pending` with no other information yet — what's your very next command, and what section of its output do you go straight to?" (Strong answer: `kubectl describe pod`, straight to the Events section, looking specifically for a `FailedScheduling` event.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What does `CrashLoopBackOff` actually tell you, and what does it rule out?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>CrashLoopBackOff</code> means the container image pulled successfully and the container process genuinely started &mdash; then it exited, repeatedly enough that the kubelet is now waiting between restart attempts instead of restarting immediately. That's the critical distinction: it rules out an image-pull problem and a scheduling problem entirely, because both of those would mean the container never got as far as starting at all. The actual bug is inside the container itself, or in a startup-time dependency it needs and doesn't have &mdash; a genuine application exception, a missing or malformed config/secret value the app fails fast on, or a failing `livenessProbe` causing the kubelet itself to kill and restart an otherwise-fine process.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Conflating `CrashLoopBackOff` with `ImagePullBackOff` as "the same kind of broken," or being unable to say the container did, in fact, start &mdash; that's the one fact that redirects the whole investigation toward logs instead of the manifest or registry.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"You check `kubectl logs` and it's completely empty, even though `describe` shows six restarts. What's actually happening, and what do you run next?" (Strong answer: the current instance just restarted seconds ago and hasn't logged its failure point yet; run `kubectl logs --previous` to see the last completed attempt's actual output.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Explain the specific situation where `kubectl logs` (no flag) would mislead you into thinking a crashing Pod has nothing useful in its logs.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>kubectl logs &lt;pod&gt;</code> without any flag always shows the logs of the Pod's <em>current</em> container instance &mdash; whichever one is running right now, or the most recently started one. If a container is in `CrashLoopBackOff` and you happen to check it right after a fresh restart, that new instance may only be a few seconds old and hasn't reached (or logged) its failure point yet, so the plain command shows an empty or near-empty log stream. It looks like there's nothing to learn, but the actual fatal error is sitting in the previous, already-terminated instance's output &mdash; exactly what `kubectl logs &lt;pod&gt; --previous` retrieves. Skipping `--previous` here is the most common way engineers conclude "there's nothing in the logs" when there genuinely is, just one instance back.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Not knowing `--previous` exists at all, or assuming an empty `kubectl logs` result means the application logged nothing meaningful anywhere, rather than checking the specific instance being shown.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a Pod's `RESTARTS` count is 0, does `--previous` do anything useful?" (Strong answer: no — with zero restarts there's no previous, already-terminated instance to retrieve; `--previous` only matters once a container has restarted at least once.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A Pod is `Pending`. What are the most common concrete causes, and how do you tell them apart quickly?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>`Pending` means the scheduler hasn't placed the Pod onto any node at all, so `kubectl logs` has nothing to show and the entire investigation runs through `kubectl describe pod`'s Events section, specifically a `FailedScheduling` event. That message falls into one of three buckets almost every time: insufficient resources (every node's allocatable CPU or memory is already committed, and the message names the resource and node count directly, e.g. `6 Insufficient memory`); a node selector or affinity rule nothing matches (a label the Pod requires that no node actually carries, often a typo or a decommissioned node pool); or a taint with no matching toleration (a node deliberately marked unschedulable for ordinary Pods, commonly GPU nodes). The `FailedScheduling` message text itself is specific enough to distinguish all three without any further digging.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Suggesting `kubectl logs` or `kubectl rollout restart` as a first step for a `Pending` Pod &mdash; neither touches the actual scheduling constraint, and restarting a Deployment produces an identical `Pending`/`FailedScheduling` result if the underlying resource or label problem hasn't changed.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"The FailedScheduling message says `6 Insufficient nvidia.com/gpu` — what would you check before assuming you just need more GPU nodes?" (Strong answer: whether the Pod's `resources.requests` for that GPU resource is actually correct and not accidentally inflated, and whether existing GPU-capable nodes are fully consumed by other workloads that could potentially be rescheduled or scaled down first.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Every replica of a Deployment shows `STATUS: Running` with `RESTARTS: 0`, but nothing can get a response through its Service. Where do you look, and why isn't `Running` proof enough?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>`Running` only means the container process is alive &mdash; it says nothing about whether that container is currently able to serve traffic, which is a distinct concept Kubernetes calls readiness. The next column to check is `READY`: if it's showing `0/1` on every replica despite zero restarts, this isn't a crash loop at all &mdash; it's a Pod that's alive but failing its `readinessProbe`. `kubectl describe pod` confirms it directly: a `Ready: False` Condition and a repeating `Warning Unhealthy` event describing the specific probe failure (e.g. an HTTP 503). Kubernetes deliberately excludes any Pod that isn't currently Ready from a Service's Endpoint set &mdash; so `kubectl get endpoints &lt;service&gt;` shows `&lt;none&gt;`, not because the Service's selector is wrong (that's Session 5.2's bug, and worth ruling out by comparing the selector to the Pods' actual labels), but because zero Pods are currently passing their own health contract. The root cause lives one layer beneath the probe failure itself &mdash; often a downstream dependency the readiness check calls out to.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating `STATUS: Running` as sufficient evidence of health and looking anywhere else first &mdash; a Service selector, application code, network policy &mdash; before checking `READY` and the Unhealthy events; that's exactly the gap a real dashboard glance misses at 3 a.m.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's the mechanical difference between a failing readinessProbe and a failing livenessProbe here, in terms of what `kubectl get pods` would actually show?" (Strong answer: a failing livenessProbe causes the kubelet to kill and restart the container, so `RESTARTS` climbs and it eventually becomes `CrashLoopBackOff`-shaped; a failing readinessProbe never restarts anything — the container keeps running exactly as it is, `RESTARTS` stays at 0, and the only visible symptom is `READY` staying below the container count.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> <code>CrashLoopBackOff</code> means the container <code>____</code> at least once, then exited repeatedly.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="started,start" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The <code>____</code> section of <code>kubectl describe pod</code> is Kubernetes' own structured audit trail of what happened to that Pod.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="Events,events" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> <code>kubectl logs &lt;pod&gt; ____</code> retrieves the logs of the already-terminated previous container instance.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="--previous,-previous,previous" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A Pod's environment is populated once at container start; updating a ConfigMap alone does not push new values into already-<code>____</code> Pods.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="running,run" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A Pod's <code>____</code> probe failing means it's excluded from a Service's Endpoints, even though it's <code>Running</code> and never crashed.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="readiness,readiness probe" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through a real broken-Deployment debugging session in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual command sequence and the exact field that resolved the mystery (`STATUS`, Events, `--previous`, `READY`), not just topic recall &mdash; always be ready to walk through a real or specific hypothetical failure, not just define the terms.</li>
+    <li>Pair this set with Session 5.2's Service/label-selector questions &mdash; this session's Pro-path scenario is deliberately built to be distinguishable from that one's selector-mismatch bug, and interviewers like probing exactly that distinction.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-5-6-week-5-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

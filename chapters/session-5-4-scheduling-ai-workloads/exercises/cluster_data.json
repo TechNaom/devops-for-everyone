@@ -1,0 +1,18 @@
+{
+  "nodes": [
+    { "name": "cpu-node-a",  "cpu": 8,  "memory_gi": 32, "gpu": 0 },
+    { "name": "cpu-node-b",  "cpu": 4,  "memory_gi": 16, "gpu": 0 },
+    { "name": "gpu-node-a",  "cpu": 16, "memory_gi": 64, "gpu": 1 },
+    { "name": "gpu-node-b",  "cpu": 16, "memory_gi": 64, "gpu": 2 }
+  ],
+  "pods": [
+    { "name": "web-api",         "cpu": 1,   "memory_gi": 2,  "gpu": 0 },
+    { "name": "batch-etl",       "cpu": 2,   "memory_gi": 4,  "gpu": 0 },
+    { "name": "finetune-job-1",  "cpu": 4,   "memory_gi": 16, "gpu": 1 },
+    { "name": "finetune-job-2",  "cpu": 4,   "memory_gi": 16, "gpu": 1 },
+    { "name": "finetune-job-3",  "cpu": 4,   "memory_gi": 16, "gpu": 1 },
+    { "name": "big-inference",   "cpu": 8,   "memory_gi": 32, "gpu": 2 },
+    { "name": "tiny-worker",     "cpu": 0.5, "memory_gi": 1,  "gpu": 0 },
+    { "name": "greedy-gpu-job",  "cpu": 2,   "memory_gi": 8,  "gpu": 1 }
+  ]
+}

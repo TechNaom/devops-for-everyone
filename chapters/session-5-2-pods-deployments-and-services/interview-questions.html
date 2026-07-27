@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 5.2: Pods, Deployments & Services — strong-answer, red-flag, and follow-up breakdowns on the core Kubernetes object model, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-2" data-chapter-id="session-5-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Pods, Deployments &amp; Services</h1>
+  <p>
+    Interviewers lean on these questions because the Deployment/Service/label-
+    selector model is the single most-used part of the entire Kubernetes API,
+    and a candidate who's actually debugged a broken Service describes the
+    exact mechanism (a selector, an Endpoint set); a candidate who's only
+    skimmed the docs describes vague generalities about "networking." Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why does Kubernetes schedule Pods instead of scheduling containers directly? Isn't that just an extra layer of indirection?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A Pod is the group-scheduling unit: one or more containers guaranteed to be co-located on the same node, sharing a network namespace and, optionally, storage. A large fraction of real workloads are already groups of tightly coupled processes that need exactly that guarantee, so rather than build a separate grouping concept on top of "container" as an afterthought, Kubernetes made the group itself the scheduling primitive. A single-container Pod &mdash; the overwhelming common case in practice &mdash; is simply a group with one member, not a special case bolted on. It's not indirection for its own sake; it's that "container" and "the unit the scheduler places and gives an IP to" are genuinely different concepts, and conflating them would make the sidecar pattern (or anything needing tightly shared network/storage) impossible to express cleanly.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a Pod as "just a wrapper with no real purpose" or being unable to say what a Pod actually shares (network namespace and, optionally, storage) &mdash; both suggest the candidate has used Kubernetes without ever internalizing why the object model looks the way it does.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"When would you actually put two containers in one Pod?" (Strong answer: a sidecar that needs to act on that one Pod's own traffic or filesystem &mdash; log shipping, TLS termination, credential refresh onto a shared volume &mdash; not just "two processes that happen to be related.")</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What's the actual difference between a Deployment and a ReplicaSet, and why do almost all real manifests use a Deployment instead of a bare ReplicaSet?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A ReplicaSet's whole job is guaranteeing a specified number of Pods matching a label selector are running &mdash; it reconciles replica count, and that's it. It has no built-in concept of rolling out a new version: editing a ReplicaSet's Pod template only affects Pods created after the edit, not existing ones. A Deployment sits one layer above a ReplicaSet specifically to close that gap &mdash; it manages ReplicaSets the way a ReplicaSet manages Pods, and when you change the Deployment's Pod template (most commonly the image tag), the Deployment controller creates a new ReplicaSet and incrementally shifts Pods from the old one to the new one. It bundles declarative rollouts and self-healing (inherited from the ReplicaSet it owns) into one object, which is why you almost never interact with a ReplicaSet directly in real work.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying a Deployment and a ReplicaSet "do basically the same thing" or being unable to name the actual chain (Deployment manages ReplicaSet manages Pods) &mdash; a strong candidate can draw that three-level relationship without hesitation.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you `kubectl get replicasets` on a namespace with a healthy, unchanged Deployment for months, how many ReplicaSets would you expect to see, and why?" (Strong answer: typically one active ReplicaSet at the current replica count, plus some number of old, scaled-to-zero ReplicaSets left behind from past rollouts &mdash; kept around by default so a rollback can reuse an old ReplicaSet's Pod template instead of rebuilding it from scratch.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A Service exists, has a ClusterIP assigned, and `kubectl apply` reported success — but nothing can connect to the app behind it. Walk me through how you'd diagnose this.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The first thing to check is whether the Service actually has any Endpoints: <code>kubectl get endpoints &lt;service-name&gt;</code> (or <code>kubectl get endpointslices -l kubernetes.io/service-name=&lt;service-name&gt;</code>). If that shows <code>&lt;none&gt;</code>, the Service's <code>spec.selector</code> doesn't match any Pod's labels &mdash; the single most common real cause of exactly this symptom, and one that produces zero errors anywhere because a selector matching zero Pods is completely valid from the API server's point of view. The fix is comparing the Service's selector, field by field, against the actual labels on the Pods you expect it to route to (<code>kubectl get pods --show-labels</code>) &mdash; not the Deployment's own internal selector, which is a separate, unrelated field that Kubernetes already validates against its own Pod template at creation time. If Endpoints ARE present but connections still fail, the next places to check are the container's actual listening port versus the Service's <code>targetPort</code>, and whether a NetworkPolicy is blocking the traffic.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "check the container logs" or "restart the Pods" without first confirming whether the Service has any Endpoints at all &mdash; that's the fast, specific, deterministic first check, and skipping it suggests the candidate hasn't internalized where this failure mode actually lives.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Endpoints are present and correct, and the Pods are healthy — what's the next thing you'd check?" (Strong answer: the `port` vs. `targetPort` mapping on the Service compared against what the container actually listens on, and whether the request is even reaching the Service's virtual IP in the first place, e.g. a DNS resolution problem or a NetworkPolicy.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Explain, mechanically, how a Service continues routing traffic correctly while the Pods behind it are being replaced during a rolling update.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A Service never references specific Pods by name or IP &mdash; it only holds a label selector, and Kubernetes continuously recomputes the set of Pods currently matching that selector as the Service's Endpoints (or EndpointSlices). During a rolling update, the Deployment controller creates new Pods (carrying the same labels the Service's selector matches) and terminates old ones incrementally; as each new Pod becomes Ready, it's added to the Endpoint set, and as each old Pod is terminated, it's removed. The client connecting to the Service only ever knows the Service's stable ClusterIP/DNS name and never held a reference to any specific Pod, so from the client's point of view nothing changes throughout the entire rollout &mdash; the churn is fully absorbed below the Service.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the Service as somehow "tracking" the Deployment directly, or saying the Service needs to be updated/reconfigured during a rollout &mdash; both miss that the Service and Deployment are only connected by a shared label, with no direct reference to each other at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What actually determines when a new Pod is added to the Endpoint set — the moment it starts, or something else?" (Strong answer: readiness, not just existence — a Pod only becomes a matching Endpoint once its readiness probe reports Ready; a Pod that's Running but failing its readiness check is deliberately excluded from receiving traffic.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> When would you choose NodePort over ClusterIP or LoadBalancer, and when would choosing it be a mistake?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>NodePort opens a specific port on every node in the cluster, forwarding to the Service, on top of everything ClusterIP already provides. In practice it's most defensible as a temporary or debugging mechanism &mdash; quickly exposing something for a manual test without provisioning real cloud infrastructure &mdash; or as the low-level building block that something else (like an Ingress controller, or a cloud LoadBalancer under the hood) sits on top of. Choosing it as a deliberate, permanent production exposure mechanism is usually a mistake: it exposes a port on every node's IP, including nodes running none of the matching Pods, it's tied to a specific, awkward port range (30000&ndash;32767), and it doesn't give you the DNS-friendly, conventional-port experience a real LoadBalancer or Ingress provides. If the goal is genuinely public internet access from a cloud-hosted cluster, LoadBalancer (often fronted by an Ingress for HTTP routing) is almost always the right permanent choice.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating NodePort and LoadBalancer as roughly interchangeable, or being unable to explain what NodePort actually adds on top of ClusterIP (a port opened on every node) &mdash; a strong candidate can describe the mechanism, not just recite "NodePort exposes it externally."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does a LoadBalancer-type Service still have a NodePort under the hood?" (Strong answer: yes — a LoadBalancer Service typically still gets an underlying NodePort allocated, and the cloud provider's external load balancer is provisioned to route traffic to that NodePort across the cluster's nodes; LoadBalancer builds on NodePort's mechanism rather than replacing it.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> The smallest deployable unit in Kubernetes is the <code>____</code>, never a bare container.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="Pod,pod" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A Deployment manages a <code>____</code>, which manages Pods &mdash; a strict three-level ownership chain.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="ReplicaSet,replicaset,replica set" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A Service's live, continuously recomputed set of matching Pods is called its <code>____</code> (or EndpointSlices in newer Kubernetes).</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="Endpoints,endpoints" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> The default Service type, reachable only from inside the cluster, is <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="ClusterIP,cluster ip" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> The mechanism that connects a Service to a Deployment's Pods, without either object referencing the other by name, is a <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="label selector,selector" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the Pod/Deployment/Service model in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual mechanism (a label selector, an Endpoint set) and the exact diagnostic command (<code>kubectl get endpoints</code>), not just topic recall &mdash; always be ready to walk through a real or specific hypothetical failure, not just define the terms.</li>
+    <li>Pair this set with Session 5.3's configuration-management questions for a fuller picture of "the core Kubernetes object model" by the end of this stretch of Week 5.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-5-3-configmaps-secrets-and-configuration-management/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

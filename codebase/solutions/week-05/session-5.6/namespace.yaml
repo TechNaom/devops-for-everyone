@@ -1,0 +1,11 @@
+# Optional but good practice: keep this lab's objects out of `default`,
+# scoped to their own namespace. Nothing below strictly requires this file
+# to exist -- every other manifest just needs `namespace: mini-build-day`
+# under its own `metadata`, and this is the object that name refers to.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mini-build-day
+  labels:
+    week: "5"
+    purpose: mini-build-day

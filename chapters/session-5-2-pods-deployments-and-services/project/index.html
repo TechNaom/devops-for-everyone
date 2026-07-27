@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.2 Project: Two Versions, One Service — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 5.2 — design a Deployment + Service pair using label selectors to run two versions of an app behind one Service, a forward-pointer to Week 8's progressive delivery content.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.2 Project</span>
+    <span class="reading-time">40&ndash;50 min, written + manifests</span>
+  </div>
+  <h1>Two Versions, One Service</h1>
+  <p>
+    The Pro-path build for this session: design a Deployment + Service
+    setup where <strong>two versions of the same app run simultaneously</strong>
+    behind one stable address, using label selectors to control exactly
+    which Pods a Service targets. This is deliberately a setup, not the
+    full thing &mdash; Week 8 covers canary rollout strategy and automated
+    traffic-percentage control in depth. This project is the object-model
+    mechanics that all of that tooling sits on top of.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  1 Deployment, 1 Service, a broken selector, one fix
+This project:   2 Deployments (different image versions) behind ONE
+                Service -- you design the label scheme yourself, decide
+                what's shared vs. distinct, and reason about what a
+                9:1 replica ratio actually does to the traffic split</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it
+    describes <code>checkout-api</code>, running as two Deployments
+    (<code>v1</code> and <code>v2</code>) that need to sit behind one
+    Service. Then open <a href="service-template.yaml">service-template.yaml</a>
+    and fill in the <code>TODO</code> selector. Compare against
+    <a href="solution.md">solution.md</a> once you've made a genuine
+    attempt &mdash; it includes the full reasoning, not just the finished
+    file.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="deployment-v1.yaml">deployment-v1.yaml</a>
+    <a href="deployment-v2.yaml">deployment-v2.yaml</a>
+    <a href="service-template.yaml">service-template.yaml</a>
+    <a href="solution.md">solution.md (reference)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A label scheme</strong> with one label shared by both Deployments' Pod templates (so one Service selector can match Pods from both) and one label distinct per version (so <code>kubectl get pods --show-labels</code> can still tell them apart).</li>
+    <li><strong>The Service selector itself</strong> &mdash; filled into <code>service-template.yaml</code> &mdash; using only the shared label, explicitly not the version-specific one.</li>
+    <li><strong>A written explanation</strong> of exactly what the 9:1 replica ratio between the two Deployments does to the real traffic split once both sit behind one Service, and why that's a blunt instrument compared to Week 8's dedicated canary/progressive-delivery tooling.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out, precisely, what would need to change in the manifests if the team wanted to temporarily route requests to <em>only</em> <code>v2</code> for a debugging session &mdash; and whether editing the existing Service or creating a new, separate one is the safer choice, given what's currently depending on the 9:1 split.</li>
+    <li>Consider what happens to the label scheme if a <code>v3</code> is introduced later while <code>v1</code> and <code>v2</code> are both still live &mdash; does your shared/distinct label split scale cleanly to three simultaneous versions, or does something about your design assume exactly two?</li>
+    <li>Compare this project's replica-ratio "canary" to a hypothetical scenario where instead you wanted <code>v1</code> and <code>v2</code> to each have their <em>own</em> dedicated Service (in addition to, or instead of, the shared one) &mdash; write down exactly which label(s) each of those two Services' selectors would need.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking for "a Kubernetes setup for two app versions" and getting back two unrelated Deployments with no shared label at all, or a Service selector that accidentally locks onto only one version. The real spec requires a label scheme with both a shared AND a distinct label engineered on purpose, plus an honest, written explanation of what a replica-ratio split actually buys you versus real canary tooling &mdash; a prompt that doesn't ask for that reasoning gets back a plausible-looking YAML file with no justification, which is exactly what this project is grading against.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a label scheme and one Service that routes to two Deployments of different versions of the same app, and explain what the replica ratio does to traffic split..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it keep the version label out of the
+        shared Service's selector, and does it explicitly call out that a
+        9:1 replica ratio is a blunt approximation of a traffic percentage,
+        not the real thing? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Design Kubernetes manifests for `checkout-api` running as two separate
+Deployments simultaneously: `checkout-api-v1` (9 replicas, image tag 1.4.0)
+and `checkout-api-v2` (1 replica, image tag 2.0.0-rc1). Both need to sit
+behind ONE Service reachable at a single stable address, with no client of
+that Service ever needing to know two versions exist.
+
+Design a label scheme for each Deployment's Pod template with one label
+shared by both versions and one label distinct per version, and write the
+Service manifest, explaining exactly why its selector must use only the
+shared label. Then, in writing: (1) explain precisely what the 9:1 replica
+ratio does to the real traffic split once both versions sit behind this one
+Service, given that a Service load-balances roughly evenly across whatever
+Endpoints currently match its selector; (2) explain why that's a blunt
+approximation of a real canary traffic percentage rather than the genuine
+thing; and (3) describe exactly what I'd change if I wanted to temporarily
+send traffic to only the v2 Pods for a debugging session, without disrupting
+the live 9:1 split everything else depends on.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Every progressive-delivery pattern this program covers later &mdash;
+      canary rollouts, blue-green deploys, shadow testing for a new model
+      version &mdash; ultimately rests on exactly this mechanic: multiple
+      sets of Pods, distinguishable by label, selectively addressable by
+      one or more Services. Knowing how to write a Deployment and a
+      Service that match is Core-path knowledge; deliberately designing a
+      label scheme that lets a Service target a precise subset of Pods
+      across two coexisting versions &mdash; and being honest, in writing,
+      about what a blunt replica-ratio split does and doesn't buy you
+      &mdash; is the architect-level extension this project is built to
+      teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

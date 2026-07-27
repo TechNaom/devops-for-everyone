@@ -1,0 +1,16 @@
+# FIXED: selector now reads `app: frontend`, matching
+# `frontend-deployment.yaml`'s spec.template.metadata.labels exactly. This
+# is the only line that changed -- and it's the entire difference between
+# "zero Endpoints, silently" and "load-balances across both replicas."
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: mini-build-day
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 8080

@@ -1,0 +1,17 @@
+{
+  "nodes": [
+    { "name": "node-1", "cpu": 10, "memory_gi": 40, "gpu": 0 },
+    { "name": "node-2", "cpu": 10, "memory_gi": 40, "gpu": 0 },
+    { "name": "node-3", "cpu": 10, "memory_gi": 40, "gpu": 0 },
+    { "name": "node-4", "cpu": 10, "memory_gi": 40, "gpu": 0 }
+  ],
+  "pods": [
+    { "name": "svc-a", "cpu": 5, "memory_gi": 20, "gpu": 0 },
+    { "name": "svc-b", "cpu": 2, "memory_gi": 8,  "gpu": 0 },
+    { "name": "svc-c", "cpu": 5, "memory_gi": 20, "gpu": 0 },
+    { "name": "svc-d", "cpu": 2, "memory_gi": 8,  "gpu": 0 },
+    { "name": "svc-e", "cpu": 5, "memory_gi": 20, "gpu": 0 },
+    { "name": "svc-f", "cpu": 2, "memory_gi": 8,  "gpu": 0 },
+    { "name": "svc-g", "cpu": 5, "memory_gi": 20, "gpu": 0 }
+  ]
+}

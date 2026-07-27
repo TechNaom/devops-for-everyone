@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 5.3: ConfigMaps, Secrets & Configuration Management — strong-answer, red-flag, and follow-up breakdowns, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-3" data-chapter-id="session-5-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.3 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: ConfigMaps, Secrets &amp; Configuration Management</h1>
+  <p>
+    Interviewers reach for Secrets questions constantly because there's a
+    genuinely common misconception hiding in this topic, and it's easy to
+    tell in thirty seconds whether a candidate actually understands it or
+    has just memorized "use a Secret for sensitive data." Each question
+    below includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Is a Kubernetes Secret encrypted? Walk me through exactly what protection it does and doesn't provide by default.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>No &mdash; by default, a Secret's values are base64-<em>encoded</em>, not encrypted. Base64 is a reversible, publicly-known encoding with no secret material involved; anyone can decode it with a one-line command (<code>base64 -d</code>), no key required. The actual protection a Secret can have comes from two things that are not automatic: RBAC rules restricting which identities can <code>get</code>/<code>list</code> Secret objects in the first place, and, if the cluster operator has explicitly configured it, encryption at rest for the underlying <code>etcd</code> datastore via an <code>EncryptionConfiguration</code>. Without both of those, a Secret object is a naming convention that signals "handle carefully," not a real security control.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering "yes, Secrets are encrypted" without qualification &mdash; this is the single most common wrong answer to this exact question, and it's a strong signal the candidate has only read tutorials, not actually inspected a Secret object with <code>kubectl get secret -o yaml</code> and decoded it themselves. Also a red flag: correctly saying "no" but being unable to name what actually would provide real protection (RBAC, encryption at rest).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If base64 provides no protection, why does Kubernetes bother encoding Secret values at all instead of just storing plaintext?" (Reasonable answer: base64 encoding lets arbitrary binary data &mdash; a TLS private key, a certificate, non-UTF8 bytes &mdash; be represented safely inside a YAML/JSON text document, which is a real, if modest, engineering reason; it was never intended as the security mechanism, just as a safe serialization format.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> When would you choose to mount a ConfigMap as a volume instead of consuming it as environment variables?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Environment variables are read once, at container start, and can't be changed on a running process without a restart &mdash; simple and predictable, but static. A mounted ConfigMap volume gets synced by the kubelet and updates in place, typically within about a minute of the underlying ConfigMap changing, with no Pod restart at all &mdash; but only helps if the application actually re-reads or watches that file; an app that reads config once at startup and never looks again won't behave differently just because the file changed underneath it. So the real decision is: does this specific value need to change without a rollout, and does the app watch for it? A log level an on-call engineer might want to bump at 2 a.m. is a good fit for a mounted, watched file; a value that's fine to only take effect on the next rollout is simpler and more predictable as an environment variable.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "volumes are just the modern way to do it" or "env vars are outdated" with no mention of the actual mechanical trade-off (static-but-simple vs. live-but-requires-app-support) &mdash; a strong candidate names the real cost/benefit on both sides, not a blanket preference.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"You mount a ConfigMap as a volume, update the ConfigMap, and the app still shows old behavior an hour later. What are the two most likely explanations?" (Strong answer: either the app read the config file once at startup and never re-reads it &mdash; the file on disk changed but nothing told the app to look again &mdash; or the kubelet's sync hasn't propagated yet, which is worth checking but is usually much faster than an hour; the first explanation is by far the more common real-world cause.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A Pod is stuck in <code>CreateContainerConfigError</code>. What's your diagnostic process?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>kubectl describe pod &lt;name&gt;</code> first, and read the Events section at the bottom &mdash; for this specific error, it names the exact missing key and which ConfigMap or Secret it expected it in. Then confirm directly: <code>kubectl get configmap/secret &lt;name&gt; -o yaml</code> to see what keys the object actually defines, and compare that key-by-key against the Pod spec's <code>env</code>/<code>envFrom</code> references. The fix is almost always a naming mismatch &mdash; a typo'd key, a renamed ConfigMap the Deployment wasn't updated to match, or a Secret that got recreated without preserving a key an existing Deployment still references.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to "check the application logs" &mdash; this failure mode happens before the container process ever starts, so there is no application log to check yet; that's precisely what distinguishes it from a runtime failure, and a candidate who doesn't draw that distinction is describing generic debugging instinct, not actual familiarity with this specific error class.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How is this different from a Pod stuck in <code>ContainerCreating</code> indefinitely, rather than showing <code>CreateContainerConfigError</code> explicitly?" (Strong answer: <code>CreateContainerConfigError</code> typically shows up for a missing key referenced via <code>env</code>/<code>envFrom</code>; a Pod referencing a ConfigMap or Secret that doesn't exist at all via a volume mount instead tends to hang in <code>ContainerCreating</code>, since the kubelet keeps retrying the volume mount rather than failing outright &mdash; both point to the same category of root cause, but the visible symptom differs by consumption mechanism.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why doesn't a raw Kubernetes Secret satisfy a real production secrets-management requirement on its own?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A raw Secret gives you a labeled place to put a sensitive value and a hook for RBAC, but it doesn't give you the things production credential handling actually needs: automatic rotation (a leaked credential in a bare Secret is valid forever until someone manually changes it), audit logging of every read, fine-grained, centrally-managed access policy, or protection if the underlying <code>etcd</code> isn't configured with encryption at rest. That gap is exactly why production systems typically run an external secrets manager &mdash; Vault, or a cloud provider's equivalent &mdash; as the actual source of truth, syncing the credential into the cluster at deploy time rather than treating a hand-authored Kubernetes Secret as where the credential genuinely lives.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>"Because it's not encrypted" as the entire answer, with no mention of rotation, audit logging, or access-policy granularity &mdash; the encoding point is necessary but not sufficient; a strong answer covers the operational gaps a vault-style system closes, not just the encoding technicality.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If an external secrets manager is doing the real work, why would a Kubernetes Secret object still exist in the cluster at all?" (Strong answer: often as a thin, ephemeral pass-through &mdash; a controller or sidecar fetches the credential from the vault and materializes it into a Secret object just before the Pod starts, purely because that's the mechanism the Pod spec's <code>secretKeyRef</code> already knows how to consume; the Secret object becomes a delivery detail, not the system of record.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Design the configuration strategy for an app that needs different config values in dev, staging, and prod, using the same Deployment YAML in all three.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The Deployment manifest references a ConfigMap and a Secret by a fixed name (via <code>envFrom</code>/<code>secretKeyRef</code>) and never hardcodes an environment-specific value or a <code>namespace:</code> field. Each environment gets its own namespace with a same-named ConfigMap/Secret holding that environment's actual values &mdash; Kubernetes namespaces scope object names independently, so three ConfigMaps can all be called <code>app-config</code> and each resolves correctly for whichever namespace the consuming Pod is running in. A team with many environment-specific values would formalize this with Kustomize: one shared base manifest, plus per-environment overlays supplying just the ConfigMap/Secret content and target namespace. Either way, the Deployment file itself never changes across environments &mdash; only the data behind the names it references does.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing three separate, hand-maintained copies of the Deployment YAML (one per environment) as the design &mdash; that's the exact drift-risk anti-pattern this question is testing whether the candidate recognizes, not a solution to it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Should prod's database password be checked into the same manifests repo as dev's, base64-encoded value and all?" (Strong answer: not ideally &mdash; a real production credential deserves handling via an external secrets manager with rotation and audit logging, synced into the cluster at deploy time, rather than a hand-authored, permanently-committed base64 value in Git; a throwaway dev credential is much lower stakes and a plain committed Secret is often a reasonable trade-off there.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A Kubernetes Secret's values are stored <code>____</code>-encoded by default, which is trivially reversible by anyone, not encrypted.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="base64,base 64" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A ConfigMap consumed via environment variables is fixed at container start; consumed as a mounted <code>____</code>, it can update live without a Pod restart.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="volume,file,files" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Real protection for a Secret's contents requires RBAC plus, ideally, <code>____</code> at rest configured for etcd &mdash; neither is on by default.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="encryption" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A Pod referencing a missing Secret/ConfigMap key via <code>env</code> shows status <code>CreateContainerConfig____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="Error,error" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Production systems typically sync credentials in from an external <code>____</code> manager rather than relying on raw Kubernetes Secrets alone.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="secrets,secret" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the base64-vs-encryption distinction in an interview without hedging.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>The base64-is-not-encryption point is the single most common trap in this topic &mdash; if you find yourself hedging on it in practice, say the honest version out loud a few times until it's automatic: "encoded, not encrypted, by default."</li>
+    <li>Pair this set with Session 5.4's scheduling questions for a fuller picture of "wiring a real Pod spec correctly" by the end of this stretch of Week 5.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-5-4-scheduling-ai-workloads/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

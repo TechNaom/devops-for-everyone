@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout-api-v1
+  labels:
+    app: checkout-api
+    version: v1
+spec:
+  replicas: 9
+  selector:
+    matchLabels:
+      app: checkout-api
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: checkout-api
+        version: v1
+    spec:
+      containers:
+        - name: checkout-api
+          image: ghcr.io/example/checkout-api:1.4.0
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5

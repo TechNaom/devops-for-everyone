@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.5 Project: The Deployment That Looks Fine — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 5.5 — diagnose a Pod that's Running and never crashes, but is failing its readiness probe and never actually serving traffic through its Service.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.5 Project</span>
+    <span class="reading-time">40&ndash;50 min, written + code</span>
+  </div>
+  <h1>The Deployment That Looks Fine</h1>
+  <p>
+    The Pro-path build for this session: diagnose a Pod that shows
+    <code>Running</code> and <code>1/1</code>&hellip; sometimes. This is
+    deliberately a subtler, multi-symptom failure than anything in the Core
+    exercise &mdash; a Pod that never crashes, never restarts, and still
+    never reliably serves traffic through its Service, because it's
+    intermittently failing its <strong>readiness</strong> probe. Catching it
+    requires reading <code>describe</code>'s Ready/probe details, not just
+    the top-line <code>STATUS</code> column everyone glances at first.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  STATUS alone (ImagePullBackOff / CrashLoopBackOff / Pending)
+                already tells you the failure_mode bucket.
+This project:   STATUS says "Running" -- the ONE signal that looked
+                trustworthy in the Core exercise is exactly the signal
+                that's insufficient here. You have to also read READY,
+                Conditions, Unhealthy events, and the Service's own
+                Endpoint count together before you can conclude anything.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full first &mdash; it
+    walks through <code>payments-api</code>, a 3-replica Deployment behind a
+    <code>ClusterIP</code> Service, where every Pod shows
+    <code>Running</code> with zero restarts, yet the Service has zero
+    Endpoints. Then open <a href="diagnose_service_health.py">diagnose_service_health.py</a>
+    and fill in the <code>TODO</code> in <code>diagnose_service_health(pods,
+    service)</code>. Compare against <a href="solution.py">solution.py</a>
+    once you've made a genuine attempt &mdash; it includes the full written
+    reasoning, not just the finished function.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="diagnose_service_health.py">diagnose_service_health.py (starter, with TODOs)</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <h2>What the scenario actually shows</h2>
+  <p>
+    <code>kubectl get pods</code> reports every replica as
+    <code>STATUS: Running</code> with <code>RESTARTS: 0</code> &mdash;
+    the exact picture a tired on-call engineer at 3 a.m. would read as
+    healthy. <code>READY</code> is <code>0/1</code> on every replica, and
+    <code>kubectl describe pod</code> shows <code>Ready: False</code> in
+    Conditions alongside a repeating <code>Warning Unhealthy</code> event:
+    <code>Readiness probe failed: HTTP probe failed with statuscode: 503</code>.
+    <code>kubectl get endpoints payments-api-svc</code> shows
+    <code>&lt;none&gt;</code> &mdash; not because the Service's selector is
+    wrong (it matches the Pods' labels correctly, unlike Session 5.2's bug),
+    but because Kubernetes deliberately excludes any Pod that isn't
+    currently <code>Ready</code> from a Service's Endpoint set. Root cause:
+    the readiness probe's handler checks a downstream feature-flag service
+    that was redeployed with a stricter timeout, and the health check now
+    exceeds it just often enough to flap between ready and not-ready.
+  </p>
+
+  <h2>What to build</h2>
+  <ul>
+    <li><strong><code>diagnose_service_health(pods, service)</code></strong> in <code>diagnose_service_health.py</code> &mdash; it must check the Service's selector against the Pods' actual labels <em>first</em> (ruling out Session 5.2's selector-mismatch bug before concluding anything else), then check whether any Pod is fully <code>ready</code>, then cross-reference the Service's <code>endpoints</code> count, producing one of three <code>diagnosis</code> labels: <code>selector_mismatch</code>, <code>not_ready</code>, or <code>healthy</code>.</li>
+    <li><strong>A written <code>explanation</code></strong> the function returns alongside the diagnosis, which must explicitly state: (1) every Pod is <code>Running</code> with <code>RESTARTS: 0</code> &mdash; this is <em>not</em> a crash loop; (2) <code>READY</code> is <code>0/1</code> specifically because of a failing <em>readiness</em> probe, a different signal than the container being alive; (3) why the Service correctly has zero Endpoints as a designed <em>result</em> of that, not a selector bug &mdash; and why <code>Running</code> alone was insufficient evidence to call the Pod healthy.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Extend the fixture data with a fourth failure combination this scenario doesn't cover: a Pod whose <code>livenessProbe</code> (not <code>readinessProbe</code>) is failing. Work out, precisely, what <code>kubectl get pods</code> would show in that case (hint: it would <em>not</em> stay at <code>RESTARTS: 0</code>) and why that makes it distinguishable from this project's scenario without even reading Events.</li>
+    <li>Write the one-paragraph explanation you'd give a teammate for why a dashboard that only surfaces the <code>STATUS</code> column (not <code>READY</code>) is actively dangerous for on-call, using this exact scenario as the concrete example.</li>
+    <li>Work out what the correct <em>fix</em> is here, given the root cause described in <code>scenario.md</code> &mdash; is patching <code>payments-api</code>'s code the right first move, or is there a faster, safer mitigation available at the probe-configuration level (e.g. loosening the readiness probe's own timeout) while the real downstream dependency issue gets fixed properly?</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a function to check if a Kubernetes Pod is healthy" and getting back something that only checks <code>status == "Running"</code> &mdash; exactly the shallow check this scenario is built to expose as insufficient. A prompt that doesn't explicitly require reading <code>READY</code>, Conditions, and the Service's Endpoint count together will very plausibly produce a "healthy" verdict for a Pod that's actually serving zero traffic.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Here are fixture Pods that all show Running with 0 restarts but 0/1 ready, and a Service with zero Endpoints — write a function that diagnoses why, distinguishing this from a selector mismatch and a crash loop..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        reference solution &mdash; does it check the selector match FIRST
+        (before concluding anything about readiness), and does its written
+        explanation explicitly say why STATUS Running was not sufficient
+        evidence, rather than just returning a label? That comparison is the
+        real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have fixture data for three Kubernetes Pods, all showing STATUS "Running"
+with RESTARTS 0 (never crashed), but READY "0/1" on every one, each with a
+"Warning Unhealthy" event reading "Readiness probe failed: HTTP probe failed
+with statuscode: 503". The Service selecting these Pods has a selector that
+DOES match their labels, but its endpoint list is empty.
+
+Write diagnose_service_health(pods, service) that:
+1. First checks whether the Service's selector matches the Pods' actual
+   labels at all -- if it doesn't, return diagnosis "selector_mismatch"
+   (Session 5.2's bug) before considering readiness at all.
+2. If the selector matches, checks whether ANY pod's "ready" field shows all
+   containers ready (e.g. "1/1"). If none are, and the service's endpoint
+   list is empty, return diagnosis "not_ready".
+3. Otherwise, if the selector matches, at least one pod is fully ready, and
+   endpoints exist, return diagnosis "healthy".
+
+Also return a 2-4 sentence "explanation" that explicitly states: (a) every
+Pod is Running with 0 restarts -- this is not a crash loop; (b) READY is 0/1
+specifically because of a failing readiness probe, a different signal than
+the container being alive; (c) why the Service correctly has zero Endpoints
+as a designed RESULT of failing readiness, not a selector bug, and why
+"Running" alone was not sufficient evidence to call the Pod healthy.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Every on-call rotation eventually meets a service that dashboards
+      report as "up" while it silently serves nobody &mdash; and the gap is
+      almost always exactly this one: liveness (is the process alive) and
+      readiness (is it currently able to serve traffic) are different
+      questions, and Kubernetes tracks them separately on purpose. Running
+      the three-command sequence correctly against an obviously broken
+      Deployment is Core-path fluency every developer needs; recognizing
+      that <code>Running</code> plus <code>0</code> restarts is not, by
+      itself, proof of health &mdash; and knowing exactly which additional
+      fields (<code>READY</code>, Conditions, Endpoints) actually answer
+      that question &mdash; is the architect-level extension this project
+      is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

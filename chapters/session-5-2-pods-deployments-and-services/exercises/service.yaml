@@ -1,0 +1,15 @@
+# BUG: this Service's selector does not match the Deployment's Pod template
+# labels in deployment.yaml. Find the mismatch and fix it -- see the
+# exercise instructions above.
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-api-svc
+spec:
+  selector:
+    app: hello-api-web
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+  type: ClusterIP

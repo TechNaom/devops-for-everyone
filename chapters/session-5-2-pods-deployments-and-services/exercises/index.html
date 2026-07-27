@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 5.2: Pods, Deployments & Services — find and fix a real label-selector mismatch between a Kubernetes Deployment and its Service.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-2" data-chapter-id="session-5-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.2 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Fix the Broken Selector</h1>
+  <p>
+    A small app called <code>hello-api</code> has a Deployment running 3
+    replicas, and a Service meant to load-balance across them. The Service
+    looks completely fine &mdash; it exists, it has an IP &mdash; but
+    nothing can actually reach the app through it. Your job: find out
+    exactly why, using the same label-matching logic this chapter's worked
+    scenario walked through, then fix it.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No live cluster is required for this exercise, and none is wired up
+    here &mdash; these manifests are designed to be read and reasoned
+    about, exactly as described in the program-wide note on Kubernetes
+    exercises. If you do have access to a real cluster (<code>kind</code>,
+    <code>minikube</code>, a cloud sandbox), applying both files and
+    running <code>kubectl get endpoints</code> is the best way to build
+    real intuition for this bug &mdash; but it's not necessary to complete
+    the exercise.
+  </div>
+
+  <div class="download-links">
+    <a href="deployment.yaml">deployment.yaml (correct &mdash; don't edit)</a>
+    <a href="service.yaml">service.yaml (the buggy manifest)</a>
+    <a href="solution/deployment.yaml">solution/deployment.yaml</a>
+    <a href="solution/service.yaml">solution/service.yaml (reference fix)</a>
+    <a href="solution/README.md">solution/README.md (full reference walkthrough)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read both manifests before running anything</h3>
+    <p>
+      Open <code>deployment.yaml</code> and <code>service.yaml</code>
+      side by side. Do not apply either one yet &mdash; the goal of this
+      first pass is to identify every label involved, on paper.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Name the three label fields, precisely</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">labels-to-check.txt</span>
+      </div>
+      <pre><code>1. deployment.yaml -- spec.selector.matchLabels
+2. deployment.yaml -- spec.template.metadata.labels
+3. service.yaml    -- spec.selector</code></pre>
+    </div>
+    <p>
+      Write down, in your own words, which <em>two</em> of these three
+      actually need to agree with each other for traffic to reach a real
+      Pod &mdash; and which pair Kubernetes itself already validates for
+      you at creation time (hint: it's not the Service).
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Predict, then (optionally) confirm</h3>
+    <p>
+      Before touching a cluster, predict exactly what
+      <code>kubectl get endpoints hello-api-svc</code> would show once
+      both files are applied as-is. If you have cluster access, apply
+      both files and run it for real &mdash; otherwise, just write your
+      prediction down; the reasoning is the point.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Fix it</h3>
+    <p>
+      Edit <code>service.yaml</code>'s <code>spec.selector</code> so it
+      matches the Deployment's actual Pod template label. There's exactly
+      one line to change.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>Why did <code>kubectl apply -f service.yaml</code> (or, if you didn't run it, why would it) succeed with no warning at all, even though the Service it created is functionally useless? Contrast this with the Deployment's own <code>spec.selector.matchLabels</code> versus <code>spec.template.metadata.labels</code> &mdash; Kubernetes rejects a Deployment whose selector doesn't match its own template outright. Why doesn't the same validation exist for a Service's selector against some Deployment's Pod template?</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a Kubernetes Service for this Deployment" gets you a plausible-looking Service with no guarantee its selector actually matches anything &mdash; the skill this exercise teaches is verifying the match by hand, label by label, not just producing syntactically valid YAML. A good prompt has to ask the assistant to show its label-matching reasoning explicitly, not just hand back a "fixed" file.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Here's a Deployment and a Service that isn't routing traffic — compare their label fields and tell me exactly which one is wrong and why..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it name the exact selector value that's
+        wrong and explain why the Service still applies successfully despite
+        being broken, not just hand you a corrected file with no explanation?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Here is a Kubernetes Deployment and a Service meant to load-balance traffic
+across its Pods, but the Service isn't routing traffic to anything even
+though `kubectl apply` succeeded for both:
+
+[paste deployment.yaml]
+[paste service.yaml]
+
+Compare, field by field: the Deployment's `spec.selector.matchLabels`, the
+Deployment's `spec.template.metadata.labels`, and the Service's
+`spec.selector`. Tell me exactly which pair doesn't match, quote the exact
+mismatched values, and explain why `kubectl apply` didn't reject the broken
+Service the way it would have rejected a Deployment whose own selector
+didn't match its own Pod template. Then give me the one-line fix, and tell
+me what command I'd run against a real cluster to confirm the Service has
+zero Endpoints before I apply your fix, and non-zero Endpoints after.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your fixed <code>service.yaml</code> and your Task 5 answer
+    against <a href="solution/README.md">solution/README.md</a>, once
+    you've made a genuine attempt.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

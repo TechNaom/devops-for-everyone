@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.2 Pods, Deployments &amp; Services — DevOps for Everyone</title>
+<meta name="description" content="The core Kubernetes objects from first principles: Pods, Deployments, Services, and the label-selector mechanism that ties them together — with a full worked request-tracing example.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Pods, Deployments &amp; Services</h1>
+  <p><em>Session 5.1 gave you the idea underneath everything Kubernetes does: declare a desired state, and a control loop keeps pushing reality toward it. This chapter makes that idea concrete &mdash; the three objects you'll write, read, and debug more than any other: the Pod, the Deployment, and the Service, with their real API fields and the label-selector mechanism that quietly ties the whole object model together.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#pods">1. Pods</a>
+    <a href="#deployments">2. Deployments</a>
+    <a href="#services">3. Services &amp; Label Selectors</a>
+    <a href="#service-types">4. ClusterIP, NodePort &amp; LoadBalancer</a>
+  </nav>
+
+  <div class="hook">
+    You write a Deployment, apply it, and three Pods come up. You write a
+    Service in front of them, and suddenly something outside can reach "the
+    app" through one stable address &mdash; even as individual Pods get
+    replaced underneath it, get new IPs, or move to different nodes. None
+    of that is magic. It's three specific API objects and one small,
+    unglamorous field &mdash; a label &mdash; doing all the actual work.
+    Get this object model wrong (a Service selector that doesn't quite
+    match a Pod's labels is one of the most common real Kubernetes bugs
+    there is) and you get a Service that looks completely healthy and
+    routes precisely nowhere. Get it right, and you have the foundation
+    every later Kubernetes topic in this program &mdash; scheduling,
+    config, networking, progressive delivery &mdash; builds directly on
+    top of.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="pods">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Pods</h2>
+
+    <p>
+      The single most common misconception coming into Kubernetes is that
+      it schedules containers. It doesn't &mdash; it schedules
+      <strong>Pods</strong>. A Pod is a thin wrapper around one or more
+      containers that are guaranteed to land on the same node, share a
+      network namespace (so they see each other on <code>localhost</code>
+      and share one IP address), and can share storage volumes. That's the
+      whole definition. Kubernetes never places a bare container on a
+      node &mdash; the Pod is the atomic unit the scheduler reasons about,
+      the unit that gets an IP address, and the unit whose lifecycle
+      (<code>Pending</code>, <code>Running</code>, <code>Succeeded</code>,
+      <code>Failed</code>) the control plane tracks.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual reason Kubernetes doesn't schedule bare containers?</span>
+      A huge fraction of real workloads are already <em>groups</em> of
+      tightly coupled processes that need to be co-located and treated as
+      one scheduling and networking unit. Rather than bolt a separate
+      grouping concept on top of "container" later, Kubernetes made the
+      group itself the primitive. A single-container Pod &mdash; the
+      overwhelming common case, and the default this chapter assumes
+      &mdash; is simply a group with one member, not a special exception
+      carved out of some other design.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">pod.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: hello-api-standalone
+  labels:
+    app: hello-api
+spec:
+  containers:
+    - name: hello-api
+      image: ghcr.io/example/hello-api:1.0
+      ports:
+        - containerPort: 8080</code></pre>
+    </div>
+
+    <p>
+      Notice the <code>labels</code> map under <code>metadata</code>. It
+      looks like decoration. It is the single most load-bearing field in
+      this entire chapter &mdash; Part 3 is entirely about why.
+    </p>
+
+    <div class="real-world">
+      <span class="label">When does a second container in one Pod actually earn its place?</span>
+      <ul>
+        <li>In the overwhelming majority of real deployments, a Pod holds exactly one container &mdash; your application, nothing else. That's the default to reach for.</li>
+        <li>A second container is a deliberate, justified exception, most commonly the <strong>sidecar</strong> pattern: a helper container that shares the Pod's network and volumes specifically because it needs to act on that one Pod's traffic or filesystem &mdash; shipping logs to a collector, terminating TLS, refreshing a credential onto a shared volume the main container reads. That pattern deserves its own deep treatment later in the program; the only thing to take from it here is that it's an earned exception, not a place to casually stuff unrelated processes.</li>
+      </ul>
+    </div>
+
+    <p>
+      A crucial, easy-to-miss fact about the manifest above: you will
+      almost never write a bare Pod like this in real work, and that's
+      entirely deliberate &mdash; it's the subject of Part 2.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A Pod, not a container, is the smallest deployable unit &mdash; one or more containers sharing network and storage, scheduled together.</li>
+        <li>One container per Pod is the common case; a sidecar is a justified exception, not the default shape.</li>
+        <li>Labels on a Pod look cosmetic but are the mechanism the rest of this chapter is built on.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="deployments">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Deployments</h2>
+
+    <p>
+      A bare Pod has no supervisor reconciling its existence &mdash; if it
+      crashes or its node dies, nothing brings it back. Session 5.1's
+      control loop needs something whose actual job is "keep N replicas of
+      this Pod alive," and that something is a <strong>ReplicaSet</strong>.
+      Above the ReplicaSet, the object you actually write, is a
+      <strong>Deployment</strong>. The relationship is a strict chain:
+    </p>
+
+    <div class="output-block">
+      <span class="output-label">The management chain</span>
+      <pre><code>Deployment  --manages-->  ReplicaSet  --manages-->  Pods</code></pre>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... a ReplicaSet actually missing, that a Deployment adds?</span>
+      A ReplicaSet's entire job is guaranteeing a specified number of
+      Pods matching a label selector are running &mdash; 5.1's
+      reconciliation loop, applied specifically to replica count. But it
+      has no concept of rolling out a <em>new version</em>: edit a
+      ReplicaSet's Pod template and existing Pods don't update, only
+      future ones would. A <strong>Deployment</strong> sits one layer
+      above specifically to close that gap, adding <strong>declarative,
+      controlled rollouts</strong> (change the image tag, and the
+      Deployment controller creates a new ReplicaSet and incrementally
+      shifts replicas from old to new) plus <strong>self-healing as a
+      package deal</strong> &mdash; because it owns a ReplicaSet, you get
+      5.1's control-loop guarantee automatically, without ever touching
+      the ReplicaSet yourself.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">deployment.yaml</span>
+      </div>
+      <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-api
+  labels:
+    app: hello-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: hello-api
+  template:
+    metadata:
+      labels:
+        app: hello-api
+    spec:
+      containers:
+        - name: hello-api
+          image: ghcr.io/example/hello-api:1.0
+          ports:
+            - containerPort: 8080</code></pre>
+    </div>
+
+    <p>
+      Three fields deserve a close look, because a mistake in any of them
+      is one of the most common real bugs in Kubernetes manifests:
+      <code>spec.replicas</code> is the desired count the ReplicaSet keeps
+      reconciling toward; <code>spec.selector.matchLabels</code> is how
+      the Deployment (and its ReplicaSet) identifies which Pods belong to
+      it &mdash; Kubernetes actually validates this against the template
+      below it at creation time and rejects a mismatch outright;
+      <code>spec.template.metadata.labels</code> is what gets physically
+      stamped onto every Pod this Deployment creates &mdash; the exact
+      same <code>app: hello-api</code> label that's about to become the
+      connective tissue to a Service.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why you almost never create a bare Pod or ReplicaSet</span>
+      <ul>
+        <li>Run <code>kubectl set image deployment/hello-api hello-api=ghcr.io/example/hello-api:1.1</code> and the Deployment controller does the entire rollout &mdash; new ReplicaSet, incremental scale-up/scale-down &mdash; without you touching a ReplicaSet or Pod by hand.</li>
+        <li>Declarative updates plus self-healing, delivered as one coherent object, is exactly why the guidance in real practice is so consistent: create a Deployment, and let Kubernetes own the ReplicaSet and Pods underneath it.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Deployment &rarr; ReplicaSet &rarr; Pods is a strict three-level ownership chain.</li>
+        <li>A ReplicaSet alone gives you replica-count reconciliation but no rollout mechanism.</li>
+        <li>A Deployment adds declarative rollouts plus self-healing as a package &mdash; which is why you almost never create a bare Pod or ReplicaSet directly.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="services">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Services &amp; Label Selectors</h2>
+
+    <p>
+      Pods are, by design, disposable. A Deployment replacing a crashed
+      Pod, a rolling update, or the scheduler moving a Pod to a different
+      node all routinely destroy a Pod and create a new one with a
+      <strong>new IP address</strong>. That's exactly what lets 5.1's
+      reconciliation model heal things without asking permission &mdash;
+      but it creates an obvious problem: what does anything that needs to
+      reliably reach "the app" actually connect <em>to</em>, if the IP can
+      change at any moment?
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a Service, mechanically?</span>
+      A <strong>Service</strong> is a stable virtual IP address and a
+      stable DNS name that never change for the Service's lifetime,
+      sitting in front of a shifting set of Pods and load-balancing across
+      whichever ones currently qualify. "Currently qualify" is the whole
+      mechanism: a Service specifies a <strong>label selector</strong>,
+      and Kubernetes continuously computes the set of Pods whose labels
+      match it &mdash; that live, recomputed set is the Service's
+      <strong>Endpoints</strong> (or <code>EndpointSlices</code>). A
+      Deployment stamps a label onto every Pod it creates; a Service
+      selects Pods by that exact same label; neither object has to know
+      the other exists by name, only by the label they happen to agree
+      on. This is the thread tying the whole object model together.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">service.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: Service
+metadata:
+  name: hello-api-svc
+spec:
+  selector:
+    app: hello-api
+  ports:
+    - port: 80
+      targetPort: 8080
+  type: ClusterIP</code></pre>
+    </div>
+
+    <p>
+      Walk the match concretely: Part 2's Deployment stamps
+      <code>app: hello-api</code> onto every Pod its ReplicaSet creates.
+      This Service's <code>spec.selector</code> is <code>app:
+      hello-api</code>. Because those two labels are identical, all three
+      running Pods are matching Endpoints &mdash; automatically, with no
+      reference to the Deployment's name anywhere in the Service. Scale
+      the Deployment to 10 replicas and the Service now load-balances
+      across 10 Endpoints, with zero edits to the Service itself.
+      <code>spec.ports</code> maps the Service's own port
+      (<code>port: 80</code>, what clients connect to) to the port the
+      container actually listens on (<code>targetPort: 8080</code>)
+      &mdash; these are allowed to differ, and frequently do.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The failure mode this session's exercise is built around</span>
+      <ul>
+        <li>If a Service's selector doesn't match any Pod's labels &mdash; a typo, a label renamed on one side and not the other &mdash; the Service is created successfully, gets its virtual IP, and simply has <strong>zero Endpoints</strong>.</li>
+        <li>Nothing errors. Nothing crashes. Connections to the Service just fail or hang, because there is genuinely nothing behind it to forward to &mdash; the only way to catch it is checking Endpoints directly, or reading the two label sets side by side.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A Service gives Pods a stable virtual IP + DNS name that survives any individual Pod being replaced.</li>
+        <li>Label selectors are the connective mechanism &mdash; a Service never references a Deployment by name, only by a shared label.</li>
+        <li>A selector that matches zero Pods fails silently &mdash; no error, just an empty Endpoint set.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="service-types">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. ClusterIP, NodePort &amp; LoadBalancer</h2>
+
+    <p>
+      A Service's <code>spec.type</code> controls <em>where</em> that
+      stable address is reachable from. Three types cover the
+      overwhelming majority of real usage &mdash; Week 6 goes deep on the
+      cluster networking underneath all three.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual difference between the three types?</span>
+      <strong>ClusterIP</strong> (the default, used in Part 3): a virtual
+      IP reachable only from inside the cluster &mdash; the normal case of
+      one internal service talking to another. <strong>NodePort</strong>:
+      everything ClusterIP gives you, plus a specific port (typically
+      30000&ndash;32767) opened on <em>every node</em>, forwarding to the
+      Service &mdash; any node's IP on that port reaches it, even a node
+      running none of the matching Pods; in practice it's mostly a
+      stepping stone or a debugging mechanism. <strong>LoadBalancer</strong>:
+      everything NodePort gives you, plus it asks the cloud provider to
+      provision an actual external load balancer routing internet traffic
+      to the NodePort underneath it &mdash; the standard way to expose a
+      service to the public internet from a cloud-hosted cluster.
+    </div>
+
+    <div class="real-world">
+      <span class="label">Which one, in practice</span>
+      <ul>
+        <li>Internal-only traffic &mdash; the overwhelming majority of Services in a real cluster &mdash; gets <code>ClusterIP</code>.</li>
+        <li>Anything that needs to be reachable from outside the cluster gets <code>LoadBalancer</code>.</li>
+        <li><code>NodePort</code> shows up far more often as a debugging tool or a building block another layer sits on top of than as a deliberate, permanent production choice.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>ClusterIP</code> (default, internal-only), <code>NodePort</code> (a port on every node, mostly a stepping stone), <code>LoadBalancer</code> (provisions real external cloud infrastructure).</li>
+        <li>The decision in practice is almost always straightforward: internal traffic gets ClusterIP, public traffic gets LoadBalancer.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: Tracing One Request, End to End</span>
+    <p>
+      Assume the <code>hello-api</code> Deployment (3 replicas) and the
+      <code>hello-api-svc</code> Service from Parts 2&ndash;3 are both
+      running, and a frontend Pod inside the cluster requests
+      <code>http://hello-api-svc</code>.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">request-trace.txt</span>
+      </div>
+      <pre><code>1. DNS resolution
+   CoreDNS resolves "hello-api-svc" (short for
+   hello-api-svc.default.svc.cluster.local) to the Service's stable
+   ClusterIP, e.g. 10.96.34.12 -- never changes for the Service's life.
+
+2. The Service's virtual IP intercepts the connection
+   That ClusterIP isn't attached to any real interface; kube-proxy's
+   iptables/IPVS rules, programmed for every Service, recognize and
+   intercept traffic to it.
+
+3. Label selector match determines the candidate set
+   The Endpoints controller has already computed, continuously, which
+   Pods match "app: hello-api" -- right now, Pod A, Pod B, and Pod C.
+
+4. Load-balancing picks one
+   kube-proxy's rules pick one Endpoint (roughly even distribution) and
+   rewrite the connection to that Pod's real IP and targetPort (8080) --
+   say, Pod B.
+
+5. The request executes inside a specific container
+   The connection arrives at Pod B's network namespace on port 8080,
+   where the hello-api container is listening, and the request runs
+   there.</code></pre>
+    </div>
+    <p>
+      Now replace Pod B mid-flight with a rolling update or a crash. The
+      Endpoints controller notices immediately &mdash; Pod B drops out of
+      the matching set the moment it stops being Ready, and its
+      replacement (labeled <code>app: hello-api</code>, because the
+      Deployment's Pod template stamps that label on every Pod it
+      creates) joins the set as soon as it's Ready. The frontend Pod never
+      sees any of this: it only ever knew <code>hello-api-svc</code>'s
+      stable ClusterIP, and every layer underneath absorbed the churn.
+      That's the entire value proposition of a Service, made concrete:
+      label selectors turn "a shifting set of ephemeral Pods" into "one
+      address that always works," with the Deployment/ReplicaSet on one
+      side and the Service on the other agreeing on nothing but a label.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A Pod, not a container, is the smallest deployable unit</strong> in Kubernetes &mdash; one or more containers sharing network and storage, scheduled together; one container per Pod is the common case, with a sidecar as a justified, occasional exception.</li>
+      <li><strong>A Deployment manages a ReplicaSet, which manages Pods</strong> &mdash; you almost never create bare Pods or ReplicaSets directly, because a Deployment gives you declarative rollouts and self-healing (5.1's reconciliation model) as a single package.</li>
+      <li><strong>A Service solves the "Pods are ephemeral" problem</strong> with a stable virtual IP and DNS name that never changes, sitting in front of a shifting set of Pods.</li>
+      <li><strong>Label selectors are the mechanism connecting a Service to its Pods,</strong> and the thread tying the whole object model together &mdash; a selector matching zero Pods produces a Service with zero Endpoints, silently, with no error raised anywhere.</li>
+      <li><strong><code>ClusterIP</code> (internal, default), <code>NodePort</code> (a port on every node, mostly a stepping stone), and <code>LoadBalancer</code> (a real external cloud load balancer)</strong> cover the large majority of real Service usage; Week 6 covers the networking underneath all three.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> writing a correct Deployment + Service pair with a matching label selector is Core-path fluency every developer needs; using label selectors deliberately to split traffic across two coexisting versions of an app is the architect-level extension &mdash; and a direct forward-pointer to Week 8's progressive-delivery content.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the Fix the Broken Selector exercise puts this chapter's label-matching
+    logic to work against a real, misconfigured Service.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

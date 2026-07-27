@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.1 Kubernetes' Actual Job — DevOps for Everyone</title>
+<meta name="description" content="The control-loop / desired-state model at the heart of Kubernetes, the control plane and worker node components that implement it, and why self-healing, scaling, and rollouts are all the same mechanism.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Kubernetes' Actual Job</h1>
+  <p><em>Week 4 solved a real problem: running a container correctly on one machine. This chapter is about the much harder problem that shows up the moment you have more than one machine &mdash; machines and containers fail on their own schedule, at 3 a.m., with nobody watching a screen &mdash; and the single mechanism, the control-loop / desired-state model, that Kubernetes uses to answer it. Get this one idea genuinely well and self-healing, scaling, and rolling updates stop being three separate features to memorize.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#the-problem">1. The Problem Kubernetes Actually Solves</a>
+    <a href="#control-loop">2. The Control-Loop / Desired-State Model</a>
+    <a href="#control-plane">3. The Control Plane and Worker Nodes</a>
+    <a href="#same-mechanism">4. Why It's All the Same Mechanism</a>
+  </nav>
+
+  <div class="hook">
+    A machine running one of your containers dies at 3 a.m. &mdash; a
+    disk controller fails, the kernel panics, the cloud provider reclaims
+    the host for maintenance. Nothing on that container is coming back on
+    its own, and nobody is watching a screen at 3 a.m. Running containers
+    on one machine (Week 4) never had to answer this question, because
+    there was only ever one machine and, implicitly, one human who'd
+    notice if it went down. The moment you have a fleet of machines, "who
+    notices, and what do they do about it" stops being optional. That's
+    the actual question Kubernetes exists to answer &mdash; not "how do I
+    run more containers," but "how do I keep the right containers
+    running, correctly, while machines fail underneath them, with no
+    human required for the routine case."
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="the-problem">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. The Problem Kubernetes Actually Solves</h2>
+
+    <p>
+      If running a container on one machine is a solved problem, here's
+      what's left once you have many machines: <strong>placement</strong>
+      (given ten machines with different free capacity, which one should
+      a new container run on), <strong>failure detection</strong>
+      (something has to notice a machine or container has stopped working,
+      continuously, without a human watching), <strong>recovery</strong>
+      (once detected, something has to act &mdash; and act correctly,
+      starting a replacement somewhere healthy, not retrying on the
+      machine that just died), <strong>scaling</strong> ("5 copies
+      instead of 3" has to be one safe instruction, not five people each
+      starting one more container by hand), and <strong>rollouts</strong>
+      (deploying a new version across many running copies without an
+      outage is its own coordination problem on top of everything else).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the actual difference between a script and Kubernetes here?</span>
+      A script that starts three containers is a <strong>point-in-time
+      action</strong>: once it finishes running, it has no further
+      relationship to what it started. If one of those containers dies an
+      hour later, nothing about the original script causes anything to
+      happen &mdash; it already exited. You could re-run it on a cron
+      schedule, but now you're polling blind, restarting things that might
+      already be fine, racing your own script against real failures with
+      no coordination between the two. Kubernetes' actual job is replacing
+      that one-time action with something that treats "3 replicas should
+      be running" as a standing, permanent responsibility &mdash; which is
+      exactly what Sub-topic 2 is about.
+    </div>
+
+    <div class="real-world">
+      <span class="label">This is a coordination problem, not a container problem</span>
+      <ul>
+        <li>None of placement, failure detection, recovery, scaling, or rollouts is really about containers anymore &mdash; Docker already solved "run this container correctly on this machine." This is a distributed-systems coordination problem: keeping a <em>fleet</em> of containers, across a <em>fleet</em> of machines, matching what you actually want, continuously, with no human required for every individual failure.</li>
+        <li>That's Kubernetes' actual job, stated precisely: not "how do I run more containers," but "how do I keep the right containers running, on the right number of machines, correctly, when machines and containers fail constantly and nobody is babysitting it."</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Running one container on one machine is solved by Docker; coordinating containers across many machines that fail independently is a genuinely harder problem Kubernetes exists to answer.</li>
+        <li>The five sub-problems: placement, failure detection, recovery, scaling, rollouts &mdash; all coordination problems, not container problems.</li>
+        <li>A one-time script is a point-in-time action with no ongoing relationship to what it started &mdash; the opposite of what's actually needed.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="control-loop">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The Control-Loop / Desired-State Model</h2>
+
+    <p>
+      Compare two ways of expressing "I want three copies of this
+      container running." <strong>Imperative</strong>: "start container
+      A, start container B, start container C" &mdash; a sequence of
+      one-time commands, finished the moment they've executed.
+      <strong>Declarative / reconciling</strong>: "3 replicas of this
+      container should be running, at all times" &mdash; a standing
+      statement of intent that something else is continuously responsible
+      for making true, for as long as that statement remains declared.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a reconciliation loop, concretely?</span>
+      A <strong>controller</strong> is a piece of software running an
+      endless loop with exactly three steps: (1) <strong>observe</strong>
+      the actual state of the world right now, (2) <strong>compare</strong>
+      it against the declared desired state, (3) <strong>act</strong> to
+      close any gap it finds &mdash; then return to step 1 and do it
+      again, forever. This observe-compare-act cycle is called a
+      <strong>reconciliation loop</strong>, and it's the single mechanism
+      underneath essentially everything Kubernetes does. You never tell
+      Kubernetes "start three containers" &mdash; you tell it "three
+      should be running," and a controller treats that as a permanent
+      responsibility, not a one-time task.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">reconciliation-trace.txt</span>
+      </div>
+      <pre><code>Desired state:  3 replicas of webapp
+Actual state:   webapp-a1, webapp-b2, webapp-c3   -- matches, controller does nothing
+
+*** webapp-b2's machine crashes ***
+
+Next loop iteration:
+  Observe:  actual state is now webapp-a1, webapp-c3   (2 running)
+  Compare:  2 actual vs. 3 desired -- gap of 1
+  Act:      schedule + start a replacement, webapp-d4, on a healthy machine
+
+Next loop iteration:
+  Observe:  webapp-a1, webapp-c3, webapp-d4   (3 running)
+  Compare:  3 actual vs. 3 desired -- no gap
+  Act:      nothing. Quiet again, until the next discrepancy.</code></pre>
+    </div>
+
+    <p>
+      Notice what didn't happen anywhere in that trace: nobody wrote
+      failure-specific code for "what to do when a machine crashes at 3
+      a.m." The controller has exactly one job &mdash; continuously
+      reconcile actual state toward desired state &mdash; and a machine
+      crash is just one of many possible ways actual state can drift from
+      desired state. Self-healing isn't a separate feature bolted onto
+      Kubernetes; it's what the same generic reconciliation loop looks
+      like when the discrepancy happens to be caused by a hardware
+      failure.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why not just react instantly to every event, instead of looping?</summary>
+      <p>
+        A pure event-driven design ("the moment a container dies, fire an
+        event and react") sounds faster, but it has a real weakness: a
+        dead machine can't reliably emit an "I'm dying" event &mdash;
+        there's nothing left to send it. A polling-based reconciliation
+        loop doesn't depend on the failing thing announcing its own
+        failure; it depends on the controller noticing, on its own
+        schedule, that what it observes no longer matches what was
+        declared. Real controllers do use event notifications as an
+        <em>optimization</em> to react faster when something does
+        successfully report a change, but the loop itself &mdash;
+        re-checking actual state independent of any specific event ever
+        firing &mdash; is what makes reconciliation resilient to the exact
+        kind of total, silent failure this chapter's worked scenario is
+        built around.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Imperative = a one-time action with no further relationship to what it started; declarative = a standing statement of intent something else keeps enforcing.</li>
+        <li>A controller runs an endless observe &rarr; compare &rarr; act loop called reconciliation &mdash; the single mechanism underneath almost everything Kubernetes does.</li>
+        <li>Self-healing isn't special-cased logic for failures &mdash; it's the generic reconciliation loop reacting to one particular kind of gap.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="control-plane">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Control Plane and Worker Nodes</h2>
+
+    <p>
+      To make "declare desired state, and something reconciles it"
+      concrete, you need to know what that "something" actually is: a
+      small set of components, together called the <strong>control
+      plane</strong>, plus the machines that actually run your containers,
+      called <strong>worker nodes</strong>.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... each control-plane piece actually responsible for?</span>
+      <strong>kube-apiserver</strong> &mdash; the single front door
+      everything talks to (every <code>kubectl</code> command, every
+      controller, every node); it's the only component allowed to read
+      from or write to storage directly, which centralizes validation and
+      consistency in one place. <strong>etcd</strong> &mdash; a
+      distributed, consistent key-value store holding the cluster's
+      entire state: desired configuration for every object, plus the
+      last-observed status of the real world. <strong>kube-scheduler</strong>
+      &mdash; watches for Pods that exist but aren't yet assigned to a
+      node, filters out nodes that can't satisfy their requirements (not
+      enough free CPU/memory, a missing GPU resource &mdash; Session
+      5.4), and picks a good placement among what's left. <strong>kubelet</strong>
+      &mdash; runs on every worker node, watches for Pods assigned to
+      <em>its</em> node, tells the local container runtime to actually
+      start them, and continuously reports real status back &mdash;
+      exactly the "observe actual state" step of reconciliation, done
+      locally, on every node, all the time.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">kubectl-apply-trace.txt</span>
+      </div>
+      <pre><code>$ kubectl apply -f deployment.yaml   # declares: 3 replicas of webapp
+
+1. kubectl        -> sends desired state to the API server
+2. API server     -> validates it, writes it into etcd
+3. Deployment controller (watching the API server)
+                  -> sees 3 desired, 0 exist -> creates 3 Pod objects
+4. kube-scheduler -> sees 3 unscheduled Pods, picks a node for each,
+                     writes the assignment back through the API server
+5. kubelet (on each assigned node)
+                  -> sees a Pod assigned to its node, tells the local
+                     container runtime to start it
+                  -> reports real status back to the API server, forever,
+                     for as long as the Pod exists</code></pre>
+    </div>
+
+    <p>
+      Every one of those hand-offs has the same shape: watch the API
+      server for something relevant, act, write the result back. That
+      repeated pattern, across several controllers each responsible for a
+      different slice of state, is the whole mechanism &mdash; not
+      exhaustive internals you need to memorize, but enough to know what's
+      actually happening the moment you run <code>kubectl apply</code>.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>API server = single front door and the only writer to storage; etcd = the durable source of truth for desired and last-observed state.</li>
+        <li>Scheduler decides which node a new Pod runs on; kubelet, on each node, actually starts containers and reports real status back.</li>
+        <li><code>kubectl apply</code> is a chain of watch-act-write-back hand-offs across these components &mdash; not one component doing everything.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="same-mechanism">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Why It's All the Same Mechanism</h2>
+
+    <p>
+      This is the actual payoff of the whole model: self-healing,
+      scaling, and rolling updates aren't three separate features
+      Kubernetes happens to also have. They fall out of exactly the same
+      reconciliation loop, triggered by three different <em>reasons</em>
+      desired state and actual state stop matching.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Three triggers, one mechanism</span>
+      <ul>
+        <li><strong>Self-healing</strong> &mdash; reconciliation triggered by an <em>unplanned</em> discrepancy: a Pod crashes, a node goes offline, and actual state silently drops below desired state without anyone asking for that. The controller doesn't know or care <em>why</em> the count dropped; it just starts more.</li>
+        <li><strong>Scaling</strong> &mdash; reconciliation triggered by a <em>deliberate</em> change to the desired state itself. Change "3 replicas" to "10," and the identical controller logic runs the identical comparison, finds a gap of 7, and starts 7 more. Not a distinct code path &mdash; the same loop, reacting to a different kind of gap.</li>
+        <li><strong>Rolling updates</strong> &mdash; reconciliation triggered by a change to <em>what</em> the desired Pods should look like (a new image), rather than how many. This needs a bit more coordination, so the number of healthy Pods never drops to zero mid-transition &mdash; Session 8.2 covers the actual strategies in depth &mdash; but it's still the same underlying idea: desired state changed, actual state hasn't caught up, something is closing that gap.</li>
+      </ul>
+    </div>
+
+    <p>
+      The reason this matters beyond being a tidy explanation: it means
+      learning Kubernetes isn't learning a list of unrelated features.
+      Once you genuinely understand the control-loop / desired-state
+      model, self-healing, scaling, and rollouts stop being three things
+      to memorize separately &mdash; they're one idea, applied to three
+      different kinds of drift between what you asked for and what's
+      actually true.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Self-healing = reconciliation reacting to an unplanned gap; scaling = reconciliation reacting to a deliberate replica-count change; rollouts = reconciliation reacting to a deliberate change in what a Pod should look like.</li>
+        <li>All three run the identical observe-compare-act loop &mdash; only the source of the discrepancy differs.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: A Node Dies at 3 a.m.</span>
+    <p>
+      Trace this all the way through the control plane. <strong>Before
+      the failure:</strong> a Deployment declares 3 replicas of
+      <code>webapp</code>, written into etcd via the API server. The
+      scheduler placed one Pod each on <code>node-1</code>,
+      <code>node-2</code>, and <code>node-3</code>. Each node's kubelet is
+      running its assigned container and sending a periodic heartbeat back
+      to the API server, updating that node's status in etcd.
+    </p>
+    <p>
+      <strong>T+0: <code>node-2</code> crashes.</strong> Total, unrecoverable
+      failure. The kubelet on <code>node-2</code> simply stops mid-cycle
+      &mdash; no graceful "I'm dying" message gets sent anywhere, because
+      the machine that would send it is the one that just died.
+    </p>
+    <p>
+      <strong>T+0 to ~T+40s: silence, not yet failure.</strong> A node
+      going briefly quiet (a network blip, a slow pause) looks identical
+      at first to a node that's actually gone, so the <strong>node
+      controller</strong> &mdash; running the same watch-observe-act loop
+      as everything else &mdash; gives it a grace period, on the order of
+      tens of seconds, before concluding anything. Reconciling too
+      eagerly on a false signal would mean rescheduling Pods off nodes
+      that were actually fine.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">node-failure-trace.txt</span>
+      </div>
+      <pre><code>T+0     node-2 kernel panics; kubelet on node-2 stops reporting
+T+~40s  node controller: node-2's heartbeat missing past grace period
+        -> marks node-2 status "NotReady" in etcd
+T+~40s+ node controller: Pods on a NotReady node can't be trusted
+        -> marks webapp-b2 (on node-2) for eviction/replacement
+next    Deployment controller: observes 2 healthy replicas vs. 3 desired
+        -> creates a new Pod object to make up the gap
+next    scheduler: sees 1 unscheduled Pod, filters out node-2
+        (NotReady, unschedulable) -> assigns replacement to node-1
+next    kubelet on node-1: sees new assignment, starts the container,
+        begins reporting its health
+result  3 healthy replicas again; desired == actual; quiet until the
+        next discrepancy</code></pre>
+    </div>
+    <p>
+      Total elapsed time from failure to a replacement running is usually
+      well under a couple of minutes &mdash; no human paged, no manual
+      intervention. That's not a special "handle node death" feature.
+      It's the same generic reconciliation loop from Sub-topic 2, running
+      continuously at every layer of the control plane, quietly doing its
+      one job.
+    </p>
+    <p>
+      <strong>Core path vs. Pro path:</strong> the Core-path takeaway is
+      that this promise &mdash; "3 should be running" &mdash; survives
+      machine failures without you personally doing anything, as long as
+      you declared it correctly (a Deployment, not a one-off
+      <code>kubectl run</code>). The Pro-path trade-off an architect owns:
+      the timing parameters in this trace &mdash; how long to wait before
+      declaring a node dead, how aggressively to reschedule &mdash; are
+      real, tunable knobs, trading fast reaction (risking unnecessary
+      churn on a transient blip) against conservative reaction (risking a
+      slower recovery from a real failure), and tuning them for a
+      specific workload's actual failure tolerance is exactly the kind of
+      judgment call that separates running <code>kubectl apply</code>
+      from being trusted to own a cluster's reliability.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Kubernetes solves a coordination problem, not a "run a container" problem</strong> &mdash; placement, failure detection, recovery, scaling, and rollouts across a fleet of machines that fail on their own schedule.</li>
+      <li><strong>The control-loop / desired-state model is declarative, not imperative:</strong> you declare what should be true, and a controller continuously observes, compares, and reconciles any gap &mdash; forever, not once.</li>
+      <li><strong>The control plane has four components worth knowing intuitively:</strong> the API server (single front door), etcd (durable source of truth), the scheduler (decides placement), and the kubelet (runs on every node, starts containers, reports real status).</li>
+      <li><strong>Self-healing, scaling, and rolling updates are the same mechanism</strong>, triggered by three different kinds of gap &mdash; an unplanned failure, a deliberate replica-count change, or a deliberate change to what a Pod should run.</li>
+      <li><strong>A node crash at 3 a.m. is handled by ordinary reconciliation:</strong> a missed heartbeat leads to <code>NotReady</code>, Pods get marked for replacement, the Deployment controller notices the shortfall, the scheduler places a replacement elsewhere, and the new node's kubelet starts it &mdash; no special-cased "node death" logic anywhere.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing reconciliation gives you self-healing "for free" is Core-path fluency; tuning the actual reconciliation timing and thresholds for a workload's real failure tolerance is Pro-path, architect-owned judgment.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    exercise puts the reconciliation mechanism itself in your hands, in a
+    small Python script you actually run.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

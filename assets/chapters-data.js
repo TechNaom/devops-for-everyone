@@ -191,12 +191,41 @@ window.GFE_MODULES = [
     title: "Week 5 — Kubernetes Fundamentals",
     examPath: "assessments/written-exams/week-05-exam.md",
     chapters: [
-      { id: "session-5-1", num: "5.1", title: "Kubernetes' Actual Job", path: null, subtopics: [] },
-      { id: "session-5-2", num: "5.2", title: "Pods, Deployments & Services", path: null, subtopics: [] },
-      { id: "session-5-3", num: "5.3", title: "ConfigMaps, Secrets & Configuration Management", path: null, subtopics: [] },
-      { id: "session-5-4", num: "5.4", title: "Scheduling AI Workloads", path: null, subtopics: [] },
-      { id: "session-5-5", num: "5.5", title: "Debugging a Broken Deployment", path: null, subtopics: [] },
-      { id: "session-5-6", num: "5.6", title: "Week 5 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-5-1", num: "5.1", title: "Kubernetes' Actual Job", path: "chapters/session-5-1-kubernetes-actual-job/lesson.html", subtopics: [
+        { id: "the-problem", title: "The Problem Kubernetes Actually Solves" },
+        { id: "control-loop", title: "The Control-Loop / Desired-State Model" },
+        { id: "control-plane", title: "The Control Plane and Worker Nodes" },
+        { id: "same-mechanism", title: "Why It's All the Same Mechanism" }
+      ] },
+      { id: "session-5-2", num: "5.2", title: "Pods, Deployments & Services", path: "chapters/session-5-2-pods-deployments-and-services/lesson.html", subtopics: [
+        { id: "pods", title: "Pods" },
+        { id: "deployments", title: "Deployments" },
+        { id: "services", title: "Services & Label Selectors" },
+        { id: "service-types", title: "ClusterIP, NodePort & LoadBalancer" }
+      ] },
+      { id: "session-5-3", num: "5.3", title: "ConfigMaps, Secrets & Configuration Management", path: "chapters/session-5-3-configmaps-secrets-and-configuration-management/lesson.html", subtopics: [
+        { id: "why-not-baked-in", title: "Why Configuration Doesn't Belong in the Image" },
+        { id: "configmaps", title: "ConfigMaps" },
+        { id: "secrets", title: "Secrets: What They Are, and What They Are NOT" },
+        { id: "worked-example", title: "A Worked Example" }
+      ] },
+      { id: "session-5-4", num: "5.4", title: "Scheduling AI Workloads", path: "chapters/session-5-4-scheduling-ai-workloads/lesson.html", subtopics: [
+        { id: "requests-limits", title: "Requests and Limits" },
+        { id: "qos-classes", title: "Quality of Service (QoS) Classes" },
+        { id: "gpu-scheduling", title: "GPU Resource Scheduling" },
+        { id: "worked-example", title: "Worked Example: Scheduling a GPU Training Pod" }
+      ] },
+      { id: "session-5-5", num: "5.5", title: "Debugging a Broken Deployment", path: "chapters/session-5-5-debugging-a-broken-deployment/lesson.html", subtopics: [
+        { id: "diagnostic-toolkit", title: "The Diagnostic Toolkit" },
+        { id: "failure-modes", title: "Common Failure Modes" },
+        { id: "methodology", title: "A Systematic Methodology" }
+      ] },
+      { id: "session-5-6", num: "5.6", title: "Week 5 Lab — Mini Build Day", path: "chapters/session-5-6-week-5-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

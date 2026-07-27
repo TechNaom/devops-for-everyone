@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 5.3: ConfigMaps, Secrets & Configuration Management — find and fix a miswired Secret key reference in a real Kubernetes Deployment manifest.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-3" data-chapter-id="session-5-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.3 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Fix the Miswired Secret</h1>
+  <p>
+    <code>invoice-api</code> needs a non-sensitive log level and feature flag
+    (from a ConfigMap) and a sensitive database password (from a Secret),
+    wired into one Deployment. Someone wrote all three manifests, but the Pod
+    won't start cleanly. Your job: find the exact mismatch using the same
+    diagnostic process this session's lesson walked through &mdash;
+    <code>kubectl describe pod</code>, then compare the Secret's actual keys
+    against what the Deployment references &mdash; and fix it.
+  </p>
+
+  <div class="what-is">
+    <span class="label">A note on tooling for this exercise</span>
+    These manifests are designed to be <strong>reviewed and reasoned
+    about</strong>, not claimed as tested against a live cluster &mdash;
+    there's no live cluster provisioned for this exercise environment. If
+    you do have access to a local cluster (<code>kind</code>,
+    <code>minikube</code>, <code>k3d</code>), you're encouraged to actually
+    <code>kubectl apply -f</code> these files and watch the real failure
+    happen; the steps below describe exactly what you'd see if you do.
+  </div>
+
+  <div class="download-links">
+    <a href="configmap.yaml">configmap.yaml (correct, don't edit)</a>
+    <a href="secret.yaml">secret.yaml (correct, don't edit)</a>
+    <a href="deployment.yaml">deployment.yaml (the buggy manifest)</a>
+    <a href="solution/deployment.yaml">solution/deployment.yaml (reference fix)</a>
+    <a href="solution/README.md">solution/README.md (full reference walkthrough)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read all three manifests before touching anything</h3>
+    <p>
+      Look at <code>secret.yaml</code>. What key(s) does its
+      <code>data</code> map actually define? Look at
+      <code>deployment.yaml</code>. What key does the
+      <code>secretKeyRef</code> under <code>env</code> actually ask for?
+      Write down, in your own words, what you'd expect to happen when this
+      Deployment is applied.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Apply and observe (or trace by hand)</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-2.sh</span>
+      </div>
+      <pre><code>kubectl apply -f configmap.yaml
+kubectl apply -f secret.yaml
+kubectl apply -f deployment.yaml
+kubectl get pods -l app=invoice-api
+kubectl describe pod &lt;pod-name&gt;</code></pre>
+    </div>
+    <p>
+      If you have a cluster, you should see a Pod stuck &mdash; not
+      <code>Running</code>. Read the Events section at the bottom of
+      <code>describe pod</code>'s output; it names exactly which key, in
+      which Secret, it expected but couldn't find. If you don't have a
+      cluster, trace it by hand: compare <code>secret.yaml</code>'s
+      <code>data</code> map key-by-key against
+      <code>deployment.yaml</code>'s <code>secretKeyRef.key</code>. The
+      mismatch is the same thing <code>kubectl describe pod</code> would
+      have told you.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Confirm the root cause directly</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-3.sh</span>
+      </div>
+      <pre><code>kubectl get secret invoice-api-db-secret -o yaml
+grep -A3 "secretKeyRef" deployment.yaml</code></pre>
+    </div>
+    <p>Compare what these two show you side by side &mdash; that comparison is the entire bug.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Fix it</h3>
+    <p>
+      Edit <code>deployment.yaml</code> so the <code>key:</code> field
+      under <code>secretKeyRef</code> matches a key that actually exists in
+      <code>invoice-api-db-secret</code>. Re-apply (or, if tracing by hand,
+      re-check your corrected file against <code>secret.yaml</code>) and
+      confirm the Pod would now be expected to reach <code>Running</code>.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      Before you compared the Secret's keys against the Deployment's
+      <code>secretKeyRef</code>, would decoding the Secret's base64 value
+      (<code>echo "c3VwZXJzZWNyZXRwYXNzMTIz" | base64 -d</code>) have told
+      you anything useful about <em>this specific bug</em>? Explain why or
+      why not &mdash; and contrast that with what the lesson's Part 3 said
+      base64 decoding <em>does</em> reveal (the plaintext credential itself,
+      trivially). What does that difference tell you about what a Secret's
+      encoding does and doesn't protect against?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write Kubernetes manifests for an app with config and a secret" gets you generically correct YAML with no diagnostic value at all &mdash; the actual skill this exercise teaches is the <em>debugging sequence</em> (describe pod &rarr; compare Secret keys against the Pod spec's reference), not just a correct final file. A good prompt has to ask for both: manifests that wire a ConfigMap and Secret into a Deployment, and the exact reasoning for how a key-name mismatch between a Secret and a <code>secretKeyRef</code> actually surfaces at runtime.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a ConfigMap, Secret, and Deployment for an app that needs a log level, a feature flag, and a DB password, and explain how a key-name typo in secretKeyRef would surface..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it name the exact <code>kubectl describe pod</code>
+        Events line that reveals a missing Secret key, not just produce a generic
+        "check if the key exists" answer? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write three Kubernetes manifests for an app called `invoice-api`: a
+ConfigMap `invoice-api-config` holding a non-sensitive `LOG_LEVEL` and
+`FEATURE_NEW_PRICING` flag, a Secret `invoice-api-db-secret` holding a
+base64-encoded `DB_PASSWORD`, and a Deployment that consumes the ConfigMap
+via `envFrom` and the Secret's `DB_PASSWORD` key via a single `env` entry
+with `secretKeyRef`.
+
+Then, separately, walk me through exactly what happens, step by step, if
+the Deployment's `secretKeyRef.key` is misspelled and doesn't match the key
+actually defined in the Secret's `data` map: what Pod status shows up in
+`kubectl get pods`, what the specific `kubectl describe pod` Events message
+says (word for word, as closely as you can), and why decoding the Secret's
+base64 value would NOT help diagnose this particular bug even though it
+would reveal the real password.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for a Kubernetes manifest exercise like this
+    one. Compare your fixed <code>deployment.yaml</code> and your Task 5
+    answer against <a href="solution/README.md">solution/README.md</a>, once
+    you've made a genuine attempt.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

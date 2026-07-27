@@ -1,0 +1,50 @@
+# The GPU-requesting half of this build. Note two things Session 5.4
+# established: (1) `nvidia.com/gpu` is requested identically under both
+# `requests` and `limits` -- GPUs are not a shareable, compressible
+# resource the way CPU is, so the scheduler treats a GPU request as an
+# all-or-nothing allocation, and Kubernetes requires request == limit for
+# any extended resource like this one; (2) ordinary `cpu`/`memory`
+# requests and limits are still set alongside the GPU request -- asking
+# for a GPU doesn't exempt a container from ordinary resource accounting.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gpu-worker
+  namespace: mini-build-day
+  labels:
+    app: gpu-worker
+    tier: inference
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gpu-worker
+  template:
+    metadata:
+      labels:
+        app: gpu-worker
+        tier: inference
+    spec:
+      containers:
+        - name: gpu-worker
+          image: ghcr.io/example/mini-build-gpu-worker:1.0.0
+          ports:
+            - containerPort: 9090
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: INFERENCE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: INFERENCE_API_KEY
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "1"
+              memory: "2Gi"
+              nvidia.com/gpu: "1"

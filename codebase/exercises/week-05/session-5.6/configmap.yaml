@@ -1,0 +1,13 @@
+# Shared, non-sensitive configuration both services read -- Session 5.3's
+# ConfigMap pattern. Consumed via `envFrom` by both the frontend and the
+# gpu-worker, so both containers see the exact same LOG_LEVEL / MODEL_NAME
+# / REQUEST_TIMEOUT_MS without either of them hardcoding anything.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: mini-build-day
+data:
+  LOG_LEVEL: "info"
+  MODEL_NAME: "mini-sentiment-v1"
+  REQUEST_TIMEOUT_MS: "3000"

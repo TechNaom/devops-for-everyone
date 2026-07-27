@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 5.1: Kubernetes' Actual Job — build a reconciliation loop simulator in pure Python that computes the diff between desired and actual state and prints what a real controller would do.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-1" data-chapter-id="session-5-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.1 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Reconciliation Loop Simulator</h1>
+  <p>
+    There's no live Kubernetes cluster in this environment, and you don't
+    need one to feel how reconciliation actually works. You're going to
+    write the diffing-and-acting logic itself, in plain Python, against
+    two plain values: a <strong>desired replica count</strong> and a list
+    of currently-running simulated <strong>Pod IDs</strong>. Your script
+    computes the gap between them and prints exactly what a real
+    controller would do about it &mdash; start N Pods, stop N Pods, or do
+    nothing if they already match, which is the normal, boring case a real
+    controller spends most of its time in.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    Python 3.8+ and nothing else &mdash; standard library only, no
+    third-party packages, no cluster, no <code>kubectl</code>. This is a
+    deliberate simplification of what the Deployment/ReplicaSet
+    controller does on every real reconciliation pass; you're not
+    simulating scheduling or health checks here, just the core
+    diffing-and-acting logic everything else in Kubernetes is built on top
+    of.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+    <a href="../../../codebase/exercises/week-05/session-5.1/README.md">codebase/exercises/week-05/session-5.1/README.md (full spec)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Open <code>starter.py</code> and read the three TODOs</h3>
+    <p>
+      There are three functions to implement: <code>generate_pod_id()</code>
+      (produce a plausible new Pod ID for anything that needs to start),
+      <code>reconcile(desired_replicas, actual_pods)</code> (the heart of
+      the exercise &mdash; compute the gap and build a plan), and
+      <code>print_plan(...)</code> (print that plan in a readable way).
+      Everything else &mdash; the four built-in scenarios your script runs
+      against &mdash; is already wired up and waiting.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>reconcile()</code> first</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">reconcile-rules.txt</span>
+      </div>
+      <pre><code>If len(actual_pods) &lt; desired_replicas:
+    gap is positive -> plan "start" enough new pod ids to make up
+    the difference; "stop" stays empty.
+
+If len(actual_pods) &gt; desired_replicas:
+    gap is negative -> plan "stop" the *last* N pods from
+    actual_pods (in the order given); "start" stays empty.
+
+If they're equal:
+    gap is 0 -> both "start" and "stop" stay empty.</code></pre>
+    </div>
+    <p>
+      Return a plan dict shaped like
+      <code>{"gap": int, "start": [...], "stop": [...]}</code> &mdash; the
+      full docstring in <code>starter.py</code> spells this out exactly.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Run all four built-in scenarios</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">run.sh</span>
+      </div>
+      <pre><code>python starter.py</code></pre>
+    </div>
+    <ul>
+      <li><strong>scale-up</strong> &mdash; desired 5, actual 3: someone raised the replica count.</li>
+      <li><strong>scale-down</strong> &mdash; desired 2, actual 4: someone lowered it.</li>
+      <li><strong>self-heal after crash</strong> &mdash; desired 3, actual 2: nobody changed anything, a Pod just crashed. Confirm your script produces the exact same <em>shape</em> of action (start 1) as the scale-up case &mdash; that's the point of Sub-topic 4 in the lesson: the mechanism doesn't know or care why the gap appeared.</li>
+      <li><strong>already matched</strong> &mdash; desired 3, actual 3: confirm your script prints "no action needed" and doesn't invent an action where none exists.</li>
+    </ul>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Confirm the output shape</h3>
+    <p>
+      Your exact generated Pod IDs won't match the reference solution's
+      literally &mdash; that's fine, IDs are random. What has to match:
+      the correct count of start/stop actions for each scenario, and no
+      action printed at all for the "already matched" case.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>reconcile()</code> by adding a
+      special case: "if the gap was caused by a crash instead of a
+      deliberate scale change, restart the exact same Pod ID instead of
+      generating a new one." Using this chapter's Sub-topic 4 argument,
+      explain why a real controller doesn't &mdash; and can't cleanly
+      &mdash; distinguish "a Pod crashed" from "someone lowered then
+      raised the desired count" from the information it actually has
+      available on its next reconciliation pass.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that manages replicas" gets you code that doesn't distinguish the three cases that actually matter here: too few, too many, and exactly right. The real spec is the diffing logic itself &mdash; a good prompt has to name all three branches explicitly, plus the specific rule for which Pods to stop when there are too many (the *last* N, not an arbitrary N), since that's an easy detail for a generic prompt to skip.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python function that compares a desired replica count to a list of running pod ids and returns which pods to start or stop..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it correctly do nothing when desired already
+        equals actual, instead of printing an empty or misleading action?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python function `reconcile(desired_replicas: int, actual_pods: list[str])`
+that simulates one pass of a Kubernetes-style reconciliation loop:
+
+1. If `len(actual_pods) < desired_replicas`: the gap is positive. Generate
+   enough new, unique-looking pod id strings (e.g. "webapp-x7q2p") to make
+   up the difference, and return them as pods to "start".
+2. If `len(actual_pods) > desired_replicas`: the gap is negative. Select the
+   *last* N pods from `actual_pods`, in the order given, as pods to "stop" --
+   don't pick arbitrarily.
+3. If they're equal: return an empty start list and an empty stop list --
+   do NOT print or return any action in this case.
+
+Return a dict `{"gap": int, "start": [...], "stop": [...]}`. Then write a
+`print_plan` function that prints this clearly -- one line per action, and a
+distinct, unambiguous message when there's nothing to do at all, so it's
+obvious at a glance whether the loop took action or correctly stayed idle.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Run
+    <code>python starter.py</code> against all four scenarios, confirm the
+    start/stop counts match what you'd expect by hand for each one, then
+    compare your implementation against <code>solution.py</code>.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

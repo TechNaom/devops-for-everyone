@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 5.4: Scheduling AI Workloads — strong-answer, red-flag, and follow-up breakdowns on requests/limits, QoS classes, and GPU scheduling, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-4" data-chapter-id="session-5-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Scheduling AI Workloads</h1>
+  <p>
+    Interviewers lean on these questions because resource requests/limits
+    and GPU scheduling are where "I know Kubernetes objects" turns into
+    "I can reason about capacity" &mdash; a candidate who's actually
+    debugged a stuck-Pending GPU Pod describes the exact diagnostic
+    sequence (<code>kubectl describe pod</code>, the Events section,
+    <code>Insufficient nvidia.com/gpu</code>); a candidate who's only
+    skimmed the docs describes vague generalities about "not enough
+    resources." Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Explain the difference between what happens when a container exceeds its memory limit versus its CPU limit — why are they enforced so differently?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Memory is a non-compressible resource &mdash; a process either has the bytes it's trying to allocate or it doesn't, there's no way to "slow down" an allocation the way CPU time can be throttled. The moment usage crosses <code>limits.memory</code>, the kernel's cgroup memory controller triggers an OOM kill: the container's process is terminated immediately, with <code>kubectl describe pod</code> reporting <code>OOMKilled</code> as the last termination reason. CPU, by contrast, is a <em>rate</em> resource &mdash; the kernel can simply hand out less of it over time without ending the process, so the Linux CFS bandwidth controller enforces a CPU limit by throttling: once a container has used its allotted CPU time within a scheduling period, it's denied further CPU time until the next period, then resumes exactly where it left off. The practical consequence: a memory-limit violation is a loud, visible crash loop; a CPU-limit violation is a silent slowdown with no crash and no obvious error, which is exactly why it's so much easier to miss in practice.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying CPU limits also "kill" the container, or memory limits are "advisory" &mdash; both get the actual enforcement mechanism backwards. A candidate who can't explain <em>why</em> the two resources are enforced differently (compressible rate resource vs. non-compressible fixed pool) is reciting a fact rather than understanding it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a container is being throttled but not crashing, how would you actually notice, given there's no error in the logs?" (Strong answer: <code>kubectl top</code> alongside cgroup CPU throttling metrics from your metrics stack, where exposed &mdash; there's no log-based signal at all, so you have to be watching for it deliberately.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Walk me through the three QoS classes and explain, concretely, why a Pod with no resource fields set at all is a real operational risk, not just an oversight.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Guaranteed is every container having <code>limits</code> set with <code>requests</code> equal to <code>limits</code> for every resource &mdash; the strongest guarantee, evicted last under pressure. Burstable is at least one container having <code>requests</code> below its <code>limits</code> (or requests without a matching limit) for at least one resource &mdash; a guaranteed floor with room to burst, but no absolute guarantee of the extra room. BestEffort is no container setting <code>requests</code> or <code>limits</code> for any resource at all &mdash; and this isn't a neutral default. Under node memory pressure, the kubelet evicts in a strict order: BestEffort first, then Burstable (targeting whichever is furthest over its requests), Guaranteed only as an absolute last resort. A Pod with no resource fields is silently opting itself into "evicted first," regardless of how important that workload actually is &mdash; for a latency-sensitive service, that's an outage waiting to happen the moment any Pod on that node gets memory-hungry, and the fix is just filling in a <code>resources</code> block, not a code change.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing QoS class as something you configure directly, rather than something derived automatically from how requests/limits happen to be set. Also a red flag: treating eviction order as based on "importance" or priority annotations rather than purely on QoS class and how far over-request a Pod is.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Two Burstable Pods are both eligible for eviction on a memory-pressured node — how does the kubelet decide which one goes first?" (Strong answer: within the Burstable tier, the kubelet targets whichever Pod is using the most resource beyond what it requested, not an arbitrary or first-in-first-out order.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why can't you request half a GPU the way you can request half a CPU core in Kubernetes? What's actually different about how GPUs are exposed as a resource?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>CPU is exposed in millicores specifically so the kernel can hand out fine-grained slices of one physical core to many containers, and it's a compressible resource &mdash; the kernel can throttle a container smoothly between its request and its limit. GPUs are exposed through a device plugin (for NVIDIA hardware, the NVIDIA device plugin) as an <strong>extended resource</strong>, conventionally <code>nvidia.com/gpu</code>, and Kubernetes treats extended resources as integer, non-compressible units by default &mdash; there's no built-in mechanism to hand a container "80% of a GPU" and throttle it back the way CPU time-slicing works. Because there's no fractional or throttled allocation model for a GPU in the default scheduling primitive, <code>requests</code> and <code>limits</code> for it are required to be equal: you either have the whole unit claimed or you don't. A Pod requesting <code>nvidia.com/gpu: 1</code> gets an entire physical GPU, exclusively, for as long as it runs, regardless of how much of that card's actual compute the workload touches.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming GPUs simply "can't" be shared at all, full stop &mdash; that overclaims; MIG and vendor time-slicing/virtualization are real, if it's mentioned as an addition on top of the default rather than the default itself. Also a red flag: confusing this with CPU/memory requests, or assuming the device plugin subdivides GPU memory the way the kernel subdivides CPU time.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Name one real approach that exists to get finer-grained GPU sharing anyway." (Strong answer: NVIDIA's Multi-Instance GPU (MIG), which partitions certain supported GPU models at the hardware level into several smaller, independently schedulable instances; or vendor/community device-plugin extensions offering time-slicing or virtualization &mdash; both additions on top of Kubernetes' default whole-GPU model, with their own hardware/driver requirements.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A GPU-requesting Pod has been stuck in `Pending` for twenty minutes. Walk me through exactly how you'd confirm why, and what your options are once you've confirmed it.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>kubectl get pods</code> only shows <code>Pending</code> with no detail &mdash; the real diagnosis is <code>kubectl describe pod &lt;name&gt;</code>, specifically its <code>Events</code> section. For a GPU-capacity problem, it reports something like <code>0/N nodes are available: N Insufficient nvidia.com/gpu</code> &mdash; the scheduler explicitly telling you every node it evaluated failed the GPU-availability filter, because every GPU node's <code>nvidia.com/gpu</code> capacity is already claimed by other Pods, or the cluster has no GPU nodes at all. Critically, <code>kubectl logs</code> is useless here &mdash; the container never started, so there are no application logs. This is purely a capacity problem, not a manifest or code bug (once you've confirmed the manifest itself requests a sane, well-formed amount). The real options: wait for a running GPU Pod to complete and release its claim (the Pending Pod schedules automatically, no intervention needed), add GPU capacity (provision a new GPU node, manually or via cluster autoscaling if a GPU node pool is configured), or reduce demand (cancel or defer the job if it's not urgent).</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping to "check the logs" or "restart the Pod" &mdash; neither does anything useful, since the container never started. Also a red flag: treating a Pending GPU Pod as inherently a bug or misconfiguration rather than checking the Events section first to determine whether it's a genuine capacity constraint.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"The Events section instead shows a message about a taint, not `Insufficient nvidia.com/gpu` — does that change your diagnosis?" (Strong answer: yes — that would point to a node affinity/taint-toleration mismatch rather than raw GPU exhaustion, a genuinely different root cause requiring a different fix, which is exactly why reading the actual Events message matters more than assuming you already know the cause.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> As an architect, how would you reduce the odds of GPUs sitting idle-but-claimed across your cluster, given that Kubernetes won't subdivide them for you automatically?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Since a GPU is claimed entirely or not at all by default, the lever isn't finer-grained requests &mdash; it's workload design and placement. Concretely: batch multiple models onto one GPU-serving process instead of running one Pod per GPU per model, so a single claimed GPU actually gets used close to its real capacity; right-size how many GPU Pods you actually run against how many GPUs you provision, rather than over-provisioning "just in case"; and, at the scheduling layer, use bin-packing-style placement (consolidating Pods onto the fewest nodes necessary, so genuinely idle nodes are visible and can actually be scaled down) instead of naive first-fit, which can leave every node partially occupied and none of them safely turned off. Where the hardware and driver support it, MIG or vendor time-slicing can also get more workloads per physical GPU &mdash; but that's a hardware-level lever on top of the placement-and-workload-design levers, not a replacement for them. Treating an idle-but-claimed GPU as a real, visible cost line item, not a rounding error, is what makes a team actually act on this rather than notice it after the cloud bill arrives.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only "turn on MIG" or "use time-slicing" without mentioning workload design (batching models, right-sizing) or placement (bin-packing/consolidation) &mdash; a strong answer treats the hardware feature as one lever among several, not the whole answer.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Bin-packing sorted Pods largest-first onto whichever node has the least leftover room, and it still used the same number of nodes as naive first-fit on a given cluster. Is that a bug in the algorithm?" (Strong answer: not necessarily — if total resource demand already exceeds what N-1 nodes could hold, N nodes is the mathematical floor regardless of placement order; bin-packing is a real but bounded lever, not a guarantee that it always frees a node.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> The scheduler uses a Pod's <code>____</code> value, not its real-time resource usage, to decide which nodes have room for it.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="requests,request" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Exceeding a CPU limit results in the container being <code>____</code>, not killed &mdash; the process keeps running but is denied CPU time.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="throttled,throttle" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The QoS class evicted <code>____</code> under node pressure is Guaranteed &mdash; every container has requests equal to limits for every resource.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="last" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A GPU is exposed to Kubernetes via a device plugin as an <code>____</code> resource, conventionally named <code>nvidia.com/gpu</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="extended,extended resource" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A Pod requesting a GPU with none currently available sits in <code>____</code> indefinitely, not an error state.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="Pending,pending" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through requests/limits, QoS, and GPU scheduling in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual mechanism (an OOM kill vs. a CFS throttle, a specific Events message) and the exact diagnostic command (<code>kubectl describe pod</code>), not just topic recall &mdash; always be ready to walk through a real or specific hypothetical failure, not just define the terms.</li>
+    <li>Pair this set with Session 5.5's broken-deployment debugging questions for a fuller picture of real Kubernetes operational troubleshooting by the end of this stretch of Week 5.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-5-5-debugging-a-broken-deployment/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

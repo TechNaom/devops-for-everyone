@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 5.1: Kubernetes' Actual Job — strong-answer, red-flag, and follow-up breakdowns on the control-loop / desired-state model and the control plane, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-1" data-chapter-id="session-5-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Kubernetes' Actual Job</h1>
+  <p>
+    Interviewers reach for questions like these because "I know Kubernetes"
+    and "I understand what reconciliation is actually doing" are very
+    different claims, and the gap between them shows up fast under
+    follow-up. Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What problem is Kubernetes actually solving that running <code>docker run</code> on a single machine doesn't already solve?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Running one container correctly on one machine is already solved by the container runtime itself &mdash; that's Week 4's material. What's left is coordination across many machines that fail independently and unpredictably: deciding which machine a container should run on given available capacity, noticing when a machine or container has silently stopped working, recovering by starting a replacement somewhere healthy, safely changing how many copies are running, and rolling out a new version without an outage. None of that is really about containers anymore &mdash; it's a distributed-systems coordination problem, and Kubernetes' actual job is being the thing that keeps a fleet of containers matching what you actually want, continuously, without a human manually reacting to every individual failure.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering with a feature list ("it does scaling, self-healing, load balancing...") without ever naming the underlying problem those features solve. A candidate who can only recite Kubernetes' feature list, but can't say in one sentence why any of those features are needed once you have more than one machine, likely hasn't internalized the actual motivation.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team is running exactly one container on exactly one machine, do they need Kubernetes?" (Strong answer: not for the coordination problem itself &mdash; there's no fleet to coordinate, no placement decision to make, and a single machine failing is already a total outage regardless of what's orchestrating it. Kubernetes' value shows up specifically once there's more than one machine, or once you want the same resilience/scaling guarantees a single machine can't provide on its own.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain the control-loop / desired-state model in your own words, with a concrete example of it catching a real failure.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>You declare a desired state &mdash; say, "3 replicas of this container should be running" &mdash; and a controller runs an endless loop: observe the actual state right now, compare it to the declared desired state, act to close any gap, then repeat. Concretely: 3 replicas are declared and 3 are running, so the controller does nothing on most iterations. If the machine running one of them crashes, the controller doesn't get told about it directly &mdash; on its next observation pass it simply sees 2 running against 3 desired, recognizes the gap, and starts a replacement on a healthy machine. Nobody wrote special-case code for "a machine crashed" &mdash; the controller has one job, closing gaps between desired and actual state, and a crash is just one of many ways that gap can appear.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing this as "Kubernetes restarts crashed containers" without naming the actual mechanism (observe, compare, act, repeat) or the declarative-vs-imperative distinction. Also a red flag: implying the controller is notified of failures by an event pushed from the failing thing &mdash; a dead machine generally can't reliably push anything; the controller discovers the gap on its own next pass.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why not just react instantly to a 'container died' event instead of polling on a loop?" (Strong answer: a dead machine can't reliably emit its own failure event, so a design that depends entirely on that event firing is fragile to exactly the kind of total, silent failure that matters most. A polling reconciliation loop discovers the gap independent of any specific event ever firing, which is what makes it resilient to silent failures; real controllers do use event notifications as a speed optimization on top of the loop, not as a replacement for it.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Walk me through, component by component, what actually happens between running <code>kubectl apply</code> and a container running on a node.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>kubectl</code> sends the declared desired state to the <strong>API server</strong>, the single front door everything in the cluster talks through. The API server validates it and writes it into <strong>etcd</strong>, the durable, consistent store holding the cluster's entire desired and last-observed state. A controller (for a Deployment, the Deployment/ReplicaSet controller) is watching the API server, notices the desired Pods don't exist yet, and creates Pod objects &mdash; again, just a write through the API server into etcd. The <strong>scheduler</strong> notices unscheduled Pods, filters out nodes that can't satisfy their requirements, and assigns each Pod to a suitable node, writing that decision back through the API server. Each assigned node's <strong>kubelet</strong> notices a Pod has been scheduled to its node, tells the local container runtime to actually start it, and then continuously reports that Pod's real status back to the API server for as long as it exists. Every hand-off in that chain has the same shape: watch the API server for something relevant, act, write the result back.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Skipping etcd entirely, or describing the API server and etcd as the same thing &mdash; they're distinct, with the API server as the only writer/reader of etcd. Also a red flag: saying the scheduler "starts the container" &mdash; it only decides placement and writes that decision back; the kubelet is what actually starts anything.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If etcd is temporarily unreachable right when you run <code>kubectl apply</code>, what happens?" (Strong answer: the API server can't durably record the new desired state, so the write fails or is rejected — nothing downstream (the Deployment controller, the scheduler, any kubelet) ever sees the new desired state to act on, because none of them are allowed to bypass the API server/etcd path. The cluster's already-running workloads keep running as they were; it's new state changes that can't be accepted until etcd is reachable again.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why are self-healing, scaling, and rolling updates described as "the same mechanism" rather than three separate Kubernetes features?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>All three are the identical reconciliation loop &mdash; observe actual state, compare to desired state, act on any gap &mdash; triggered by three different reasons a gap can appear. Self-healing is a gap caused by an unplanned failure: a Pod or node dies and actual state silently drops below an unchanged desired count. Scaling is a gap caused by a deliberate change to the desired count itself: someone changes "3" to "10," and the same comparison logic finds a gap of 7 and starts 7 more, with zero code-path difference from the self-healing case. A rolling update is a gap caused by a deliberate change to what the desired Pods should look like (a new image) rather than how many there should be, which needs a bit more coordination so healthy Pod count never drops to zero mid-transition, but is still fundamentally "desired state changed, actual state hasn't caught up, something is closing the gap."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating these as three separate subsystems each with their own logic — that misses the entire point of the reconciliation model. A strong candidate can point to the identical observe-compare-act shape underneath all three, not just define each one independently.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's actually different about a rolling update that a flat scale-up doesn't have to worry about?" (Strong answer: a scale-up only ever adds capacity, so there's no risk to availability while it happens. A rolling update has to replace existing, currently-serving Pods with new ones without ever letting the count of healthy, correct-version Pods drop to zero — which is why it needs an ordered, paced strategy, not just "create the gap and fill it" the way a scale-up can.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A node running one of your Pods just went completely dark. Walk me through what the control plane does, step by step, until a replacement is running.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The node's kubelet was sending a periodic heartbeat, updating that node's status in etcd; when the node dies, that heartbeat simply stops, with no graceful "I'm dying" signal, because the thing that would send it is gone. The node controller, watching for heartbeats, gives it a grace period (tens of seconds, by default) before concluding anything — reacting too eagerly on a brief blip would cause unnecessary churn. Once the grace period is exceeded, the node controller marks the node <code>NotReady</code> in etcd. After a further grace period specific to Pods, Pods that were running on that node are treated as no longer actually running — the node can't be trusted to still be executing them or reporting on them. The Deployment's controller, watching as always, notices actual healthy replica count has dropped below desired and creates a replacement Pod object. The scheduler sees an unscheduled Pod, filters out the <code>NotReady</code> node as unschedulable, and assigns the replacement to a healthy node. That node's kubelet notices the new assignment, starts the container via the local runtime, and begins reporting its health — closing the loop.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Skipping the grace-period step entirely and implying detection is instant — real clusters deliberately wait before concluding a node is actually gone, specifically to avoid false-positive reschedules on transient blips. Also a red flag: not mentioning that the scheduler explicitly excludes the dead node when placing the replacement.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Who decides how long that grace period actually is, and what's the trade-off in changing it?" (Strong answer: it's a configurable control-plane setting, and it's a genuine trade-off — shorter means faster recovery from real failures but more risk of unnecessary rescheduling on transient blips (a network hiccup, a slow GC pause); longer means fewer false positives but a longer real outage before a replacement lands. Tuning it for a specific workload's actual failure tolerance is exactly the kind of architect-level judgment call this chapter's Pro-path framing points at.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A controller's reconciliation loop repeats three steps forever: observe, <code>____</code>, and act.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="compare" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The <code>____</code> is the single front door every component in a Kubernetes cluster talks through &mdash; the only one allowed to read from or write to etcd directly.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="API server,api server,kube-apiserver" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Unlike an imperative script that runs once and finishes, a declarative desired state is a <code>____</code> statement of intent something else keeps enforcing.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="standing,ongoing,permanent" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Before a node is marked <code>NotReady</code>, the control plane waits out a <code>____</code> period, to avoid rescheduling Pods off a node that's only briefly unresponsive.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="grace" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Self-healing, scaling, and rolling updates are the same mechanism reacting to three different sources of a <code>____</code> between desired and actual state.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="gap,discrepancy,difference" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the control plane and reconciliation in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (observe-compare-act, and which control-plane component does what), not just "Kubernetes self-heals" &mdash; always be ready to trace a real or hypothetical failure step by step, component by component, the way Question 5's answer does.</li>
+    <li>Pair this set with Session 5.2's Pods/Deployments/Services questions for a fuller picture of Kubernetes fundamentals by the end of this stretch of Week 5.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-5-2-pods-deployments-and-services/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

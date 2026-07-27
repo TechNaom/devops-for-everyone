@@ -1,0 +1,47 @@
+# FIXED: this container now has a full `resources` block -- explicit
+# requests AND limits for both cpu and memory. That's what gives these
+# Pods QoS class "Burstable" instead of "BestEffort" (it would need
+# requests == limits on every resource to reach "Guaranteed" -- Burstable
+# is the right, deliberate choice here: real traffic is bursty, and this
+# service doesn't need the stricter, no-headroom guarantee a GPU workload
+# does).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: mini-build-day
+  labels:
+    app: frontend
+    tier: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+        tier: web
+    spec:
+      containers:
+        - name: frontend
+          image: ghcr.io/example/mini-build-frontend:1.0.0
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: INFERENCE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: INFERENCE_API_KEY
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"

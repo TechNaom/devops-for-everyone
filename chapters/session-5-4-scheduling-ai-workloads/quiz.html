@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.4 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 5.4: Scheduling AI Workloads — requests/limits, QoS classes, and GPU scheduling, with instant Check-button feedback.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-4" data-chapter-id="session-5-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Session 5.4 Quiz</span>
+  <h1>Scheduling AI Workloads</h1>
+  <p>
+    Fill in each blank, then press its <strong>Check</strong> button (or press
+    Enter) to see instantly if you're right. There's no penalty for guessing
+    again &mdash; try until you get it. Answer from memory first; that's the
+    whole point of a recall check.
+  </p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> A Pod's <code>____</code> value is what the scheduler uses
+      at admission time to decide which nodes have enough unclaimed capacity for it.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="requests,request" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> Exceeding a container's memory limit results in the process
+      being <code>____</code>, while exceeding its CPU limit results in the process being throttled instead.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="OOM-killed,OOM killed,killed,OOMKilled" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> A Pod with no <code>requests</code>/<code>limits</code> set
+      on any container at all is in the <code>____</code> QoS class, and is evicted first under node pressure.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="BestEffort,Best Effort,best effort" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> GPUs are exposed to Kubernetes as an <code>____</code>
+      resource (e.g. <code>nvidia.com/gpu</code>) via a device plugin, and by default cannot be requested in
+      fractional amounts.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="extended,extended resource" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> A Pod requesting a GPU when no node currently has one free
+      does not error &mdash; it stays in the <code>____</code> state until capacity frees up or is added.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="Pending,pending" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> A container's memory usage climbing past its
+      <code>limits.memory</code> triggers a kernel cgroup <code>____</code> that kills the process
+      immediately, with no throttling and no warning.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="OOM kill,OOM-kill,OOMKill,out of memory kill" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> Under node memory pressure, the kubelet evicts Pods in a
+      strict order: BestEffort first, then <code>____</code>, and Guaranteed only as an absolute last resort.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="Burstable,burstable" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> A Pod requesting <code>nvidia.com/gpu: 1</code> must set
+      its <code>requests</code> and <code>____</code> equal for that resource, because extended resources like
+      GPUs are treated as integer, non-compressible units with no throttled middle ground.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="limits,limit" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 Perfect score! You've got requests/limits, QoS classes, and GPU scheduling down &mdash; on to the exercises.
+    </div>
+
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

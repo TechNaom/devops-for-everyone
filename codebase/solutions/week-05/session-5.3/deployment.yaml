@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-api
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: invoice-api
+  template:
+    metadata:
+      labels:
+        app: invoice-api
+    spec:
+      containers:
+      - name: invoice-api
+        image: registry.example.com/invoice-api:1.4.2
+        envFrom:
+        - configMapRef:
+            name: invoice-api-config
+        env:
+        # FIX: key must match the key actually defined in invoice-api-db-secret's
+        # data map (DB_PASSWORD), not the previous typo'd DB_PASS.
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: invoice-api-db-secret
+              key: DB_PASSWORD
+        ports:
+        - containerPort: 8080

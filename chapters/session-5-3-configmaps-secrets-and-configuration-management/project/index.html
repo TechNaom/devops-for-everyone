@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.3 Project: One Deployment, Three Environments — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 5.3 — design a configuration strategy so the same Deployment YAML works unchanged across dev, staging, and prod, with only the ConfigMap/Secret source differing.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.3 Project</span>
+    <span class="reading-time">40&ndash;50 min, written + manifests</span>
+  </div>
+  <h1>One Deployment, Three Environments</h1>
+  <p>
+    The Pro-path build for this session: design the configuration strategy
+    for <code>invoice-api</code>, an app that needs genuinely different
+    config values &mdash; a database host, a log level, a feature flag, and
+    a database password &mdash; in dev, staging, and prod, while the
+    <strong>Deployment manifest itself stays identical</strong> across all
+    three. This is the exact question an architect owns that a Core-path
+    "get one environment working" exercise never has to think about: not
+    "does this manifest work," but "does the same manifest keep working as
+    the number of environments grows, without turning into three
+    slowly-diverging copies of itself."
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  1 clear bug (a miswired secretKeyRef key), one correct
+                fix, one environment, done
+This project:   3 real environments needing 4 different config values
+                each -- your Deployment YAML has to stay byte-for-byte
+                identical across all of them, and you have to name
+                exactly what changes instead, and where it lives</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it lays out
+    exactly what varies (and what must not vary) between dev, staging, and
+    prod for <code>invoice-api</code>. Then open
+    <a href="manifests-template.yaml">manifests-template.yaml</a> and fill in
+    the three <code>TODO</code> comments. Compare against
+    <a href="solution.md">solution.md</a> once you've made a genuine attempt
+    &mdash; it includes the full reasoning, not just the finished manifests.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="manifests-template.yaml">manifests-template.yaml</a>
+    <a href="solution.md">solution.md (reference)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>How the same Deployment YAML avoids hardcoding anything environment-specific</strong> &mdash; what it references by name (a ConfigMap, a Secret), and what it deliberately never knows (which environment it's actually running in).</li>
+    <li><strong>How ConfigMap/Secret content actually differs per environment</strong> without duplicating the Deployment file &mdash; namespace-per-environment with same-named objects, or a templating/overlay tool like Kustomize, and why that mechanism is what makes "same file, different data" real rather than aspirational.</li>
+    <li><strong>Whether prod's Secret deserves different handling than dev's</strong>, given this session's honest point that a raw Secret's base64 encoding isn't real protection on its own &mdash; and what concretely should change about how a real production credential gets into that Secret object.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Try designing this with three separate, environment-specific Deployment files instead (the "obvious" approach most teams start with) and write down exactly where drift risk creeps in over six months of real changes &mdash; a bumped image tag, a new environment variable, a resource-limit tweak &mdash; applied inconsistently across the three copies.</li>
+    <li>Consider what would need to be true operationally (a CI/CD pipeline step, a GitOps controller, a manual runbook) for "sync prod's real credential from an external secrets manager into the cluster" to actually happen reliably, rather than being a one-time manual step someone forgets to repeat after the next credential rotation.</li>
+    <li>Compare this project's problem (config that legitimately differs per environment) to the Core exercise's bug (a typo'd key reference) &mdash; one is "the reference is simply wrong," the other is "the reference is right, but the whole point is that what's behind it changes on purpose." Being able to tell those two situations apart, and design for the second one deliberately, is a real architect skill.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking for "Kubernetes config for multiple environments" and getting back generic Helm/Kustomize boilerplate with no justification. The real spec requires the Deployment YAML to stay byte-for-byte identical across three environments with different config values, AND an explicit, written answer for why prod's Secret should be handled differently than dev's &mdash; a prompt that doesn't demand both the mechanism and the written trade-off gets you manifests with no reasoning behind them, which is exactly what this project is grading against.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a config strategy so one Deployment YAML works unchanged across dev/staging/prod with different DB hosts and log levels, and explain why prod's secret needs different handling..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you
+        use, and compare what it builds against this exercise's own reference
+        solution &mdash; does it keep the Deployment manifest truly identical
+        across environments, and does it explain <em>why</em> a raw Secret
+        checked into Git is fine for a dev credential but not for a real
+        production one? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Design a Kubernetes configuration strategy for an app `invoice-api` that
+needs a different `DB_HOST`, `LOG_LEVEL`, `FEATURE_NEW_PRICING` flag, and
+`DB_PASSWORD` in dev, staging, and prod -- but the Deployment manifest
+itself (image, container spec, ports) must stay byte-for-byte identical
+across all three environments; only the config source may differ.
+
+Show me: (1) the one shared Deployment YAML, referencing a ConfigMap and
+Secret by a fixed name via envFrom/secretKeyRef, with no environment-specific
+values anywhere in it; (2) how namespace-per-environment (or a Kustomize
+base+overlays layout, name it explicitly) lets three same-named
+ConfigMap/Secret objects hold different data per environment without
+templating the Deployment itself; (3) an explicit, written answer for
+whether prod's `DB_PASSWORD` should be authored as plain base64 YAML
+checked into the same repo as dev's, or handled differently -- and if
+differently, name specifically what changes (an external secrets manager,
+a sync mechanism) and why a raw Kubernetes Secret's base64 encoding isn't
+sufficient protection for a real production credential on its own.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Most real production configuration setups look far more like this
+      project than like the Core exercise's single clean bug: an app running
+      in three or more environments, where the actual job isn't "make one
+      manifest work" but designing the reference/data split so the manifest
+      never has to change while the data behind it legitimately does, every
+      time. Knowing the objects (ConfigMap, Secret, <code>envFrom</code>,
+      <code>secretKeyRef</code>) is Core-path knowledge; knowing how to keep
+      environment differences entirely out of the manifest &mdash; and
+      knowing when a raw Secret's "good enough for dev" handling stops being
+      good enough for prod &mdash; is the difference between a
+      one-environment demo and a real platform.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.4 Scheduling AI Workloads — DevOps for Everyone</title>
+<meta name="description" content="Resource requests and limits, the QoS classes they produce, and how Kubernetes exposes GPUs as a whole, non-fractional schedulable resource — with a full worked GPU-scheduling example.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.4</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Scheduling AI Workloads</h1>
+  <p><em>Session 5.2 taught you that a Pod is the smallest thing Kubernetes schedules, and that the scheduler's job is to pick a node for it. What that chapter deliberately left out is <em>how</em> the scheduler decides a node has room &mdash; and "has room" turns out to be a precise, mechanical question with real, sharp edges once you're scheduling GPU-hungry AI workloads instead of a stateless web API.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#requests-limits">1. Requests and Limits</a>
+    <a href="#qos-classes">2. Quality of Service (QoS) Classes</a>
+    <a href="#gpu-scheduling">3. GPU Resource Scheduling</a>
+    <a href="#worked-example">4. Worked Example: Scheduling a GPU Training Pod</a>
+  </nav>
+
+  <div class="hook">
+    This chapter is about the mechanism the scheduler and the kubelet
+    actually use to answer "does this node have room, and what happens if a
+    Pod tries to use more than it was promised": resource <strong>requests
+    and limits</strong>, the <strong>Quality of Service (QoS) classes</strong>
+    they produce, and the specific, more rigid way Kubernetes exposes
+    <strong>GPUs</strong> as a schedulable resource. Get this wrong on a
+    CPU-only web service and you get a slow afternoon of debugging. Get it
+    wrong on a GPU training job and you get a Pod stuck <code>Pending</code>
+    for hours because it's asking for something no node in your cluster can
+    give it &mdash; or, worse, a job that <em>does</em> schedule but
+    silently starves every other workload sharing that node. This is the
+    chapter where "I understand Kubernetes objects" turns into "I can
+    reason about whether my cluster can actually run what I'm asking it to
+    run."
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="requests-limits">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Requests and Limits &mdash; The Actual Mechanism</h2>
+
+    <p>
+      Every container in a Pod can declare two separate numbers for each
+      resource (CPU and memory being the two that matter most): a
+      <strong>request</strong> and a <strong>limit</strong>. They are not
+      two words for the same idea, and conflating them is the single most
+      common resource-management mistake in Kubernetes.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">resources.yaml</span>
+      </div>
+      <pre><code>resources:
+  requests:
+    cpu: "500m"
+    memory: "256Mi"
+  limits:
+    cpu: "1"
+    memory: "512Mi"</code></pre>
+    </div>
+
+    <h3>Requests: what the scheduler uses to place you</h3>
+    <p>
+      A <strong>request</strong> is the amount of a resource the container
+      is guaranteed to get &mdash; and, critically, it's the number the
+      <strong>scheduler</strong> uses at Pod-creation time to decide which
+      nodes are even eligible. The scheduler looks at every node's
+      <em>allocatable</em> capacity minus the sum of requests already
+      promised to Pods already placed there, and only considers a node a
+      candidate if it has enough <em>unclaimed request</em> headroom to
+      cover this new Pod's requests. This is a purely arithmetic,
+      admission-time check &mdash; it has nothing to do with how busy a
+      node's CPU actually is right now. A node sitting at 90% real CPU
+      utilization, but with a lot of <em>unclaimed</em> request headroom
+      (because the Pods running on it requested more than they're currently
+      using), is still considered schedulable. A node sitting nearly idle,
+      but which has already had all its request-capacity promised to other
+      Pods, is not. This trips people up constantly: "the node isn't busy,
+      why won't my Pod schedule there?" The answer is almost always that
+      the node's requests are fully booked, even if actual usage is low.
+    </p>
+    <p>
+      Once a Pod is running, <code>requests</code> also has a second,
+      quieter job: it's the <em>minimum</em> the kubelet tries to protect
+      for that container under contention. Setting requests honestly
+      &mdash; close to a workload's real steady-state need &mdash; is what
+      makes the entire scheduling model work; setting them too low "to get
+      scheduled more easily" doesn't make more resources exist, it just
+      means the node the scheduler thought had room might actually be
+      oversubscribed on real usage, and something will suffer for it once
+      every Pod on that node gets busy at the same time.
+    </p>
+
+    <h3>Limits: the hard ceiling, and why CPU and memory enforce it completely differently</h3>
+    <p>
+      A <strong>limit</strong> is the ceiling a container is not allowed to
+      cross at runtime &mdash; but <em>how</em> that ceiling gets enforced
+      is different for CPU and memory, and this difference is one of the
+      most commonly confused facts in all of Kubernetes.
+    </p>
+    <p>
+      <strong>Memory limits are enforced by killing the process.</strong>
+      Memory is not a resource you can "slow down" access to &mdash; a
+      process either has the memory it's trying to allocate or it doesn't.
+      When a container's memory usage crosses its <code>limits.memory</code>,
+      the kernel's cgroup memory controller triggers an <strong>OOM
+      kill</strong>: the container's process is killed outright,
+      immediately, with no warning. <code>kubectl describe pod</code> will
+      show <code>OOMKilled</code> as the last termination reason, and
+      depending on the Pod's restart policy, it comes back up and, if the
+      underlying memory pressure is still there, gets OOM-killed again
+      &mdash; a real, recognizable crash loop with a very specific
+      signature.
+    </p>
+    <p>
+      <strong>CPU limits are enforced by throttling, not killing.</strong>
+      CPU is fundamentally different from memory: it's a <em>rate</em>
+      resource, not a fixed pool, and the kernel can simply give a process
+      less of it over time instead of terminating anything. When a
+      container tries to use more CPU than its <code>limits.cpu</code>
+      allows within a scheduling period, the Linux CFS (Completely Fair
+      Scheduler) bandwidth controller <strong>throttles</strong> it &mdash;
+      the container's process keeps running, but gets denied CPU time for
+      the remainder of that period once it's used its allotted share, then
+      resumes. Nothing crashes. Nothing restarts. The container just gets
+      slower &mdash; sometimes dramatically, invisibly, and without a
+      single error in its own logs &mdash; which makes CPU throttling a
+      much sneakier failure mode to diagnose than an OOM kill, precisely
+      because there's no crash to point at. (<code>kubectl top</code>
+      alongside cgroup throttling metrics, where your metrics stack exposes
+      them, is how you actually catch this.)
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the practical difference this makes when you're setting these numbers?</span>
+      If you set a memory limit too low, you get a visible, discrete
+      failure (OOMKilled, pod restarts) &mdash; annoying, but obvious. If
+      you set a CPU limit too low, you get a workload that silently runs
+      slower than it should, with no crash and no obvious signal pointing
+      at the cause, which is exactly the kind of failure this program keeps
+      warning you about (Session 2.5's silent-GPU-fallback problem is the
+      same shape of bug, one layer up the stack). The practical lesson: be
+      more conservative &mdash; set CPU limits with real headroom above
+      expected peak usage, or in many real clusters, skip a CPU
+      <em>limit</em> entirely for latency-sensitive services and rely on
+      <code>requests</code> alone plus the QoS behavior described next,
+      precisely because throttling is so much harder to notice than an
+      outright crash.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>requests</code> decides <em>where</em> your Pod can go &mdash; a purely arithmetic, admission-time check against a node's unclaimed request capacity, unrelated to real-time usage.</li>
+        <li><code>limits</code> decides what happens once a Pod is running and misbehaving.</li>
+        <li>Memory limit violations kill the process (OOM kill); CPU limit violations throttle it instead &mdash; a visible crash versus a silent, hard-to-diagnose slowdown.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="qos-classes">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Quality of Service (QoS) Classes &mdash; Why Setting Requests/Limits Deliberately Actually Matters</h2>
+
+    <p>
+      Kubernetes derives a <strong>Quality of Service (QoS) class</strong>
+      for every Pod automatically, purely from how its containers'
+      <code>requests</code> and <code>limits</code> are set &mdash; you
+      never set QoS directly, but it's determined the instant you decide
+      how (or whether) to fill in those fields, and it has real, concrete
+      consequences under pressure.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the three QoS classes, precisely?</span>
+      <strong>Guaranteed</strong> &mdash; every container in the Pod has
+      <code>limits</code> set, and for every resource, <code>requests</code>
+      equals <code>limits</code> exactly. This is the strongest guarantee
+      Kubernetes can offer: the Pod gets exactly the resources it asked
+      for, no more, no less, and it's the <em>last</em> thing evicted under
+      node pressure. <strong>Burstable</strong> &mdash; at least one
+      container has a <code>requests</code> set that's below its
+      <code>limits</code> (or has <code>requests</code> without a matching
+      <code>limits</code>), for at least one resource. This is the common
+      middle ground: a workload gets a guaranteed floor, with room to burst
+      above it when the node has spare capacity, but no absolute guarantee
+      of that extra room. <strong>BestEffort</strong> &mdash; no container
+      in the Pod sets <code>requests</code> or <code>limits</code> for
+      <em>any</em> resource, at all. This Pod gets whatever's left over
+      after the scheduler honors the requests everyone else made, and
+      nothing is protected for it.
+    </div>
+
+    <h3>Why this matters concretely: eviction order under pressure</h3>
+    <p>
+      QoS class isn't just a label &mdash; it's the exact priority order
+      the kubelet uses when a node runs low on a resource (memory pressure
+      is the classic trigger) and has to reclaim it by evicting Pods. The
+      kubelet evicts <strong>BestEffort Pods first</strong>, then
+      <strong>Burstable Pods</strong> (specifically, the ones using the
+      most resource beyond their requests are targeted first within that
+      tier), and evicts <strong>Guaranteed Pods last</strong>, only if the
+      node is in genuinely dire shape and nothing else is left to reclaim.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why "I'll fill in resources later" is a real operational risk</span>
+      <ul>
+        <li>This is a real, practical, everyday reason to set requests and limits deliberately instead of skipping them "because it's easier" or "because I don't know the right numbers yet."</li>
+        <li>A Pod with no resource fields at all isn't neutral &mdash; it's actively volunteering to be the first thing killed the moment its node gets tight on memory, regardless of how important that workload actually is.</li>
+        <li>For a training job that can checkpoint and resume, that might be an acceptable trade-off you're making deliberately. For a Pod serving live inference traffic, it's an outage waiting to happen &mdash; and the fix isn't a bug fix, it's just filling in a <code>resources</code> block you never bothered to write.</li>
+      </ul>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... choosing a QoS class on purpose, rather than by accident?</span>
+      Guaranteed is right when a workload's resource needs are
+      well-understood and stable, and you genuinely need it protected
+      &mdash; a production model-serving Pod is a good candidate. Burstable
+      is right for most everyday workloads: give it a sane floor via
+      <code>requests</code>, allow some burst room via a higher
+      <code>limits</code>, and accept that under real pressure it might get
+      squeezed before a Guaranteed Pod would. BestEffort should be a
+      conscious choice for genuinely low-priority, easily-restartable work
+      (a batch job you're fine losing and re-running), never the default
+      state you land in because you forgot to think about it.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>QoS class (Guaranteed, Burstable, BestEffort) is derived automatically from how requests/limits are set on every container in a Pod.</li>
+        <li>Eviction order under node pressure is strict: BestEffort first, then Burstable, Guaranteed last.</li>
+        <li>Skipping the <code>resources</code> block isn't neutral &mdash; it silently puts a Pod first in line for eviction.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="gpu-scheduling">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. GPU Resource Scheduling &mdash; Whole GPUs, Not Fractional Ones</h2>
+
+    <p>
+      Everything in Parts 1 and 2 applies to CPU and memory the same way
+      regardless of workload. GPUs are exposed to Kubernetes through a
+      genuinely different mechanism, with a genuinely different, more
+      rigid constraint &mdash; and this is the part of the chapter that
+      ties directly into this program's AI-infrastructure framing.
+    </p>
+
+    <h3>How a GPU becomes a schedulable resource at all</h3>
+    <p>
+      Kubernetes has no built-in knowledge of what a GPU is. A
+      <strong>device plugin</strong> &mdash; for NVIDIA hardware, the
+      NVIDIA device plugin for Kubernetes &mdash; runs on each
+      GPU-equipped node and does two things: it discovers the physical
+      GPUs present on that node, and it advertises them to the Kubernetes
+      API as an <strong>extended resource</strong> on the node object,
+      conventionally named <code>nvidia.com/gpu</code>, with a count equal
+      to however many physical GPUs that node has. Once that's advertised,
+      a Pod requests a GPU exactly the way it requests CPU or memory
+      &mdash; as an entry in its <code>resources</code> block:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">gpu-resources.yaml</span>
+      </div>
+      <pre><code>resources:
+  requests:
+    nvidia.com/gpu: 1
+  limits:
+    nvidia.com/gpu: 1</code></pre>
+    </div>
+
+    <p>
+      Note something already unusual about that snippet:
+      <code>requests</code> and <code>limits</code> for
+      <code>nvidia.com/gpu</code> are required to be equal. Kubernetes
+      treats extended resources like GPUs as <strong>integer,
+      non-compressible</strong> resources &mdash; there's no such thing as
+      "request 0.5 GPUs and let it burst to 1" the way there is for CPU,
+      because the underlying scheduling primitive doesn't support
+      fractional counts at all.
+    </p>
+
+    <h3>The key difference from CPU/memory: no subdivision by default</h3>
+    <p>
+      CPU is exposed in millicores specifically so many Pods can share one
+      physical core in fine-grained slices, and memory is exposed in bytes
+      so many Pods can share a node's RAM pool. <strong>GPUs, by default,
+      are not subdivided this way at all.</strong> A Pod requesting
+      <code>nvidia.com/gpu: 1</code> is claiming an entire physical GPU,
+      exclusively, for as long as it runs &mdash; even if that Pod's actual
+      workload only ever uses 10% of that card's compute and memory. There
+      is no built-in Kubernetes concept of "half a GPU" or "GPU millicores"
+      the way there is for CPU. This is a real, practical scheduling
+      limitation worth internalizing explicitly: on a node with 4 physical
+      GPUs, you can run at most 4 Pods that each request one GPU, full
+      stop, no matter how underutilized each one's actual GPU usage turns
+      out to be &mdash; a very different economics story than CPU or memory
+      scheduling, and a direct, concrete reason GPU capacity planning in
+      AI infrastructure gets taken so seriously (Week 11's FinOps content
+      picks this exact thread back up from a cost angle).
+    </p>
+
+    <div class="real-world">
+      <span class="label">Fractional GPU sharing exists &mdash; but as an addition, not the default</span>
+      <ul>
+        <li>It's worth being honest about the edges of this, without overclaiming specifics: fractional or shared GPU access <em>does</em> exist in the broader ecosystem &mdash; NVIDIA's Multi-Instance GPU (MIG) hardware-level partitioning on supported cards, and time-slicing or virtualization approaches offered by specialized vendor tooling and some device-plugin extensions.</li>
+        <li>These are real, but they are additions on top of the default model, each with its own trade-offs and hardware/driver requirements, not something you get automatically the moment you write <code>nvidia.com/gpu: 1</code> into a manifest.</li>
+        <li>The default, out-of-the-box behavior &mdash; the one every AI-infrastructure engineer needs to have correct in their head first &mdash; is whole-GPU, exclusive scheduling.</li>
+      </ul>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... the practical consequence of "no fractional GPU by default"?</span>
+      It means GPU scheduling decisions are much coarser-grained than
+      CPU/memory decisions. You can't quietly overcommit a GPU node the way
+      teams routinely overcommit CPU (setting <code>requests</code> well
+      below <code>limits</code> on the bet that not everyone bursts
+      simultaneously) &mdash; a GPU is claimed entirely or not at all. This
+      pushes real architectural decisions upstream: batching multiple
+      models onto one GPU-serving process instead of one Pod per GPU per
+      model, right-sizing how many GPU Pods you actually run versus how
+      many GPUs you provision, and treating an idle-but-claimed GPU as a
+      real, visible cost rather than a rounding error &mdash; all
+      workload-design and cost questions this default constraint forces
+      onto the table.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>GPUs are exposed to Kubernetes as an extended resource (<code>nvidia.com/gpu</code>) via a device plugin.</li>
+        <li>Extended resources are integer, non-compressible &mdash; requests and limits must be equal, and there's no fractional GPU by default.</li>
+        <li>MIG and vendor time-slicing/virtualization are real, but they're additions on top of the default whole-GPU model, not the default itself.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="worked-example">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Worked Example: Scheduling a GPU Training Pod</h2>
+
+    <p>
+      Put Parts 1&ndash;3 together against a concrete manifest and reason
+      through exactly what the scheduler does with it.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">finetune-job.yaml</span>
+      </div>
+      <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: finetune-job
+  labels:
+    app: finetune-job
+spec:
+  restartPolicy: Never
+  containers:
+    - name: trainer
+      image: registry.example.com/ai-training:1.4.0
+      command: ["python", "train.py", "--epochs", "3"]
+      resources:
+        requests:
+          cpu: "4"
+          memory: "16Gi"
+          nvidia.com/gpu: 1
+        limits:
+          cpu: "4"
+          memory: "20Gi"
+          nvidia.com/gpu: 1</code></pre>
+    </div>
+
+    <p>
+      Walk through what the scheduler actually does with this, step by
+      step.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the scheduler's actual three-step process here?</span>
+      <strong>Step 1 &mdash; filter to eligible nodes.</strong> The
+      scheduler's first job is a hard filter, not a scoring pass: which
+      nodes even <em>could</em> run this Pod. For CPU and memory, that
+      means: does the node have at least 4 unclaimed CPU cores and 16Gi of
+      unclaimed memory in its allocatable-minus-already-requested budget.
+      For the GPU line, the filter is far stricter &mdash; the node must
+      advertise the extended resource <code>nvidia.com/gpu</code> at all
+      (meaning the NVIDIA device plugin is running there and has
+      discovered physical GPUs), and it must have at least 1 whole unit of
+      that resource still unclaimed by other Pods. A node with 8 idle CPU
+      cores and 64Gi of free memory, but zero GPUs, or a node whose single
+      GPU is already claimed in full by another Pod's
+      <code>nvidia.com/gpu: 1</code> request, fails this filter completely
+      &mdash; no partial credit, no "well it's only using half the GPU
+      really" negotiation. Only nodes passing all three checks together
+      move to the next stage.
+      <br><br>
+      <strong>Step 2 &mdash; score and pick among eligible nodes.</strong>
+      Among nodes that passed the filter, the scheduler applies scoring
+      plugins (spreading load, respecting affinity/anti-affinity rules,
+      and similar) to pick the best candidate &mdash; but this stage only
+      ever runs against nodes that already cleared the hard resource
+      filter from Step 1.
+      <br><br>
+      <strong>Step 3 &mdash; bind, and what runs where.</strong> The Pod
+      gets bound to the chosen node, the kubelet there pulls the image and
+      starts the container, and the GPU device plugin's node-level
+      machinery (working with the container runtime) exposes that specific
+      physical GPU device inside the container &mdash; the same
+      driver-bridge problem Session 2.5 previewed in the context of plain
+      containers, now handled by Kubernetes' device-plugin framework
+      specifically. This Pod, per Part 2's rules, is <strong>Guaranteed</strong>
+      QoS: every resource has <code>requests</code> equal to
+      <code>limits</code>. Under node pressure, it would be the last thing
+      evicted.
+    </div>
+
+    <h3>What happens if no eligible node exists</h3>
+    <p>
+      This is the outcome worth understanding clearly, because it's a
+      real, common, and genuinely confusing state for anyone new to GPU
+      scheduling: if no node in the cluster currently has a free GPU to
+      offer &mdash; every GPU node's <code>nvidia.com/gpu</code> capacity
+      is already fully claimed by other Pods, or the cluster simply has no
+      GPU nodes at all &mdash; the Pod does not fail, error out, or get
+      rejected. It is accepted by the API server and sits in the
+      <strong><code>Pending</code></strong> state, indefinitely, until a
+      node with a free GPU becomes available (another GPU Pod completes
+      and releases its claim, or the cluster autoscaler provisions a new
+      GPU node).
+    </p>
+
+    <div class="output-block">
+      <span class="output-label">kubectl describe pod finetune-job (Events section)</span>
+      <pre><code>Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  10s   default-scheduler   0/6 nodes are
+                                                        available:
+                                                        6 Insufficient
+                                                        nvidia.com/gpu.</code></pre>
+    </div>
+
+    <p>
+      <code>kubectl get pods</code> shows <code>Pending</code> with no
+      further detail; <code>kubectl describe pod finetune-job</code> is
+      where the real diagnosis lives &mdash; its <code>Events</code>
+      section reports something like <code>0/6 nodes are available: 6
+      Insufficient nvidia.com/gpu</code>, which is Kubernetes' scheduler
+      explicitly telling you every node it looked at failed the
+      GPU-availability filter from Step 1. This is not a crash, not a
+      misconfiguration in the usual sense, and not something
+      <code>kubectl logs</code> will show you anything about at all
+      &mdash; the container has never started, so there are no application
+      logs to check. It is purely and exactly a capacity problem: you
+      asked for a resource the cluster cannot currently supply, and the
+      fix is either capacity (add a GPU node, or wait for one to free up)
+      or demand (reduce how many GPU Pods you're trying to run
+      concurrently) &mdash; never a code or manifest fix, once you've
+      confirmed the manifest itself is correctly formed.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The scheduler filters on hard resource checks first (CPU, memory, and a whole free GPU, all simultaneously), then scores only among nodes that passed.</li>
+        <li>A Pod requesting equal <code>requests</code>/<code>limits</code> for every resource is Guaranteed QoS &mdash; evicted last.</li>
+        <li>No eligible node means <code>Pending</code>, not an error &mdash; <code>kubectl describe pod</code>'s Events section (<code>Insufficient nvidia.com/gpu</code>) is where the real diagnosis lives.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: The GPU Job That Wouldn't Schedule</span>
+    <p>
+      A team submits a batch of five fine-tuning jobs, each requesting
+      <code>nvidia.com/gpu: 1</code>, to a cluster with three GPU-equipped
+      nodes, one GPU each. The first three jobs schedule and start running
+      within seconds. The fourth and fifth sit in <code>Pending</code>.
+    </p>
+    <p>
+      An engineer, new to GPU scheduling, assumes something is broken
+      &mdash; maybe the device plugin crashed, maybe there's a manifest
+      typo. <code>kubectl describe pod finetune-job-4</code> shows the real
+      story in its Events: <code>0/3 nodes are available: 3 Insufficient
+      nvidia.com/gpu</code>. Nothing is broken. All three GPUs are
+      legitimately claimed, in full, by the three jobs already running
+      &mdash; this is exactly the "no fractional GPU by default" constraint
+      from Part 3 doing precisely what it's designed to do. The fourth and
+      fifth jobs will schedule automatically the moment one of the first
+      three completes and releases its GPU claim, with zero intervention
+      needed.
+    </p>
+    <p>
+      The team has two real options, and the choice is an architectural
+      one, not a bug fix: wait for capacity to free up naturally (fine if
+      the jobs are not urgent and the queue will drain on its own), or add
+      GPU capacity &mdash; provision a fourth GPU node, if the cluster has
+      autoscaling configured for a GPU node pool, or manually if not. What
+      they should <em>not</em> do is treat <code>Pending</code> as an error
+      state to panic over; it's the scheduler correctly reporting that
+      current demand exceeds current supply, exactly the behavior
+      described in Part 4, and the same diagnostic sequence &mdash; check
+      <code>kubectl describe pod</code>, read the Events section, confirm
+      it's a genuine <code>Insufficient nvidia.com/gpu</code> capacity
+      message rather than anything else &mdash; is what Session 5.5's
+      broken-deployment deep dive builds on directly.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong><code>requests</code> is what the scheduler uses to decide where a Pod fits</strong> &mdash; an admission-time arithmetic check against a node's unclaimed request capacity, not a measure of how busy a node's real usage currently is. <code>limits</code> is the hard runtime ceiling a container can't exceed.</li>
+      <li><strong>Memory limits are enforced by an OOM kill; CPU limits are enforced by throttling, not killing</strong> &mdash; a genuinely important, commonly confused distinction. A too-low memory limit produces a visible crash loop; a too-low CPU limit produces silent, hard-to-diagnose slowness with no error at all.</li>
+      <li><strong>QoS class (Guaranteed, Burstable, BestEffort) is derived automatically from how requests/limits are set</strong>, and it directly determines eviction order under node pressure: BestEffort evicted first, then Burstable, Guaranteed last &mdash; a real, practical reason to set these fields deliberately rather than skip them.</li>
+      <li><strong>GPUs are exposed via a device plugin as an extended resource</strong> (<code>nvidia.com/gpu</code>), and by default are <strong>not subdivided the way CPU/memory are</strong> &mdash; a Pod requesting 1 GPU gets a whole GPU, exclusively, regardless of how much of it the workload actually uses. Fractional GPU sharing exists (MIG, vendor time-slicing tooling) but is an addition on top of this default, not the default itself.</li>
+      <li><strong>A Pod requesting a GPU can only be scheduled onto a node currently advertising a free one</strong> &mdash; if none exists anywhere in the cluster, the Pod does not error, it sits <code>Pending</code> indefinitely, and <code>kubectl describe pod</code> (specifically its Events, e.g. <code>Insufficient nvidia.com/gpu</code>) is where you confirm that's genuinely what's happening, not a misconfiguration.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing what <code>requests</code>/<code>limits</code> do, and reading a <code>Pending</code> Pod's Events correctly, is Core-path fluency every developer running workloads on a shared cluster needs. Deciding QoS class deliberately per workload, and designing GPU-capacity and bin-packing strategy across a whole cluster to avoid stranded, idle-but-claimed GPUs, is the Pro-path, architect-owned extension &mdash; exactly what this session's project takes on.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the Simplified Scheduler Simulator exercise puts this chapter's
+    placement logic to work against a small simulated cluster.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

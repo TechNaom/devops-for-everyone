@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.5 Debugging a Broken Deployment — DevOps for Everyone</title>
+<meta name="description" content="The actual Kubernetes diagnostic toolkit — kubectl get pods, describe pod, and logs --previous — the failure modes each one reveals, the correct order to use them in, and one complete worked debugging session from symptom to root cause to fix.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.5</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Debugging a Broken Deployment</h1>
+  <p><em>Sessions 5.1 through 5.4 gave you the model, the objects, the configuration layer, and the scheduling layer &mdash; all things you build. This chapter is the one where something you built doesn't work, and you have to find out why with nothing but a terminal. What separates someone fluent in Kubernetes from someone who's only read about it isn't bug-free manifests &mdash; it's a fast, repeatable, deterministic process for finding out exactly why something broke.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#diagnostic-toolkit">1. The Diagnostic Toolkit</a>
+    <a href="#failure-modes">2. Common Failure Modes</a>
+    <a href="#methodology">3. A Systematic Methodology</a>
+  </nav>
+
+  <div class="hook">
+    A first Kubernetes deployment working perfectly on the first try is
+    closer to luck than to competence &mdash; the API surface, and the
+    number of moving parts between "you write a YAML file" and "your code
+    executes inside a container on some node," is simply too large. Every
+    command shown as output in this chapter is simulated &mdash; written to
+    match real <code>kubectl</code> behavior exactly, with no live cluster
+    behind it. Treat it like a worked example in a textbook: the reasoning
+    is the point, and it transfers directly to a real terminal.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="diagnostic-toolkit">
+    <span class="subtopic-label">Sub-topic 1 of 3</span>
+    <h2>1. The Diagnostic Toolkit</h2>
+
+    <p>
+      Three commands do almost all of the real work of Kubernetes
+      debugging. They form a chain, each one narrower and deeper than the
+      last, and knowing what question each one actually answers is most of
+      the skill.
+    </p>
+
+    <div class="output-block">
+      <span class="output-label">The chain</span>
+      <pre><code>kubectl get pods  -->  kubectl describe pod  -->  kubectl logs
+(what's the symptom?)   (what did Kubernetes see?)  (what does the app say?)</code></pre>
+    </div>
+
+    <h3><code>kubectl get pods</code> &mdash; what's the symptom?</h3>
+    <p>
+      <code>kubectl get pods</code> (add <code>-n &lt;namespace&gt;</code>
+      for a specific namespace, or <code>-o wide</code> for extra columns
+      like node and Pod IP) gives you a one-line-per-Pod summary: name,
+      <code>READY</code> (containers ready vs. total, e.g. <code>0/1</code>),
+      a <code>STATUS</code> column, restart count, and age. That
+      <code>STATUS</code> column is the single fastest signal in all of
+      Kubernetes.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... each STATUS value actually telling you?</span>
+      <ul>
+        <li><strong>Running</strong> &mdash; scheduled, containers started, and (if <code>READY</code> shows all containers ready) passing readiness checks. Note the parenthetical: a Pod can show <code>Running</code> with <code>READY</code> at <code>0/1</code> &mdash; started, but not yet considered healthy. This session's Pro-path project covers exactly that gap.</li>
+        <li><strong>Pending</strong> &mdash; the Pod object exists, but hasn't been scheduled onto a node, or a node is assigned but containers haven't started. Nothing is running. Suspect the scheduler.</li>
+        <li><strong>ContainerCreating</strong> &mdash; scheduled, kubelet is pulling the image / mounting volumes. Normal and transient; a problem only if it never progresses.</li>
+        <li><strong>ImagePullBackOff / ErrImagePull</strong> &mdash; the kubelet tried to pull the image and failed, and backed off after enough consecutive failures.</li>
+        <li><strong>CrashLoopBackOff</strong> &mdash; the container started, then exited, repeatedly. Critically, this means the container <strong>did</strong> start at the Kubernetes level &mdash; the problem is inside it, not in scheduling or image pulling.</li>
+        <li><strong>Completed</strong> &mdash; the container exited with status 0. Expected for a one-shot Job; a red flag for anything meant to run continuously.</li>
+      </ul>
+    </div>
+
+    <p>
+      That status is a symptom, not a diagnosis. It tells you <em>what
+      category</em> of problem you have and where to look next &mdash; it
+      rarely tells you the actual root cause by itself.
+    </p>
+
+    <h3><code>kubectl describe pod &lt;name&gt;</code> &mdash; what does Kubernetes say happened?</h3>
+    <p>
+      <code>kubectl describe pod &lt;name&gt;</code> gives you the full
+      picture of one Pod: its resolved spec, current and last-known
+      container states, and &mdash; the part that matters most &mdash; an
+      <strong>Events</strong> section at the bottom. Events are Kubernetes'
+      own audit trail of significant things that happened to this object:
+      <code>Scheduled</code>, <code>Pulling</code>/<code>Pulled</code>,
+      <code>Created</code>, <code>Started</code>, <code>BackOff</code>,
+      <code>Failed</code>, <code>Unhealthy</code>,
+      <code>FailedScheduling</code>, each with a timestamp, a repeat count,
+      and a human-readable message. It's a structured record attached
+      directly to the object that failed, not a log file you have to go
+      find.
+    </p>
+    <p>
+      A <code>FailedScheduling</code> event reading <code>0/6 nodes are
+      available: 6 Insufficient memory</code> is the scheduler telling you,
+      directly, why a Pod is stuck <code>Pending</code>. Read Events top to
+      bottom, in order &mdash; it's genuinely a timeline, and the last few
+      lines usually tell the most recent and most relevant part of the
+      story.
+    </p>
+
+    <h3><code>kubectl logs &lt;name&gt;</code> and <code>--previous</code> &mdash; what does the application itself say?</h3>
+    <p>
+      <code>kubectl logs &lt;name&gt;</code> streams the container's stdout
+      and stderr &mdash; exactly what an application would print if you ran
+      it directly in a terminal. This is where you find out <em>why</em> a
+      container decided to exit, as opposed to <em>that</em> it exited
+      (which <code>describe</code> already told you). Add <code>-f</code>
+      to follow live, <code>--tail=50</code> to limit it, or <code>-c
+      &lt;container&gt;</code> for a multi-container Pod.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The gotcha that catches almost everyone at least once</span>
+      <p>
+        <code>kubectl logs</code> without any flag shows the logs of the
+        Pod's <strong>current</strong> container instance &mdash; the one
+        running right now, or the most recent one if it isn't currently
+        running. If a container has already crashed and restarted, that
+        "current instance" may only be a few seconds old and may not have
+        logged anything useful yet &mdash; the fatal error you actually
+        care about was written by the <em>previous</em> attempt, and it's
+        gone from the default view the moment a new instance starts.
+        <code>kubectl logs &lt;name&gt; --previous</code> explicitly asks
+        for the immediately preceding, already-terminated instance's logs
+        instead. Once a Pod is in <code>CrashLoopBackOff</code>,
+        <code>--previous</code> is very often the only way to see the
+        actual error that caused the crash.
+      </p>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>get pods</code>' <code>STATUS</code> column is the fastest signal &mdash; a symptom, not a root cause.</li>
+        <li><code>describe pod</code>'s Events section is Kubernetes' own structured audit trail, read top to bottom as a timeline.</li>
+        <li><code>logs</code> shows the current instance only &mdash; <code>--previous</code> is essential once a container has already restarted.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="failure-modes">
+    <span class="subtopic-label">Sub-topic 2 of 3</span>
+    <h2>2. Common Failure Modes, and What Actually Causes Them</h2>
+
+    <h3><code>ImagePullBackOff</code> / <code>ErrImagePull</code></h3>
+    <p>
+      The kubelet cannot pull the image named in the Pod spec. There are
+      really only a small number of underlying causes, and
+      <code>describe pod</code>'s Events section names which one directly:
+    </p>
+    <div class="what-is">
+      <span class="label">What is... the three real causes?</span>
+      <ul>
+        <li><strong>Wrong image name or tag</strong> &mdash; a typo, or a tag never pushed. The Events message usually reads <code>manifest unknown</code> or <code>not found</code>.</li>
+        <li><strong>Private registry authentication failure</strong> &mdash; the registry and tag exist, but the cluster lacks valid credentials. A Pod needs an <code>imagePullSecrets</code> reference; a missing or expired one reads <code>unauthorized: authentication required</code> or <code>pull access denied</code>.</li>
+        <li><strong>Registry unreachable</strong> &mdash; a network policy, DNS problem, or genuine outage. Rarer, and usually distinguishable by a timeout or DNS-failure message.</li>
+      </ul>
+    </div>
+    <p>
+      The fix is almost always in the manifest (correct the image
+      reference) or in the cluster's registry credentials &mdash;
+      essentially never in the application code itself, since the
+      container has never even been fetched, let alone started.
+    </p>
+
+    <h3><code>CrashLoopBackOff</code></h3>
+    <p>
+      The image pulled fine and the container process started &mdash; and
+      then exited, repeatedly. This is a strictly different category of
+      problem from <code>ImagePullBackOff</code>, because the container
+      genuinely ran; the bug is inside it, or in what it depends on at
+      startup.
+    </p>
+    <div class="what-is">
+      <span class="label">What is... the most common real causes?</span>
+      <ul>
+        <li><strong>A genuine application bug</strong> &mdash; an unhandled exception, a failed assertion, code that calls <code>os.exit(1)</code> on some startup condition. <code>kubectl logs --previous</code> shows this directly, usually as a stack trace or an explicit fatal-error line.</li>
+        <li><strong>A missing or wrong ConfigMap/Secret value the app depends on at startup</strong> &mdash; Session 5.3's territory. Many applications fail fast (log a fatal error and exit) rather than run with a broken config value.</li>
+        <li><strong>A failed liveness probe</strong> &mdash; if a container defines a <code>livenessProbe</code> that fails repeatedly, the kubelet kills and restarts it, indistinguishable from an application crash unless you check Events for a probe-related message.</li>
+      </ul>
+    </div>
+    <div class="real-world">
+      <span class="label">A subtly different Kubernetes-level failure, worth telling apart</span>
+      <p>
+        If a Pod spec references a ConfigMap or Secret <strong>key that
+        doesn't exist at all</strong>, the kubelet can't even build the
+        container's environment, and the Pod shows
+        <code>CreateContainerConfigError</code> instead of ever reaching
+        <code>CrashLoopBackOff</code> &mdash; that's a Kubernetes-level
+        failure to start, not an application-level exit.
+        <code>CrashLoopBackOff</code> specifically means the container
+        <em>did</em> start with the values it was given; it just didn't
+        like them.
+      </p>
+    </div>
+
+    <h3><code>Pending</code></h3>
+    <p>
+      The Pod hasn't been scheduled onto a node at all &mdash; nothing is
+      running, so <code>logs</code> has nothing to show you, and the
+      entire investigation happens through <code>describe pod</code>'s
+      Events section, specifically a <code>FailedScheduling</code> event.
+    </p>
+    <div class="what-is">
+      <span class="label">What is... the three buckets a FailedScheduling message falls into?</span>
+      <ul>
+        <li><strong>Insufficient resources</strong> &mdash; every node's allocatable CPU or memory is already committed, and no node has room for this Pod's <code>resources.requests</code>. The message names the resource and node count directly.</li>
+        <li><strong>A node selector or affinity rule nothing matches</strong> &mdash; the Pod requires a label no node actually carries, often a typo or a decommissioned node pool.</li>
+        <li><strong>Taints with no matching toleration</strong> &mdash; a node is marked unschedulable for ordinary Pods (commonly GPU nodes), and this Pod doesn't tolerate it.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>ImagePullBackOff</code> &mdash; the image was never fetched; fix is in the manifest or registry credentials.</li>
+        <li><code>CrashLoopBackOff</code> &mdash; the container did start, then exited; an app bug, a bad config value, or a failing liveness probe.</li>
+        <li><code>Pending</code> &mdash; the scheduler couldn't place the Pod; insufficient resources, a node-selector mismatch, or an untolerated taint.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="methodology">
+    <span class="subtopic-label">Sub-topic 3 of 3</span>
+    <h2>3. A Systematic Methodology, Not a List of Commands</h2>
+
+    <p>
+      The three commands in Part 1 aren't interchangeable tools you reach
+      for at random &mdash; they form a deliberate sequence, and running
+      them out of order wastes time. This is the same shape as any
+      competent on-call debugging process, applied to Kubernetes
+      specifically:
+    </p>
+
+    <div class="output-block">
+      <span class="output-label">The order</span>
+      <pre><code>1. Start broad  -- kubectl get pods
+   Costs nothing; the STATUS column alone often narrows the whole
+   problem down to one of the three categories in Part 2.
+
+2. Narrow down -- kubectl describe pod
+   The Events section resolves most Pending and ImagePullBackOff
+   cases completely; you rarely need to go further for those.
+
+3. Go deep     -- kubectl logs (and --previous if already restarted)
+   Only once step 2 confirms the container actually started and the
+   problem is inside it -- this is where CrashLoopBackOff gets solved.</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">The most common real mistake, even under experienced hands</span>
+      <p>
+        Skipping straight to step 3 out of habit is one of the most common
+        real mistakes even experienced engineers make under pressure &mdash;
+        reading logs for a Pod that's stuck <code>Pending</code> and has
+        never run at all is time spent looking in the one place that
+        structurally cannot contain the answer.
+      </p>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Start broad (<code>get pods</code>), narrow down (<code>describe</code>), then go deep (<code>logs</code>) &mdash; in that order, every time.</li>
+        <li>Reading logs before confirming a container ever started is the single most common way to waste real debugging time.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: Debugging <code>reco-api</code></span>
+    <p>
+      A team deploys a routine update to <code>reco-api</code>, a
+      recommendation service &mdash; a new image tag, alongside a small
+      cleanup of its <code>ConfigMap</code> in the same change. The
+      rollout reports success. Two minutes later, an alert fires: error
+      rates on <code>reco-api</code> have gone to 100%.
+    </p>
+
+    <p><strong>Step 1 &mdash; start broad.</strong></p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>$ kubectl get pods -n reco -l app=reco-api
+NAME                        READY   STATUS             RESTARTS      AGE
+reco-api-7d8f9c6b45-4kxqp   0/1     CrashLoopBackOff   6 (74s ago)   11m
+reco-api-7d8f9c6b45-9wj2l   0/1     CrashLoopBackOff   6 (81s ago)   11m
+reco-api-7d8f9c6b45-fzq8t   0/1     CrashLoopBackOff   5 (58s ago)   11m</code></pre>
+    </div>
+    <p>
+      All three replicas, same status. That rules out a node-specific
+      problem or a single bad instance &mdash; this is systemic to the new
+      rollout. <code>CrashLoopBackOff</code> means these containers
+      <em>did</em> start; that points at an application-level or
+      startup-dependency failure, not scheduling or an image problem.
+    </p>
+
+    <p><strong>Step 2 &mdash; narrow down.</strong></p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>$ kubectl describe pod reco-api-7d8f9c6b45-4kxqp -n reco
+...
+State:          Waiting
+  Reason:       CrashLoopBackOff
+Last State:     Terminated
+  Reason:       Error
+  Exit Code:    1
+...
+Events:
+  Type     Reason     Age                 From     Message
+  ----     ------     ----                ----     -------
+  Normal   Pulled     11m (x7 over 11m)   kubelet  Container image "ghcr.io/example/reco-api:2.3.1" already present on machine
+  Normal   Created    11m (x7 over 11m)   kubelet  Created container reco-api
+  Normal   Started    11m (x7 over 11m)   kubelet  Started container reco-api
+  Warning  BackOff    38s (x41 over 10m)  kubelet  Back-off restarting failed container reco-api in pod reco-api-7d8f9c6b45-4kxqp</code></pre>
+    </div>
+    <p>
+      Confirmed: the image pulled fine, the container was created and
+      started every time, and it exits with code 1 within the same second
+      it starts &mdash; seven times in eleven minutes. Time to go deep.
+    </p>
+
+    <p><strong>Step 3 &mdash; go deep.</strong></p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>$ kubectl logs reco-api-7d8f9c6b45-4kxqp -n reco
+(no output yet)
+
+$ kubectl logs reco-api-7d8f9c6b45-4kxqp -n reco --previous
+{"level":"info","msg":"starting reco-api","version":"2.3.1"}
+{"level":"info","msg":"loading configuration from environment"}
+{"level":"fatal","msg":"failed to connect to redis","error":"dial tcp: lookup redis-cache.prod.svc.cluster.local:6379: no such host"}</code></pre>
+    </div>
+    <p>
+      The current instance was only a few seconds old and hadn't logged
+      anything yet &mdash; exactly the situation <code>--previous</code>
+      exists for. There's the root cause candidate: the app is trying to
+      resolve <code>redis-cache.prod.svc.cluster.local:6379</code> as a
+      <strong>hostname</strong> &mdash; but a hostname can't contain a
+      port. Something handed the app a malformed <code>REDIS_HOST</code>
+      value.
+    </p>
+
+    <p><strong>Step 4 &mdash; confirm against the actual source, don't guess.</strong></p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>$ kubectl get configmap reco-api-config -n reco -o yaml
+data:
+  REDIS_HOST: "redis-cache.prod.svc.cluster.local:6379"
+  REDIS_PORT: "6379"</code></pre>
+    </div>
+    <p>
+      There it is. The "cleanup" that landed alongside the image bump
+      edited <code>REDIS_HOST</code> to include <code>:6379</code>,
+      apparently intending a single connection string &mdash; but the
+      Deployment's container spec still reads <code>REDIS_HOST</code> as a
+      bare hostname (it already has a separate <code>REDIS_PORT</code>),
+      and the client library dials exactly what it's given. Nobody touched
+      application code, and the image itself is fine; a single ConfigMap
+      edit, made confidently during an unrelated cleanup, broke every
+      replica identically the moment the rollout picked it up.
+    </p>
+
+    <p><strong>The fix, and a detail that matters:</strong></p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>$ kubectl patch configmap reco-api-config -n reco --type merge \
+  -p '{"data":{"REDIS_HOST":"redis-cache.prod.svc.cluster.local"}}'
+configmap/reco-api-config patched</code></pre>
+    </div>
+    <p>
+      Fixing the ConfigMap alone is <strong>not enough</strong>. A Pod's
+      environment variables are populated once, at container start, from
+      whatever the ConfigMap contained at that moment &mdash; updating a
+      ConfigMap does not retroactively push new values into
+      already-running (or already-crash-looping) Pods' environments. The
+      existing Pods need to be replaced so they pick up the corrected
+      value:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>$ kubectl rollout restart deployment/reco-api -n reco
+deployment.apps/reco-api restarted
+
+$ kubectl get pods -n reco -l app=reco-api
+NAME                        READY   STATUS    RESTARTS   AGE
+reco-api-8f6c7d9b7-2ktqz    1/1     Running   0          45s
+reco-api-8f6c7d9b7-6pjmn    1/1     Running   0          41s
+reco-api-8f6c7d9b7-lg9wv    1/1     Running   0          38s</code></pre>
+    </div>
+    <p>
+      All three replicas <code>Running</code>, <code>READY 1/1</code>,
+      zero restarts. Notice how directly the Part 3 methodology mapped onto
+      this: <code>get pods</code> showed an identical symptom across all
+      replicas, ruling out a per-instance fluke; <code>describe</code>
+      confirmed the containers genuinely started, ruling out image/scheduling
+      causes; <code>logs --previous</code> (not plain <code>logs</code>,
+      because the container had already restarted) surfaced the exact error
+      text; and cross-checking that error against the actual ConfigMap
+      &mdash; not against the application code &mdash; found the real,
+      one-line root cause in under five minutes.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong><code>kubectl get pods</code> answers "what's the symptom"</strong> &mdash; its <code>STATUS</code> column (<code>Pending</code>, <code>ImagePullBackOff</code>, <code>CrashLoopBackOff</code>, <code>Running</code>, <code>Completed</code>) tells you which category of problem you have before you've read a single log line.</li>
+      <li><strong><code>kubectl describe pod</code> answers "what does Kubernetes itself say happened"</strong> &mdash; its Events section is the control plane's and kubelet's own structured audit trail, and it alone resolves most <code>Pending</code> and <code>ImagePullBackOff</code> cases completely.</li>
+      <li><strong><code>kubectl logs</code>, and specifically <code>kubectl logs --previous</code>, answers "what does the application itself say"</strong> &mdash; <code>--previous</code> retrieves the immediately preceding, already-terminated instance's logs, and is very often the only way to see the actual fatal error once a container has already crashed and restarted.</li>
+      <li><strong><code>ImagePullBackOff</code> means the image was never successfully fetched</strong> (wrong name/tag, or a private-registry auth failure); <strong><code>CrashLoopBackOff</code> means the container did start and then exited repeatedly</strong> (an application bug, a bad startup-time config value, or a failing liveness probe); <strong><code>Pending</code> means the scheduler couldn't place the Pod at all</strong> (insufficient resources, or a node-selector/affinity/taint nothing satisfies).</li>
+      <li><strong>The methodology is the actual skill, not the individual commands:</strong> start broad (<code>get pods</code>), narrow down (<code>describe</code>), then go deep (<code>logs</code>) &mdash; running these out of order, especially reading logs before confirming the container ever started, wastes real debugging time.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> running this three-command sequence correctly on a single broken Deployment is Core-path fluency every developer needs; recognizing a Pod that's <code>Running</code> and passing every basic check but still receiving zero real traffic because of a subtler, multi-symptom failure (this session's Pro-path project) is the architect-level extension.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the Classify the Failure exercise puts this chapter's diagnostic
+    reasoning to work against five simulated broken Pods.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

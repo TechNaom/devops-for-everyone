@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.6 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Synthesis interview prep for all of Week 5 — the Kubernetes control loop, Pods/Deployments/Services, ConfigMaps and Secrets, GPU scheduling, and debugging a broken deployment.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-6" data-chapter-id="session-5-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.6 Interview Prep</span>
+    <span class="reading-time">10 min read</span>
+  </div>
+  <h1>Interview Questions: Synthesizing Week 5</h1>
+  <p>
+    These are scenario-based questions that pull together everything from Week 5 &mdash; the
+    Kubernetes control loop, the Pod/Deployment/Service triangle, ConfigMaps and Secrets, GPU
+    scheduling, and debugging a broken deployment &mdash; the kind an interviewer uses to check
+    whether you can actually reason about a Kubernetes manifest set as one connected system, not
+    just define each object in isolation. Interviewers consistently say they're listening for
+    trade-off reasoning and concrete examples, not textbook recall. Each question includes what a
+    strong answer sounds like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Design, at a high level, a Kubernetes manifest set for a small multi-service app with one GPU-requesting component. What objects do you need, and what's the one relationship between two of them that's most likely to silently break?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer names the object list directly: a namespace to keep the app's objects together, a ConfigMap for shared non-sensitive configuration, a Secret for sensitive values, and one Deployment+Service pair per component &mdash; here, a `frontend` pair and a `gpu-worker` pair, the GPU-requesting one carrying `nvidia.com/gpu` under both `resources.requests` and `resources.limits` with equal values. The relationship most likely to silently break is a Service's `spec.selector` against that same Deployment's `spec.template.metadata.labels` &mdash; not the Deployment's name, not its own `spec.selector`, specifically the labels physically stamped onto the Pods. Kubernetes never validates at creation time that a Service's selector matches anything real; a mismatched selector produces a Service with a ClusterIP and zero Endpoints, with no error anywhere in `kubectl apply` output. The strong answer volunteers this without being prompted for "what could go wrong" &mdash; it's the first thing they'd check, not an afterthought.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a Service as "connecting to a Deployment" rather than "selecting Pods by label" &mdash; that phrasing usually means the candidate doesn't actually know Services have no concept of Deployments at all. Not being able to name the specific field-level relationship (label selector to Pod template labels) when asked what's fragile.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you had fifty of these Deployment+Service pairs in one cluster, how would you make sure none of them has this exact mismatch, without reading all fifty by eye?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> A Service exists, has a ClusterIP, and `kubectl apply` reported no errors — but nothing can reach it. Walk me through your diagnostic process.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer starts from the specific, mundane signals Kubernetes actually gives you rather than guessing. First: `kubectl get endpoints &lt;service-name&gt;` &mdash; an empty `ENDPOINTS` column means the Service's selector doesn't match any Pod's labels at all, which is the single most common cause of exactly this symptom. Second, if Endpoints does show entries but traffic still fails, check whether those Pods are actually `Running` and passing their readiness probe with `kubectl get pods` and `kubectl describe pod` &mdash; a Pod can be selected correctly but still not `Ready`. Third, confirm the Service's `port`/`targetPort` mapping actually matches what the container listens on. The strong answer treats this as a mechanical, ordered process &mdash; it doesn't jump straight to "restart the Deployment" or other guess-and-check moves, and it explicitly separates "the Service has no Endpoints at all" (a selector/label problem) from "the Service has Endpoints but they're not Ready" (a Pod-health problem), since those two failure modes require completely different fixes.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping to "just restart it" or "redeploy" without first reading `kubectl get endpoints` or `kubectl describe svc` to actually diagnose which of the two failure modes this is. Treating "no errors from kubectl apply" as evidence the configuration must be correct.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Suppose `kubectl get endpoints` shows entries, so the selector is fine. What's the next command you'd run, and what would each possible result tell you?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why does Kubernetes require a GPU request and a GPU limit to be equal, when it doesn't require that for CPU?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>CPU is a compressible resource &mdash; the kernel can share it in fine-grained time slices, so a container can briefly use more than it requested, up to its limit, with throttling as the worst-case consequence rather than a hard failure. That elasticity is exactly what makes `requests` &ne; `limits` a meaningful, useful pattern for CPU (Burstable QoS). A GPU has no equivalent mechanism in Kubernetes' extended-resource model: it's allocated as a whole, indivisible unit to a container, with no fine-grained time-sharing the scheduler manages. There's no meaningful "burst above your GPU request" the way there is for CPU, so allowing `requests` &ne; `limits` for `nvidia.com/gpu` would imply an elasticity that doesn't actually exist on the hardware. Requiring them equal isn't an arbitrary Kubernetes API restriction &mdash; it's the API being honest about what the resource actually supports.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only "GPUs are expensive" or "GPUs are scarce" without connecting that to the specific compressible-vs-not distinction that explains why the requests/limits equality rule exists at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Some GPU device plugins support fractional or time-sliced GPU sharing across multiple Pods. Does that change this argument, or does the same requests-equals-limits rule still apply within each individual container's allocation?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Two completely different Deployments both read from the same ConfigMap and the same Secret. Is that good design or a red flag — what would make you decide?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer refuses to pick a side reflexively and instead names the actual test: is this genuinely the same conceptual value for both consumers, with no reason it would ever need to diverge between them? If so &mdash; a shared log level, a shared inference API key both services legitimately need &mdash; sharing is the right call, and splitting it into two copies would just be duplication with no benefit. It becomes a red flag the moment the two consumers' needs are likely to diverge: different log-level needs per service, or a least-privilege argument for Secrets specifically &mdash; giving both services' identities access to the same credential means both services' blast radius has to be considered if either is compromised, an RBAC concern that gets worse as more services share the same Secret. The strong answer explicitly names both the "why sharing is fine here" case and the "here's what would flip my answer" case, rather than declaring a universal rule.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Declaring shared config universally good ("DRY, obviously") or universally bad ("always split per-service") without reasoning about the specific values involved or the RBAC/blast-radius angle for Secrets specifically.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Suppose `gpu-worker` needs a second API key that `frontend` should never be able to read. What would you actually change in this manifest set?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A teammate says a Kubernetes manifest set is "done" because every object applies without an error. What would you check before agreeing?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer treats "applied without error" as necessary, not sufficient, and names the specific gap: `kubectl apply` and `kubectl get deployments` only confirm the YAML was syntactically and structurally valid and that Pods exist at the desired count &mdash; neither one checks the relationships between objects that actually determine whether the app works. Concretely: does every Service's selector actually match some Deployment's Pod template labels (checked with `kubectl get endpoints`, never with `kubectl apply`'s own output)? Does every container have explicit `resources.requests` and `resources.limits`, so its QoS class is a deliberate choice rather than whatever the scheduler defaults to (checked with `kubectl describe pod` under `QoS Class`)? For any GPU-requesting container, do its request and limit values for `nvidia.com/gpu` actually agree? A strong answer also mentions that a small, repeatable offline check (something like a `validate_manifests.py`-style script) is worth running before ever trusting a "looks right" read of the YAML, precisely because these are the exact mistakes that produce zero errors and zero warnings anywhere in normal `kubectl` output.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Accepting "applies cleanly" as sufficient evidence of correctness, or only naming one of the two classic gaps (selector-matching, resource completeness) instead of both.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your validator script passes every check, and the team wants to make it a required, merge-blocking CI gate on every pull request that touches a manifest. Is there any check you'd deliberately leave advisory-only instead? Why?"</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check across the whole week &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Kubernetes is best understood as a
+      <code>____</code> loop, continuously reconciling the desired state you declared against the
+      actual state of the cluster &mdash; not a script that runs once.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="control" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A Deployment finds and manages its own Pods
+      through <code>spec.selector.matchLabels</code>, but a Service finds those same Pods entirely
+      independently, through its own <code>spec.____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="selector" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A Kubernetes Secret's value is base64
+      <code>____</code>, not encrypted &mdash; a reversible transformation, not a cipher.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="encoded" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> <code>nvidia.com/gpu</code> is an example of an
+      <code>____</code> resource &mdash; a hardware capability the scheduler either fully satisfies
+      on a node with the right device plugin, or can't schedule at all.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="extended" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> When a Pod is stuck, <code>kubectl describe
+      pod</code>'s <code>Events</code> section and a Service's <code>kubectl get ____</code> output
+      are the two most mundane, specific signals Kubernetes gives you &mdash; reading them beats
+      guessing every time.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="endpoints" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you can talk about Week 5 as a connected whole, not five separate facts.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>For scenario questions, think out loud: naming the concrete `kubectl` command you'd run first, and why, is what interviewers are actually listening for &mdash; not a definition recited from memory.</li>
+    <li>When asked whether a shared ConfigMap or Secret is good design, the strongest move is naming the specific condition that would flip your answer (divergent needs, a least-privilege concern) rather than defending an "always share" or "never share" extreme &mdash; that nuance reads as senior judgment, not indecision.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="exercises/index.html">&larr; Back to Exercises</a>
+    <a href="../../assessments/written-exams/week-05-exam.md">Week 5 Written Exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

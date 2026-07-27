@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Guided build for Session 5.6 — a multi-service Kubernetes manifest set with a shared ConfigMap and Secret, a frontend and a GPU-requesting worker, and two intentional bugs to find and fix.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.6 Exercises</span>
+    <span class="reading-time">45&ndash;60 min, hands-on</span>
+  </div>
+  <h1>Exercises: Deploy a Multi-Service App, Including a GPU-Requesting Worker</h1>
+  <p>
+    There's no <code>project/</code> folder for this session &mdash; this manifest set <em>is</em>
+    the week's capstone. You'll find and fix two real, intentional bugs in a shipped Kubernetes
+    manifest set &mdash; a label-selector mismatch and a missing resource block &mdash; the same
+    synthesis Session 3.6 built for CI and Session 4.6 built for a container build, one layer
+    higher in the stack.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this build is the synthesis of the whole week</span>
+    Every prior exercise this week tested one Kubernetes object type in isolation &mdash; a
+    Pod/Deployment/Service triangle, a ConfigMap-and-Secret wiring bug, resource scheduling and
+    GPU requests, and debugging a broken deployment. This one wires a shared ConfigMap and Secret,
+    a <code>frontend</code> Deployment+Service pair, and a <code>gpu-worker</code>
+    Deployment+Service pair into one coherent manifest set &mdash; exactly the shape a real
+    platform team actually reviews and applies.
+  </div>
+
+  <div class="download-links">
+    <a href="namespace.yaml">namespace.yaml</a>
+    <a href="configmap.yaml">configmap.yaml</a>
+    <a href="secret.yaml">secret.yaml</a>
+    <a href="frontend-deployment.yaml">frontend-deployment.yaml</a>
+    <a href="frontend-service.yaml">frontend-service.yaml</a>
+    <a href="gpu-worker-deployment.yaml">gpu-worker-deployment.yaml</a>
+    <a href="gpu-worker-service.yaml">gpu-worker-service.yaml</a>
+    <a href="validate_manifests.py">validate_manifests.py</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Run the validator first, before reading anything</h3>
+    <p>Run <code>pip install pyyaml</code> if you don't already have it, then
+    <code>python validate_manifests.py .</code> from inside this directory. Read its output
+    closely &mdash; it should report two <code>FAIL</code>s. Don't fix anything yet: first, predict
+    in your own words, from the printed messages alone, what's actually wrong with each one and
+    why a real cluster wouldn't immediately error on either.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Find and understand the selector bug</h3>
+    <p>Open <code>frontend-deployment.yaml</code> and <code>frontend-service.yaml</code> side by
+    side. Compare, label by label: the Deployment's <code>spec.selector.matchLabels</code>, the
+    Deployment's <code>spec.template.metadata.labels</code> (what's actually stamped onto every
+    Pod it creates), and the Service's <code>spec.selector</code>. Write down which two of those
+    three actually need to match for <code>frontend-svc</code> to have any Endpoints at all &mdash;
+    and confirm they currently don't. This is the exact "created successfully, zero Endpoints,
+    nothing errors" bug Session 5.2 covers.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Find and understand the missing-resources bug</h3>
+    <p>Open <code>frontend-deployment.yaml</code>'s container spec and compare it against
+    <code>gpu-worker-deployment.yaml</code>'s. One of the two has a <code>resources</code> block
+    with both <code>requests</code> and <code>limits</code>; one doesn't. Explain, in your own
+    words, what QoS class a Pod with no <code>resources</code> block gets by default, and why
+    that matters the first time this node comes under memory pressure &mdash; Session 5.4's
+    territory.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Fix both bugs, then re-validate</h3>
+    <p>Fix <code>frontend-service.yaml</code>'s selector so it actually matches
+    <code>frontend-deployment.yaml</code>'s Pod template labels. Add a <code>resources</code> block
+    (both <code>requests</code> and <code>limits</code>, both <code>cpu</code> and
+    <code>memory</code>) to <code>frontend-deployment.yaml</code>'s container. Don't touch
+    <code>gpu-worker-deployment.yaml</code> or <code>gpu-worker-service.yaml</code> &mdash;
+    they're correct as shipped, and are your reference for what "done well" looks like on the
+    pair you're fixing. Then run <code>python validate_manifests.py .</code> again and confirm
+    five <code>PASS</code> lines, including the two GPU-specific checks, which were passing the
+    whole time &mdash; the GPU worker was never the buggy half of this build.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>Suppose someone applies this exact manifest set, unfixed, to a real cluster.
+    <code>kubectl apply -f .</code> reports every object created successfully.
+    <code>kubectl get deployments</code> shows both Deployments at their desired replica count.
+    Nothing in that output tells you either bug exists. Using this session's "done well vs. done
+    technically" framing: what specific <code>kubectl</code> commands would you actually need to
+    run to <em>notice</em> each of the two bugs, and why doesn't <code>kubectl apply</code>'s own
+    success output catch either one?</p>
+    <p><em>Hint:</em> one bug only shows up in <code>kubectl get endpoints frontend-svc</code> (an
+    empty <code>ENDPOINTS</code> column) or <code>kubectl describe svc frontend-svc</code>; the
+    other only shows up in <code>kubectl describe pod &lt;frontend-pod&gt;</code> under the
+    <code>QoS Class</code> field, or by noticing which Pods a real node evicts first under memory
+    pressure. Neither is a <code>kubectl apply</code> error, which is exactly why both are the kind
+    of bug that survives into a real deployment.</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write Kubernetes
+    manifests for a frontend and a GPU worker" without naming the specific relationships that have
+    to hold tends to produce YAML that looks complete but skips the exact things this session's
+    validator checks &mdash; a Service selector that doesn't provably match a Pod template, or a
+    container with no resource block at all. A good prompt has to name each required relationship
+    explicitly, the way a real manifest review would.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Kubernetes Deployment and Service pair for a frontend app: 2 replicas, explicit resources.requests and resources.limits with cpu and memory, and a Service whose selector matches the Deployment's spec.template.metadata.labels exactly..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you use, and compare
+        what it builds against this exercise's own reference manifests &mdash; does its Service
+        selector actually match the Pod template labels it generated (not just look plausible), and
+        does every container it writes carry explicit <code>requests</code> and <code>limits</code>
+        for both <code>cpu</code> and <code>memory</code>? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Kubernetes manifest set for a small multi-service app in a
+namespace called mini-build-day:
+
+1. A `frontend` Deployment (2 replicas) whose Pod template has the label
+`app: frontend`, and a `frontend-svc` Service (ClusterIP, port 80 ->
+targetPort 8080) whose `spec.selector` is EXACTLY `app: frontend` --
+matching the Deployment's spec.template.metadata.labels character-for-
+character, not the Deployment's name.
+2. A `gpu-worker` Deployment (1 replica) whose Pod template has the label
+`app: gpu-worker`, and a `gpu-worker-svc` Service (ClusterIP, port 80 ->
+targetPort 9090) with a matching selector the same way.
+3. Every container in both Deployments must have an explicit `resources`
+block with BOTH `requests` and `limits`, each specifying `cpu` and
+`memory`. The gpu-worker container must additionally request
+`nvidia.com/gpu: "1"` under both requests and limits, with identical
+values in each -- explain why they must be equal.
+4. Both containers read a shared ConfigMap `app-config` via `envFrom`,
+and a shared Secret `app-secrets` for one key, `INFERENCE_API_KEY`, via
+env/secretKeyRef.
+
+Give me the finished YAML, and explicitly point out, for each Service,
+which two fields on which two objects must match for that Service to
+have any Endpoints at all.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your fixed manifests against the worked reference in
+    <a href="../../../codebase/solutions/week-05/session-5.6/">codebase/solutions/week-05/session-5.6/</a>,
+    which includes the fully corrected manifest set plus the same <code>validate_manifests.py</code>,
+    confirmed passing.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    Extend <code>validate_manifests.py</code> with one additional, genuinely useful check of your
+    own design &mdash; for instance, flagging a container image tag of <code>latest</code> (Week
+    4's tagging discipline, applied to a Kubernetes manifest instead of a registry push), or
+    flagging a single-replica Deployment for a component this build's own labels mark as
+    user-facing. Then write a short paragraph, from an architect's seat, on which of this script's
+    checks you'd actually want wired into a real CI pipeline as a merge-blocking gate before any of
+    these manifests reach a cluster, versus which stay advisory-only &mdash; the same
+    required-vs-informational line Sessions 1.6, 3.6, and 4.6 have each raised, now applied one
+    layer higher, at the manifest set itself.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

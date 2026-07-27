@@ -1,0 +1,18 @@
+# BUG (find it as part of this exercise): compare this selector against
+# `frontend-deployment.yaml`'s `spec.template.metadata.labels` character by
+# character. Session 5.2 called this out directly: a Service whose selector
+# matches zero Pods is created successfully, gets a ClusterIP, and simply
+# has no Endpoints -- nothing errors, nothing crashes, requests just fail
+# or hang.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: mini-build-day
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend-web
+  ports:
+    - port: 80
+      targetPort: 8080

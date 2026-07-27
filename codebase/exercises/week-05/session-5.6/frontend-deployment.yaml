@@ -1,0 +1,39 @@
+# BUG (find it as part of this exercise): this container has no `resources`
+# block at all. No requests, no limits -- which means the scheduler places
+# these Pods with zero guaranteed CPU/memory, and the kubelet assigns them
+# QoS class "BestEffort", the first Pods reclaimed under node memory
+# pressure. Session 5.4 covered exactly why that's a real production risk,
+# not a cosmetic omission.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: mini-build-day
+  labels:
+    app: frontend
+    tier: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+        tier: web
+    spec:
+      containers:
+        - name: frontend
+          image: ghcr.io/example/mini-build-frontend:1.0.0
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: INFERENCE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: INFERENCE_API_KEY

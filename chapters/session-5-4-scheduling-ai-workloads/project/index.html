@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.4 Project: Bin-Packing Scheduler — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 5.4 — extend the Core exercise's scheduler with best-fit-decreasing bin-packing, so idle nodes become real scale-down candidates instead of stranded, thinly-used capacity.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-5-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 5.4 Project</span>
+    <span class="reading-time">40&ndash;50 min, hands-on</span>
+  </div>
+  <h1>Bin-Packing Scheduler Extension</h1>
+  <p>
+    The Pro-path build for this session: extend the Core exercise's
+    simplified scheduler with a real scheduling consideration that "just
+    place it on the first node with room" completely ignores &mdash;
+    <strong>which</strong> eligible node you pick matters, if your goal is
+    to consolidate workloads onto the fewest possible nodes so idle nodes
+    can actually be scaled down. This is a genuine, cost-relevant
+    scheduling concern in real clusters (Week 11's FinOps content picks
+    this exact thread back up from a cost angle): a Pod scattered thinly
+    across every node in the cluster means <strong>no node is ever fully
+    idle</strong>, so nothing can be safely turned off, even if the
+    cluster is running at 30% overall utilization.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  First-fit placement -- take whichever eligible node comes
+                first in list order, no regard for how much of it ends up
+                wasted.
+
+This project:   Run a NAIVE first-fit baseline (arrival order, identical
+                in spirit to the Core exercise), then implement a
+                BIN-PACKING variant: sort Pods largest-first, and place
+                each on whichever eligible node would be left with the
+                LEAST leftover capacity -- "best-fit-decreasing," a
+                classic bin-packing heuristic -- and compare how many
+                nodes each approach actually ends up using.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    <code>bin_packing_scheduler.py</code> is the starter you'll complete
+    &mdash; it already includes the naive first-fit baseline (shared
+    helpers <code>node_has_capacity</code>, <code>allocate</code>,
+    <code>find_first_fit_node</code>, <code>schedule_naive</code>, all
+    done for you, identical in spirit to the Core exercise) and four
+    <code>TODO</code> functions for the bin-packing half. Complete those
+    four, then run it against <code>cluster_data_project.json</code> and
+    compare the two placements it prints. Check your work against
+    <a href="solution/bin_packing_scheduler.py">solution/bin_packing_scheduler.py</a>
+    once you've made a genuine attempt.
+  </div>
+
+  <div class="download-links">
+    <a href="bin_packing_scheduler.py">bin_packing_scheduler.py (starter &mdash; complete the 4 TODOs)</a>
+    <a href="cluster_data_project.json">cluster_data_project.json</a>
+    <a href="solution/bin_packing_scheduler.py">solution/bin_packing_scheduler.py (reference solution)</a>
+  </div>
+
+  <h2>What to implement</h2>
+  <ul>
+    <li><strong><code>pod_size(pod)</code></strong> &mdash; a single number representing how "big" a Pod's overall resource request is, used to decide placement order: <code>pod["cpu"] + (pod["memory_gi"] / 4) + (pod["gpu"] * 10)</code>. (The weights put cpu, memory, and gpu on a roughly comparable scale for this exercise's sample data &mdash; a real bin-packing scheduler would tune these against actual cluster resource ratios.)</li>
+    <li><strong><code>sort_pods_by_size_desc(pods)</code></strong> &mdash; a new list of all Pods, sorted by <code>pod_size</code> descending. This is the "decreasing" half of best-fit-decreasing: placing the biggest, hardest-to-fit Pods first, while the most room is still available, tends to leave fewer awkward gaps than placing small Pods first and hoping the big ones fit in whatever's left.</li>
+    <li><strong><code>find_best_fit_node(nodes, pod)</code></strong> &mdash; among nodes with enough capacity (via <code>node_has_capacity</code>), the one that would be left with the <em>least</em> leftover capacity after placing this Pod, using <code>(node["cpu"] - pod["cpu"]) + ((node["memory_gi"] - pod["memory_gi"]) / 4)</code>. Return <code>None</code> if no node has capacity at all.</li>
+    <li><strong><code>schedule_pods_bin_packed(nodes, pods)</code></strong> &mdash; sort with <code>sort_pods_by_size_desc</code>, then place each Pod (in that sorted order) with <code>find_best_fit_node</code>, allocating and recording the result, or recording <code>None</code> (Pending) if nothing fits.</li>
+  </ul>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Run it and read the comparison</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python -m py_compile bin_packing_scheduler.py
+python bin_packing_scheduler.py cluster_data_project.json</code></pre>
+    </div>
+    <p>
+      The script loads the same cluster twice, runs the naive baseline
+      against one copy and your bin-packed version against the other, and
+      prints both placements side by side, each with a
+      "Nodes in use: N of &lt;total&gt;" line and a closing summary.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Compare node counts, and explain the difference honestly</h3>
+    <p>
+      <code>cluster_data_project.json</code> models 4 nodes (10 cpu / 40Gi
+      memory each) and 7 Pods split between two sizes (5 cpu/20Gi and 2
+      cpu/8Gi). Run both algorithms and record how many distinct nodes each
+      one ends up using. If they land on the <em>same</em> node count for
+      this particular dataset, don't paper over that &mdash; work out why:
+      total demand across all 7 Pods is 26 cpu and 104Gi memory, and no
+      combination of 2 nodes (20 cpu / 80Gi total) could ever hold that,
+      so 3 nodes is already the mathematical floor regardless of
+      placement order. Bin-packing's real advantage shows up in <em>which</em>
+      nodes end up carrying how much, and in datasets where naive
+      first-fit's arrival-order luck genuinely costs it an extra node
+      &mdash; not as a guarantee that it always frees a node on every
+      input.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 3 &mdash; Debug the Reasoning</h3>
+    <p>
+      Construct (on paper, or by editing a copy of
+      <code>cluster_data_project.json</code>) a small set of Pods and
+      nodes where naive first-fit and best-fit-decreasing genuinely
+      produce a <em>different</em> number of nodes in use &mdash; a case
+      where arrival order causes first-fit to strand a large Pod onto a
+      node by itself that bin-packing would have combined with something
+      smaller. Then explain, in your own words: why does sorting
+      largest-first specifically help avoid this, and could a
+      smallest-first ordering ever do better than largest-first for the
+      same goal (minimizing nodes in use)? Justify your answer instead of
+      guessing.
+    </p>
+  </div>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Extend <code>find_best_fit_node</code> to also account for <code>gpu</code> in the leftover calculation (the starter's version deliberately ignores it, since none of this project's sample Pods request one) &mdash; and think through what weight would make sense given Part 3's "GPUs are whole, expensive, and the real cost driver" framing.</li>
+    <li>Modify <code>cluster_data_project.json</code> to include a couple of GPU-requesting Pods and GPU nodes, and work out by hand whether your bin-packing logic still correctly refuses to split a GPU request across nodes the way Part 3 describes.</li>
+    <li>Write a short paragraph, in your own words, connecting this project directly to Part 3's "idle-but-claimed GPU as a real, visible cost" point: what would a bin-packing strategy specifically buy a team running GPU training jobs, versus a team running only CPU-only web services?</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a bin-packing scheduler" and getting back a generic bin-packing algorithm from a textbook that has nothing to do with Kubernetes' actual constraints &mdash; no first-fit baseline to compare against, no honest acknowledgment that bin-packing doesn't always reduce node count, and no connection to why this matters specifically for GPU capacity. A good prompt has to ask for the comparison (naive vs. bin-packed, nodes-in-use both ways) and the honest caveat, not just a "does it minimize nodes" claim asserted without evidence.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Extend a first-fit scheduler with best-fit-decreasing bin-packing, and compare nodes-in-use between the naive and packed placements..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it sort pods largest-first before
+        placing them, pick the node that leaves the LEAST leftover capacity
+        (not the first one that fits), and honestly report when bin-packing
+        doesn't reduce the node count for a given dataset rather than
+        overclaiming it always will? That comparison is the real test, not
+        a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a Python scheduler simulator that does naive first-fit placement:
+process pods in arrival order, place each on the first node (in list
+order) with enough free cpu AND memory_gi AND gpu, mutating that node's
+remaining capacity as it goes. Here's that code: [paste schedule_naive
+and its helpers].
+
+Add a "bin-packing" variant using the classic best-fit-decreasing
+heuristic:
+1. Compute a "size" for each pod: cpu + (memory_gi / 4) + (gpu * 10).
+2. Sort pods by that size, LARGEST first.
+3. For each pod in that order, place it on whichever ELIGIBLE node (one
+   with enough capacity) would be left with the LEAST leftover capacity
+   after placing it -- leftover = (node.cpu - pod.cpu) + ((node.memory_gi
+   - pod.memory_gi) / 4). Not the first eligible node -- the tightest fit.
+4. If no node has capacity, the pod is Pending (not an error), same as
+   the naive baseline.
+
+Run both the naive and bin-packed versions against the same cluster and
+print how many distinct nodes each approach used. Then explain in plain
+English: (1) why sorting largest-first specifically helps avoid stranding
+a big pod alone on a node that a smaller pod could have shared, and (2)
+whether it's true in general that bin-packing ALWAYS uses fewer or equal
+nodes versus naive first-fit, or whether there are datasets where the
+minimum node count is unavoidable regardless of placement order -- don't
+just assert an answer, show the arithmetic that proves it for whatever
+sample data I give you.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Part 3's "no fractional GPU by default" constraint means GPU
+      capacity is claimed in coarse, whole-unit chunks &mdash; which makes
+      <em>where</em> workloads land, not just <em>whether</em> they fit,
+      a real cost lever. A cluster that never consolidates workloads onto
+      fewer nodes can look "full" everywhere while genuinely wasting
+      capacity &mdash; every node partially occupied, none of them
+      actually idle enough to scale down. Knowing that the scheduler's
+      hard filter step exists (the Core exercise) is Core-path fluency;
+      reasoning about <em>which</em> eligible node to choose, understanding
+      that bin-packing is a real but bounded lever (it can't beat the
+      mathematical floor set by total demand), and connecting that
+      directly to GPU cost is the architect-level extension this project
+      is built to teach &mdash; and exactly the thread Week 11's FinOps
+      content picks back up.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>
