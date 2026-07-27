@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Guided build for Session 7.6 — a reusable gpu-training-pool Terraform module with mandatory cost-attribution tags, called from two environments, with a capacity-type typo and a missing cost-center variable to find and fix.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.6 Exercises</span>
+    <span class="reading-time">45&ndash;60 min, hands-on</span>
+  </div>
+  <h1>Exercises: A Reusable `gpu-training-pool` Module With Mandatory Cost Tags</h1>
+  <p>
+    There's no <code>project/</code> folder for this session &mdash; this module-and-call-site set
+    <em>is</em> the week's capstone. You'll find and fix two real, intentional bugs in a shipped
+    Terraform module and its two call sites &mdash; an invalid <code>capacity_type</code> value and
+    a missing required <code>cost_center</code> argument &mdash; the same synthesis Session 6.6
+    built one week ago for a Kubernetes manifest set, now applied to a reusable Terraform module.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this build is the synthesis of the whole week</span>
+    Every prior exercise this week tested one Infrastructure-as-Code concern in isolation &mdash;
+    drift and the plan/apply cycle (7.1), providers/resources/state (7.2), a module's variable
+    interface contract (7.3), and state locking (7.4). This one wires all five (plus 7.5's cost-aware
+    GPU provisioning) into one coherent module design: a declared variable interface with a mandatory
+    cost-tagging validation rule, called from two genuinely different environments, each with its own
+    remote-state-with-locking backend &mdash; exactly the shape a real platform team actually reviews
+    before a GPU pool gets provisioned.
+  </div>
+
+  <div class="download-links">
+    <a href="modules/gpu-training-pool/variables.tf">modules/gpu-training-pool/variables.tf</a>
+    <a href="modules/gpu-training-pool/main.tf">modules/gpu-training-pool/main.tf</a>
+    <a href="modules/gpu-training-pool/outputs.tf">modules/gpu-training-pool/outputs.tf</a>
+    <a href="envs/dev/main.tf">envs/dev/main.tf</a>
+    <a href="envs/dev/backend.tf">envs/dev/backend.tf</a>
+    <a href="envs/prod/main.tf">envs/prod/main.tf</a>
+    <a href="envs/prod/backend.tf">envs/prod/backend.tf</a>
+    <a href="validate_module_usage.py">validate_module_usage.py</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Run the validator first, before reading anything</h3>
+    <p>Run <code>python validate_module_usage.py .</code> from inside this directory (stdlib only,
+    no <code>pip install</code> needed). Read its output closely &mdash; it should report
+    <strong>3 <code>FAIL</code></strong> lines (one bug surfaces under two separate checks, on
+    purpose). Don't fix anything yet: first, predict in your own words, from the printed messages
+    alone, what's actually wrong with each call site, and why a real <code>terraform plan</code>
+    would (mostly) catch these loudly and immediately &mdash; unlike Session 6.6's silent Kubernetes
+    bugs.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Find and understand the <code>capacity_type</code> bug</h3>
+    <p>Open <code>envs/dev/main.tf</code> and compare its <code>capacity_type</code> value against
+    <code>modules/gpu-training-pool/variables.tf</code>'s <code>validation</code> block for that
+    variable. Write down exactly what's different. This is Session 7.3's "a module's
+    <code>validation</code> block constrains what a caller can pass" lesson, made concrete: a value
+    outside the allowed set would fail <code>terraform plan</code> immediately on a real provider
+    &mdash; there just isn't one here, so <code>validate_module_usage.py</code> reconstructs the
+    same check offline.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Find and understand the missing cost-attribution variable</h3>
+    <p>Open <code>envs/prod/main.tf</code> and compare its full list of supplied arguments against
+    every <strong>required</strong> variable in <code>variables.tf</code> (a required variable has no
+    <code>default</code>). Notice which one is missing, and explain why this is exactly the failure
+    Session 7.5's mandatory cost-tagging policy exists to prevent &mdash; a GPU pool with no way to
+    trace its spend back to a real finance cost center.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Fix both bugs, then re-validate</h3>
+    <p>Fix <code>envs/dev/main.tf</code>'s <code>capacity_type</code> so it's exactly
+    <code>"spot"</code> or <code>"on-demand"</code>. Fix <code>envs/prod/main.tf</code> so it
+    supplies a valid <code>cost_center</code> matching the <code>"CC-####"</code> format. Don't touch
+    <code>modules/gpu-training-pool/variables.tf</code>, <code>main.tf</code>,
+    <code>outputs.tf</code>, or either <code>backend.tf</code> &mdash; they're correct as shipped.
+    Then run <code>python validate_module_usage.py .</code> again and confirm
+    <strong>6 <code>PASS</code></strong> lines.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>Both of this session's bugs would be caught immediately and loudly by a real
+    <code>terraform plan</code> &mdash; a <code>validation</code>-block failure and a missing
+    required argument are both blocking errors, not silent ones. So why does this session still ship
+    a Python validator at all? Using this session's "done well vs. done technically" framing, and
+    the README's "CRITICAL" section: what's actually missing from this exercise environment that
+    makes a structural, offline check necessary here, when in a real team's workflow,
+    <code>terraform plan</code> itself would normally be the thing doing this job?</p>
+    <p><em>Hint:</em> contrast this directly with Session 6.6's NetworkPolicy-selector and
+    GPU-quota bugs, which stayed silent even to a real, fully-working <code>kubectl apply</code>.
+    What's actually different about the two situations &mdash; is it that this week's mistakes are
+    harder to see, or that the tool that would normally catch them isn't available at all?</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a Terraform
+    module for provisioning GPU capacity with cost tags" without naming the specific enforcement
+    mechanism tends to produce a module that has *variables* named after the right things but no
+    actual guarantee those tags can't be skipped or overridden &mdash; a `tags` map with a comment
+    saying "please fill this in" instead of required variables plus a validation rule that makes
+    skipping them structurally impossible. A good prompt has to name the enforcement mechanism
+    explicitly (required variables, a validation block blocking overrides), not just the desired
+    outcome, the same way a real platform-team module review would insist on.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Terraform module variables.tf for a GPU training pool that makes team_name, cost_center, and environment REQUIRED variables (no defaults), each with a validation rule, and add an extra_tags variable whose validation block rejects any key that collides with the mandatory tag names..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you use, and compare
+        what it builds against this exercise's own reference module &mdash; does it make the
+        cost-attribution variables genuinely required (no default at all), or does it quietly give
+        them a default that would defeat the whole point? Does its validation rule on any
+        extra/optional tags variable actually reject an override attempt, or does it just document
+        that overrides "shouldn't" happen? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Terraform module called gpu-training-pool with three files:
+
+1. variables.tf declaring:
+   - team_name (string, REQUIRED -- no default), validated to be
+     lowercase alphanumeric with hyphens only.
+   - cost_center (string, REQUIRED -- no default), validated to match
+     the format "CC-" followed by exactly 4 digits.
+   - environment (string, REQUIRED -- no default), validated to be one
+     of: dev, staging, prod.
+   - gpu_type (string, REQUIRED -- no default), validated to be one of:
+     a100, h100, l4, t4.
+   - instance_count (number, REQUIRED -- no default), validated to be
+     between 1 and 64 inclusive.
+   - capacity_type (string, OPTIONAL, default "on-demand" -- the safer,
+     more expensive choice, so spot is an explicit opt-in), validated to
+     be exactly "spot" or "on-demand".
+   - extra_tags (map(string), OPTIONAL, default {}), with a validation
+     rule that REJECTS the variable if any of its keys are "Team",
+     "CostCenter", "Environment", or "ManagedBy" -- explain in a comment
+     why this specific validation rule exists (to stop a caller from
+     silently overriding a mandatory cost-attribution tag).
+
+2. main.tf that builds a `mandatory_tags` local from team_name,
+   cost_center, and environment (plus a fixed ManagedBy = "terraform"),
+   merges it with extra_tags, and provisions one resource using the
+   resolved tags, a convention-based name, and capacity_type.
+
+3. outputs.tf exposing the pool's ID, resolved name, full resolved tag
+   set, and capacity_type.
+
+Then write two example call sites (envs/dev and envs/prod) that call
+this SAME module with genuinely different, deliberately-chosen inputs
+-- dev on spot capacity for a fast-iterating job, prod on on-demand
+for one that can't tolerate interruption -- and explain in one sentence
+each why that specific choice is correct for that environment.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your fixed files against the worked reference in
+    <a href="../../../codebase/solutions/week-07/session-7.6/">codebase/solutions/week-07/session-7.6/</a>,
+    which includes the fully corrected module-and-call-site set plus the same
+    <code>validate_module_usage.py</code>, confirmed passing.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    Extend <code>validate_module_usage.py</code> with one additional, genuinely useful check of your
+    own design &mdash; for instance, flagging a <code>team_name</code> that doesn't match a naming
+    convention a downstream cost dashboard would expect, or flagging two environments that
+    accidentally share the exact same <code>backend.tf</code> state key. Then write a short
+    paragraph, from a platform-team lead's seat, on which of this script's checks you'd actually want
+    wired into a real CI pipeline as a merge-blocking gate before any module call site reaches a
+    shared Terraform project, versus which stay advisory-only &mdash; the same required-vs-advisory
+    line Sessions 1.6 through 6.6 have each raised, now applied to reusable, multi-environment
+    Terraform.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

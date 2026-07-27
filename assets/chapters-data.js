@@ -276,12 +276,44 @@ window.GFE_MODULES = [
     title: "Week 7 — Infrastructure as Code",
     examPath: "assessments/written-exams/week-07-exam.md",
     chapters: [
-      { id: "session-7-1", num: "7.1", title: "Why Infrastructure as Code", path: null, subtopics: [] },
-      { id: "session-7-2", num: "7.2", title: "Terraform Fundamentals", path: null, subtopics: [] },
-      { id: "session-7-3", num: "7.3", title: "Modules & Reusable Infrastructure", path: null, subtopics: [] },
-      { id: "session-7-4", num: "7.4", title: "State Management at Scale", path: null, subtopics: [] },
-      { id: "session-7-5", num: "7.5", title: "Provisioning GPU Clusters & Cost-Aware IaC", path: null, subtopics: [] },
-      { id: "session-7-6", num: "7.6", title: "Week 7 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-7-1", num: "7.1", title: "Why Infrastructure as Code", path: "chapters/session-7-1-why-infrastructure-as-code/lesson.html", subtopics: [
+        { id: "click-ops-drift", title: "Click-Ops, Configuration Drift, and \"It Works on My Cloud Console\"" },
+        { id: "iac-buys-you", title: "What Infrastructure as Code Actually Buys You" },
+        { id: "declarative-vs-imperative", title: "Declarative vs. Imperative IaC" },
+        { id: "why-matters-ai", title: "Why This Matters More for AI Infrastructure" }
+      ] },
+      { id: "session-7-2", num: "7.2", title: "Terraform Fundamentals", path: "chapters/session-7-2-terraform-fundamentals/lesson.html", subtopics: [
+        { id: "providers-resources", title: "Providers and Resources — The Two Building Blocks" },
+        { id: "core-workflow", title: "The Core Workflow: init, plan, apply, destroy" },
+        { id: "state-file", title: "The State File" },
+        { id: "data-vs-resource", title: "Data Sources vs. Resources" },
+        { id: "variables-outputs", title: "Variables, Outputs & a Worked GPU Example" }
+      ] },
+      { id: "session-7-3", num: "7.3", title: "Modules & Reusable Infrastructure", path: "chapters/session-7-3-modules-and-reusable-infrastructure/lesson.html", subtopics: [
+        { id: "what-is-a-module", title: "What a Terraform Module Actually Is" },
+        { id: "designing-interfaces", title: "Designing Good Module Interfaces" },
+        { id: "versioning", title: "Versioning Modules" },
+        { id: "gpu-node-pool", title: "The gpu-node-pool Module & the Leaky Abstraction Cost" }
+      ] },
+      { id: "session-7-4", num: "7.4", title: "State Management at Scale", path: "chapters/session-7-4-state-management-at-scale/lesson.html", subtopics: [
+        { id: "local-state-fails-teams", title: "Why Local State Doesn't Work for a Team" },
+        { id: "remote-state-and-locking", title: "Remote State Backends & State Locking" },
+        { id: "multi-environment-strategy", title: "Multi-Environment State Strategy" },
+        { id: "sensitivity-and-blast-radius", title: "State Sensitivity & a Shared GPU-Infra Blast Radius" }
+      ] },
+      { id: "session-7-5", num: "7.5", title: "Provisioning GPU Clusters & Cost-Aware IaC", path: "chapters/session-7-5-provisioning-gpu-clusters-and-cost-aware-iac/lesson.html", subtopics: [
+        { id: "quota-bottleneck", title: "The GPU Quota Request Bottleneck" },
+        { id: "spot-instances", title: "Spot/Preemptible GPU Instances" },
+        { id: "capacity-type", title: "On-Demand vs. Reserved vs. Spot" },
+        { id: "cost-tagging", title: "Mandatory Cost-Attribution Tagging" },
+        { id: "worked-example", title: "Worked Example: A GPU Node Pool Module" }
+      ] },
+      { id: "session-7-6", num: "7.6", title: "Week 7 Lab — Mini Build Day", path: "chapters/session-7-6-week-7-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

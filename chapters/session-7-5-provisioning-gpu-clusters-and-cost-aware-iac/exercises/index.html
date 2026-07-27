@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 7.5: Provisioning GPU Clusters & Cost-Aware IaC — build a GPU Cost-Aware Provisioning Estimator that computes monthly cost for proposed node pools and rejects any pool missing a required cost-attribution tag.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-5" data-chapter-id="session-7-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.5 Exercises</span>
+    <span class="reading-time">25&ndash;35 min, hands-on</span>
+  </div>
+  <h1>Exercise: GPU Cost-Aware Provisioning Estimator</h1>
+  <p>
+    This chapter argued that the single biggest lever against runaway GPU
+    spend isn't a smarter pricing strategy &mdash; it's <strong>refusing to
+    provision anything that isn't tagged for cost attribution</strong>,
+    before it ever costs a cent, plus choosing spot vs. on-demand vs.
+    reserved deliberately per workload instead of by habit. This exercise
+    has you build the estimator a platform team would actually run
+    against a batch of <em>proposed</em> GPU node pools before anyone
+    runs <code>terraform apply</code> &mdash; computing what each pool
+    would cost per month, and rejecting any pool that's missing a
+    required <code>team</code>, <code>project</code>, or
+    <code>environment</code> tag, exactly as a Terraform variable
+    validation rule would at plan time.
+  </p>
+
+  <div class="what-is">
+    <span class="label">The rule you're implementing</span>
+    Every proposed node pool is checked in this order: <strong>1. Tag
+    check</strong> &mdash; does <code>pool.tags</code> include a
+    non-empty <code>team</code>, <code>project</code>, AND
+    <code>environment</code>? Missing ANY of the three is a
+    <strong>REJECT</strong> &mdash; no partial credit for having two out
+    of three. <strong>2. Cost lookup</strong> &mdash;
+    <code>monthly_cost = count &times; hours_per_month &times;
+    price_table[instance_type][capacity_type]</code>. <strong>3. Workload
+    caution</strong> (does NOT reject) &mdash; if
+    <code>tags.workload == "inference"</code> and
+    <code>capacity_type == "spot"</code>, flag it: reclaimable capacity is
+    a risky fit for a latency-sensitive serving workload, per this
+    chapter's Part 2. A pool that fails the tag check is rejected
+    regardless of how cheap or well-shaped it otherwise is; its cost is
+    still computed so the summary can show how much spend the tagging
+    policy is actually blocking.
+  </div>
+
+  <div class="download-links">
+    <a href="gpu_cost_estimator.py">gpu_cost_estimator.py (starter &mdash; complete the 4 TODOs)</a>
+    <a href="price_table.json">price_table.json (hourly rates for 3 GPU instance types)</a>
+    <a href="proposed_node_pools.json">proposed_node_pools.json (6 proposed node pools)</a>
+    <a href="solution/gpu_cost_estimator.py">solution/gpu_cost_estimator.py (reference solution)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the price table and proposals first</h3>
+    <p>
+      Open <code>price_table.json</code> &mdash; hourly on-demand, spot,
+      and reserved rates for <code>g4dn.xlarge</code>,
+      <code>g5.2xlarge</code>, and <code>p4d.24xlarge</code>. Then open
+      <code>proposed_node_pools.json</code> &mdash; 6 proposed node
+      pools, mixing properly tagged and untagged configs, all three
+      capacity types, and one workload/capacity-type mismatch worth
+      flagging. Before writing any code, work out on paper roughly which
+      of the 6 pools you'd expect to be approved or rejected, and why.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>compute_monthly_cost</code> and <code>check_required_tags</code></h3>
+    <p>
+      <code>compute_monthly_cost(pool, price_table)</code> returns
+      <code>(monthly_cost, hourly_rate)</code>, looking the rate up from
+      <code>price_table[instance_type][capacity_type]</code> and raising
+      <code>ValueError</code> if either key is missing.
+      <code>check_required_tags(pool, required_tags)</code> returns
+      <code>(ok, missing)</code> for whether <code>team</code>,
+      <code>project</code>, and <code>environment</code> are all present
+      and non-empty in <code>pool["tags"]</code>.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>workload_caution</code> and <code>estimate_costs</code></h3>
+    <p>
+      <code>workload_caution(pool)</code> returns a caution string (or
+      <code>None</code>) for a pool tagged <code>workload: inference</code>
+      running on <code>spot</code> capacity. <code>estimate_costs(pools,
+      price_table, required_tags)</code> processes every pool in order,
+      tag-checking first (rejecting outright but still costing the pool
+      if tags fail), computing cost, and attaching a caution when tags
+      pass &mdash; returning one result dict per pool.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python -m py_compile gpu_cost_estimator.py
+python -c "import json; json.load(open('price_table.json'))"
+python -c "import json; json.load(open('proposed_node_pools.json'))"
+python gpu_cost_estimator.py price_table.json proposed_node_pools.json</code></pre>
+    </div>
+    <p>
+      The first three commands produce no output if the files are
+      syntactically valid. The fourth should print one
+      <code>APPROVED</code>/<code>REJECTED</code> line per pool (with
+      missing tags listed for every rejection, and a caution line for the
+      workload mismatch), a summary count, and three spend totals &mdash;
+      no stack traces.
+    </p>
+  </div>
+
+  <div class="output-block">
+    <span class="output-label">Expected output (the real output of the reference solution)</span>
+    <pre><code>GPU Cost-Aware Provisioning Estimator
+========================================================================
+  [APPROVED] research-finetune-a100   p4d.24xlarge  x2   spot       $8920.00/mo
+  [APPROVED] inference-llm-serving    g5.2xlarge    x6   on_demand  $5235.84/mo
+  [APPROVED] inference-burst-pool     g5.2xlarge    x2   spot       $584.64/mo
+             -> caution: spot capacity for a latency-sensitive "inference" workload is a risky mismatch (see lesson Part 2)
+  [REJECTED] research-sandbox         g4dn.xlarge   x3   on_demand  $315.60/mo
+             -> missing required cost-attribution tag(s): project
+  [REJECTED] shadow-experiment-pool   g5.2xlarge    x1   reserved   $523.44/mo
+             -> missing required cost-attribution tag(s): team, project, environment
+  [APPROVED] finetune-reserved-pool   p4d.24xlarge  x1   reserved   $14155.20/mo
+------------------------------------------------------------------------
+  Total pools: 6  |  Approved: 4  |  Rejected (untagged): 2
+
+  Approved monthly spend (would actually be provisioned): $28895.68
+  Flagged monthly spend (blocked by tagging policy):       $839.04
+  Combined monthly spend if tagging were NOT enforced:     $29734.72</code></pre>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      Look at <code>research-sandbox</code> in your own output &mdash; a
+      cheap, on-demand, perfectly reasonably-sized pool at only
+      $315.60/mo &mdash; and it's still rejected. Explain, in your own
+      words, exactly why cost has nothing to do with the rejection. Then
+      look at <code>inference-burst-pool</code>, which is
+      <strong>approved</strong> despite carrying a caution &mdash;
+      explain precisely why a caution doesn't reject a pool the way a
+      missing tag does, and what that implies about the difference
+      between a policy violation and a risky-but-allowed design choice.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a GPU cost calculator"
+    gets back a plausible-looking script that computes cost correctly but silently skips the tagging
+    enforcement (treating it as a nice-to-have warning instead of an outright rejection), or that rejects
+    untagged pools but forgets to still cost them for the "flagged spend" summary &mdash; both wrong in ways
+    that are easy to miss if you only check "does it print a number." A good prompt has to state the tag
+    check as a hard reject, ask for the flagged spend to be totaled separately from approved spend, and ask
+    the assistant to explain why a cheap pool can still be rejected on tags alone.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python cost estimator that rejects any GPU node pool missing team/project/environment tags, still totals its cost separately, and computes spot/on-demand/reserved rates from a price table..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it reject an untagged pool outright
+        regardless of cost, does it still total the rejected pools' cost
+        separately as "flagged spend," and does it correctly explain that a
+        workload caution (spot capacity under an inference tag) is a
+        warning, not a rejection? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python, stdlib-only "GPU cost-aware provisioning estimator" that
+loads an hourly price table (JSON: instance_type -> {on_demand, spot,
+reserved} rates) and a list of PROPOSED GPU node pools (JSON: name,
+instance_type, count, capacity_type, hours_per_month, tags). For EACH
+proposed pool, in the order it appears in the input list:
+
+1. Tag check -- does pool.tags include a NON-EMPTY "team", "project", AND
+   "environment" key? Missing ANY of the three means this pool is
+   REJECTED outright, no matter how cheap or well-shaped it otherwise is.
+   Still compute its monthly cost so a summary can show how much spend
+   the tagging policy is blocking -- do NOT skip costing a rejected pool.
+2. Cost computation -- monthly_cost = count * hours_per_month *
+   price_table[instance_type][capacity_type]. Raise a clear error if the
+   instance_type or capacity_type isn't in the price table.
+3. Workload caution (does NOT reject the pool) -- if tags.workload ==
+   "inference" AND capacity_type == "spot", attach a caution noting that
+   reclaimable capacity is a risky fit for a latency-sensitive serving
+   workload.
+
+Print a report: one APPROVED/REJECTED line per pool with the exact
+missing tags listed for every rejection and the caution line for any
+workload mismatch, a total/approved/rejected count, and THREE separate
+monthly spend totals: approved spend (would actually be provisioned),
+flagged spend (blocked by the tagging policy), and the combined total if
+tagging were not enforced at all. Then explain, in plain English, why a
+cheap, perfectly-sized, on-demand pool can still be rejected purely for
+missing one required tag, even though its own cost and shape are
+completely reasonable on their own.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your implementation and its output against
+    <a href="solution/gpu_cost_estimator.py">solution/gpu_cost_estimator.py</a>
+    &mdash; run it against the same <code>price_table.json</code> and
+    <code>proposed_node_pools.json</code> and confirm your output matches
+    line for line.
+  </div>
+
+  <div class="real-world">
+    <span class="label">A note on realism</span>
+    <ul>
+      <li>This simulator captures the two decisions that matter most before <code>terraform apply</code> ever runs: does this proposal carry the tags a real Terraform variable validation rule would require, and roughly what would it cost per month given its capacity-type choice.</li>
+      <li>It deliberately leaves out everything else a real cost-review process layers on top: actual cloud provider pricing APIs (which change over time and by region), reserved-instance up-front payment amortization, spot price <em>volatility</em> (this tool uses one flat spot rate, but real spot prices fluctuate with demand), and GPU quota availability itself (Part 1 of the lesson) &mdash; a pool can be perfectly tagged and perfectly costed and still not be provisionable if the underlying quota was never approved.</li>
+      <li>Treat this as building correct intuition for the tagging-as-gate and capacity-type-as-cost-lever ideas, not as a production cost calculator.</li>
+    </ul>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

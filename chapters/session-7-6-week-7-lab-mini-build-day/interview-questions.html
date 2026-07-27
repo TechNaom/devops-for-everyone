@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.6 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Synthesis interview prep for all of Week 7 — why Infrastructure as Code exists, Terraform fundamentals, modules and reuse, state management at scale, and provisioning GPU clusters with cost-aware tagging.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-6" data-chapter-id="session-7-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.6 Interview Prep</span>
+    <span class="reading-time">10 min read</span>
+  </div>
+  <h1>Interview Questions: Synthesizing Week 7</h1>
+  <p>
+    These are scenario-based questions that pull together everything from Week 7 &mdash; why
+    Infrastructure as Code exists, Terraform's core mechanics, modules and reuse, state management at
+    scale, and provisioning GPU clusters with cost-aware tagging &mdash; the kind an interviewer uses
+    to check whether you can actually reason about a reusable Terraform module and its call sites as
+    one connected system, not just define each concept in isolation. Interviewers consistently say
+    they're listening for trade-off reasoning and concrete examples, not textbook recall. Each
+    question includes what a strong answer sounds like, common red flags, and a natural follow-up.
+    Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Design, at a high level, a reusable Terraform module for provisioning GPU training capacity for multiple teams. What belongs in the module's variable interface, what belongs hardcoded as a convention, and how would you enforce a mandatory cost-tagging policy so it can't be skipped by accident?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer separates the interface cleanly: values that genuinely differ per caller and have no sane universal default — team name, cost center, GPU type, instance count, capacity type — become variables; values that must stay consistent across every team's pool — the tag *key* names, the naming pattern, which resource type gets provisioned — get hardcoded inside the module so no caller can accidentally introduce inconsistency. On enforcement, a strong answer names the mechanism precisely: making the cost-attribution variables (team name, cost center, environment) *required* (no default) so a caller literally cannot omit them, plus a `validation` block on any optional extra-tags variable that blocks a caller from supplying a key that would override the mandatory ones. A strong answer explicitly rejects "write it in a README and ask people to follow it" as an answer to "how do you enforce this" — a validation rule is enforced at `plan` time; a README is enforced by hoping people read it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Suggesting cost-tagging enforcement is a documentation or code-review problem rather than a structural one. Not distinguishing which values should be variables versus hardcoded conventions, or exposing every possible knob as a variable "just in case."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A caller wants to add their own extra tags on top of the mandatory ones. How does your module let them do that without letting them accidentally clobber a mandatory tag?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Two call sites of the same module each look individually correct, but one has a typo'd enum value and the other omits a required argument entirely. Why would a real `terraform plan` catch both of these loudly, and what does that imply about when you'd actually need a custom validation script instead of just trusting Terraform's own error messages?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer explains the mechanism directly: a `validation` block on a variable is evaluated by Terraform itself at `plan` time, before any resource is touched, so a value outside the declared allowed set fails immediately with the block's own `error_message` — and a missing required variable (one with no `default`) fails just as immediately with "Missing required argument," also before anything is provisioned. Both are hard, blocking, loud failures on any real Terraform setup — there's no scenario where a real `terraform plan` silently accepts either mistake. The implication a strong answer draws out: you'd only need a custom validation script standing in for these exact checks in an environment where the real `terraform` binary, provider, and backend genuinely aren't available to run against — a CI sandbox with no real cloud credentials, for instance, or an offline exercise environment. Where real Terraform *is* available, its own built-in validation already does this job, and a custom script would be solving an already-solved problem.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as the same class of "silent" bug as a mismatched Kubernetes selector — it isn't; the whole point is that Terraform's own validation catches both loudly when it's actually available. Not being able to say when a custom script is actually necessary versus redundant.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If your team has real Terraform available in CI, is there still any value in running a structural pre-check like this before `terraform plan` runs? What would it actually buy you?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Explain how you'd structure remote state and locking across two environments calling the same module, so that a mistake in one environment's `apply` can never touch the other's state.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer names the specific structural choice: each environment gets its own `backend.tf`, and every one of them can (and typically should, for operational simplicity) point at the *same* shared S3 bucket and the *same* shared DynamoDB lock table — but each must use a *different* state `key`. The state key is the actual environment boundary, not the bucket or the lock table: two environments sharing a bucket is just "one place state happens to live," but two environments sharing a *key* means they share the exact same state file, so Terraform would reconcile both environments' resources in every `apply`, regardless of which one an engineer intended to change. A strong answer also connects this to locking specifically: a lock is scoped to a state key, so distinct keys mean a lock held for a dev `apply` structurally cannot block, or be confused with, a prod `apply` happening at the same moment.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Assuming a shared bucket alone is the risk (it isn't — the key is) or assuming environments need entirely separate backend infrastructure to be safe (unnecessary; a shared bucket/lock table with distinct keys is the normal, safe pattern).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Someone copy-pastes `envs/prod/backend.tf` into a new `envs/staging/` directory and forgets to change the `key`. What actually happens the first time someone runs `apply` in staging?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why should `capacity_type` (spot vs. on-demand) be a variable a caller sets explicitly, with a safe default, rather than something the module decides on its own or leaves to a caller's discretion with no guardrails?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer identifies this as a cost-versus-reliability trade-off that only the *caller* has the information to make correctly — whether a given training job can tolerate a spot preemption depends entirely on whether it checkpoints, how long it runs, and how bad a mid-job interruption actually is, none of which the module's author can know in advance. The module can't safely "decide" this on the caller's behalf without risking a production job silently landing on preemptible capacity. But leaving it entirely to caller discretion with no default is also wrong: defaulting to the cheaper, riskier `"spot"` would silently opt every forgetful caller into a real reliability risk they never chose. The correct design gives it a safe, explicit default — `"on-demand"` — so a caller has to deliberately type `capacity_type = "spot"` to accept the trade-off, rather than either extreme (the module deciding, or an unsafe default) making that choice for them.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Arguing spot should be the default because it's cheaper, without acknowledging the reliability trade-off that decision silently forces on every caller who doesn't think about it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A FinOps team wants every training pool to default to spot to cut costs fleet-wide. How would you push back on that, or would you agree with them?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A teammate says a Terraform module is "done" because it applies cleanly in their own test environment. What would you check before agreeing, specifically for a module meant to be called by multiple teams with a mandatory tagging policy attached?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer treats "applies cleanly for me" as necessary, not sufficient, and names checks specific to a shared, multi-team module: does every variable that feeds a mandatory tag have no default (so no caller can silently skip it), does a validation rule actually block a caller from overriding those mandatory tags through any optional extra-tags mechanism, has the module actually been called from more than one genuinely different call site to prove the interface handles real variation (not just re-tested with the same inputs), is the module's `source` pinned to a version so downstream callers don't silently inherit an unreviewed change, and — if state is involved — is each environment's state properly isolated by key. A strong answer frames "it applies cleanly in my environment" as testing exactly one call site, which tells you almost nothing about whether the module's *contract* is actually being enforced across every team that will eventually call it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Accepting "applies cleanly" as sufficient evidence of "done" for a shared module. Not mentioning source pinning or multi-call-site testing as part of what "done" requires for something meant to be reused.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Six months from now, a third team wants to call this module with a GPU type it doesn't currently support. What in the module's design determines how painful that change is?"</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check across the whole week &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> The gap between what's declared in `.tf` files
+      and what's actually running is called <code>____</code>, and `terraform plan` exists to
+      surface it, not fix it automatically.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="drift" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Terraform's <code>____</code> file maps the
+      resources declared in your `.tf` files to the real infrastructure already created, so `plan`
+      can diff desired against actual instead of guessing.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="state" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A copy-pasted `.tf` file across environments is a
+      <code>____</code>, not a reference — nothing keeps the copies in sync, so a fix applied to one
+      doesn't propagate to the others.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="fork" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> State <code>____</code> is the mechanism that
+      makes a second `apply` against the same state key wait until the first one finishes, instead
+      of both racing from the same stale snapshot.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="locking" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A mandatory cost-attribution tagging policy is
+      enforced by making the tag-feeding variables <code>____</code> (no default) plus a validation
+      rule blocking any override, not by a policy memo.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="required" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you can talk about Week 7 as a connected whole, not five separate facts.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>For scenario questions, think out loud: naming the concrete Terraform mechanism (a `validation` block, a `default`, a `backend` key) you'd reach for, and why, is what interviewers are actually listening for &mdash; not a definition recited from memory.</li>
+    <li>When asked about enforcing a policy across a team (cost tags, naming, state isolation), the strongest move is naming the specific structural mechanism that makes violating the policy impossible, rather than describing a process that depends on someone remembering to follow it.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="exercises/index.html">&larr; Back to Exercises</a>
+    <a href="../../assessments/written-exams/week-07-exam.md">Week 7 Exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

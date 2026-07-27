@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.1 Why Infrastructure as Code — DevOps for Everyone</title>
+<meta name="description" content="Click-ops, configuration drift, and the 'it works on my cloud console' problem — why teams move infrastructure into version-controlled code, declarative vs. imperative IaC, and why this matters more for GPU quota and cost-attribution tagging in AI infrastructure.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Why Infrastructure as Code</h1>
+  <p><em>Every week so far has assumed infrastructure that already exists &mdash; a cluster to deploy into, a registry to push to, a CI runner to execute on. This chapter is about the layer underneath: how that infrastructure actually came to exist, why "someone clicked it into being in a console" stops working the moment a second person needs to reproduce or trust it, and why configuration drift &mdash; the gap between what's declared and what's actually live &mdash; is a bigger deal around GPU quota and network configuration than almost anywhere else.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#click-ops-drift">1. Click-Ops, Configuration Drift, and "It Works on My Cloud Console"</a>
+    <a href="#iac-buys-you">2. What Infrastructure as Code Actually Buys You</a>
+    <a href="#declarative-vs-imperative">3. Declarative vs. Imperative IaC</a>
+    <a href="#why-matters-ai">4. Why This Matters More for AI Infrastructure</a>
+  </nav>
+
+  <div class="hook">
+    Someone opens a cloud console, clicks through a wizard, and a GPU node
+    pool or a security group appears. It works &mdash; right up until a
+    second engineer needs to reproduce it, or an auditor asks why a
+    security group allows traffic from anywhere, or the console shows
+    something nobody remembers approving. That gap between what
+    infrastructure is supposed to be and what it actually is has a name
+    &mdash; drift &mdash; and Infrastructure as Code exists specifically
+    to close it.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="click-ops-drift">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Click-Ops, Configuration Drift, and "It Works on My Cloud Console"</h2>
+
+    <p>
+      <strong>Click-ops</strong> &mdash; manually configuring
+      infrastructure through a cloud provider's web console &mdash; isn't
+      risky because it's slow, though it often is. It's risky because it
+      leaves no durable record of <em>what was configured, why, and by
+      whom</em>. Six months after someone opens three inbound ports on a
+      security group "just to test something quickly," nothing in the
+      console distinguishes that change from every other rule that's been
+      there since day one. There's no diff, no commit message, no
+      reviewer who looked at it and asked "wait, why does this need port
+      22 open to the world" &mdash; just a security group that currently
+      looks the way it looks, its history erased the moment the click
+      happened.
+    </p>
+
+    <p>
+      This is the deeper problem underneath "it's slow":
+      <strong>click-ops produces infrastructure with no source of truth
+      other than the infrastructure itself.</strong> Ask "what is our
+      production network supposed to look like" and the honest answer,
+      under click-ops, is "whatever's currently in the console" &mdash;
+      which is not a specification, it's an observation. A specification
+      can be reviewed before it takes effect. An observation can only be
+      inspected after the fact, once it's already real.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... drift, precisely?</span>
+      Drift is the <em>gap</em> between <strong>declared state</strong>
+      (what a specification says should exist) and <strong>observed
+      state</strong> (what actually exists right now, as reported by the
+      live system). Where there's no declared state at all &mdash; pure
+      click-ops &mdash; there's technically no drift, because there's
+      nothing to diverge from; but there's also no way to answer "is this
+      correct?" except by staring at the console and hoping it matches
+      somebody's mental model. Drift, in the meaningful sense this chapter
+      cares about, only becomes <em>detectable</em> once something has
+      written down what infrastructure is supposed to look like &mdash;
+      which is precisely what IaC gives you, and precisely what this
+      session's exercise has you build a small detector for.
+    </div>
+
+    <p>
+      Two categories of drift deserve special attention in an AI
+      infrastructure context, because the blast radius when they go
+      unnoticed is unusually large. <strong>GPU quota drift</strong>:
+      quota is typically requested through a slow, sometimes manual,
+      cloud-provider approval process, and it is expensive capacity once
+      granted. If declared quota (what your plan says you're supposed to
+      have) and observed quota (what the console actually shows) drift
+      apart, nobody notices until a training job can't get scheduled, or a
+      bill reflects capacity nobody remembers approving.
+      <strong>Network and security-group drift</strong>: a security group
+      opened "temporarily" to debug a connectivity issue, and never
+      closed, is one of the most common real-world drift stories in every
+      cloud environment &mdash; and for a GPU cluster carrying proprietary
+      model weights or sensitive training data, an over-permissive
+      security group sitting unnoticed is a materially worse outcome than
+      the equivalent drift on a stateless web tier.
+    </p>
+
+    <div class="real-world">
+      <span class="label">"It works on my cloud console"</span>
+      This chapter's title anti-pattern is a direct descendant of "it
+      works on my machine" from Week 1 &mdash; same disease, different
+      layer. An engineer configures something by hand in their own sandbox
+      account, it works, and the configuration that made it work exists
+      nowhere except that one console session. Nobody else can reproduce
+      it exactly, because "exactly" was never written down anywhere
+      &mdash; it was a sequence of clicks, not a specification. The fix is
+      the same shape as it was in Week 1: stop trusting a machine's (or a
+      console's) current state as the source of truth, and start trusting
+      a file that's checked into version control instead.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Click-ops produces infrastructure with no durable record of what was configured, why, or by whom &mdash; the console shows current state, not intent or history.</li>
+        <li>Configuration drift is the gap between declared state (a specification) and observed state (what's actually live) &mdash; with no declared state at all, there's nothing to detect drift against.</li>
+        <li>GPU quota drift and network/security-group drift are unusually dangerous in AI infrastructure: quota is slow and expensive to get right, and an unnoticed over-permissive network rule around sensitive models or data is a materially worse outcome than the same drift on a stateless web tier.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="iac-buys-you">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. What Infrastructure as Code Actually Buys You</h2>
+
+    <p>
+      Writing infrastructure down as code isn't a stylistic preference
+      &mdash; it buys four concrete things click-ops structurally cannot
+      give you.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Four things IaC buys you</span>
+      <ul>
+        <li><strong>Reproducibility.</strong> A file that declares "this VPC, these subnets, this GPU node pool, these exact tags" can be applied against a brand-new account and produce the same result every time. Click-ops can be <em>repeated</em> by a careful, patient human following a runbook, but it cannot be <em>reproduced</em> with certainty &mdash; humans are not deterministic.</li>
+        <li><strong>Code review for infrastructure.</strong> The moment infrastructure is a text file, every other Week 3 habit becomes available for free: a pull request, a diff a reviewer can actually read, a required approval before the change takes effect. "Why does this security group allow 0.0.0.0/0" becomes a comment on a diff, asked <em>before</em> the change merges.</li>
+        <li><strong>A single source of truth.</strong> With IaC, the honest answer to "what is our infrastructure supposed to look like" is a specific commit in a specific repository, not "whatever's currently in the console, hopefully."</li>
+        <li><strong>Disaster recovery that doesn't depend on memory.</strong> If a region goes down or infrastructure needs to be rebuilt, IaC turns "does anyone remember exactly how we set this up" into "run apply against the same files, in a new account."</li>
+      </ul>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... a "single source of truth," precisely?</span>
+      It means there's exactly one place anyone &mdash; an engineer, an
+      auditor, a new hire, a disaster-recovery process &mdash; goes to
+      find out what infrastructure is supposed to exist: the IaC
+      repository. Not the console (which shows current, possibly-drifted
+      reality), not a wiki page (which goes stale the moment nobody
+      updates it), not a person's memory (unavailable the moment that
+      person is on vacation, or has left). The repository is authoritative
+      precisely because it's also the <em>only</em> thing capable of
+      actually producing the infrastructure &mdash; a config that's out of
+      date will fail loudly (drift is detectable) rather than silently
+      being "sort of right, probably."
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>IaC buys reproducibility, code review for infrastructure changes, a single source of truth, and disaster recovery that's a rehearsable procedure instead of an act of memory.</li>
+        <li>A single source of truth is authoritative specifically because it's also the thing capable of <em>producing</em> the infrastructure &mdash; unlike a wiki page or a person's memory, it can't silently drift out of relevance without that drift becoming detectable.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="declarative-vs-imperative">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Declarative vs. Imperative IaC</h2>
+
+    <p>
+      There are two fundamentally different ways to write infrastructure
+      down, and the distinction matters for everything that follows in
+      Week 7. <strong>Imperative IaC</strong> is a script: a sequence of
+      steps that says <em>how</em> to get from nothing to the desired
+      infrastructure. Run the same script twice and you'll likely get an
+      error (the VPC already exists) or, worse, a duplicate &mdash; it
+      knows nothing about what currently exists; it just executes steps in
+      order.
+    </p>
+
+    <p>
+      <strong>Declarative IaC</strong> is a specification: a description
+      of the <em>desired end state</em>, with no steps at all. A
+      declarative tool's job is to compare that desired state against
+      whatever currently exists and figure out, on its own, exactly what
+      needs to change &mdash; create what's missing, update what differs,
+      leave alone what already matches. Run the same declarative
+      configuration twice against infrastructure that hasn't changed, and
+      the second run does nothing at all. This property &mdash; running
+      the same configuration repeatedly always converges to the same
+      result &mdash; is called <strong>idempotency</strong>, and it's the
+      single most important property a declarative IaC tool has that
+      click-ops and imperative scripts both lack.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">declarative-vs-imperative.txt</span>
+      </div>
+      <pre><code>IMPERATIVE (a script of steps):
+  1. aws ec2 create-vpc --cidr-block 10.0.0.0/16
+  2. aws ec2 create-subnet --vpc-id &lt;output of step 1&gt; --cidr-block 10.0.1.0/24
+  3. aws ec2 create-security-group --vpc-id &lt;output of step 1&gt; ...
+  -- run this twice: step 1 either errors ("VPC already exists" if you
+     tracked the ID) or silently creates a SECOND, duplicate VPC (if you
+     didn't) -- the script has no memory of what it already did.
+
+DECLARATIVE (a specification of desired end state):
+  resource "vpc" "main"          { cidr_block = "10.0.0.0/16" }
+  resource "subnet" "app"        { vpc = main, cidr_block = "10.0.1.0/24" }
+  resource "security_group" "sg" { vpc = main, ... }
+  -- run this twice: the tool checks what already exists, sees the VPC,
+     subnet, and security group all already match, and does NOTHING on
+     the second run. That's idempotency.</code></pre>
+    </div>
+
+    <p>
+      This is exactly why Terraform (Session 7.2), and most modern IaC
+      tools, are declarative rather than imperative: idempotency means you
+      can run the same configuration as many times as you want &mdash;
+      after a failed run, after a teammate's laptop died mid-apply, as a
+      scheduled nightly check &mdash; and trust that it converges to the
+      same correct state every time, rather than accumulating duplicate
+      resources or erroring out on things that already exist.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Imperative IaC is a sequence of steps describing <em>how</em> to get somewhere; declarative IaC is a specification of the desired end state, leaving <em>how</em> to the tool.</li>
+        <li>Idempotency &mdash; running the same configuration repeatedly always converges to the same result &mdash; is the property declarative tools have and imperative scripts structurally lack.</li>
+        <li>This is exactly why Terraform and most modern IaC tools are declarative: idempotency makes re-running safe by default.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="why-matters-ai">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Why This Matters More for AI Infrastructure</h2>
+
+    <p>
+      Everything above applies to any infrastructure, but three things
+      about AI infrastructure specifically raise the stakes on getting
+      IaC right rather than leaning on click-ops.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Three reasons the stakes are higher for AI infrastructure</span>
+      <ul>
+        <li><strong>GPU quota requests are slow and expensive to get, which makes drift around them costly in both directions.</strong> Requesting more GPU quota can take days and represents real, expensive capacity your organization pays for whether it's used or not. IaC makes the declared quota request itself reviewable code, so a request for +16 A100s shows up as a diff someone actually looks at, not a console action nobody else sees.</li>
+        <li><strong>Cost attribution across teams sharing expensive hardware only works if tagging is applied consistently, every single time.</strong> A human clicking through a console will eventually forget a tag, misspell a cost-center code, or copy an old tag forward &mdash; not out of carelessness, but because repetitive manual work reliably drifts over time. Codifying the tagging <em>process itself</em> as code is what makes cost attribution enforceable instead of aspirational.</li>
+        <li><strong>The blast radius of a silent mistake is larger.</strong> A misconfigured security group on a stateless web tier is bad; the same mistake on a cluster holding proprietary model weights or serving traffic for a paying customer is a materially bigger problem, discovered later, at higher cost.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: if IaC is clearly better, why does click-ops persist anywhere?</summary>
+      <p>
+        Click-ops isn't irrational &mdash; it's fast for a true one-off,
+        and it has zero setup cost: no repository, no tool to learn, no
+        review process to wait on. For a genuine, one-time, throwaway
+        sandbox experiment that will be torn down in an hour and never
+        touched again, the overhead of writing a Terraform configuration
+        can legitimately exceed the value of having one. The mistake isn't
+        using the console at all &mdash; it's using the console for
+        anything that's going to persist, going to be reproduced, or going
+        to matter to anyone besides the person who clicked it. The
+        practical rule most teams converge on: click-ops is fine for
+        throwaway exploration; anything that survives past that
+        exploration gets codified before it's considered "real"
+        infrastructure.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>GPU quota is slow and expensive to acquire; drift between declared and observed quota costs you either a scheduling failure or an unbudgeted bill.</li>
+        <li>Cost attribution across teams sharing GPU hardware only works if tagging is applied consistently &mdash; codifying the tagging process as code makes that enforceable.</li>
+        <li>The blast radius of an unnoticed misconfiguration is larger around proprietary models, training data, and paying-customer serving traffic than around a stateless web tier.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: The Security Group Nobody Remembers Opening</span>
+    <p>
+      A platform team maintains a <code>declared_infra.json</code> file
+      describing every resource their GPU platform depends on: a GPU node
+      pool, a security group for model-serving traffic, a GPU quota
+      request, an artifact storage bucket, and a monitoring alarm &mdash;
+      each with explicit tags for <code>team</code>, <code>cost-center</code>,
+      and <code>env</code>. A monthly drift check compares that file
+      against <code>observed_state.json</code> &mdash; a snapshot of what
+      the cloud provider's API actually reports right now.
+    </p>
+    <p>
+      The report comes back with several findings, and each one tells a
+      different story: (1) the GPU node pool's <code>count</code> changed
+      from 4 to 6, and its <code>cost-center</code> tag disappeared &mdash;
+      someone scaled up during an incident and the tag didn't survive; (2)
+      the model-serving security group gained port 22 and the CIDR
+      <code>0.0.0.0/0</code> &mdash; SSH opened to the world "to debug
+      something quickly," never closed; (3) the artifact bucket's
+      <code>public_read</code> flipped from <code>false</code> to
+      <code>true</code>, and its cost-center tag disappeared too &mdash;
+      the single most consequential finding in the report; (4) the
+      <code>alarm-gpu-utilization</code> monitoring alarm is declared but
+      missing from observed state &mdash; deleted, deliberately or not;
+      (5) a new, untagged resource, <code>snapshot-debug-vol</code>,
+      exists with no corresponding entry in <code>declared_infra.json</code>
+      at all.
+    </p>
+    <p>
+      <strong>Core path vs. Pro path in this session.</strong> The
+      Core-path takeaway: infrastructure that lives only in a cloud
+      console has no durable record of what was configured or why, drift
+      is the gap between what's declared and what's actually live, and
+      IaC's reproducibility, code review, single source of truth, and
+      disaster-recovery benefits all follow directly from writing
+      infrastructure down as reviewable, versioned code instead. The
+      Pro-path judgment: not every finding in a drift report carries equal
+      weight &mdash; a missing tag is an attribution problem, a wide-open
+      security group or a flipped <code>public_read</code> flag is a
+      security incident, and designing a drift-detection policy means
+      deciding, in advance, which categories of drift page someone
+      immediately versus which get bundled into a weekly review.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Click-ops produces infrastructure with no durable record of what was configured, why, or by whom</strong> &mdash; the console shows current state, not intent, review history, or a specification anyone can read without console access.</li>
+      <li><strong>Configuration drift is the gap between declared state (a specification) and observed state (what's actually live)</strong> &mdash; with no declared state at all, there's nothing to detect drift against.</li>
+      <li><strong>IaC buys four concrete things click-ops structurally cannot:</strong> reproducibility, code review for infrastructure changes before they take effect, a single source of truth, and disaster recovery that's a rehearsable procedure instead of an act of memory.</li>
+      <li><strong>Declarative IaC describes desired end state and leaves "how" to the tool; imperative IaC is a sequence of steps</strong> that has no memory of what it already did &mdash; this is why declarative tools are idempotent and imperative scripts generally aren't.</li>
+      <li><strong>Idempotency &mdash; running the same configuration repeatedly always converges to the same result</strong> &mdash; is the property that makes re-running infrastructure code safe by default.</li>
+      <li><strong>GPU quota drift and network/security drift carry outsized risk in AI infrastructure:</strong> quota is slow and expensive to acquire, and an unnoticed misconfiguration around proprietary models or training data is a materially worse outcome than the same drift on a stateless web tier.</li>
+      <li><strong>Cost attribution across teams sharing GPU hardware only works if tagging is codified as a process</strong>, applied identically every time a resource is created.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the
+    exercise puts a real drift comparison in your hands, no live cloud
+    account required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

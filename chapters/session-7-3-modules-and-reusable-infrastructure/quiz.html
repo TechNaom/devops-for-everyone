@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.3 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 7.3: Modules & Reusable Infrastructure — the function analogy, why copy-paste rots, variable-vs-convention design, module version pinning, and the gpu-node-pool module's leaky-abstraction cost, with instant Check-button feedback.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-3" data-chapter-id="session-7-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Session 7.3 Quiz</span>
+  <h1>Modules & Reusable Infrastructure</h1>
+  <p>
+    Fill in each blank, then press its <strong>Check</strong> button (or press
+    Enter) to see instantly if you're right. There's no penalty for guessing
+    again &mdash; try until you get it. Answer from memory first; that's the
+    whole point of a recall check.
+  </p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> A Terraform module is best understood as a
+      <code>____</code> &mdash; it takes input variables, does work internally via its own resources, and exposes
+      output values, the same way calling code invokes one in a general-purpose language.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="function" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> Copy-pasted <code>.tf</code> files rot because a copy is a
+      <code>____</code>, not a reference &mdash; nothing keeps the copies in sync, so a fix applied to one
+      environment's files doesn't propagate to the others.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="fork" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> A value that legitimately differs between every call site (like a
+      team name) should be an input <code>____</code>, while a value that should be consistent everywhere (like a
+      tagging schema's key names) should be a hardcoded convention inside the module.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="variable" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> Giving a variable a sane <code>____</code> value lets most callers
+      ignore it entirely while still allowing the rare caller who needs to override it to do so explicitly.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="default" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> A <code>validation</code> block inside a <code>variable</code>
+      declaration causes a bad value to fail at <code>terraform ____</code> time, rather than surfacing as a
+      confusing provider error downstream.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="plan" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> With no <code>ref</code> or <code>version</code> qualifier at
+      all, a module's <code>source</code> resolves to whatever the <code>____</code> branch happens to contain at
+      the moment <code>terraform init</code> runs.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="default" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> Pinning a module's <code>source</code> to a git tag, commit SHA,
+      or semver constraint prevents a downstream consumer from silently receiving <code>____</code> changes to the
+      module the next time they run <code>terraform init</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="unreviewed,unreviewed upstream" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> The cost of a well-designed, reusable module is that it's a
+      <code>____</code> abstraction &mdash; debugging what it actually provisions sometimes requires reading its
+      internals, not just its declared interface.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="leaky" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 Perfect score! You've got module fundamentals, interface design, versioning, and the leaky-abstraction trade-off down &mdash; on to the exercises.
+    </div>
+
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

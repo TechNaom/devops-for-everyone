@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.6 Week 7 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 7's lab day: design one small, reusable gpu-training-pool Terraform module with a mandatory cost-attribution tagging policy enforced by a variable validation rule, called from two real environments, with a remote-state-with-locking backend per environment.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 7 · Session 7.6</span>
+    <span class="badge-difficulty">Infrastructure as Code</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 7 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of Terraform theory, one small, reusable <code>gpu-training-pool</code> module with a mandatory cost-tagging policy, called from two real environments.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, Week 7 built the whole discipline of treating infrastructure as something you
+    declare and reconcile, not something you click into existence by hand: why drift between what
+    you declared and what's actually running is the failure Infrastructure as Code exists to make
+    visible, through the plan/apply cycle (Session 7.1); the three ingredients of Terraform itself
+    &mdash; providers, resources, and state (Session 7.2); how a module turns a bundle of resources
+    into a reusable, parameterized interface (Session 7.3); why local state breaks the moment a
+    second engineer is involved, and what remote state and locking fix, separately (Session 7.4);
+    and how provisioning GPU capacity adds spot-vs-on-demand trade-offs and mandatory cost-attribution
+    tagging on top of all of that (Session 7.5). Today, <strong>none of that is new information</strong>
+    &mdash; today is about proving to yourself that it connects, by designing one small, real,
+    reusable Terraform module, called from two different environments to prove it's actually
+    reusable, with a cost-tagging policy enforced by the module's own validation rules.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Today's build is one small, real, reusable module and its two real callers: a
+      <code>gpu-training-pool</code> module that any team needing GPU training capacity can call,
+      instantiated once for a research team's dev pool and once for a fine-tuning team's prod pool
+      &mdash; proving reuse isn't a slide in a deck, it's the same module, called twice, producing
+      two correctly-different, correctly-tagged outcomes.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">System shape</span>
+      <p class="diagram-note">One parameterized module, two genuinely different call sites, a remote-state-with-locking backend per environment, and one structural validator standing in for a real <code>terraform plan</code>.</p>
+      <pre><code>modules/gpu-training-pool/
++-- variables.tf   -- team_name, cost_center, environment (required, feed mandatory tags)
+|                     gpu_type, instance_count (required)
+|                     capacity_type (optional, default "on-demand")
+|                     extra_tags (optional, validated against overriding mandatory tags)
++-- main.tf        -- naming convention + mandatory_tags local + cloud_gpu_node_pool resource
++-- outputs.tf     -- node_pool_id, pool_name, resolved_tags, capacity_type
+
+envs/dev/                                envs/prod/
++-- main.tf                              +-- main.tf
+|     module "research_dev_pool" {       |     module "finetuning_prod_pool" {
+|       source = "../../modules/..."     |       source = "../../modules/..."
+|       team_name = "research"           |       team_name = "finetuning"
+|       cost_center = "CC-4471"          |       cost_center = "CC-5502"
+|       environment = "dev"              |       environment = "prod"
+|       gpu_type = "a100"                |       gpu_type = "h100"
+|       instance_count = 2               |       instance_count = 8
+|       capacity_type = "spot"           |       capacity_type = "on-demand"
+|     }                                  |     }
++-- backend.tf                           +-- backend.tf
+      key = ".../dev/terraform.tfstate"       key = ".../prod/terraform.tfstate"
+      (same bucket, same lock table,          (same bucket, same lock table,
+       DIFFERENT key from prod)                DIFFERENT key from dev)
+
+validate_module_usage.py  --&gt; checks BOTH call sites against variables.tf's contract,
+                               and both backend.tf files against each other</code></pre>
+    </div>
+
+    <p>
+      <strong>One module, <code>modules/gpu-training-pool/</code>.</strong> <code>variables.tf</code>
+      declares the interface, <code>main.tf</code> holds the internal resource and the
+      naming/tagging conventions every call site gets for free, <code>outputs.tf</code> returns the
+      pool ID, its resolved name, its full resolved tag set, and its capacity type.
+    </p>
+
+    <p>
+      <strong>A mandatory cost-attribution tagging policy, enforced by a variable validation rule,
+      not a policy memo.</strong> <code>team_name</code>, <code>cost_center</code>, and
+      <code>environment</code> are each required (no <code>default</code>), each feeding one of four
+      mandatory tags (<code>Team</code>, <code>CostCenter</code>, <code>Environment</code>,
+      <code>ManagedBy</code>) the module always sets &mdash; and a separate <code>validation</code>
+      block on the optional <code>extra_tags</code> variable specifically blocks a caller from
+      supplying a key that would silently override any of the four mandatory ones.
+    </p>
+
+    <p>
+      <strong>Two call sites proving real reuse.</strong> <code>envs/dev/main.tf</code> calls the
+      module for the research team's dev pool, <code>capacity_type = "spot"</code> &mdash; a
+      deliberate choice, because dev's fast-iteration training jobs can tolerate a preemption.
+      <code>envs/prod/main.tf</code> calls the <em>same</em> module for the fine-tuning team's prod
+      pool, <code>capacity_type = "on-demand"</code> &mdash; the opposite choice, because a long
+      fine-tuning run can't. Same module, same declared interface, two legitimately different
+      outcomes.
+    </p>
+
+    <p>
+      <strong>A remote-state-with-locking backend config, one per environment.</strong>
+      <code>envs/dev/backend.tf</code> and <code>envs/prod/backend.tf</code> each declare an
+      S3-backed state store with DynamoDB locking (Session 7.4's pattern), sharing one bucket and
+      one lock table but using a <strong>different state key per environment</strong> &mdash; so a
+      lock held for a dev <code>apply</code> can never block, or be confused with, a prod
+      <code>apply</code>.
+    </p>
+
+    <p>
+      <strong>One structural validator, <code>validate_module_usage.py</code>.</strong> With no real
+      <code>terraform</code> binary available in this environment, this script reconstructs the
+      checks a real <code>terraform plan</code> would otherwise perform: every required variable
+      present at every call site, no call site passing an argument the module doesn't declare, every
+      literal value inside the module's own allowed sets, every mandatory cost-attribution variable
+      present, and every environment's backend using a distinct state key in a shared bucket and
+      lock table.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What this deliberately is, and isn't</span>
+      It isn't a real, applyable Terraform project &mdash; there's no real cloud provider plugin, no
+      reachable S3 bucket or DynamoDB table, and <code>cloud_gpu_node_pool</code> isn't a resource
+      type any real provider implements. It <em>is</em> a real, structurally complete module design,
+      exercising every mechanism this week's other five sessions covered by name: a declared variable
+      interface with sane defaults and validation rules (7.2, 7.3), two real call sites proving reuse
+      rather than copy-paste (7.3), a remote-state-with-locking backend per environment (7.4), and a
+      mandatory cost-tagging policy enforced structurally rather than by convention (7.5). Whether a
+      module and its call sites actually satisfy each other's contracts is exactly what Part 3 walks
+      through.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>One module, two genuinely different call sites, two per-environment backends sharing a bucket/lock table but not a state key.</li>
+        <li>Mandatory cost-attribution tags are enforced via required variables plus a validation rule, not a policy document.</li>
+        <li><code>capacity_type</code> defaults to the safer <code>"on-demand"</code> &mdash; a caller opts into spot's preemption risk explicitly, never by accident.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Six steps take you from a bare variable-interface decision to a fully wired, validated
+      module-and-call-site set.
+    </p>
+
+    <ol>
+      <li><strong>Design the module's variable interface before writing a single call site.</strong>
+        Session 7.3's judgment call applies immediately: <code>team_name</code>,
+        <code>cost_center</code>, <code>environment</code>, <code>gpu_type</code>, and
+        <code>instance_count</code> are variables because they legitimately differ per caller and
+        have no sane universal default; the tag <em>schema</em> and the naming <em>pattern</em> are
+        hardcoded conventions inside <code>main.tf</code>.</li>
+      <li><strong>Write the cost-attribution enforcement as a validation rule, not a comment.</strong>
+        Making <code>team_name</code>/<code>cost_center</code>/<code>environment</code> required is
+        half of it; a <code>validation</code> block on <code>extra_tags</code> that rejects a caller
+        trying to override <code>Team</code>, <code>CostCenter</code>, <code>Environment</code>, or
+        <code>ManagedBy</code> closes the back door.</li>
+      <li><strong>Write the module's internals, building the mandatory tags from the required
+        variables.</strong> <code>locals.mandatory_tags</code> is built directly from the three
+        required variables plus a fixed <code>ManagedBy = "terraform"</code>, then merged with any
+        <code>extra_tags</code> the caller supplied.</li>
+      <li><strong>Write two call sites, and make them genuinely different, not just differently
+        named.</strong> dev's research pool uses <code>spot</code> (fast iteration, tolerant of
+        preemption), prod's fine-tuning pool uses <code>on-demand</code> (a long job that can't be
+        interrupted). If two call sites of the same module are indistinguishable except for a name,
+        the module probably wasn't the right abstraction.</li>
+      <li><strong>Write one backend.tf per environment, sharing infrastructure but not a state
+        key.</strong> Both point at the same S3 bucket and the same DynamoDB lock table &mdash; a
+        shared backend <em>service</em> is fine and expected &mdash; but each uses a state
+        <code>key</code> scoped to its own environment.</li>
+      <li><strong>Validate the whole module-and-call-site set before trusting it.</strong> Is every
+        required variable present at every call site, does every call site avoid passing an argument
+        the module never declared, is every literal value inside the module's own allowed sets, is
+        every mandatory cost-attribution variable present, and does every environment's backend use
+        its own distinct state key.</li>
+    </ol>
+
+    <p>The cost-attribution enforcement on <code>extra_tags</code> &mdash; the back door this build closes:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">modules/gpu-training-pool/variables.tf (excerpt)</span>
+      </div>
+      <pre><code>variable "extra_tags" {
+  type    = map(string)
+  default = {}
+
+  validation {
+    condition = alltrue([
+      for k in keys(var.extra_tags) : !contains(
+        ["Team", "CostCenter", "Environment", "ManagedBy"], k
+      )
+    ])
+    error_message = "extra_tags cannot set Team, CostCenter, Environment, or ManagedBy -- those are mandatory cost-attribution tags this module sets itself, and cannot be overridden per call site."
+  }
+}</code></pre>
+    </div>
+
+    <p>And one environment's remote-state-with-locking backend, documented but not reachable:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">envs/prod/backend.tf</span>
+      </div>
+      <pre><code>terraform {
+  backend "s3" {
+    bucket         = "our-org-tfstate"
+    key            = "gpu-training-pool/prod/terraform.tfstate"
+    region         = "us-east-1"
+    dynamodb_table = "our-org-tfstate-locks"
+    encrypt        = true
+  }
+}</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why a Python validator instead of just trusting `terraform plan`</summary>
+      <p>
+        With no live cloud account or real <code>terraform</code> binary available, a validation
+        script can catch every failure mode a real <code>terraform plan</code> would otherwise catch
+        immediately: a missing required variable, a value outside a module's declared allowed set,
+        an argument the module never declared at all. That script &mdash;
+        <code>validate_module_usage.py</code> &mdash; is part of this session's exercise. Unlike
+        Session 6.6's Kubernetes bugs, which are silent even to a real, fully-working
+        <code>kubectl apply</code>, this session's two bugs would be loud, immediate failures on a
+        real <code>terraform plan</code> &mdash; the script exists because the tool that would
+        normally catch them for free isn't available in this environment, not because the mistake is
+        somehow harder to see.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Six steps: variable interface &rarr; validation rule &rarr; module internals &rarr; two genuinely different call sites &rarr; per-environment backend &rarr; validate.</li>
+        <li>The <code>extra_tags</code> validation rule is what stops a caller from silently overriding a mandatory cost-attribution tag.</li>
+        <li>Sharing a bucket/lock table across environments is fine; sharing a state <em>key</em> is not.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to write a module with the right variables, the right validation rules,
+      and two call sites that look plausible at a skim &mdash; and still ship something that a real
+      <code>terraform plan</code> would reject outright the moment anyone actually ran it, with
+      nothing in a quick read of either <code>.tf</code> file making that obvious.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      The module's <code>variables.tf</code> declares a proper
+      <code>contains(["spot", "on-demand"], var.capacity_type)</code> validation rule.
+      <code>envs/dev/main.tf</code> sets <code>capacity_type = "spot-instance"</code> &mdash; a value
+      that reads as plausible, passes a skim, and would be rejected instantly and loudly by the
+      module's own validation block on a real provider. Separately, <code>envs/prod/main.tf</code>
+      supplies <code>team_name</code>, <code>environment</code>, <code>gpu_type</code>,
+      <code>instance_count</code>, and <code>capacity_type</code> &mdash; five values, all correct
+      &mdash; and simply never sets <code>cost_center</code> at all. Nothing about the file
+      <em>looks</em> incomplete; it's five clean, well-formatted argument lines. On a real provider,
+      <code>terraform plan</code> would fail immediately with "Missing required argument." In this
+      exercise's environment, with no real Terraform binary to say so, both mistakes sit silently in
+      the files, correct-looking, until something actually checks them.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      Every call site's arguments are checked against the module's own declared contract &mdash;
+      every required variable present, every value inside its declared allowed set &mdash;
+      mechanically, not by a confident skim of five clean-looking lines. The cost-attribution check
+      gets its own dedicated pass, separate from the generic "required variable missing" check,
+      specifically because "this GPU pool has no traceable cost center" is a named, high-stakes
+      failure mode Session 7.5 already explained the cost of. And the whole module-and-call-site set
+      gets run through something like <code>validate_module_usage.py</code> before anyone calls it
+      done, precisely because &mdash; unlike Session 6.6's silent bugs &mdash; both of <em>this</em>
+      session's bugs would be loud, immediate failures on a real <code>terraform plan</code>. The gap
+      here isn't "a real tool would have missed this too" &mdash; it's "the real tool that would have
+      caught this instantly isn't available in this environment, so something else has to do its
+      job."
+    </div>
+
+    <p>
+      The distinction that matters isn't more files, or more variables &mdash; it's whether a call
+      site's arguments were actually checked against the module's declared contract, mechanically, or
+      assumed correct because the <code>.tf</code> file reads cleanly. That's the same lesson Session
+      6.6 taught for a Kubernetes manifest set, now one layer up the stack, with one important twist:
+      this week's bugs are ones a real <code>terraform plan</code> would catch loudly and
+      immediately &mdash; which is exactly why this exercise's Python validator exists, standing in
+      for a binary this environment doesn't have.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A typo'd enum value and a missing required argument both read as plausible on a skim &mdash; neither "looks" wrong.</li>
+        <li>Both bugs would be loud, immediate <code>terraform plan</code> failures on a real provider &mdash; unlike Session 6.6's silent Kubernetes bugs.</li>
+        <li>The validator exists because the real tool that would normally catch these isn't available here, not because the mistakes are hard to see.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before Week 7's written exam, take five honest minutes to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, the difference between a value
+        that should be a required module variable and a value that should be a hardcoded convention
+        &mdash; not "it depends," but the actual test you'd apply to a specific value like
+        <code>capacity_type</code> or the tag-key names? If that's fuzzy, Session 7.3 is worth a
+        second pass.</li>
+      <li>When you read <code>envs/prod/main.tf</code> for the first time, did the missing
+        <code>cost_center</code> argument jump out immediately, or did it take comparing the file
+        line-by-line against <code>variables.tf</code>'s required-variable list to notice something
+        wasn't there at all?</li>
+      <li>If someone handed you this exact module and its two call sites right now and asked "would
+        this actually pass <code>terraform plan</code> against a real provider," could you answer
+        with real confidence from reading the HCL alone &mdash; or would you want
+        <code>validate_module_usage.py</code>'s mechanical check to be sure?</li>
+    </ul>
+    <p>
+      This isn't busywork. Week 8 builds directly on top of the assumption that infrastructure is now
+      something you declare, version, and validate before it's ever applied &mdash; because
+      Continuous Delivery and GitOps raise the same question at the next layer: once infrastructure
+      and application changes are both just diffs against a declared desired state, what actually
+      decides when, and how, that diff gets promoted from dev to prod safely.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+        <li>Shaky on variable-vs-convention judgment &rarr; Session 7.3. Shaky on state/locking scoping &rarr; Session 7.4.</li>
+        <li>Being able to answer "would this actually pass `terraform plan`" from HCL alone is the specific skill this build builds.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Real platform teams routinely wire a structural HCL linter (or a policy-as-code tool like OPA/Sentinel) into CI specifically to catch missing-tag and invalid-enum mistakes before a real <code>terraform plan</code> ever runs against a shared account &mdash; catching it earlier, in a pull request, is cheaper than catching it in a `plan` output someone has to read carefully.</li>
+      <li>Mandatory cost-attribution tags are exactly how real organizations answer "which team is responsible for this cloud bill line item" at scale &mdash; and a required-variable-plus-validation-rule enforcement is precisely what turns that from a FinOps team's monthly nagging email into something that can't be skipped.</li>
+      <li>Spot-vs-on-demand as an explicit, safely-defaulted variable (rather than a blanket "always use spot to save money" policy) reflects how real ML platform teams actually think about capacity: the right choice depends entirely on whether a specific job can tolerate interruption, not on a fleet-wide cost target.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A mandatory cost-attribution policy is only as real as the validation rule enforcing it</strong> &mdash; making <code>team_name</code>, <code>cost_center</code>, and <code>environment</code> required variables, and blocking <code>extra_tags</code> from overriding the mandatory tag keys, is what turns a policy memo into something a <code>terraform plan</code> actually rejects.</li>
+      <li><strong>Real reuse means two call sites that are legitimately different, not identically named.</strong> <code>envs/dev</code> and <code>envs/prod</code> calling the same module with deliberately different <code>capacity_type</code> values proves the module's interface was designed around what actually varies.</li>
+      <li><strong>Separate state files per environment means a shared backend, not a shared state key.</strong> <code>envs/dev/backend.tf</code> and <code>envs/prod/backend.tf</code> can share a bucket and lock table; what has to differ is the state <code>key</code>.</li>
+      <li><strong>This week's two bugs are loud ones, and that's the point.</strong> Unlike Session 6.6's silent Kubernetes bugs, an invalid <code>capacity_type</code> value and a missing required <code>cost_center</code> argument would both fail <code>terraform plan</code> immediately on a real provider &mdash; the validator exists because there's no real binary here, not because the failure is silent.</li>
+      <li><strong>This build reuses every earlier session's rules as one connected system, not five separate facts.</strong> Drift and plan/apply explain why declaring desired state matters at all (7.1); providers/resources/state explain the module's internals (7.2); the variable-vs-convention judgment call explains this module's interface (7.3); remote state and locking explain each environment's <code>backend.tf</code> (7.4); and spot-vs-on-demand plus mandatory cost tags explain the two decisions that make this specifically a GPU training module (7.5).</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
+    was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

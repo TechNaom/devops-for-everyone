@@ -1,0 +1,62 @@
+[
+  {
+    "name": "research-pretrain-fleet",
+    "instance_type": "p4d.24xlarge",
+    "count": 8,
+    "capacity_type": "spot",
+    "hours_per_month": 720,
+    "workload": "batch-training",
+    "tags": { "team": "research-ml", "project": "llm-pretrain", "environment": "dev" },
+    "reasoning": "Checkpointed pretraining -- reclaim costs a resume delay, not lost correctness. Largest single savings lever in the fleet."
+  },
+  {
+    "name": "research-finetune-fleet",
+    "instance_type": "g5.2xlarge",
+    "count": 10,
+    "capacity_type": "spot",
+    "hours_per_month": 500,
+    "workload": "batch-training",
+    "tags": { "team": "research-ml", "project": "llm-finetune", "environment": "dev" },
+    "reasoning": "Checkpointed fine-tuning runs -- same reasoning as pretraining, smaller absolute savings but same percentage discount."
+  },
+  {
+    "name": "inference-baseline-fleet",
+    "instance_type": "g5.2xlarge",
+    "count": 4,
+    "capacity_type": "reserved",
+    "hours_per_month": 720,
+    "workload": "inference",
+    "tags": { "team": "platform-ml", "project": "llm-inference", "environment": "prod" },
+    "reasoning": "Steady, predictable floor of serving traffic that is realistically never going away -- reserved captures a real discount with zero interruption risk, unlike spot."
+  },
+  {
+    "name": "inference-burst-fleet",
+    "instance_type": "g5.2xlarge",
+    "count": 3,
+    "capacity_type": "on_demand",
+    "hours_per_month": 300,
+    "workload": "inference",
+    "tags": { "team": "platform-ml", "project": "llm-inference", "environment": "prod" },
+    "reasoning": "Unpredictable traffic-spike capacity -- too irregular to commit to a reservation, and too latency-sensitive to risk on reclaimable spot. Stays on-demand on purpose."
+  },
+  {
+    "name": "platform-experiments-fleet",
+    "instance_type": "g4dn.xlarge",
+    "count": 5,
+    "capacity_type": "spot",
+    "hours_per_month": 200,
+    "workload": "batch-training",
+    "tags": { "team": "platform-eng", "project": "internal-experiments", "environment": "dev" },
+    "reasoning": "Tags were missing entirely (project, environment) -- fixed as part of this recommendation, since under this chapter's policy the pool should never have been provisionable without them. Ad-hoc exploratory batch work is a good spot candidate once properly tagged."
+  },
+  {
+    "name": "shadow-eval-fleet",
+    "instance_type": "g4dn.xlarge",
+    "count": 2,
+    "capacity_type": "spot",
+    "hours_per_month": 720,
+    "workload": "batch-training",
+    "tags": { "team": "research-ml", "project": "llm-eval", "environment": "staging" },
+    "reasoning": "Periodic batch evaluation jobs -- no live traffic depends on them staying up continuously, a clean spot candidate."
+  }
+]

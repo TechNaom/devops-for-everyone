@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 7.2: Terraform Fundamentals — providers/resources, the plan/apply workflow, the state file, and data sources, with strong-answer, red-flag, and follow-up breakdowns, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-2" data-chapter-id="session-7-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Terraform Fundamentals</h1>
+  <p>
+    Terraform questions separate candidates fast, because there's a
+    genuinely common failure mode hiding in this topic &mdash; treating
+    <code>plan</code> as an optional courtesy step instead of the tool's
+    actual safety mechanism, or worse, hand-editing the state file &mdash;
+    and it's easy to tell in thirty seconds whether a candidate has
+    internalized why that's dangerous or just memorized the command names.
+    Each question below includes what a strong answer sounds like, common
+    red flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Explain the relationship between a provider and a resource in Terraform, and why Terraform's core engine doesn't know anything about AWS or Kubernetes directly.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Terraform core is a generic engine for parsing configuration, building a dependency graph between resources, diffing desired state against current state, and walking that graph to reconcile the two. It has no built-in knowledge of any specific cloud or system. A provider is a plugin that supplies exactly that knowledge for one API &mdash; the AWS provider knows how to call AWS's API to create an EC2 instance, the Kubernetes provider knows how to call the Kubernetes API server to create a Deployment. A resource block ("this exact thing should exist with these attributes") is the declarative unit that sits on top of a provider; the resource type's prefix (<code>aws_instance</code>, <code>kubernetes_deployment</code>) tells you which provider owns it. This split is exactly why one Terraform configuration can manage AWS and Kubernetes and Datadog side by side with one consistent plan/apply workflow.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a provider as "just a config block for credentials," or being unable to say what Terraform core would even do without any provider loaded at all &mdash; a strong candidate can articulate that core's job (graph, diff, reconcile) is genuinely provider-agnostic, not just describe providers as a formality.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you needed to manage both an AWS EC2 instance and a Kubernetes Deployment running on that instance's cluster, would that require two separate Terraform configurations, or can one configuration do both?" (Reasonable answer: one configuration can declare both the <code>hashicorp/aws</code> and <code>hashicorp/kubernetes</code> providers side by side and manage resources from both in the same state and the same <code>plan</code>/<code>apply</code> cycle &mdash; this is a normal, common pattern, not an edge case.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why is <code>terraform plan</code> considered the single biggest safety feature of the tool? Walk me through what it actually compares.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>plan</code> compares three things: the configuration's desired state, the state file (what Terraform believes currently exists), and &mdash; for many providers &mdash; a live check against the real API. It prints exactly what it would do to reconcile them (<code>+</code> create, <code>-</code> destroy, <code>~</code> update in place, <code>-/+</code> destroy-and-recreate) without executing any of it. It's the biggest safety feature because it turns "what will this change actually do" from a guess based on reading the configuration into an honest, mechanically-generated answer you can read and object to before anything real, costly, or irreversible happens &mdash; especially against something like a running GPU fleet, where an unexpected destroy-and-recreate is expensive in both money and lost training progress.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing <code>plan</code> as "just a preview" without naming what it's diffing against, or treating it as an optional step that experienced engineers skip &mdash; the whole point is that reading <code>plan</code> output before confirming <code>apply</code> is a habit worth keeping regardless of experience level, because the failure it catches (a typo, a wrong variable, an unexpected forced replacement) is exactly the kind of mistake that's easy to make no matter how senior you are.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Have you ever seen a <code>plan</code> that looked clean but was actually wrong? What would cause that?" (Strong answer: a state file that's out of sync with reality &mdash; because it was hand-edited, or because a resource was changed outside Terraform without a <code>refresh</code> &mdash; can make <code>plan</code>'s diff look clean while it's actually comparing against inaccurate data; <code>plan</code> is only as honest as the state file it's diffing against.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What is the Terraform state file, and why is hand-editing it directly considered dangerous?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The state file is Terraform's record of what it believes currently exists &mdash; it maps every resource block in the configuration to the real-world object's actual ID and attributes. Hand-editing it directly can desynchronize what Terraform believes from what's actually real, in a way that doesn't necessarily show up as an obvious error: if the edit doesn't exactly match the real resource's actual attributes, the next <code>plan</code> can look clean right up until an <code>apply</code> tries to create a duplicate of something already running, or treats a still-important resource as unmanaged and lets it be destroyed. Terraform ships narrow state subcommands &mdash; <code>terraform state mv</code>, <code>terraform state rm</code>, <code>terraform import</code> &mdash; specifically so nobody has to open the raw JSON file to fix a state mismatch.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>"I'd just fix the value directly in the JSON file since it's faster" &mdash; this is precisely the instinct this topic exists to correct. A strong candidate names at least one of the correct state subcommands rather than describing hand-editing as a reasonable shortcut under time pressure.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"When would <code>terraform import</code> specifically be the right tool, versus <code>state mv</code>?" (Reasonable answer: <code>import</code> brings an already-existing real-world resource &mdash; created outside Terraform, or in a previous configuration &mdash; under Terraform's management by creating its state entry from the live resource; <code>state mv</code> renames or relocates an existing state entry, e.g. after refactoring resource names or moving a resource into a module, without touching the real infrastructure at all.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> When would you reach for a <code>data</code> source instead of a <code>resource</code> for something your configuration needs to reference?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A <code>data</code> source is for anything the configuration needs to reference but should never own the lifecycle of &mdash; a pre-existing AMI published by the cloud provider, a shared VPC another team manages, a DNS zone owned by a separate configuration. The deciding question is ownership: does this configuration get to decide whether the thing lives or dies? If the honest answer is no, it belongs in a <code>data</code> block. Declaring it as a <code>resource</code> instead means Terraform believes it's responsible for creating and destroying that object &mdash; which is both semantically wrong and operationally dangerous, since the next <code>terraform destroy</code>, or even a targeted destroy of just that resource, would try to delete something it doesn't actually own.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating <code>data</code> sources as just "a way to look things up" without connecting it to the ownership/lifecycle question &mdash; that's true but shallow; a strong candidate explicitly names what goes wrong (an unwanted destroy, or a failed create against something that already exists) if the distinction is gotten backwards.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give me a concrete example from a GPU training setup where getting this wrong would actually break something." (Strong answer: declaring a shared platform-team-managed VPC as an <code>aws_vpc</code> resource instead of reading it via a <code>data "aws_vpc"</code> block means a training team's <code>terraform destroy</code> &mdash; meant only to tear down their own GPU instances &mdash; could attempt to delete the shared VPC every other team's infrastructure also depends on.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Design a small, reusable Terraform configuration for provisioning a GPU training instance &mdash; what belongs in variables, what belongs in outputs, and which variable should deliberately have no default?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Region and instance type belong in variables with sensible defaults, since they're likely to differ between dev/staging/prod but have a reasonable common starting point. The AMI ID should be a variable with <strong>no default</strong>, because it's genuinely region- and environment-specific &mdash; an AMI ID valid in one region is frequently invalid or points at a different image entirely in another &mdash; and forcing an explicit value catches a stale-or-wrong AMI mistake at <code>plan</code> time rather than silently deploying a technically-valid-but-wrong default. Outputs should expose the instance ID and public IP: the ID for referencing this instance from other tooling or configurations, the IP for actually reaching the GPU box to kick off a training run. The overall design goal is that switching environments should mean changing variable values, never editing the resource block itself.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Giving the AMI variable a default "for convenience" without recognizing the specific danger &mdash; a wrong-but-valid AMI silently deploying to the wrong environment &mdash; that a forced explicit value exists to prevent. Also a red flag: no outputs at all, since a configuration nobody can consume the results of defeats a lot of the point of provisioning it via Terraform in the first place.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a second team needed to provision the exact same kind of GPU instance for a different project, what would you change about this configuration to make that easy, without them copy-pasting the whole file?" (Strong answer: package it as a module &mdash; exactly what Session 7.3 covers next &mdash; so the second team calls the same reusable configuration with their own variable values instead of duplicating the resource block.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A <code>____</code> is a plugin translating Terraform's generic engine into calls against one specific API.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="provider" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Running <code>terraform ____</code> shows what would change without doing any of it.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="plan" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Terraform's record of what it believes currently exists is the <code>____</code> file.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="state" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A <code>____</code> source reads something that already exists without ever owning its lifecycle.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="data" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> An <code>ami</code> variable for a GPU instance should deliberately have no <code>____</code>, forcing an explicit value per environment.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="default" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through providers, plan/apply, state, and data sources in an interview without hedging.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>The hand-edit-the-state-file trap is the single most dangerous instinct in this topic &mdash; if you ever catch yourself reaching for a text editor to "just fix" <code>terraform.tfstate</code>, stop and ask "which <code>terraform state</code> subcommand actually does this safely?" out loud, every time, until it's automatic.</li>
+    <li>Pair this set with Session 7.3's module-design questions for a fuller picture of what "reusable, production-grade Terraform" actually requires by the end of this stretch of Week 7.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-7-3-modules-and-reusable-infrastructure/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

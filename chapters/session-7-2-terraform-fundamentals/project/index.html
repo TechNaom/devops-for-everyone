@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.2 Project: A GPU Training Environment — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 7.2 — design a multi-resource Terraform configuration (VPC, subnet, security group, GPU compute, S3 storage) for a GPU training environment, reasoning explicitly about resources vs. data sources and which variables should have no default.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.2 Project</span>
+    <span class="reading-time">40&ndash;50 min, written + configuration</span>
+  </div>
+  <h1>A GPU Training Environment</h1>
+  <p>
+    The Pro-path build for this session: design a
+    <strong>multi-resource Terraform configuration</strong> for a complete
+    GPU training environment &mdash; its own network, its own GPU compute,
+    and its own storage &mdash; instead of the single
+    <code>aws_instance</code> block from this session's lesson and Core
+    exercise. This is the exact question an architect owns that the Core
+    exercise's single missing-argument fix never has to think about: not
+    "is this one resource's arguments correct," but "which pieces of this
+    entire environment should Terraform actually own, which should it only
+    read, and which values genuinely need to force an explicit choice
+    rather than silently default."
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  1 resource, 1 missing argument, 1 hardcoded value, done
+This project:   1 VPC, 1 subnet, 1 security group, 1 GPU instance, 1 S3
+                bucket, and 1 data source -- you have to decide which of
+                those six things is a resource vs. a data source, justify
+                every variable's default (or lack of one) individually,
+                and reason through what happens when two engineers apply
+                the same config with no remote state (a real gap this
+                chapter's tools don't close)</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it lays out
+    the five hard requirements and four design questions this project
+    expects a real answer to, not just working HCL. Then open
+    <a href="main.tf">main.tf</a>, <a href="variables.tf">variables.tf</a>,
+    and <a href="outputs.tf">outputs.tf</a> and fill in the <code>TODO</code>
+    comments across all three files. Compare against
+    <a href="solution/README.md">solution/README.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning for all four
+    numbered questions, plus the finished
+    <a href="solution/main.tf">main.tf</a>,
+    <a href="solution/variables.tf">variables.tf</a>, and
+    <a href="solution/outputs.tf">outputs.tf</a>.
+  </div>
+
+  <div class="what-is">
+    <span class="label">A note on tooling for this project</span>
+    There is no real <code>terraform</code> binary or AWS account available
+    in this project environment. These files are designed to be
+    <strong>reviewed and reasoned about</strong>, not claimed as applied
+    against a live account. If you do have a real Terraform CLI and AWS
+    credentials, you're encouraged to actually run
+    <code>terraform init &amp;&amp; terraform plan</code> against your
+    finished configuration (after supplying real values for
+    <code>ami</code>, <code>admin_ssh_cidr</code>, and
+    <code>bucket_name</code>) and watch what a real plan diff shows for a
+    from-scratch environment like this one.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="main.tf">main.tf</a>
+    <a href="variables.tf">variables.tf</a>
+    <a href="outputs.tf">outputs.tf</a>
+    <a href="solution/main.tf">solution/main.tf (reference)</a>
+    <a href="solution/variables.tf">solution/variables.tf (reference)</a>
+    <a href="solution/outputs.tf">solution/outputs.tf (reference)</a>
+    <a href="solution/README.md">solution/README.md (reasoning)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>Which of the six things this configuration touches (VPC, subnet, security group, GPU instance, S3 bucket, Availability Zone) should be a <code>resource</code>, and which should be a <code>data</code> source</strong> &mdash; and specifically why the Availability Zone lookup is a textbook <code>data</code> source rather than a <code>resource</code>, using the same ownership question the lesson uses: does this configuration get to decide whether the thing lives or dies?</li>
+    <li><strong>Which variable in this configuration should deliberately have no default, and which are safe to default</strong> &mdash; walk through every declared variable individually and justify the choice, not just for the AMI. (One of them has no safe default for reasons that have nothing to do with region-specificity at all.)</li>
+    <li><strong>What would go wrong if this VPC were actually a shared VPC another team manages, and it stayed declared as a <code>resource</code> anyway</strong> &mdash; be specific about what a <code>terraform destroy</code> run would attempt to do to infrastructure this configuration never actually owned.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Try writing this configuration with the Availability Zone hardcoded as a literal string first (the "obvious" simplification most people reach for when they're in a hurry), then write down exactly what breaks if this same configuration is ever re-applied against a different AWS region &mdash; before reading <code>solution/README.md</code>'s own answer to the same question.</li>
+    <li>Add a second S3 bucket lifecycle rule that transitions checkpoint objects older than 90 days to a cheaper storage class (look up <code>aws_s3_bucket_lifecycle_configuration</code>) and write down why this belongs in the same configuration as the bucket itself, rather than a separate one.</li>
+    <li>Sketch what changes if this training environment needed to launch <em>four</em> GPU instances instead of one, all sharing the same VPC, subnet, and security group. Would you hand-write four nearly-identical <code>aws_instance</code> blocks, or is there a Terraform feature (hint: look up <code>count</code> or <code>for_each</code>) built for exactly this? Naming the right feature without necessarily writing the full config is a fine answer here &mdash; recognizing the shape of the problem is the point, and Session 7.3's modules build on it directly.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> asking an AI assistant for "a Terraform config for a GPU training environment on AWS" gets you syntactically plausible HCL that skips the actual design reasoning &mdash; which pieces should be resources versus data sources, why certain variables shouldn't have defaults, and what a shared-VPC mistake would actually destroy. A prompt that doesn't demand the reasoning gets you a working-looking file with no justification behind any of its choices, which is exactly what this project is grading against.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a Terraform configuration for a GPU training environment with its own VPC, subnet, security group, GPU instance, and S3 bucket, and explain exactly which pieces should be data sources instead of resources..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        reference solution &mdash; does it correctly declare the
+        Availability Zone lookup as a <code>data</code> source instead of a
+        <code>resource</code> without you having to ask, and does it name
+        the specific danger of a convenient default for the SSH-admin CIDR
+        variable? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Design a Terraform configuration (main.tf, variables.tf, outputs.tf) for a
+self-contained GPU training environment on AWS: a dedicated VPC and subnet,
+a security group allowing SSH only from an admin CIDR I supply and all
+outbound traffic, one GPU-enabled EC2 instance (g4dn.xlarge or larger), and
+one versioned S3 bucket for datasets and checkpoints. The subnet's
+Availability Zone must be looked up dynamically, never hardcoded.
+
+For every value you turn into a variable, tell me explicitly whether it
+should have a default, and why -- I specifically want you to flag which
+variable(s) should have NO default for a reason that ISN'T just
+"region-specific" (there's one whose only safe value is "force the user to
+type it in themselves").
+
+Then explain: which single resource in this configuration should actually
+be declared as a `data` source instead of a `resource`, and why -- using
+the test "does this configuration get to decide whether the thing lives or
+dies?" And: if this VPC were actually managed by a separate platform team
+instead of created here, what specifically would a `terraform destroy` run
+against this configuration attempt to do to it, if the VPC stayed declared
+as a resource by mistake?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Almost every real Terraform configuration an architect designs looks
+      far more like this project than like the Core exercise's single
+      missing-argument fix: multiple resources working together, at least
+      one thing that should be read rather than owned, and real variables
+      whose defaults (or deliberate absence of one) carry real operational
+      consequences if gotten wrong. Knowing that <code>data</code> sources
+      exist is Core-path knowledge; correctly deciding, resource by
+      resource, which things this configuration should own versus merely
+      reference, and being able to name exactly what a careless default or
+      a wrongly-owned shared resource would break before it happens against
+      a real account, is the difference between a lesson's worked example
+      and an architect's actual design &mdash; and it's precisely the
+      instinct Session 7.3's modules are built to package and reuse.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

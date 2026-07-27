@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 7.5: Provisioning GPU Clusters & Cost-Aware IaC — strong-answer, red-flag, and follow-up breakdowns on GPU quota, spot vs. on-demand vs. reserved, and mandatory Terraform tag validation, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-5" data-chapter-id="session-7-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Provisioning GPU Clusters &amp; Cost-Aware IaC</h1>
+  <p>
+    Interviewers lean on these questions because GPU quota, capacity
+    type, and cost-attribution tagging are exactly where "I know
+    Terraform syntax" turns into "I can be trusted with an infrastructure
+    budget that has real, career-visible consequences if it goes wrong" —
+    a candidate who's actually reasoned through a mixed research/inference
+    fleet distinguishes a steady inference baseline from a bursty one
+    without prompting; a candidate who's only skimmed the docs describes
+    vague generalities about "spot instances are cheaper." Each question
+    below includes what a strong answer sounds like, common red flags,
+    and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> A team's Terraform is syntactically correct, but <code>terraform apply</code> fails trying to provision a new GPU node pool. What's the first thing you'd check, and why might retrying the exact same <code>apply</code> not help?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>I'd check whether the account has approved quota for that specific GPU instance family and region — quota is a provider-set permission ceiling, separate from whether the correct `.tf` was written, and by default it's often zero or near-zero for high-demand GPU families. Retrying the same `apply` doesn't help because the constraint isn't in the configuration at all — it's an approval that has to be granted by a human on the provider's side, typically over days to weeks, not something Terraform or a retry loop can route around. I'd also distinguish this from a capacity error specifically: even with approved quota, the provider might simply not have physical GPUs of that type free in that region at that moment — a related but genuinely different, and typically more transient, failure.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Suggesting the fix is to modify the Terraform configuration, retry the apply repeatedly, or treating quota and capacity as the same constraint.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your organization files these quota requests fairly often across teams and regions. How would you avoid losing track of them?" (Strong answer: track each request — instance family, region, desired limit, justification, status — as a versioned, reviewed artifact in the same repo as the Terraform that will eventually consume it, and use an actual Terraform-managed quota resource where the provider exposes one, e.g. AWS's `aws_servicequotas_service_quota`.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain why spot capacity is a good fit for one GPU workload and a genuinely dangerous fit for another, using a specific mechanism, not just "it's less reliable."</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Checkpointed batch training periodically writes model state to durable storage, so when spot capacity is reclaimed, the job resumes from its last checkpoint on new capacity — the cost is a delay, not lost correctness, which is a fine trade for a 60–90% discount on work that was never time-critical to the minute. Live inference has no equivalent mechanism: the instant its instance is reclaimed, in-flight requests fail outright and serving capacity vanishes until a replacement schedules elsewhere, which is neither instant nor guaranteed. For traffic with a real SLA, that's not a discount, it's a reliability incident with a cost-savings label on it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing spot as generally "riskier" without naming the specific mechanism (checkpoint/resume vs. in-flight request failure), or claiming spot is simply never appropriate for any production workload — it's specifically the interruption-tolerance mismatch that matters, not "production" vs. "non-production" as a category.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does spot quota work the same way as on-demand quota for the same instance family?" (Strong answer: no — they're typically separate quotas, and approving one doesn't automatically approve the other; a team that only requested on-demand quota can still hit a quota wall the first time it tries to actually use spot capacity.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A GPU node-pool Terraform module hardcodes <code>capacity_type = "on_demand"</code> directly into the resource. What's the actual problem with this, beyond "it's less flexible"?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Every workload calling this module is forced onto full-price capacity regardless of its own actual tolerance for interruption — a checkpointed research job that could safely run at a steep discount is stuck paying full price with no way to change that through the module's own interface. The realistic path teams take instead of fixing the module properly is forking it into a near-duplicate "spot version," which immediately starts drifting from the original the moment either one gets a bug fix the other doesn't. The fix is exposing `capacity_type` as a validated Terraform variable — one module, one variable, and every calling workload declares its own value based on its own actual interruption tolerance.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this purely as a style preference ("parameterizing is just cleaner code") rather than naming the concrete cost impact (workloads stuck on the wrong capacity type) and the concrete maintenance risk (module forking and drift).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Is 'reserved' the same kind of variable value as 'spot' — does it change how the instance launches the same way?" (Strong answer: no — choosing reserved doesn't change the launch configuration at all; it's a billing-time match against a separately pre-purchased commitment, applied automatically by the billing system, unlike the real, functional difference between an on-demand and a spot launch.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why is mandatory, Terraform-enforced cost-attribution tagging described as "the single biggest lever" against runaway GPU spend, rather than just one good practice among several?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Every cost-allocation report — from the cloud provider's own billing console or any third-party FinOps tool — is only as good as its join key, and tags are that join key. Consistently tagged spend can be sliced into "who spent what, on what, in which environment" the instant the bill lands, with zero manual work. Inconsistently tagged spend can't be sliced that way at all — someone has to reconstruct attribution by hand, after the fact, usually from memory or chat history, which is slow, error-prone, and often just never done — meaning the spend stays genuinely invisible, not just messy. Enforcing this at the Terraform layer with a `validation` block, rather than hoping engineers remember, is what makes every future cost report trustworthy from day one instead of retroactively, and it's specifically the lever that determines whether "who's responsible for this spend" is even an answerable question at all.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing tagging as "nice for organization" without connecting it to cost-allocation reporting specifically, or suggesting a wiki page/policy document as an adequate substitute for machine enforcement.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A junior engineer says mandatory tag validation is excessive friction. How do you respond?" (Strong answer: the friction is real but cheap — a failed `plan`, a few minutes, a specific error, right now. The alternative isn't less friction, it's the same gap discovered weeks later on an actual invoice, requiring hours of forensic reconstruction with no guarantee of a full answer — a worse trade on any honest accounting, not a smaller one.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> You're auditing a fleet with two pools both tagged <code>workload: inference</code> — one serves a steady floor of traffic that never really changes, the other absorbs unpredictable spikes. Should they get the same capacity-type recommendation? Why or why not?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>No — and treating them the same because they share a workload label is exactly the mistake this scenario is designed to catch. The steady baseline pool is a genuine reserved candidate: its footprint is predictable enough to commit to for a year (or via a Savings Plan), capturing a real discount with zero interruption risk, since reserved doesn't change launch behavior at all. The bursty pool can't be reserved — there's no stable size to commit to — and it can't be spot either, since it's still latency-sensitive live traffic; it has to stay on full-price on-demand, and that's the correct call, not a missed optimization. The distinguishing factor is traffic predictability, not the "inference" label itself, and conflating the two pools would produce a recommendation that's wrong for at least one of them.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Recommending the same capacity type for both pools purely because they share a workload tag, or recommending spot for either one on the theory that "it's just extra capacity, not the main service."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"The bursty pool's on-demand cost looks like 'unoptimized spend' on a naive cost review. How do you defend it?" (Strong answer: it's the price of keeping burst serving capacity safe, not waste — the alternative capacity types either can't fit its unpredictable size (reserved) or put live-SLA traffic at reclaim risk (spot); the correct response to a naive reviewer is explaining why this specific line item is deliberately unchanged, not defensively cutting it.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> GPU <code>____</code> is a provider-set permission ceiling, separate from physical capacity availability.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="quota" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Spot GPU capacity trades a steep discount for the provider's right to <code>____</code> it with short notice.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="reclaim,reclaim it" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A steady, predictable baseline workload is the right fit for <code>____</code> capacity, not spot.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="reserved" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A Terraform variable <code>____</code> block rejects an untagged GPU resource at <code>plan</code> time, before anything is provisioned.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="validation" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> The three mandatory cost-attribution tags this chapter enforces are team, project, and <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="environment" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through quota, capacity type, and tagging enforcement in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the exact mechanism and the exact trade-off (checkpoint/resume for spot, billing-time match for reserved) &mdash; always be ready to walk through a real or specific hypothetical fleet, not just define the terms.</li>
+    <li>Pair this set with Session 7.3's module-design questions and Session 7.4's state-management questions for a fuller picture of real Infrastructure-as-Code operational reasoning across this stretch of the course.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-7-6-week-7-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

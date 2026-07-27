@@ -1,0 +1,72 @@
+[
+  {
+    "name": "research-finetune-a100",
+    "instance_type": "p4d.24xlarge",
+    "count": 2,
+    "capacity_type": "spot",
+    "hours_per_month": 400,
+    "tags": {
+      "team": "research-ml",
+      "project": "llm-pretrain",
+      "environment": "dev",
+      "workload": "batch-training"
+    }
+  },
+  {
+    "name": "inference-llm-serving",
+    "instance_type": "g5.2xlarge",
+    "count": 6,
+    "capacity_type": "on_demand",
+    "hours_per_month": 720,
+    "tags": {
+      "team": "platform-ml",
+      "project": "llm-inference",
+      "environment": "prod",
+      "workload": "inference"
+    }
+  },
+  {
+    "name": "inference-burst-pool",
+    "instance_type": "g5.2xlarge",
+    "count": 2,
+    "capacity_type": "spot",
+    "hours_per_month": 720,
+    "tags": {
+      "team": "platform-ml",
+      "project": "llm-inference",
+      "environment": "prod",
+      "workload": "inference"
+    }
+  },
+  {
+    "name": "research-sandbox",
+    "instance_type": "g4dn.xlarge",
+    "count": 3,
+    "capacity_type": "on_demand",
+    "hours_per_month": 200,
+    "tags": {
+      "team": "research-ml",
+      "environment": "dev"
+    }
+  },
+  {
+    "name": "shadow-experiment-pool",
+    "instance_type": "g5.2xlarge",
+    "count": 1,
+    "capacity_type": "reserved",
+    "hours_per_month": 720,
+    "tags": {}
+  },
+  {
+    "name": "finetune-reserved-pool",
+    "instance_type": "p4d.24xlarge",
+    "count": 1,
+    "capacity_type": "reserved",
+    "hours_per_month": 720,
+    "tags": {
+      "team": "research-ml",
+      "project": "llm-finetune",
+      "environment": "staging"
+    }
+  }
+]

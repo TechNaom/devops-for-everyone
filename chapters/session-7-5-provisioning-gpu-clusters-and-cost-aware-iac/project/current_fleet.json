@@ -1,0 +1,56 @@
+[
+  {
+    "name": "research-pretrain-fleet",
+    "instance_type": "p4d.24xlarge",
+    "count": 8,
+    "capacity_type": "on_demand",
+    "hours_per_month": 720,
+    "workload": "batch-training",
+    "tags": { "team": "research-ml", "project": "llm-pretrain", "environment": "dev" }
+  },
+  {
+    "name": "research-finetune-fleet",
+    "instance_type": "g5.2xlarge",
+    "count": 10,
+    "capacity_type": "on_demand",
+    "hours_per_month": 500,
+    "workload": "batch-training",
+    "tags": { "team": "research-ml", "project": "llm-finetune", "environment": "dev" }
+  },
+  {
+    "name": "inference-baseline-fleet",
+    "instance_type": "g5.2xlarge",
+    "count": 4,
+    "capacity_type": "on_demand",
+    "hours_per_month": 720,
+    "workload": "inference",
+    "tags": { "team": "platform-ml", "project": "llm-inference", "environment": "prod" }
+  },
+  {
+    "name": "inference-burst-fleet",
+    "instance_type": "g5.2xlarge",
+    "count": 3,
+    "capacity_type": "on_demand",
+    "hours_per_month": 300,
+    "workload": "inference",
+    "tags": { "team": "platform-ml", "project": "llm-inference", "environment": "prod" }
+  },
+  {
+    "name": "platform-experiments-fleet",
+    "instance_type": "g4dn.xlarge",
+    "count": 5,
+    "capacity_type": "on_demand",
+    "hours_per_month": 200,
+    "workload": "batch-training",
+    "tags": { "team": "platform-eng" }
+  },
+  {
+    "name": "shadow-eval-fleet",
+    "instance_type": "g4dn.xlarge",
+    "count": 2,
+    "capacity_type": "on_demand",
+    "hours_per_month": 720,
+    "workload": "batch-training",
+    "tags": { "team": "research-ml", "project": "llm-eval", "environment": "staging" }
+  }
+]

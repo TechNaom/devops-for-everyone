@@ -1,0 +1,32 @@
+{
+  "resources": {
+    "gpu-pool-a100-prod": {
+      "type": "gpu_node_pool",
+      "instance_type": "a100-80gb",
+      "count": 6,
+      "spot": true,
+      "tags": {"team": "ml-platform", "env": "prod"}
+    },
+    "sg-model-serving": {
+      "type": "security_group",
+      "ingress_ports": [443, 8443, 22],
+      "allowed_cidrs": ["10.0.0.0/16", "0.0.0.0/0"]
+    },
+    "gpu-quota-us-east-a100": {
+      "type": "gpu_quota_request",
+      "gpu_type": "a100",
+      "requested_count": 16,
+      "region": "us-east-1"
+    },
+    "bucket-model-artifacts": {
+      "type": "storage_bucket",
+      "public_read": true,
+      "tags": {"team": "ml-platform", "cost-center": "cc-4471", "env": "prod"}
+    },
+    "snapshot-debug-vol": {
+      "type": "storage_bucket",
+      "public_read": false,
+      "tags": {}
+    }
+  }
+}

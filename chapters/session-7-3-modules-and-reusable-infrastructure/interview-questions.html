@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 7.3: Modules & Reusable Infrastructure — strong-answer, red-flag, and follow-up breakdowns on the module function analogy, copy-paste drift, variable-vs-convention design, module versioning, and the gpu-node-pool module's leaky-abstraction cost, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-3" data-chapter-id="session-7-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.3 Interview Prep</span>
+    <span class="reading-time">9 min read</span>
+  </div>
+  <h1>Interview Questions: Modules & Reusable Infrastructure</h1>
+  <p>
+    Interviewers lean on these questions because module design is where "I
+    know Terraform has a <code>module</code> block" turns into "I can be
+    trusted to design infrastructure a whole team shares without it
+    quietly rotting" &mdash; a candidate who's actually built and versioned
+    a shared module describes the exact mechanical failure modes (a copy
+    that drifts, an unpinned source that silently changes underneath a
+    team, a 40-variable module nobody can hold in their head); a candidate
+    who's only skimmed the docs describes vague generalities about "code
+    reuse." Each question below includes what a strong answer sounds like,
+    common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Explain the function analogy for a Terraform module precisely — what plays the role of parameters, what plays the role of the function body, and what plays the role of the return value?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A module's declared <code>variable</code> blocks play the role of function parameters &mdash; the inputs a call site must (or may) supply. The module's internal <code>resource</code> blocks play the role of the function body &mdash; the actual work done, hidden from the caller's perspective. The module's <code>output</code> blocks play the role of the return value &mdash; values the caller can read back (like a provisioned node pool's ID) without needing to know how they were computed. A <code>module</code> block in a root module (or another module) is the call site, exactly like invoking a function: it supplies specific argument values and, optionally, reads the outputs back. Nothing about this is a new Terraform primitive &mdash; <code>variable</code>, <code>resource</code>, and <code>output</code> are the same blocks used everywhere else; the module block is just the mechanism for instantiating a whole bundle of them repeatedly.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a module as "just a folder of Terraform files" with no mention of the declared interface (variables in, outputs out) that makes it callable rather than merely organizational. Also a red flag: claiming a module changes what <code>resource</code> blocks can do, rather than correctly framing it as a wrapper around the exact same resource blocks.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Can the same module be called more than once in the same configuration, with different inputs each time?" (Strong answer: yes &mdash; that's the entire point; a <code>gpu-node-pool</code> module gets called once per team, each with its own <code>team_name</code>/<code>gpu_type</code>/<code>gpu_count</code>, the same way a function gets called repeatedly with different arguments.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why does copy-pasting .tf files across environments cause real problems in practice, and why doesn't "just be disciplined about keeping the copies in sync" actually solve it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A copy of a <code>.tf</code> file is a fork, not a live reference back to a shared source &mdash; the moment <code>staging/main.tf</code> and <code>prod/main.tf</code> exist as two separate files with the same starting content, nothing mechanically keeps them synchronized going forward. When someone fixes a bug in one copy (commonly whichever environment had the incident that surfaced it), that fix lives only in the file it was applied to; every other copy silently keeps the old, buggy configuration until someone notices the divergence and manually re-applies the same fix everywhere else. "Be more disciplined" doesn't fix this because the problem isn't a lapse in attention &mdash; it's structural: there's no mechanism forcing every copy to stay in sync, so consistency depends on every engineer, every time, remembering to propagate every change to every other copy by hand, which reliably fails to happen as the number of environments and teams grows. A module fixes this by construction: every call site references the same underlying module source, so a fix applied once is available to every caller automatically the next time they re-plan.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as a process/communication problem solvable with a checklist or a stronger PR review culture, rather than recognizing it as a structural gap with no mechanism enforcing sync. Also a red flag: not being able to name the specific trigger (someone fixes a bug in one environment because that's the one that had the incident) that makes drift concrete rather than abstract.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team already has six environments copy-pasted this way, what's the actual migration path to a shared module, and what's risky about it?" (Strong answer: extract the common resources into a module, parameterize exactly the values that differ across the six copies, then migrate each environment's root module to call it one at a time &mdash; the real risk is that the copies have ALREADY drifted in undiscovered ways, so migrating one environment may reveal it was relying on a difference nobody had documented, requiring careful diffing before cutover, not a blind find-and-replace.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> How would you decide whether a given value inside a module should be an input variable or a hardcoded convention? Give a concrete example of getting this wrong in each direction.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The test is whether different call sites genuinely, legitimately need different values, and whether getting it wrong has real consequences either way. If yes, it should be a variable (a team's GPU count or GPU type — different teams truly need different values, and forcing everyone onto one hardcoded value would make the module useless for anyone who needs something else). If the "right" answer is the same for every call site, and exposing it as a variable would only invite inconsistency the module exists to prevent, it should be a hardcoded convention (a tagging schema's key names — there's no legitimate reason one team should use <code>"team"</code> and another <code>"owner"</code> for the same concept). Getting it backwards in the variable direction: making the tag key name itself a variable lets one team pass <code>"owner"</code> and another <code>"team_owner"</code>, and now cost-attribution tooling reading tags across the fleet has to handle both — the exact copy-paste-era drift problem, just moved one level up into "inconsistent module usage." Getting it backwards in the convention direction: hardcoding GPU type forces every team that needs a different SKU to either fork the module or petition its maintainer for a change, recreating exactly the bottleneck or the fork-and-drift problem modules exist to prevent.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering "just make everything a variable, it's more flexible" — that's precisely the 40-variable-module failure mode the lesson warns against: an interface nobody, including its own maintainer, can hold in their head. Also a red flag: giving only one direction of the "getting it wrong" example rather than both.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A module currently hardcodes its naming pattern as `${team_name}-${gpu_type}-pool`. A new team says their internal convention requires a different pattern. Do you add a `naming_pattern` variable?" (Strong answer: not immediately — first ask whether this is a genuine, recurring need across multiple teams or a one-off preference; if it's one team's idiosyncratic ask, the module maintainer should push back and ask them to adopt the shared convention, since a `naming_pattern` variable reopens exactly the inconsistent-naming problem the hardcoded convention exists to prevent. If it turns out to be a real, recurring organizational need, that's a signal the convention itself needs to change for everyone, not that it should become a per-caller variable.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What actually goes wrong if a team calls a shared module with no version pin on its source, and how does pinning to a tag or semver constraint fix it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>With no <code>ref</code> or <code>version</code> qualifier at all, the module source resolves to whatever the latest commit on the module repository's default branch happens to be at the moment <code>terraform init</code> runs — there's no pin, so there's no guarantee two different <code>init</code> runs, even minutes apart, pull identical module code. Concretely: the module's own maintainer pushes a change to that default branch — adding a new required variable, changing a hardcoded convention, altering a resource's behavior — completely unrelated to anything a particular downstream team is doing, and the very next time that team runs <code>terraform init</code> (a CI pipeline re-running nightly, for instance), they silently pick up the change with zero warning and zero review opportunity, and <code>terraform plan</code> may fail outright or silently produce a different plan than they expect. Pinning with <code>?ref=v1.4.0</code> (a tag), a specific commit SHA, or a semver constraint like <code>version = "~> 1.4"</code> on the Terraform Registry means that team only adopts a new module version when they deliberately bump the pin themselves, on their own schedule, after reviewing what changed.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as a theoretical concern rather than describing the concrete failure chain (an unrelated upstream change, a nightly CI run, a plan that suddenly fails or differs with no code change on the caller's side). Also a red flag: conflating pinning a module version with pinning a provider version — they're the same discipline applied at different layers, but a candidate should be able to name both explicitly if asked.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you pin to a semver constraint like `~> 1.4` instead of an exact tag like `v1.4.0`, what are you trading away?" (Strong answer: `~> 1.4` allows any `1.4.x` patch release to be pulled automatically, trading a small amount of the same "silent change" risk — a patch release could still contain an unexpected behavior change — for not having to manually bump the pin for every routine patch; an exact tag or commit SHA gives up that convenience entirely for maximum determinism. Which is right depends on how much the team trusts the module's own semver discipline.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A module abstracts away implementation detail on purpose — what does that cost you when something goes wrong inside it, and what would you actually do, as the module's designer, to reduce that cost?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>This is the leaky-abstraction cost: the module hides its internal resources and logic on purpose, which is exactly what makes it reusable and consistent — but it also means a caller who only reads their own `module "gpu_pool" { ... }` block cannot fully reason about what actually got provisioned without reading the module's own source, the same way a function caller sometimes has to step past the function signature and into its body to debug a subtle issue. Concretely, that cost shows up as: a caller confused why a default they never set (say, `priority_class`) got applied at all, or a validation rule rejecting a value they assumed would be fine, with no clue where to even look. As the designer, three concrete things reduce this cost without eliminating the abstraction: give every variable a real `description` field stating not just its type but its default's value and intent, so a caller understands an input without opening `main.tf`; expose the actually-applied values as module outputs (not just an ID, but the pool's real tags, its real name, its effective priority class) so a caller can verify what was provisioned by reading outputs instead of digging into the module's internals; and keep the module small and single-purpose — one clearly-named thing (provisioning a GPU node pool) rather than an all-things-GPU module that also handles storage, networking, and IAM, since a module that does one thing is far easier to read end-to-end when something does go wrong.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming a well-designed module eliminates this cost entirely, or that a caller should never need to read a module's source — that's not true, and pretending otherwise is a sign of not having actually debugged a production module issue. Also a red flag: offering only one mitigation instead of naming multiple concrete, complementary ones.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a caller absolutely should never need to read the module's internals to understand a specific behavior, what does that tell you about the module's design?" (Strong answer: that specific behavior probably shouldn't be a silent hardcoded convention at all — it should either be surfaced as an explicit output so it's visible without reading source, or, if it's genuinely something callers need to reason about and vary, it may belong as a variable after all; the leaky-abstraction cost is manageable for things a caller only occasionally needs to verify, not for things they need to actively reason about on every call.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A Terraform module's <code>variable</code>, <code>resource</code>, and <code>output</code> blocks play the role of a <code>____</code>'s parameters, body, and return value, respectively.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="function" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A copy-pasted <code>.tf</code> file is a <code>____</code>, not a reference — nothing keeps it in sync with the original.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="fork" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A module with 40 optional variables isn't more flexible than one with 6 — it's an interface nobody, including its own <code>____</code>, can hold in their head.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="maintainer" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> With no <code>ref</code> or <code>version</code> qualifier, a module's <code>source</code> resolves to whatever the <code>____</code> branch contains at <code>terraform init</code> time.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="default" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A module's abstraction cost is that it's <code>____</code> — debugging what it provisions sometimes requires reading its internals, not just its declared interface.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="leaky" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through module design, versioning, and the leaky-abstraction trade-off in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual mechanism (why a copy drifts, why an unpinned source is dangerous, the specific consequence of getting variable-vs-convention wrong in each direction) and concrete examples, not just topic recall &mdash; always be ready to walk through a real or specific hypothetical failure, not just define the terms.</li>
+    <li>Pair this set with Session 7.4's state-management content for a fuller picture of how dozens of module call sites across several environments actually get their provisioned state tracked and locked at scale.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-7-4-state-management-at-scale/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

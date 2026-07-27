@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 7.1: Why Infrastructure as Code — strong-answer, red-flag, and follow-up breakdowns on click-ops, configuration drift, declarative vs. imperative IaC, and why AI infrastructure raises the stakes, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-1" data-chapter-id="session-7-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Why Infrastructure as Code</h1>
+  <p>
+    Interviewers reach for questions like these because "we use
+    Terraform" and "I understand what problem IaC actually solves, and
+    why click-ops fails silently instead of loudly" are very different
+    claims, and the gap between them shows up fast under follow-up. Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What's actually wrong with click-ops, beyond it being slower than writing code? Why is "it works, I clicked it, and it's still there" not good enough?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Click-ops isn't primarily a speed problem — it's a source-of-truth problem. Manually configuring infrastructure through a console leaves no durable record of what was configured, why, or by whom: no diff, no commit message, no reviewer who looked at a change before it took effect. Six months later, a security group rule opened "temporarily" is indistinguishable, in the console, from every rule that's been there since day one. The honest answer to "what is our infrastructure supposed to look like" under click-ops is "whatever's currently in the console" — an observation, not a specification. A specification can be reviewed before it takes effect and compared against reality afterward; an observation can only be inspected after the fact, and only by someone who thinks to look.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only "it's slower" or "it doesn't scale" without naming the actual structural problem — no record, no review, no comparable specification. Also a red flag: treating "we have a runbook" as equivalent to IaC — a runbook is a description of code that was never actually written as code, and following it precisely is still not deterministic the way running a declarative tool against a file is.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team says 'we don't need IaC, we just need better documentation of what we click,' what's the flaw in that argument?" (Strong answer: documentation can go stale the moment reality changes and nobody updates it — it's a claim about infrastructure, not a thing capable of producing or verifying infrastructure. IaC's advantage isn't that it's better documentation; it's that the file *is* the thing that creates the infrastructure, so a stale file fails loudly — the next apply either does nothing, unexpectedly, or the next drift check flags the mismatch — instead of silently drifting out of relevance the way a wiki page does.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Define configuration drift precisely, and explain why you can't meaningfully detect drift in an environment that's pure click-ops.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Configuration drift is the gap between declared state (what a specification says should exist) and observed state (what actually exists right now, as reported by the live system). Detecting drift requires comparing those two things — which means a declared specification has to exist in the first place. In a pure click-ops environment, there's no declared state at all, so there's technically nothing for reality to diverge from. You can still notice that infrastructure looks different than someone remembers or expects, but that's a comparison against a person's memory or a stale wiki page, not a mechanical, repeatable diff against an authoritative source. Drift, in the sense that actually matters operationally, only becomes detectable once IaC has given you something concrete to compare against.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Defining drift vaguely as "infrastructure changing over time" without naming the declared-vs-observed comparison specifically. Also a red flag: claiming click-ops environments "have drift too, you just can't see it" without acknowledging that drift, as a detectable, actionable concept, requires a declared baseline to exist — the underlying instability is real, but calling it "drift" without a specification to compare against stretches the term past what it usefully means.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your drift-detection job flags a resource as 'added' — present in observed state with no corresponding declared entry. What are the two fundamentally different explanations for that finding, and how would you tell them apart?" (Strong answer: either someone created it through the console directly — a click-ops resource nobody wrote down — or the IaC configuration that's supposed to declare it hasn't been applied yet, or was reverted/rolled back incompletely. Telling them apart usually means checking whether a corresponding change exists anywhere in the IaC repository's history or an open, unmerged PR — if nothing exists at all, it's click-ops; if a declaration exists but hasn't been applied, it's a process gap, not an unauthorized resource.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Explain the difference between declarative and imperative infrastructure as code, and why idempotency is the property that actually matters.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Imperative IaC is a sequence of steps describing *how* to get from nothing to the desired infrastructure — "create a VPC, then a subnet, then a security group." It has no built-in memory of what it already did: run the same script twice and you either get an error (the VPC already exists) or, worse, a silent duplicate. Declarative IaC is a specification of the desired *end state* — "there should exist a VPC with these subnets and this security group" — with no steps at all; the tool's job is to diff that desired state against whatever currently exists and reconcile the two. Run the same declarative configuration twice against unchanged infrastructure, and the second run does nothing, because nothing needs to change. That property — repeated runs always converge to the same result — is idempotency, and it's what actually matters: it's what makes re-running infrastructure code safe by default, after a failed run, a partial apply, or as a routine scheduled check, without a human first having to figure out exactly what state things were left in.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the difference as purely about file format or language (YAML vs. a scripting language) rather than about what's being expressed (steps vs. end state). Also a red flag: not being able to explain idempotency concretely — "it does the same thing every time" is vague; "running it again when nothing has changed does nothing at all, and running it again after a partial failure converges to the correct state without manual cleanup" is the actual claim.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A teammate's `terraform apply` gets killed halfway through, after some resources were created and others weren't. What do you actually do next?" (Strong answer: run `apply` again. Because the tool is declarative and idempotent, it re-diffs the current, partially-applied state against the desired configuration and creates only what's still missing — no manual bookkeeping of what succeeded and what didn't required. This is exactly the scenario where an imperative script would be dangerous to just re-run, and exactly the scenario declarative tools are designed to handle safely.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why does configuration drift carry more risk for GPU infrastructure specifically than for a typical stateless web service?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Two things compound specifically for AI/GPU infrastructure. First, GPU quota is slow and expensive to acquire — requesting more from a cloud provider can take days and involves a real approval process, and once granted it's genuine capacity being paid for whether it's used or not. Drift between declared and observed quota is costly in both directions: undiscovered extra quota is unbudgeted spend, and quota that silently reverted shows up as a training job failing to schedule, discovered at the worst possible time. Second, the blast radius of a network or security misconfiguration is larger: an over-permissive security group or a flipped public-read flag on a stateless web tier is bad, but the same mistake on a cluster holding proprietary model weights, training data, or paying-customer serving traffic is a materially bigger problem, typically discovered later and at higher cost, because there's often no equivalent to a user complaint surfacing the issue quickly the way a broken webpage would.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Giving a generic "GPUs are expensive" answer without connecting it to the *quota request process itself* being slow and approval-gated, which is the specific mechanism that makes drift costly in both directions, not just costly. Also a red flag: not distinguishing quota drift (a capacity/cost problem) from network/security drift (an exposure problem) — they're both real, but for different reasons.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would cost-attribution tagging fit into this picture, and why is it specifically harder to keep consistent by hand on a shared GPU cluster?" (Strong answer: a shared GPU cluster serving multiple teams needs every resource tagged with an owner and cost center so the bill can be allocated fairly — and a human clicking through a console repeatedly will eventually forget a tag or copy an old one forward without updating it, not from carelessness but because repetitive manual work reliably drifts over time. Codifying the tagging requirement as part of the IaC template every resource goes through — not a step a person has to remember — is what makes attribution enforceable rather than aspirational.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A teammate says "we don't need IaC, we just need better documentation of what we click." What's the flaw in that argument?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Documentation and IaC look similar on the surface — both are, in some sense, "writing down what infrastructure looks like" — but only one of them is capable of *producing or verifying* that infrastructure. A wiki page describing a security group's rules can go stale the moment someone changes the rules through the console and forgets to update the page, and nothing forces that update to happen or flags that it didn't. An IaC file, by contrast, is the actual mechanism that creates the resource — running it against current reality either does nothing (everything already matches) or shows you exactly what's different, which is precisely what makes drift detectable at all. Better documentation reduces how often people forget what was clicked; it does nothing to prevent the underlying problem, which is that there's no single, authoritative, checkable source of truth in the first place.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Conceding too much ground — e.g., "documentation is basically as good if people are disciplined about updating it." The whole point is that IaC doesn't depend on human discipline to stay accurate; a stale IaC file is detectable via drift-checking or a failed apply, while a stale wiki page requires someone to notice the discrepancy on their own, which is exactly the failure mode click-ops already has.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Is there ever a legitimate case for click-ops, even on a team that has IaC everywhere else?" (Strong answer: yes — a genuine, one-time, throwaway sandbox experiment that will be torn down in an hour and never touched again has essentially zero cost from staying undocumented, and the overhead of writing a full configuration for it can legitimately exceed its value. The line isn't "console access is banned" — it's "anything that survives past a quick, disposable experiment, anything another engineer will need to reproduce, anything that costs real money on an ongoing basis, gets codified before it's considered real infrastructure.")</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Click-ops leaves no durable record of what was configured, why, or by whom — the console shows current state, not <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="intent,history,intent or history" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Drift requires a declared __________ to exist before it can be detected at all.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="specification,spec,state" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Running the same declarative configuration repeatedly always converges to the same result — this property is called <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="idempotency" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A(n) __________ script has no memory of what it already did — running it twice can error out or create a duplicate.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="imperative" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> GPU <code>____</code> requests are slow, expensive, and approval-gated — making drift around them costly whether it's an unbudgeted increase or a silent decrease.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="quota" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through click-ops, drift, and declarative vs. imperative IaC in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (declared vs. observed state, why idempotency specifically matters, why a wiki page isn't a substitute for IaC), not just "we should use Terraform" — always be ready to trace a real or hypothetical drift finding through to a concrete decision, the way the Pro-path project's policy work does.</li>
+    <li>Pair this set with Session 7.2's Terraform-specific questions next, since this session's abstract case for IaC is exactly what Terraform's <code>plan</code>/<code>apply</code> workflow is built to operationalize.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-7-2-terraform-fundamentals/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

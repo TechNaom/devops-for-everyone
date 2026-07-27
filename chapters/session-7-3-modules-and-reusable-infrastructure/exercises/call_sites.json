@@ -1,0 +1,46 @@
+[
+  {
+    "name": "research_pool",
+    "inputs": {
+      "team_name": "research",
+      "gpu_type": "a100",
+      "gpu_count": 4,
+      "priority_class": "high"
+    }
+  },
+  {
+    "name": "finetuning_pool",
+    "inputs": {
+      "team_name": "finetuning",
+      "gpu_type": "h100",
+      "gpu_count": 2
+    }
+  },
+  {
+    "name": "batch_inference_pool",
+    "inputs": {
+      "team_name": "batch-inference",
+      "gpu_type": "l4",
+      "gpu_cnt": 8
+    }
+  },
+  {
+    "name": "legacy_pool",
+    "inputs": {
+      "team_name": "legacy",
+      "gpu_type": "a100",
+      "gpu_count": "4",
+      "node_taint": "gpu-only"
+    }
+  },
+  {
+    "name": "codegen_pool",
+    "inputs": {
+      "team_name": "codegen",
+      "gpu_type": "a100",
+      "gpu_count": 1,
+      "enable_autoscaling": false,
+      "spot_instances": true
+    }
+  }
+]

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 7.2: Terraform Fundamentals — find and fix a missing required argument and a hardcoded value in a GPU-instance Terraform configuration, then read a simulated plan diff.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-2" data-chapter-id="session-7-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.2 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Fix the Missing Argument and Read the Plan Diff</h1>
+  <p>
+    <code>main.tf</code> declares a single <code>aws_instance.gpu_trainer</code>
+    resource for a GPU training node, but it's buggy in two ways: a required
+    argument is missing entirely, and a value is hardcoded that should read
+    from a variable instead. Your job: find both bugs using the same
+    reasoning this session's lesson walked through &mdash; which arguments
+    does <code>aws_instance</code> actually require, and which values should
+    be inputs rather than baked in? &mdash; fix them, and then read what a
+    simulated <code>plan</code> diff tells you about the result.
+  </p>
+
+  <div class="what-is">
+    <span class="label">A note on tooling for this exercise</span>
+    There is no real <code>terraform</code> binary available in this
+    exercise environment. <code>plan_diff.py</code>, included here, is a
+    deliberately narrow, exercise-specific script that structurally parses
+    <code>main.tf</code> and <code>variables.tf</code> with regular
+    expressions (not a general HCL parser) and simulates a
+    <code>terraform plan</code>-style diff against <code>state.json</code>
+    &mdash; a hand-written stand-in for what <code>terraform show -json</code>
+    would report from a prior apply. It doesn't call Terraform or any cloud
+    API; it's a stand-in for the reasoning <code>plan</code> does, not the
+    real tool. If you do have a real Terraform CLI and AWS credentials
+    available, running the real <code>terraform init</code>/<code>plan</code>
+    against your fixed files (after supplying a real
+    <code>-var="ami=..."</code>) is the best way to see the live-tool
+    version of the same diff.
+  </div>
+
+  <div class="download-links">
+    <a href="outputs.tf">outputs.tf (correct, don't edit)</a>
+    <a href="state.json">state.json (recorded prior state, don't edit)</a>
+    <a href="main.tf">main.tf (the buggy configuration)</a>
+    <a href="variables.tf">variables.tf (buggy &mdash; missing a variable)</a>
+    <a href="plan_diff.py">plan_diff.py (structural validator + diff simulator)</a>
+    <a href="solution/main.tf">solution/main.tf (reference fix)</a>
+    <a href="solution/variables.tf">solution/variables.tf (reference fix)</a>
+    <a href="solution/README.md">solution/README.md (full reference walkthrough)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read all three <code>.tf</code> files before touching anything</h3>
+    <p>
+      Look at <code>main.tf</code>'s <code>aws_instance.gpu_trainer</code>
+      block. A real AWS provider requires both <code>ami</code> and
+      <code>instance_type</code> for this resource type &mdash; which one is
+      missing entirely, and which one is present but hardcoded instead of
+      reading from a variable? Then look at <code>variables.tf</code>. Does
+      it declare every variable <code>main.tf</code> actually references?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Run the structural validator against the buggy files</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-2.sh</span>
+      </div>
+      <pre><code>python plan_diff.py main.tf variables.tf state.json</code></pre>
+    </div>
+    <p>
+      This should fail immediately with something like
+      <code>ERROR: aws_instance.gpu_trainer is missing required argument(s): ami</code>
+      &mdash; the same failure a real <code>terraform plan</code> or
+      <code>terraform validate</code> would surface, just caught by a narrow
+      regex parser instead of Terraform's real HCL parser.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Fix <code>variables.tf</code> first</h3>
+    <p>
+      Add the missing <code>ami</code> variable. Think carefully about
+      whether it should have a default value &mdash; this session's lesson
+      covers exactly this question for this exact variable, and the
+      reasoning transfers directly.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Fix <code>main.tf</code> and re-run the validator</h3>
+    <p>
+      Set the missing argument from the variable you just declared, and
+      replace the hardcoded <code>instance_type</code> literal with a
+      reference to <code>var.instance_type</code> instead.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">step-4.sh</span>
+      </div>
+      <pre><code>python plan_diff.py main.tf variables.tf state.json</code></pre>
+    </div>
+    <p>
+      You should now see a simulated plan diff instead of an error.
+      <code>state.json</code> records a prior instance with
+      <code>instance_type = "t3.micro"</code>; once your fix resolves
+      <code>var.instance_type</code>'s default (<code>g4dn.xlarge</code>),
+      notice which diff marker the script uses for that specific change, and
+      why.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      The diff from Task 4 marks the <code>instance_type</code> change with
+      <code>-/+</code>, not <code>~</code>. Explain, in your own words, why
+      an EC2 instance's <code>instance_type</code> can't be changed in place
+      through the AWS API, and why it matters that this shows up as a
+      destroy-and-recreate in <code>plan</code> output <em>before</em>
+      anyone runs <code>apply</code> against a real, possibly running GPU
+      instance &mdash; not just as a report after the fact.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt
+    like "write a Terraform config for a GPU instance" gets you generically
+    correct HCL with no diagnostic value at all &mdash; the actual skill this
+    exercise teaches is the <em>debugging sequence</em> (spot a missing
+    required argument, distinguish "should be a variable" from "should stay
+    hardcoded," and correctly read a destroy-and-recreate marker in a plan
+    diff before applying), not just a correct final file. A good prompt has
+    to ask for both: a fixed, variable-driven configuration, and the exact
+    reasoning for why the <code>instance_type</code> change forces a replace
+    instead of an in-place update.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Fix this Terraform config for a GPU training instance -- it's missing a required ami argument and hardcodes instance_type -- and explain exactly why changing instance_type forces a destroy-and-recreate instead of an in-place update..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it explain why the <code>ami</code>
+        variable should deliberately have no default, and does it correctly
+        name <code>-/+</code> (forces replacement) rather than calling it
+        just "an update"? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Here's a Terraform configuration for a GPU training instance
+(aws_instance.gpu_trainer) that's missing its required `ami` argument
+entirely, and hardcodes `instance_type` instead of reading it from a
+variable. Fix both variables.tf and main.tf: add the missing `ami` variable
+(tell me explicitly whether it should have a default value, and why, given
+that AMI IDs are region-specific), and make `instance_type` read from
+`var.instance_type` instead of the hardcoded literal.
+
+Then, given a recorded prior state where this same instance currently has
+`instance_type = "t3.micro"`, walk me through what a real `terraform plan`
+would show once instance_type resolves to a different value like
+`g4dn.xlarge`: which diff marker does it use (not `~`), why can't
+instance_type be changed in place through the AWS API, and why does it
+matter that this shows up in `plan` output before anyone runs `apply`
+against a real, possibly running GPU instance?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no live cloud account to actually apply this configuration
+    against as part of this exercise. Compare your fixed
+    <code>main.tf</code>/<code>variables.tf</code> and your Task 5 answer
+    against <a href="solution/README.md">solution/README.md</a>, once
+    you've made a genuine attempt.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

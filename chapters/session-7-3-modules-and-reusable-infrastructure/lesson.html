@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.3 Modules & Reusable Infrastructure — DevOps for Everyone</title>
+<meta name="description" content="What a Terraform module actually is, why copy-pasted .tf files rot across environments, designing a module interface a team can actually share, pinning module versions, and a concrete gpu-node-pool module example with its honest leaky-abstraction trade-off.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.3</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Modules & Reusable Infrastructure</h1>
+  <p><em>Session 7.2 taught you the three ingredients of Terraform: providers, resources, and state. That's enough to provision a single environment once. It is not enough to run infrastructure for a real team, because a real team provisions "prod" and "staging" and "dev" and three more feature environments next quarter &mdash; and the moment a team's answer to "reuse" becomes "copy the <code>.tf</code> files into a new folder," it has quietly signed up for a maintenance problem it usually doesn't notice until it's expensive.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#what-is-a-module">1. What a Terraform Module Actually Is</a>
+    <a href="#designing-interfaces">2. Designing Good Module Interfaces</a>
+    <a href="#versioning">3. Versioning Modules</a>
+    <a href="#gpu-node-pool">4. The gpu-node-pool Module &amp; the Leaky Abstraction Cost</a>
+  </nav>
+
+  <div class="hook">
+    A Terraform module is not a new primitive bolted onto the language
+    &mdash; it's the same <code>variable</code>/<code>resource</code>/<code>output</code>
+    blocks Session 7.2 already taught you, wrapped with a declared
+    interface so they can be called from multiple places without being
+    retyped. Understanding modules well is the difference between "I can
+    write a Terraform file" and "I can build infrastructure a team can
+    actually share" &mdash; and the concrete example this chapter builds
+    around, a <code>gpu-node-pool</code> module, is exactly the kind of
+    reusable building block a real AI platform team leans on so that
+    provisioning GPU capacity isn't reinvented, slightly differently and
+    slightly wrong, by every team that needs one.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="what-is-a-module">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. What a Terraform Module Actually Is</h2>
+
+    <h3>The function analogy, taken seriously</h3>
+    <p>
+      The cleanest mental model for a Terraform module is a
+      <strong>function</strong> in a general-purpose programming language.
+      A function takes parameters, does some work, and returns values
+      &mdash; and critically, the calling code doesn't need to know
+      <em>how</em> the function does its work, only what it needs to hand
+      in and what it gets back. A Terraform module is exactly this shape:
+      it takes <strong>input variables</strong>, declares some number of
+      <strong>resources</strong> internally, and exposes <strong>output
+      values</strong> &mdash; and a <em>root module</em> (the
+      <code>.tf</code> files where you actually run
+      <code>terraform apply</code>) calls it with a <code>module</code>
+      block, the same way calling code invokes a function.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">modules/gpu-node-pool/variables.tf</span>
+      </div>
+      <pre><code>variable "team_name" {
+  type        = string
+  description = "Owning team, used for tagging and naming"
+}
+
+variable "gpu_type" {
+  type        = string
+  description = "GPU SKU, e.g. \"a100\" or \"h100\""
+}
+
+variable "gpu_count" {
+  type        = number
+  description = "Number of GPU-attached nodes to provision"
+}</code></pre>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">modules/gpu-node-pool/main.tf + outputs.tf</span>
+      </div>
+      <pre><code>resource "cloud_gpu_node_pool" "this" {
+  name       = "${var.team_name}-${var.gpu_type}-pool"
+  gpu_type   = var.gpu_type
+  node_count = var.gpu_count
+  tags = {
+    team  = var.team_name
+    owner = var.team_name
+  }
+}
+
+output "node_pool_id" {
+  value = cloud_gpu_node_pool.this.id
+}</code></pre>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">environments/prod/main.tf &mdash; a root module CALLING it</span>
+      </div>
+      <pre><code>module "research_team_pool" {
+  source    = "../../modules/gpu-node-pool"
+  team_name = "research"
+  gpu_type  = "a100"
+  gpu_count = 4
+}</code></pre>
+    </div>
+
+    <p>
+      Nothing here is a new Terraform primitive &mdash;
+      <code>variable</code>, <code>resource</code>, and <code>output</code>
+      blocks are exactly what Session 7.2 covered. The only new idea is
+      the <code>module</code> block: a call site that instantiates the
+      whole bundle with a specific set of inputs, the same file layout
+      reused as many times as there are teams that need a GPU node pool.
+    </p>
+
+    <h3>Why copy-pasted <code>.tf</code> files rot</h3>
+    <p>
+      Before modules exist as an option, the default way to "reuse"
+      Terraform is to copy a working <code>.tf</code> file from one
+      environment's folder into another and hand-edit the values that
+      differ. This looks harmless on day one and becomes a real liability
+      by month three, for a specific, mechanical reason:
+      <strong>a copy is not a reference &mdash; it's a fork.</strong> The
+      moment <code>staging/main.tf</code> and <code>prod/main.tf</code>
+      are two separate files with the same content, they have already
+      started to drift, because nothing keeps them in sync. A month
+      later, someone fixes a misconfigured security group rule in
+      <code>prod</code> &mdash; and <code>staging</code>, <code>dev</code>,
+      and the three feature branches nobody remembers exist all silently
+      keep the old, buggy rule, because the fix was applied to one copy
+      of the code, not to a shared definition every environment actually
+      depends on.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... why "just copy the folder" feels fine at first and isn't?</span>
+      Copy-paste infrastructure scales badly with exactly the variable
+      that matters most: number of environments and number of teams. Two
+      near-identical folders are genuinely manageable by hand. Six folders
+      across three environments and four teams, each with its own small,
+      forgotten divergence, is not a folder structure anyone can audit by
+      reading it &mdash; it's a set of undocumented differences nobody
+      chose deliberately, discovered one incident at a time. A module
+      fixes this by construction: every call site references the
+      <em>same</em> underlying module source, so a fix applied to the
+      module is available to every environment the next time it re-runs
+      <code>terraform plan</code>, not silently absent from five of six
+      copies.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A module is a function: input variables in, internal resources, output values out &mdash; called via a <code>module</code> block.</li>
+        <li>Nothing new is invented; <code>variable</code>/<code>resource</code>/<code>output</code> are the exact blocks Session 7.2 covered, now wrapped with a callable interface.</li>
+        <li>A copy-pasted <code>.tf</code> file is a fork, not a reference &mdash; nothing keeps two copies in sync, so drift accumulates silently.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="designing-interfaces">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Designing Good Module Interfaces</h2>
+
+    <h3>The real design question: what's a variable, and what's a convention?</h3>
+    <p>
+      Writing a module that technically works is easy &mdash; wrap some
+      resources in a folder, expose every value anyone could conceivably
+      want to change as a <code>variable</code>, and call it done. This is
+      also how a module ends up with 40 optional variables, most of which
+      nobody calling the module has ever set, half of which nobody
+      remembers the purpose of six months later. A module with 40 knobs
+      isn't more flexible than a module with 6 &mdash; it's <em>harder to
+      use correctly</em>, because every caller now has to understand 40
+      things to be confident they configured it right.
+    </p>
+    <p>
+      The actual design skill is deciding, for every value inside the
+      module, whether it should be:
+    </p>
+    <ul>
+      <li><strong>An input variable</strong> &mdash; because different
+        call sites genuinely, legitimately need different values, and
+        getting it wrong has real consequences (a team's GPU count, its
+        priority class, which team owns the resources for tagging).</li>
+      <li><strong>A hardcoded convention</strong> &mdash; because the
+        "right" answer is the same for every call site, and exposing it
+        as a variable would only invite inconsistency the module exists
+        to prevent (a fixed tagging schema's <em>key names</em>, a fixed
+        naming pattern, a security rule every node pool should have
+        regardless of who's calling the module).</li>
+    </ul>
+
+    <div class="what-is">
+      <span class="label">What is... what happens when this judgment call goes wrong in each direction?</span>
+      Turning something into a variable that should have been a hardcoded
+      convention re-introduces the exact inconsistency modules exist to
+      prevent &mdash; if <code>tag_key_for_owner</code> is a variable, one
+      team calls it with <code>"owner"</code>, another with
+      <code>"team_owner"</code>, and cost-attribution tooling reading tags
+      across the fleet now has to handle both. Going the other direction
+      &mdash; hardcoding something that genuinely needs to vary, like GPU
+      type &mdash; forces every team that needs a different GPU SKU to
+      either fork the module (right back to Part 1's problem) or petition
+      the module's maintainer, its own kind of bottleneck.
+    </div>
+
+    <h3>Sane defaults reduce the interface without removing flexibility</h3>
+    <p>
+      The tool that keeps a necessary variable from turning into cognitive
+      overhead is a <strong>sane default</strong>: declare the variable, so
+      a call site <em>can</em> override it, but give it a default value
+      that's correct for the overwhelming majority of callers.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">variables.tf &mdash; sane defaults</span>
+      </div>
+      <pre><code>variable "priority_class" {
+  type        = string
+  description = "Kubernetes priority class for workloads on this pool"
+  default     = "standard"
+}
+
+variable "enable_autoscaling" {
+  type        = bool
+  description = "Whether the node pool participates in cluster autoscaling"
+  default     = true
+}</code></pre>
+    </div>
+
+    <p>
+      A caller who needs a <code>research</code> team's pool to run at
+      <code>high</code> priority sets <code>priority_class = "high"</code>
+      explicitly; every other caller gets <code>"standard"</code> for
+      free. Required variables should be reserved for values with no sane
+      universal default, where forcing the caller to make an explicit
+      choice is the point &mdash; a team name has no sane default; a
+      priority class usually does.
+    </p>
+
+    <h3>Validation rules catch mistakes at plan time, not at 2am</h3>
+    <p>
+      A well-designed module's interface doesn't just declare types
+      &mdash; it constrains the values a caller is allowed to pass, so a
+      typo or an unsupported combination fails immediately at
+      <code>terraform plan</code>, not somewhere downstream in a provider
+      error.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">variables.tf &mdash; a validation block</span>
+      </div>
+      <pre><code>variable "gpu_type" {
+  type = string
+  validation {
+    condition     = contains(["a100", "h100", "l4"], var.gpu_type)
+    error_message = "gpu_type must be one of: a100, h100, l4."
+  }
+}</code></pre>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Deciding variable vs. hardcoded convention is a judgment call: things that genuinely vary per call site are variables; things that should be consistent everywhere are conventions.</li>
+        <li>Sane defaults let most callers ignore a variable entirely while the rare caller who needs to override it still can.</li>
+        <li>Validation blocks catch a bad value at <code>terraform plan</code> time instead of a confusing failure downstream.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="versioning">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Versioning Modules</h2>
+
+    <h3>Why an unpinned module source is a live wire into your infrastructure</h3>
+    <p>
+      A module's <code>source</code> argument almost always points
+      somewhere outside the calling file &mdash; in any real shared setup,
+      a Git repository, a Terraform Registry entry, or an internal module
+      registry. The moment a module lives in its own repository with its
+      own commit history, a genuinely new question appears: with no
+      further qualifier, which version of that module does a caller
+      actually get?
+    </p>
+    <p>
+      The honest answer, with no pin at all, is <strong>whatever the
+      latest commit on the default branch happens to be at the moment
+      <code>terraform init</code> runs</strong> &mdash; which means the
+      module's own maintainer pushing an unrelated change today can
+      silently alter what every downstream caller gets the next time they
+      run <code>init</code>, with zero warning and zero opportunity to
+      review the change before it lands in their own plan.
+    </p>
+
+    <h3>Pinning to a tag or semver range</h3>
+    <p>
+      The fix is the same one Session 7.2's provider-version discipline
+      already taught you in miniature, applied to modules:
+      <strong>pin the module source to a specific, immutable
+      reference</strong> &mdash; a Git tag, a commit SHA, or (on the
+      Terraform Registry) a semantic-version constraint &mdash; so a
+      downstream consumer only gets a new version of the module when
+      <em>they</em> deliberately choose to bump the pin.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">main.tf &mdash; pinned module sources</span>
+      </div>
+      <pre><code>module "gpu_pool" {
+  source    = "git::https://github.com/our-org/tf-modules.git//gpu-node-pool?ref=v1.4.0"
+  team_name = "research"
+  gpu_type  = "a100"
+  gpu_count = 4
+}
+
+# Terraform Registry module, pinned with a semver constraint
+module "gpu_pool_registry" {
+  source  = "our-org/gpu-node-pool/cloud"
+  version = "~> 1.4"
+  team_name = "research"
+  gpu_type  = "a100"
+  gpu_count = 4
+}</code></pre>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... a concrete failure this actually causes?</span>
+      A module's maintainer adds a new required variable in the module's
+      <code>main</code> branch with no version bump and no tag. Every
+      other team's next <code>terraform init</code> (a CI pipeline
+      re-running nightly, say) silently pulls that change, and
+      <code>terraform plan</code> fails on every one of their environments
+      with "no value for required variable" &mdash; and the team debugging
+      it has no idea a completely unrelated change to shared module code
+      is the cause. Pinning to <code>v1.4.0</code> (or a commit SHA)
+      means that team's plans stay green until <em>they</em> decide to
+      bump the pin.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An unpinned module <code>source</code> resolves to whatever the default branch contains at <code>init</code> time &mdash; an invisible, unreviewed dependency.</li>
+        <li>Pin to a Git tag, a commit SHA, or a semver constraint so a new module version is adopted only when the caller deliberately bumps the pin.</li>
+        <li>This is the same discipline Session 7.2 taught for provider versions, applied one level up to modules.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="gpu-node-pool">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. A Concrete AI-Infrastructure Example &mdash; and the Cost of the Abstraction</h2>
+
+    <p>
+      Put Parts 1&ndash;3 together against the problem this program
+      actually cares about: an organization running AI workloads has
+      several teams &mdash; research, fine-tuning, batch-inference &mdash;
+      and every one of them, at some point, needs a GPU node pool. Without
+      a shared module, each team's infrastructure engineer writes their
+      own <code>.tf</code> files for this, and the result is <em>four
+      subtly different implementations</em> of "a GPU node pool":
+      different tag keys (directly breaking the cost-attribution tooling
+      Week 11 covers), inconsistent naming, one team that remembered a
+      <code>priority_class</code> and three that didn't, and quota
+      requests handled ad hoc, if at all.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">environments/prod/main.tf &mdash; the same module, two teams</span>
+      </div>
+      <pre><code>module "research_pool" {
+  source         = "git::https://github.com/our-org/tf-modules.git//gpu-node-pool?ref=v1.4.0"
+  team_name      = "research"
+  gpu_type       = "a100"
+  gpu_count      = 4
+  priority_class = "high"
+}
+
+module "finetuning_pool" {
+  source    = "git::https://github.com/our-org/tf-modules.git//gpu-node-pool?ref=v1.4.0"
+  team_name = "finetuning"
+  gpu_type  = "h100"
+  gpu_count = 2
+  # priority_class not set -- gets the module's sane default of "standard"
+}</code></pre>
+    </div>
+
+    <p>
+      Every team's node pool now gets identical tagging, identical
+      naming, identical quota-request handling, and identical
+      priority-class defaulting behavior &mdash; the <em>only</em> things
+      that differ between teams are the things that genuinely should:
+      team name, GPU type, count, and (when a team actually needs it)
+      priority. This is Part 2's variable-vs-convention judgment call,
+      made concrete.
+    </p>
+
+    <h3>The honest trade-off: consistency bought with a leaky abstraction</h3>
+    <p>
+      None of this is free, and an architect should be able to say
+      exactly what it costs, not just what it buys. The module gives
+      every caller consistency and correctness by default &mdash; but it
+      also means a team calling <code>module "gpu_pool" { ... }</code>
+      cannot fully reason about what actually got provisioned without
+      reading the module's own source, the same way a function caller who
+      wants to understand a subtle bug sometimes has to step past the
+      function signature and into its body. This is the classic
+      <strong>leaky abstraction</strong> cost: the module hides
+      implementation detail on purpose, which is exactly what makes it
+      reusable &mdash; and exactly what makes debugging a problem
+      <em>inside</em> the module require someone to go find and read code
+      that isn't in the file they're looking at.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... what actually mitigates the leaky-abstraction cost, concretely?</span>
+      Three things, none of them exotic: a module's <code>variables.tf</code>
+      should carry real <code>description</code> fields (not just a type)
+      so a caller can understand an input without opening
+      <code>main.tf</code>; <code>outputs.tf</code> should expose enough
+      (the node pool ID, its actual tags, its actual name) that a caller
+      can verify what got created without reading the module's resource
+      blocks directly; and the module itself should stay small and
+      single-purpose rather than growing into an all-things-GPU module
+      that also handles storage, networking, and IAM.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A shared <code>gpu-node-pool</code> module turns four teams' subtly-inconsistent provisioning code into one consistent, tagged, quota-aware interface everyone calls the same way.</li>
+        <li>That consistency has a real cost: a module is a leaky abstraction, and debugging what it actually provisions sometimes requires reading its internals.</li>
+        <li>Real descriptions, useful outputs, and staying small/single-purpose mitigate that cost &mdash; they don't eliminate it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">A Worked Scenario: One Typo, Four Teams, One Blast Radius</span>
+    <p>
+      Four teams each hand-rolled their own GPU node pool code before a
+      shared module existed. When the org finally consolidates onto a
+      shared <code>gpu-node-pool</code> module, a platform engineer
+      discovers, mid-migration, that the <code>research</code> team's
+      old hand-rolled code tagged pools with <code>owner</code> while
+      every other team used <code>team</code> &mdash; and the
+      cost-attribution dashboard built in Week 11 has silently been
+      under-counting <code>research</code>'s GPU spend for months because
+      it only ever queried the <code>team</code> tag key.
+    </p>
+    <p>
+      Migrating everyone onto the shared module fixes this by
+      construction: the module's hardcoded tag schema applies identically
+      to every caller, so the inconsistency simply cannot recur. But the
+      migration itself surfaces exactly Part 4's leaky-abstraction cost in
+      reverse &mdash; a team lead who reads only their own new
+      <code>module "research_pool" { ... }</code> block has no way to know
+      their pool's tags just silently changed shape (from <code>owner</code>
+      to <code>team</code>+<code>owner</code>) without reading the
+      module's <code>outputs.tf</code> or the module source itself. The
+      module's real fix isn't just "use the module" &mdash; it's pairing
+      that migration with a note in each call site's PR description
+      pointing at exactly what the module's tag schema is, so nobody is
+      surprised later.
+    </p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A Terraform module is a reusable, parameterized bundle of resources</strong> &mdash; the same <code>variable</code>/<code>resource</code>/<code>output</code> blocks Session 7.2 covered, wrapped with a declared interface so a <code>module</code> block can instantiate it repeatedly, the same way calling code invokes a function.</li>
+      <li><strong>Copy-pasted <code>.tf</code> files are a fork, not a reference</strong> &mdash; a fix applied to one environment's copy doesn't propagate to any of the others, and drift accumulates silently.</li>
+      <li><strong>Designing a good module interface is a judgment call, not a checklist</strong>: values that genuinely differ per call site become variables (with sane defaults where a universal default exists); values that should be consistent everywhere become hardcoded conventions.</li>
+      <li><strong>Pin a module's <code>source</code> to a git tag, commit SHA, or semver constraint</strong> &mdash; an unpinned source means a downstream consumer silently gets whatever the module's upstream contains at <code>init</code> time.</li>
+      <li><strong>A shared <code>gpu-node-pool</code> module</strong> (team name, GPU type, count, priority class as inputs) turns four teams' subtly-different, ad hoc GPU provisioning code into one consistent, tagged, quota-aware interface everyone calls the same way.</li>
+      <li><strong>Module abstraction has a real, honest cost</strong>: it's a leaky abstraction, mitigated by real variable descriptions, useful outputs, and keeping each module small and single-purpose &mdash; not eliminated by any of those things.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> knowing what a module is and why copy-paste rots is Core-path fluency. Designing a real module's variable interface &mdash; types, required vs. optional, sane defaults, validation rules, and a written justification for every choice &mdash; is the Pro-path, architect-owned extension this session's project takes on directly.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the Module Interface Contract Checker exercise puts this chapter's
+    variable-schema logic to work against real (and realistically broken)
+    call sites.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.5 Project: Cost-Attribution &amp; Capacity-Type Policy for a Mixed GPU Fleet — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 7.5 — audit a real, drifted 6-pool GPU fleet, design a full cost-attribution tagging policy and a spot/on-demand/reserved decision framework, and write an evidence-based, dollar-denominated savings estimate.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.5 Project</span>
+    <span class="reading-time">45&ndash;55 min, hands-on</span>
+  </div>
+  <h1>Cost-Attribution &amp; Capacity-Type Policy for a Mixed Research/Inference GPU Fleet</h1>
+  <p>
+    The Core exercise had you build a one-shot cost checker for a batch of
+    <em>proposed</em> node pools. The Pro-path build for this session is
+    the architect's version of the same problem, against a fleet that
+    already exists and has quietly drifted from any coherent policy at
+    all: a <strong>6-pool, mixed research/inference GPU fleet</strong>,
+    every single pool currently sitting on full-price on-demand capacity,
+    one pool missing its required cost-attribution tags entirely. Your
+    job is to design the policy that should have existed from day one,
+    apply it to this real fleet, and put a concrete, defensible dollar
+    figure on what it's worth.
+  </p>
+
+  <div class="download-links">
+    <a href="current_fleet.json">current_fleet.json (the fleet as it exists today &mdash; 6 pools, all on-demand)</a>
+    <a href="price_table.json">price_table.json (hourly on-demand/spot/reserved rates, same 3 instance types as the exercise)</a>
+    <a href="solution/SOLUTION.md">solution/SOLUTION.md (full reference walkthrough)</a>
+    <a href="solution/proposed_fleet.json">solution/proposed_fleet.json (the recommended, re-tagged, re-priced fleet)</a>
+  </div>
+
+  <div class="what-is">
+    <span class="label">The fleet you're auditing, at a glance</span>
+    Two research pools (<code>research-pretrain-fleet</code>,
+    <code>research-finetune-fleet</code> &mdash; checkpointed batch
+    training, tagged correctly), two inference pools
+    (<code>inference-baseline-fleet</code> &mdash; a steady, predictable
+    floor of serving traffic; <code>inference-burst-fleet</code> &mdash;
+    unpredictable extra capacity for traffic spikes, both tagged
+    correctly), one small periodic evaluation pool
+    (<code>shadow-eval-fleet</code>, tagged correctly), and one
+    ad-hoc exploratory pool (<code>platform-experiments-fleet</code>)
+    that's missing its <code>project</code> and <code>environment</code>
+    tags entirely &mdash; a pool that, under this chapter's own tagging
+    policy, should never have been provisionable in the first place.
+    Every pool, regardless of workload, is currently running on full-price
+    on-demand capacity.
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Audit the fleet against this chapter's tagging policy</h3>
+    <p>
+      For each of the 6 pools in <code>current_fleet.json</code>, check
+      whether it carries non-empty <code>team</code>, <code>project</code>,
+      and <code>environment</code> tags. Identify the one pool that fails
+      this check, and name exactly which tag(s) are missing. Write the
+      Terraform variable <code>validation</code> block (from the lesson's
+      Part 4) that would have caught this at <code>plan</code> time, and
+      state plainly: under a properly enforced policy, would this pool's
+      original <code>terraform apply</code> ever have succeeded at all?
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 2 &mdash; Classify Every Workload's Fault Tolerance, Correctly</h3>
+    <p>
+      For each of the 6 pools, decide: is this workload fault-tolerant
+      and checkpointed (a genuine spot candidate), a steady and
+      predictable baseline (a genuine reserved candidate), or something
+      that must stay on full-price on-demand because neither of the
+      other two is actually safe for it? Be precise about
+      <code>inference-baseline-fleet</code> vs.
+      <code>inference-burst-fleet</code> &mdash; both are tagged
+      <code>workload: inference</code>, but they are not the same
+      candidate for the same capacity type, and conflating them is
+      exactly the kind of mistake this task is designed to catch. Explain,
+      for each, which capacity type you'd recommend and why the other two
+      would be a mistake for that specific pool.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Design the tagging policy and the decision framework, formally</h3>
+    <p>
+      Write out, as a short, concrete policy document (not just a
+      restatement of the lesson):
+    </p>
+    <ul>
+      <li>The exact set of mandatory tags, and the Terraform <code>validation</code> rule enforcing them (reuse or extend Task 1's block).</li>
+      <li>A decision framework other engineers could actually apply without asking you: given a workload's checkpoint/resume capability and its traffic predictability, which capacity type does it get? State the rule as a flowchart or a short decision table, not a paragraph of prose.</li>
+      <li>What happens to a pool that fails the tag check under your policy &mdash; rejected outright, exactly like the lesson's Part 4, with no exceptions carved out for "just this once."</li>
+    </ul>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Reprice the fleet under your framework and write the savings estimate</h3>
+    <p>
+      Using <code>price_table.json</code> (the same rates and instance
+      types as the Core exercise), compute the <strong>current</strong>
+      total monthly cost of all 6 pools at their actual, current
+      capacity type (on-demand), and the <strong>proposed</strong> total
+      monthly cost if each pool were moved to the capacity type your Task
+      2 framework recommends. This is the actual deliverable: a
+      dollar-denominated monthly savings figure, the percentage it
+      represents, and a pool-by-pool breakdown showing which pools
+      account for most of the savings and which stay unchanged on
+      purpose.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Write the risk and monitoring section</h3>
+    <p>
+      No recommendation is free of risk. In your own words, cover: what
+      could go wrong if <code>research-pretrain-fleet</code> moves to
+      spot capacity (be specific about the failure mode, not just "it
+      could be reclaimed"); why <code>inference-burst-fleet</code>
+      staying on full-price on-demand, rather than moving to spot or
+      reserved, is the correct call rather than a missed savings
+      opportunity; and one concrete way you'd monitor the fleet going
+      forward to catch the next untagged or miscategorized pool before it
+      drifts as far as <code>platform-experiments-fleet</code> did.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a
+    tagging policy and spot/on-demand recommendation" and getting back generic, textbook advice that never
+    actually engages with THIS fleet &mdash; treating <code>inference-baseline-fleet</code> and
+    <code>inference-burst-fleet</code> as interchangeable just because both say "inference," or recommending
+    spot for a workload without checking whether it's actually checkpointed batch work first, or producing a
+    savings estimate with no real numbers behind it. A good prompt has to force a pool-by-pool audit against
+    the actual JSON, demand the recommendation cite each pool by name, and require the savings estimate to be
+    computed from the real price table, not asserted.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Given this current GPU fleet and this price table, audit every pool for missing cost-attribution tags, classify each workload's fault tolerance, recommend a capacity type per pool, and compute a real dollar savings estimate..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever
+        assistant you use, and compare what it produces against this
+        project's own <a href="solution/SOLUTION.md">solution/SOLUTION.md</a>
+        &mdash; does it catch the untagged pool, does it correctly
+        distinguish the steady inference baseline from the bursty
+        inference pool (recommending reserved for one and on-demand, not
+        spot, for the other), and does its savings figure come from
+        actually multiplying count &times; hours &times; rate against the
+        real price table rather than a made-up percentage? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I have a GPU fleet that's drifted from any coherent cost policy: [paste
+current_fleet.json] -- 6 node pools, each with an instance_type, count,
+capacity_type (currently ALL "on_demand"), hours_per_month, a workload
+label, and a tags object. I also have an hourly price table: [paste
+price_table.json] -- on_demand/spot/reserved rates per instance type.
+
+First, audit every pool: which one is missing required team/project/
+environment tags (name it and the exact missing keys), and write the
+Terraform variable "validation" block that would have rejected it at
+plan time before it was ever provisioned.
+
+Second, for EACH of the 6 pools, classify its actual fault tolerance and
+recommend a capacity_type (on_demand, spot, or reserved), citing the pool
+by name and explaining why the OTHER two capacity types would be wrong
+for it specifically. Do not treat two pools as interchangeable just
+because they share a "workload" label if their traffic predictability or
+checkpoint/resume capability actually differs -- explain the difference
+explicitly if it changes your recommendation.
+
+Third, compute the CURRENT total monthly cost (all pools at on_demand)
+and the PROPOSED total monthly cost (each pool at your recommended
+capacity_type), using count * hours_per_month * price_table[instance_
+type][capacity_type] per pool. Report the total dollar savings, the
+percentage, and a pool-by-pool breakdown.
+
+Finally, write a risk section: what could concretely go wrong for the
+pool you moved to spot with the largest instance count, why the bursty
+inference pool should NOT move off on-demand even though it's still
+"inference," and one concrete way to monitor for the next untagged or
+miscategorized pool before it drifts as far as this fleet's untagged pool
+did.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      The lesson's Part 4 named the danger in the abstract: untagged GPU
+      spend is invisible until the invoice arrives. This project makes
+      that concrete on a real fleet &mdash; you found the actual
+      untagged pool, wrote the actual Terraform rule that would have
+      caught it, correctly told apart two pools that share a label but
+      not a risk profile, and turned "spot is cheaper" into an actual,
+      computed, pool-by-pool dollar figure instead of a vague claim.
+      Knowing what spot/on-demand/reserved mean in isolation is Core-path
+      fluency; auditing a real, drifted fleet, distinguishing genuinely
+      similar-looking workloads by their actual tolerance for
+      interruption, and backing a savings recommendation with real
+      arithmetic against a real price table is the architect-level
+      extension this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+{
+  "resources": {
+    "gpu-pool-vision-a100": {
+      "type": "gpu_node_pool",
+      "instance_type": "a100-80gb",
+      "count": 8,
+      "spot": false,
+      "tags": {"team": "vision", "cost-center": "cc-1001", "env": "prod"}
+    },
+    "gpu-pool-nlp-h100": {
+      "type": "gpu_node_pool",
+      "instance_type": "h100-80gb",
+      "count": 4,
+      "spot": false,
+      "tags": {"team": "nlp", "cost-center": "cc-1002", "env": "prod"}
+    },
+    "gpu-quota-us-east-h100": {
+      "type": "gpu_quota_request",
+      "gpu_type": "h100",
+      "requested_count": 8,
+      "region": "us-east-1",
+      "tags": {"team": "nlp", "cost-center": "cc-1002", "env": "prod"}
+    },
+    "sg-vision-serving": {
+      "type": "security_group",
+      "ingress_ports": [443, 8443],
+      "allowed_cidrs": ["10.0.0.0/16"],
+      "tags": {"team": "vision", "cost-center": "cc-1001", "env": "prod"}
+    },
+    "sg-nlp-serving": {
+      "type": "security_group",
+      "ingress_ports": [443, 8443],
+      "allowed_cidrs": ["10.0.0.0/16"],
+      "tags": {"team": "nlp", "cost-center": "cc-1002", "env": "prod"}
+    },
+    "bucket-vision-checkpoints": {
+      "type": "storage_bucket",
+      "public_read": false,
+      "description": "Vision team model checkpoints, private",
+      "tags": {"team": "vision", "cost-center": "cc-1001", "env": "prod"}
+    },
+    "bucket-nlp-checkpoints": {
+      "type": "storage_bucket",
+      "public_read": false,
+      "description": "NLP team model checkpoints, private",
+      "tags": {"team": "nlp", "cost-center": "cc-1002", "env": "prod"}
+    },
+    "alarm-shared-gpu-utilization": {
+      "type": "monitoring_alarm",
+      "metric": "gpu_utilization_percent",
+      "threshold": 90,
+      "tags": {"team": "platform", "cost-center": "cc-9000", "env": "prod"}
+    }
+  }
+}

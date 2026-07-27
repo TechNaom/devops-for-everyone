@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 7.4: State Management at Scale — strong-answer, red-flag, and follow-up breakdowns on remote state, locking, multi-environment strategy, and state-splitting for shared AI infrastructure, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-4" data-chapter-id="session-7-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.4 Interview Prep</span>
+    <span class="reading-time">10 min read</span>
+  </div>
+  <h1>Interview Questions: State Management at Scale</h1>
+  <p>
+    Terraform state questions separate candidates who've only run
+    <code>apply</code> solo from candidates who've operated Terraform
+    across a real team: a strong candidate can name the specific
+    mechanism at each layer &mdash; a backend block, a DynamoDB
+    conditional write, a workspace-selection footgun &mdash; rather than
+    gesturing at "we use remote state." Each question below includes what
+    a strong answer sounds like, common red flags, and a natural
+    follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why does a local <code>terraform.tfstate</code> file break down the moment a second engineer starts working against the same infrastructure?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A local state file is only ever a snapshot of what one engineer's Terraform believed was true the last time they ran it. There's no mechanism for two independently-held local copies to stay in sync, and Terraform has no way to detect that a second engineer is working from state that's already gone stale because someone else applied a change in the meantime. Concretely: Engineer A applies a new subnet and their local state reflects it; Engineer B, working from state that's five minutes old, runs an unrelated apply that still believes the subnet doesn't exist — Terraform may try to recreate a resource the cloud provider rejects as a duplicate, or silently "fix" a difference that was never wrong, tearing down something that didn't need it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying local state is "usually fine for small teams" without qualifying that the failure mode is silent and can go undetected for a while, or being unable to describe a concrete mechanism by which two local copies diverge (just asserting "it gets out of sync" without explaining why).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Would checking the state file into the same Git repo fix this?" (Strong answer: no — it moves the divergence problem into merge conflicts on a plaintext, frequently secret-laden file, which is arguably worse than local state, not a fix for it; the actual fix is a remote backend, not version control.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain the difference between what a remote state backend fixes and what state locking fixes. Why does having one without the other still leave a real problem?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A remote state backend fixes the "diverging truth" problem — everyone reads and writes the same state file (in S3, Terraform Cloud, etc.) instead of independent local copies, so there's exactly one current state instead of N potentially-different ones. State locking fixes a separate problem: even with everyone reading and writing the same remote file, nothing stops two <code>apply</code> operations from starting at the same instant, both reading the same soon-to-be-stale state, and both making decisions as if they were the only one acting. Remote state without locking still allows two concurrent applies to race — both correctly read one shared truth at the start, but that truth changes mid-operation without either one knowing, producing the same class of collision or duplication problem local state has, just with one shared file involved instead of two local ones.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "remote state" and "locking" as the same thing, or claiming remote state alone is sufficient to make concurrent applies safe.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"In an S3 backend, what actually implements the lock?" (Strong answer: historically a paired DynamoDB table using conditional writes to implement a mutual-exclusion lock keyed on the state path — newer Terraform versions support native S3 conditional-write locking without a separate DynamoDB table, but the mechanism's job is the same either way: a conditional write that only one apply can win.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Two engineers, both pointed at the same remote state with no locking enabled, run <code>terraform apply</code> within seconds of each other and both plans compute that a subnet needs to be created. Walk through what happens, with and without locking.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Without locking: both applies compute their plan from the same starting state (no subnet exists yet) and both proceed to create it, each genuinely believing at read time that it's the only one acting. Depending on the resource and provider, one apply may succeed and the other fail with a naming/CIDR collision — the "better" bad outcome — or, if nothing forces a naming collision, both could succeed, creating two subnets where one was intended, with only one recorded in whichever state write lands last; the other becomes an orphaned, untracked, still-running, still-costing resource. With locking: the first apply to start acquires a lock on that state key before proceeding; the second is blocked from starting until the first finishes and releases the lock, at which point it re-reads the now-current state (subnet already exists) and produces a correct plan instead of a stale, colliding one.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing only "one will fail" without acknowledging the more dangerous outcome — both succeed and silently duplicate — or describing locking as preventing the apply from happening at all rather than making it wait and then re-read current state.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If the second apply is blocked for two minutes waiting on the lock, is that a bug?" (Strong answer: no — that wait is the mechanism working as intended; the alternative to waiting is a race condition that can silently duplicate infrastructure, which is strictly worse than a short, visible delay.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What is the single biggest risk of Terraform workspaces for multi-environment state, compared to separate directories with separate state?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Workspaces are genuinely convenient — one set of configuration files serving every environment, with <code>terraform workspace select dev|staging|prod</code> switching which named state file the same files read and write, with zero file duplication. But the actual danger is that which workspace is currently selected lives in local Terraform CLI state, not in anything visible in the <code>.tf</code> files themselves. An engineer can easily forget they left their workspace selected to <code>prod</code> from an hour ago and run an <code>apply</code> intended for <code>dev</code>, with nothing in the command or the files signaling the mistake before it's too late. Separate directories bound that risk structurally — you can only apply against prod by physically being in the prod directory, pointed at the prod backend, which is a visible action rather than an invisible flag.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming workspaces don't support remote backends or locking (false — both work the same regardless of workspace-selection strategy), or treating workspaces as strictly worse in every case rather than acknowledging the real convenience trade-off for genuinely identical environments.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What discipline would you put in place if your team insists on using workspaces anyway?" (Strong answer: always run <code>terraform workspace show</code> before any <code>apply</code>, ideally enforced by a wrapper script or CI check that fails the run if the target workspace doesn't match an explicit, required input — removing reliance on a human remembering to check manually.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A platform team put a research team's GPU training-cluster networking and an inference team's production model-serving networking into one shared Terraform state file. Explain how a change for the research team could break the inference team's production traffic, and what state-strategy change would prevent it.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Because both teams' resources live in one shared state file, any <code>apply</code> touching that state has to reconcile Terraform's plan against every resource declared in it, not just the ones the engineer intended to change. A subnet or route-table change made for the research team's training cluster can cause Terraform to recompute or "correct" something related in the inference team's networking — a route-table association, a security-group rule affected by the new CIDR block — purely because it shares the same state file and the same apply operation, even though nobody touched the inference team's configuration directly. The fix is splitting the shared state into separate, purpose-scoped state files along real ownership boundaries — one state file for the research team's GPU training infrastructure, a separate one for the inference team's serving networking — sharing a common Terraform module for anything genuinely shared rather than a common state file. This bounds each team's blast radius to only the resources declared in their own state.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>A vague answer like "the state got corrupted" without explaining the actual mechanism (shared blast radius within one apply's reconciliation), or proposing "just be more careful with changes" instead of naming state-splitting as the structural fix.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What should stay shared, and what should split, in this scenario?" (Strong answer: genuinely shared foundational resources — like the base VPC — can live in a shared module referenced by both teams' separate state files, or in their own tightly-scoped, rarely-changed state file with its own strict change process; each team's actual workload-specific resources — node pools, serving networking — belong in their own state, not bundled with either the shared foundation or each other.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Storing state in one shared, versioned location instead of individual laptops is a <code>____</code> backend.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="remote state,remote" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The mechanism that blocks a second <code>apply</code> from starting against the same state key until the first one finishes is state <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="locking" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The biggest risk of Terraform workspaces is that the selected workspace is <code>____</code> in the configuration files themselves.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="invisible" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A <code>sensitive = true</code> attribute is hidden from CLI output but is still written to the state file in <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="plaintext,plain text" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> The fix for a shared, multi-team "GPU infrastructure" state file is splitting it into <code>____</code>-scoped state files along real ownership boundaries.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="purpose,team,ownership" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through remote state, locking, multi-environment strategy, and state-splitting in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers are listening for the actual mechanism (a conditional write implementing a lock, a workspace-selection footgun, a shared blast radius within one apply) and concrete reasoning, not just topic recall &mdash; always be ready to name a specific mechanism, not just define the terms.</li>
+    <li>Pair this set with Session 7.5's GPU-provisioning and cost-aware IaC questions for a fuller picture of running Terraform against real AI infrastructure by the end of Week 7.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-7-5-provisioning-gpu-clusters-and-cost-aware-iac/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

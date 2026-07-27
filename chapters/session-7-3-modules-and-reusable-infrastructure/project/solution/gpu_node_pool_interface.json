@@ -1,0 +1,59 @@
+{
+  "module": "gpu-node-pool",
+  "variables": [
+    {
+      "name": "team_name",
+      "type": "string",
+      "required": true,
+      "description": "Owning team, used for tagging (team/owner tags) and for the node pool's name. No sane default exists -- every team is different, and this is exactly the value cost-attribution tooling in Week 11 keys off of."
+    },
+    {
+      "name": "gpu_type",
+      "type": "string",
+      "required": true,
+      "description": "GPU SKU for this pool. No sane default -- workloads genuinely need different GPU types (a100 for training, h100 for the largest models, l4 for cost-sensitive inference), and defaulting to any one of them would be wrong for the other two.",
+      "validation": {
+        "allowed_values": ["a100", "h100", "l4"]
+      }
+    },
+    {
+      "name": "gpu_count",
+      "type": "number",
+      "required": true,
+      "description": "Number of GPU-attached nodes to provision. No sane default -- capacity need is inherently per-team and per-workload; a wrong default here either wastes quota or silently under-provisions.",
+      "validation": {
+        "min": 1,
+        "max": 64
+      }
+    },
+    {
+      "name": "priority_class",
+      "type": "string",
+      "required": false,
+      "default": "standard",
+      "description": "Kubernetes priority class for scheduling this pool's workloads. Defaults to \"standard\" -- correct for the overwhelming majority of callers. Set to \"high\" only for latency-sensitive production workloads that must preempt lower-priority pods under contention.",
+      "validation": {
+        "allowed_values": ["standard", "high", "low"]
+      }
+    },
+    {
+      "name": "enable_autoscaling",
+      "type": "bool",
+      "required": false,
+      "default": true,
+      "description": "Whether this node pool participates in cluster autoscaling. Defaults to true -- correct for nearly every workload. Set to false only for a pool that must hold a fixed, guaranteed capacity floor regardless of utilization (e.g. a reserved-capacity commitment)."
+    }
+  ],
+  "hardcoded_conventions": {
+    "note": "The following are deliberately NOT variables -- see JUSTIFICATION.md for the full reasoning behind each one.",
+    "tag_schema": {
+      "team": "var.team_name",
+      "owner": "var.team_name",
+      "managed-by": "\"terraform\"",
+      "module": "\"gpu-node-pool\""
+    },
+    "naming_pattern": "${var.team_name}-${var.gpu_type}-pool",
+    "quota_request_workflow": "every pool calls the internal quota-check submodule automatically before provisioning; no caller can opt out",
+    "node_taint": "nvidia.com/gpu=present:NoSchedule, applied to every node this module creates so only GPU-tolerant workloads land on it"
+  }
+}

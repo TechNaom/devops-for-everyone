@@ -1,0 +1,14 @@
+{
+  "attempts": [
+    {"id": 1, "user": "alice", "state_key": "prod/network", "start_time_ms": 0, "duration_ms": 40},
+    {"id": 2, "user": "bob", "state_key": "prod/network", "start_time_ms": 5, "duration_ms": 30},
+    {"id": 3, "user": "carol", "state_key": "dev/app", "start_time_ms": 0, "duration_ms": 20},
+    {"id": 4, "user": "dave", "state_key": "dev/app", "start_time_ms": 10, "duration_ms": 15},
+    {"id": 5, "user": "erin", "state_key": "prod/network", "start_time_ms": 50, "duration_ms": 25},
+    {"id": 6, "user": "frank", "state_key": "staging/app", "start_time_ms": 0, "duration_ms": 10},
+    {"id": 7, "user": "grace", "state_key": "staging/app", "start_time_ms": 2, "duration_ms": 10},
+    {"id": 8, "user": "heidi", "state_key": "staging/app", "start_time_ms": 25, "duration_ms": 5},
+    {"id": 9, "user": "ivan", "state_key": "prod/network", "start_time_ms": 42, "duration_ms": 10},
+    {"id": 10, "user": "judy", "state_key": "dev/app", "start_time_ms": 50, "duration_ms": 5}
+  ]
+}

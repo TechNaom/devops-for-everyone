@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.3 Project: Design the gpu-node-pool Module Interface — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 7.3 — design the complete variable interface for the gpu-node-pool module: types, required-vs-optional status, sane defaults, and validation rules, plus 2-3 example call sites and a written justification for every variable-vs-convention choice.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.3 Project</span>
+    <span class="reading-time">40&ndash;50 min, hands-on</span>
+  </div>
+  <h1>Design the gpu-node-pool Module's Full Variable Interface</h1>
+  <p>
+    The Pro-path build for this session: stop reading about the
+    variable-vs-convention judgment call and actually make it, for real,
+    for the exact module this chapter builds around. You'll design the
+    complete variable interface for a <code>gpu-node-pool</code> module
+    &mdash; every variable's type, whether it's required or optional (with
+    a sane default), and any validation rules it needs &mdash; write 2&ndash;3
+    example call sites for different teams, and write a real justification
+    for every single value you exposed as a variable versus hardcoded as a
+    convention, and why. Then you'll build the tool that checks your own
+    design for internal consistency, so "I designed a good interface"
+    isn't just an assertion you're making about yourself.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What you're actually building, in two parts</span>
+    <pre><code>Part A -- THE DESIGN (the real deliverable):
+  gpu_node_pool_interface.json  -- your full variable interface: name,
+                                    type, required, default (if optional),
+                                    description, and validation rules
+                                    for every variable you decide the
+                                    module needs
+  call_sites.json                -- 2-3 example module calls for
+                                    different teams, using your interface
+  JUSTIFICATION.md               -- written reasoning: why each variable
+                                    genuinely needs to vary per caller,
+                                    and what you deliberately did NOT
+                                    expose as a variable, and why
+
+Part B -- THE CHECKER (validates Part A mechanically):
+  validate_design.py  -- a linter for your own interface JSON (does every
+                          variable have a type/description/required flag
+                          that's internally consistent?) PLUS a call-site
+                          checker (do your own example call sites actually
+                          satisfy the interface you designed?), extending
+                          the exercise's contract-checking logic with a
+                          new validation_violations check for enum-like
+                          variables.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    <code>validate_design.py</code> is the starter you'll complete
+    &mdash; four <code>TODO</code> functions
+    (<code>load_interface</code>, <code>lint_interface</code>,
+    <code>check_call_sites</code>, <code>run</code>) are left for you to
+    implement; the type-checking helper and CLI entry point are done for
+    you. You will ALSO author <code>gpu_node_pool_interface.json</code>,
+    <code>call_sites.json</code>, and <code>JUSTIFICATION.md</code>
+    yourself &mdash; there is no starter template for those three, because
+    the design itself is the assignment. Check your completed validator
+    (and, more importantly, your design) against
+    <a href="solution/README.md">solution/</a> once you've made a genuine
+    attempt at both.
+  </div>
+
+  <div class="download-links">
+    <a href="validate_design.py">validate_design.py (starter &mdash; complete the 4 TODOs)</a>
+    <a href="solution/validate_design.py">solution/validate_design.py (reference solution)</a>
+    <a href="solution/gpu_node_pool_interface.json">solution/gpu_node_pool_interface.json (a reference design)</a>
+    <a href="solution/call_sites.json">solution/call_sites.json (reference example call sites)</a>
+    <a href="solution/JUSTIFICATION.md">solution/JUSTIFICATION.md (a full written justification)</a>
+  </div>
+
+  <h2>What to design (Part A)</h2>
+  <ul>
+    <li><strong>At minimum, the four inputs the lesson's <code>gpu-node-pool</code> examples already use</strong> &mdash; <code>team_name</code>, <code>gpu_type</code>, <code>gpu_count</code>, and <code>priority_class</code> &mdash; plus at least one more variable of your own choosing (the reference design adds <code>enable_autoscaling</code>). For each: is it required or optional? If optional, what's the sane default, and why is that value correct for most callers? Does it need a <code>validation</code> block (an <code>allowed_values</code> list for anything enum-like, e.g. <code>gpu_type</code> or <code>priority_class</code>; a <code>min</code>/<code>max</code> for anything numeric where an out-of-range value is an obvious mistake)?</li>
+    <li><strong>At least three things you deliberately do NOT expose as variables</strong> &mdash; hardcoded conventions baked into the module instead (a tag schema, a naming pattern, a quota-request workflow, a node taint &mdash; pick your own or use the reference design's). For each one, write the justification: why would exposing this as a variable reintroduce exactly the inconsistency the module exists to prevent?</li>
+    <li><strong>2&ndash;3 example call sites</strong> for different teams (e.g. <code>research</code>, <code>finetuning</code>, <code>batch-inference</code>), each exercising a different combination of your variables &mdash; at least one call site that uses every default, and at least one that overrides one.</li>
+  </ul>
+
+  <h2>What to implement (Part B)</h2>
+  <ul>
+    <li><strong><code>load_interface(path)</code></strong> &mdash; load your interface JSON's <code>"variables"</code> list and return it as a raw list (not re-keyed by name yet &mdash; the linter needs to walk the raw list to catch duplicate names).</li>
+    <li><strong><code>lint_interface(variables)</code></strong> &mdash; check every variable for: required keys present, a valid <code>type</code>, a non-empty <code>description</code>, no variable being both <code>required</code> AND carrying a <code>default</code>, every non-required variable carrying a <code>default</code>, no duplicate variable names, and <code>gpu_type</code>/<code>priority_class</code> (the enum-like variables) each declaring a <code>validation.allowed_values</code> block.</li>
+    <li><strong><code>check_call_sites(variables, call_sites)</code></strong> &mdash; extend the exercise's missing-required / unknown-vars / type-mismatch logic with a new <code>validation_violations</code> check: for any input whose variable declares <code>validation.allowed_values</code>, flag it if the supplied value isn't in that list.</li>
+    <li><strong><code>run(interface_path, call_sites_path)</code></strong> &mdash; tie it together: print the lint results, then the call-site report, then a summary line.</li>
+  </ul>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Design first, code second</h3>
+    <p>
+      Write <code>gpu_node_pool_interface.json</code> and
+      <code>call_sites.json</code> before you finish
+      <code>validate_design.py</code> &mdash; you want the linter to catch
+      real mistakes in your own design, not the other way around. Use
+      <code>solution/gpu_node_pool_interface.json</code>'s shape as a
+      structural reference for what fields the JSON format expects, but
+      make your own actual design decisions.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Run it against your own design</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python -m py_compile validate_design.py
+python validate_design.py gpu_node_pool_interface.json call_sites.json</code></pre>
+    </div>
+    <p>
+      A correct design plus correct call sites should print
+      <code>clean -- no structural issues found</code> for the lint pass
+      and <code>N/N call sites valid</code> for the call-site pass. If
+      either one shows an issue, fix your design (not the checker) until
+      it's genuinely clean.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Write the justification</h3>
+    <p>
+      In <code>JUSTIFICATION.md</code>, write one paragraph per variable
+      explaining why it genuinely needs to vary per call site (or, for
+      optional ones, why its default is the right universal default), and
+      one paragraph per hardcoded convention explaining why exposing it as
+      a variable would be a mistake. Read
+      <a href="solution/JUSTIFICATION.md">solution/JUSTIFICATION.md</a>
+      for the shape this should take &mdash; yours doesn't need to match
+      its specific choices, but it should show the same kind of concrete,
+      consequence-oriented reasoning ("if this were a variable, one team
+      would set it to X and another to Y, breaking Z"), not just a
+      restatement of the variable's type.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 4 &mdash; Debug the Reasoning</h3>
+    <p>
+      Suppose you'd designed <code>gpu_type</code> as required with a
+      <code>validation.allowed_values</code> of
+      <code>["a100", "h100", "l4"]</code>, then wrote a call site passing
+      <code>gpu_type = "A100"</code> (capitalized). Trace through
+      <code>check_call_sites</code>: does this get flagged as a
+      <code>type_mismatch</code>, a <code>validation_violation</code>,
+      both, or neither &mdash; and why, specifically, given how the
+      reference implementation orders its checks (type check first, then
+      validation check, and <em>only</em> if the type check already
+      passed)? Then answer: if the module's real Terraform
+      <code>validation</code> block used
+      <code>contains(["a100","h100","l4"], lower(var.gpu_type))</code>
+      instead of a case-sensitive <code>contains()</code>, would that
+      change what your JSON-based linter should check for, or is that
+      purely a difference between your offline simulation and real
+      Terraform's string functions? Justify your answer.
+    </p>
+  </div>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Add a variable with a <code>min</code>/<code>max</code> numeric validation range (the reference design does this for <code>gpu_count</code>, 1&ndash;64) and extend <code>check_call_sites</code> to enforce it, not just <code>allowed_values</code> lists.</li>
+    <li>Design a second, deliberately bad call site (missing a required variable, or passing an out-of-range value) and confirm your validator catches it &mdash; a design you can only prove correct by testing it against something that SHOULD fail is a stronger proof than one only tested against things that should pass.</li>
+    <li>Write a short paragraph on what would break if this module's <code>priority_class</code> variable had NO <code>validation.allowed_values</code> block at all &mdash; connect it back to Part 2's "one team spells it differently than another" drift argument, using your own variable names as the example.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant to "design a Terraform module interface for GPU node pools" and getting back a plausible-looking list of variables with no actual reasoning attached &mdash; every value quietly becomes a variable because that's the path of least resistance, which is precisely the 40-variable-module failure mode Part 2 warns against. A good prompt has to force the assistant to justify EVERY variable against the alternative (why not a hardcoded convention?) and to produce a design that a validator can actually check mechanically, not just a plausible-sounding writeup.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to help you design this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a gpu-node-pool Terraform module's variable interface, and for every variable, justify why it can't be a hardcoded convention instead..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it proposes against
+        <code>solution/gpu_node_pool_interface.json</code> and
+        <code>solution/JUSTIFICATION.md</code> &mdash; does it justify EVERY
+        variable against the specific alternative of hardcoding it, does it
+        propose validation rules for enum-like variables rather than leaving
+        them as unconstrained strings, and does it explicitly call out what
+        it did NOT make a variable? An assistant that hands back a flat list
+        of variables with no "why not a convention instead" reasoning has
+        skipped the actual design work this project is about.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I'm designing the variable interface for a Terraform module called
+gpu-node-pool, used by an AI platform team so every team (research,
+fine-tuning, batch-inference, and others) provisions GPU node pools the
+same consistent way instead of each hand-rolling their own.
+
+For each candidate value below, tell me: (a) should this be a required
+input variable, an optional input variable with a sane default, or a
+hardcoded convention baked into the module with NO variable at all, and
+(b) justify your answer against the SPECIFIC failure mode of getting it
+wrong -- not just "it depends," but "if this were a variable, here's
+concretely what would go wrong across multiple teams calling it
+differently" or "if this were hardcoded, here's concretely who couldn't
+get what they legitimately need."
+
+Candidates: team name, GPU type (a100/h100/l4), GPU node count, Kubernetes
+priority class, whether the pool participates in cluster autoscaling, the
+tag schema used for cost attribution, the node naming pattern, whether a
+quota check runs before provisioning, and a GPU-only node taint.
+
+For every variable you recommend, also specify: its type (string, number,
+bool, or list), whether it needs a validation rule (an allowed_values list
+for anything enum-like, a min/max range for anything numeric where an
+out-of-range value is an obvious mistake), and if it's optional, exactly
+what default value is correct for the overwhelming majority of callers
+and why.
+
+Then write 3 example module call sites for different teams using your
+design, and confirm each one is valid against the interface you just
+proposed.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Knowing that a module has required and optional variables, and that
+      "variable vs. convention" is a real design choice, is Core-path
+      fluency. Actually making that choice, for a real module, for every
+      single value, and being able to justify each one against the
+      specific consequence of getting it wrong &mdash; then proving your
+      design is internally consistent with a mechanical checker rather
+      than just asserting it's good &mdash; is the architect-level
+      extension this project is built to teach. This is exactly the kind
+      of interface design a real AI-infrastructure platform team does
+      once, carefully, so every other team downstream never has to think
+      about it again.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

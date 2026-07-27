@@ -1,0 +1,5 @@
+{
+  "g4dn.xlarge": { "on_demand": 0.526, "spot": 0.1578, "reserved": 0.335 },
+  "g5.2xlarge": { "on_demand": 1.212, "spot": 0.406, "reserved": 0.727 },
+  "p4d.24xlarge": { "on_demand": 32.7726, "spot": 11.15, "reserved": 19.66 }
+}

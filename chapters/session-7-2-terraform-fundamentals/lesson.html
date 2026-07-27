@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.2 Terraform Fundamentals — DevOps for Everyone</title>
+<meta name="description" content="Providers and resources, the init/plan/apply/destroy workflow, the Terraform state file, data sources vs. resources, and variables/outputs — with a worked example provisioning a GPU-enabled compute instance.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Terraform Fundamentals</h1>
+  <p><em>Session 7.1 made the case for infrastructure as code in the abstract: drift, the "it works on my cloud console" problem, the gap between what your infrastructure actually is and what anyone can see written down anywhere. This chapter is where that case turns into a tool. Terraform is the thing most teams reach for to close that gap &mdash; not because it's the only option, but because its core model (declare what should exist, let a plan-then-apply workflow reconcile reality to match it) has become the default vocabulary for infrastructure as code, the same way Kubernetes became the default vocabulary for container orchestration.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#providers-resources">1. Providers and Resources &mdash; The Two Building Blocks</a>
+    <a href="#core-workflow">2. The Core Workflow: init, plan, apply, destroy</a>
+    <a href="#state-file">3. The State File</a>
+    <a href="#data-vs-resource">4. Data Sources vs. Resources</a>
+    <a href="#variables-outputs">5. Variables, Outputs &amp; a Worked GPU Example</a>
+  </nav>
+
+  <div class="hook">
+    A teammate opens <code>terraform.tfstate</code> in a text editor and
+    hand-fixes a value that looked wrong. "Our next <code>plan</code> should
+    be clean now," they say. It is clean &mdash; right up until an
+    <code>apply</code> tries to create a duplicate of a GPU instance that's
+    already running, because the state file now lies convincingly about what
+    exists. Nothing about that failure shows up as an obvious error before it
+    happens. This chapter exists so that the state file, and the
+    <code>plan</code> step that depends on it being accurate, are things you
+    reason about deliberately &mdash; before they cost you a duplicated or
+    destroyed GPU fleet, not after.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="providers-resources">
+    <span class="subtopic-label">Sub-topic 1 of 5</span>
+    <h2>1. Providers and Resources &mdash; The Two Building Blocks</h2>
+
+    <p>
+      Terraform itself doesn't know anything about AWS, GCP, Kubernetes, or
+      any specific API. It's a generic engine for "declare desired state,
+      diff it against reality, reconcile." Everything it actually knows
+      about a specific system comes from a <strong>provider</strong>.
+    </p>
+
+    <p>
+      A <strong>provider</strong> is a plugin that translates Terraform's
+      generic engine into calls against one specific API &mdash; the AWS
+      provider knows how to call AWS's API, the Kubernetes provider knows
+      how to call the Kubernetes API server, the GCP provider knows how to
+      call GCP's API. Declaring a provider is the first thing almost every
+      Terraform configuration does:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">main.tf</span>
+      </div>
+      <pre><code>terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = "us-east-1"
+}</code></pre>
+    </div>
+
+    <div class="what-is">
+      <span class="label">What is... the actual division of labor between Terraform "core" and a provider?</span>
+      Terraform core handles the parts that are the same regardless of what
+      you're managing: parsing your configuration, building a dependency
+      graph between resources, computing a diff between desired and current
+      state, and walking that graph to create/update/destroy things in the
+      right order. A provider handles everything specific to one API: what
+      a "resource" even means in AWS terms, what authentication looks like,
+      which HTTP calls to make to create an EC2 instance versus a Kubernetes
+      Deployment versus a DNS record. This is exactly why Terraform can
+      manage wildly different systems with one consistent workflow &mdash;
+      the workflow lives in core, the API-specific knowledge lives in the
+      provider, and you can mix multiple providers (AWS <em>and</em>
+      Kubernetes <em>and</em> Datadog) in one configuration.
+    </div>
+
+    <p>
+      Once a provider is declared, a <strong>resource</strong> is the
+      declarative unit everything else is built from: "this exact thing
+      should exist, with these exact attributes." Not "run this command to
+      create a thing" &mdash; a statement of <em>desired end state</em>,
+      phrased declaratively rather than as a sequence of steps.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">main.tf</span>
+      </div>
+      <pre><code>resource "aws_instance" "gpu_trainer" {
+  ami           = "ami-0abcdef1234567890"
+  instance_type = "g4dn.xlarge"
+
+  tags = {
+    Name = "gpu-training-node"
+  }
+}</code></pre>
+    </div>
+
+    <p>
+      Read that block literally: "there should exist an
+      <code>aws_instance</code> resource, known to this configuration as
+      <code>gpu_trainer</code>, with this AMI, this instance type, and this
+      tag." Nothing here says <em>how</em> to create it &mdash; no API call
+      sequence, no retry logic, no "wait for it to reach the running
+      state." That's the provider's job, hidden behind the resource block.
+      Your job is only to describe what should exist; Terraform and the
+      provider figure out the mechanics of getting there.
+    </p>
+
+    <div class="real-world-note">
+      The resource type name has a pattern worth internalizing:
+      <code>&lt;provider&gt;_&lt;thing&gt;</code> &mdash;
+      <code>aws_instance</code>, <code>aws_s3_bucket</code>,
+      <code>kubernetes_deployment</code>, <code>google_compute_instance</code>.
+      The prefix tells you which provider owns it before you've even looked
+      anything up, which matters once a real configuration has a dozen
+      resource types from two or three providers side by side.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A <strong>provider</strong> is a plugin translating Terraform's generic engine into calls against one specific API (AWS, GCP, Kubernetes, ...).</li>
+        <li>A <strong>resource</strong> is the declarative unit: "this exact thing should exist with these exact attributes" &mdash; not a sequence of steps.</li>
+        <li>Terraform core handles the graph/diff/reconcile workflow; the provider handles everything API-specific underneath a resource block.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="core-workflow">
+    <span class="subtopic-label">Sub-topic 2 of 5</span>
+    <h2>2. The Core Workflow: init, plan, apply, destroy</h2>
+
+    <p>
+      Four commands cover almost everything you do day to day with a
+      Terraform configuration, and they run in a deliberate order for a
+      reason.
+    </p>
+
+    <p>
+      <strong><code>terraform init</code></strong> downloads the providers
+      your configuration declares and sets up the local working directory
+      (including, eventually, wiring up remote state &mdash; covered
+      properly in Session 7.4). You run it once per new configuration, and
+      again whenever you add or change a provider. Nothing about your
+      actual infrastructure changes when you run <code>init</code> &mdash;
+      it's entirely local setup.
+    </p>
+
+    <p>
+      <strong><code>terraform plan</code></strong> is where the real value
+      of the tool lives. <code>plan</code> compares three things &mdash;
+      your configuration's desired state, Terraform's state file (what it
+      believes currently exists), and, for many providers, a live check
+      against the real API &mdash; and prints exactly what it would do to
+      reconcile them, <strong>without doing any of it</strong>. Every line
+      is prefixed with a symbol that tells you the action: <code>+</code>
+      to create, <code>-</code> to destroy, <code>~</code> to update in
+      place, and <code>-/+</code> for destroy-and-recreate (some
+      attributes, like an EC2 instance's AMI, can't be changed in place
+      &mdash; changing them forces Terraform to destroy the old resource
+      and create a new one).
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terraform plan</span>
+      </div>
+      <pre><code>Terraform will perform the following actions:
+
+  # aws_instance.gpu_trainer will be created
+  + resource "aws_instance" "gpu_trainer" {
+      + ami           = "ami-0abcdef1234567890"
+      + instance_type = "g4dn.xlarge"
+      + id            = (known after apply)
+      + public_ip     = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.</code></pre>
+    </div>
+
+    <div class="real-world-note">
+      <strong>This is the single biggest safety feature Terraform has.</strong>
+      <code>plan</code> is a dry run &mdash; nothing real happens, nothing
+      costs money, nothing gets destroyed, until you explicitly run
+      <code>apply</code> and confirm it. It means the question "what is
+      this change actually going to do to my infrastructure" has an
+      honest, mechanically-generated answer you can read <em>before</em>
+      committing to it, instead of a guess based on reading the config and
+      hoping. A destroy-and-recreate (<code>-/+</code>) buried in a plan
+      for something you expected to be a small in-place update is exactly
+      the kind of thing <code>plan</code> exists to surface before it
+      happens to a running GPU fleet, not after.
+    </div>
+
+    <p>
+      <strong><code>terraform apply</code></strong> re-runs the same plan
+      and, after you confirm it (or pass <code>-auto-approve</code> in a CI
+      pipeline that's already gated some other way), actually calls out to
+      the provider's API to create, update, or destroy the real resources.
+      This is the only one of the four commands that changes anything in
+      the real world.
+    </p>
+
+    <p>
+      <strong><code>terraform destroy</code></strong> is the mirror image
+      of <code>apply</code> for the whole configuration: it plans and then
+      executes the deletion of every resource Terraform manages in this
+      configuration's state. It's genuinely destructive and genuinely
+      irreversible for most resource types &mdash; there's no "undo" once a
+      cloud provider has deleted a disk.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... why does the workflow insist on this specific order, instead of letting you just "apply" directly?</span>
+      Nothing technically stops you from running <code>apply</code> without
+      ever looking at a <code>plan</code> &mdash; <code>apply</code>
+      computes and shows you a plan as part of running, and then asks for
+      confirmation. The discipline the workflow is teaching is:
+      <strong>read the plan output before you type "yes."</strong> A config
+      typo, a variable that resolved to the wrong value, a resource block
+      you forgot you'd have to destroy-and-recreate rather than update in
+      place &mdash; all of these show up as a line in <code>plan</code>
+      output that's easy to miss if you're in the habit of confirming on
+      autopilot, and easy to catch if you're in the habit of actually
+      reading it. The tool gives you the safety net; using it is still a
+      habit you have to build.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>init</code> sets up providers locally; nothing about real infrastructure changes.</li>
+        <li><code>plan</code> is a dry run that diffs desired state against the state file (and often live reality) and prints exactly what would happen &mdash; <code>+</code> create, <code>-</code> destroy, <code>~</code> update, <code>-/+</code> destroy-and-recreate &mdash; without doing any of it.</li>
+        <li><code>apply</code> re-runs the plan and, on confirmation, actually executes it against the real provider API.</li>
+        <li><code>destroy</code> plans and executes deleting everything the configuration manages &mdash; irreversible for most resource types.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="state-file">
+    <span class="subtopic-label">Sub-topic 3 of 5</span>
+    <h2>3. The State File</h2>
+
+    <p>
+      Everything in the previous section quietly depended on one thing:
+      Terraform has to know what already exists in order to compute a diff
+      against what should exist. That record is the <strong>state
+      file</strong> &mdash; by default, a JSON file named
+      <code>terraform.tfstate</code>, sitting in your working directory
+      after the first <code>apply</code>.
+    </p>
+
+    <p>
+      The state file maps every resource block in your configuration to the
+      real-world object it corresponds to &mdash; for
+      <code>aws_instance.gpu_trainer</code>, the state file records the
+      actual instance ID AWS assigned, its actual current attributes as of
+      the last time Terraform checked, and enough metadata to look it up
+      again. <strong><code>plan</code>'s diff is only as honest as the
+      state file is accurate.</strong> If the state file says an instance
+      exists with a given ID and AWS's API agrees, <code>plan</code> can
+      correctly report "no changes." If someone deleted that instance by
+      hand in the AWS console, Terraform's next <code>plan</code> (or an
+      explicit <code>terraform refresh</code>) is what surfaces the
+      mismatch &mdash; this is exactly the "drift" Session 7.1 introduced,
+      made concrete: the state file is what Terraform believes, the cloud
+      console is what's actually true, and IaC's whole job is keeping those
+      two from silently diverging.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... why is hand-editing the state file dangerous?</span>
+      The state file isn't just a cache you can safely regenerate &mdash;
+      it's the only thing linking your configuration's resource names to
+      the real-world objects they correspond to. Hand-editing it (or
+      deleting an entry, or copying it between environments carelessly) can
+      make Terraform believe a resource exists when it doesn't, or doesn't
+      exist when it does, or believe the wrong real-world object corresponds
+      to a resource block. The practical failure mode is ugly: a
+      <code>plan</code> that looks clean because the state file lies
+      convincingly, followed by an <code>apply</code> that tries to create
+      a duplicate of something already running, or &mdash; worse &mdash;
+      destroys a real resource because state now says it's "unmanaged" when
+      it very much still exists and still matters. Terraform ships a narrow
+      set of state subcommands (<code>terraform state mv</code>,
+      <code>terraform state rm</code>, <code>terraform import</code>)
+      specifically so you never have to open the JSON file directly; if
+      you're editing <code>terraform.tfstate</code> in a text editor,
+      that's a signal to stop and use one of those instead.
+    </div>
+
+    <div class="real-world-note">
+      This chapter deliberately doesn't get into <em>where</em> the state
+      file should live for a real team &mdash; a local file works for one
+      person experimenting, and breaks immediately the moment a second
+      person needs to run <code>apply</code> against the same
+      infrastructure, because now there are two different local files each
+      convinced they're the source of truth. Session 7.4 (State Management
+      at Scale) is entirely about the fix: remote state, locking, and
+      multi-environment state strategy. For this chapter, the one fact to
+      hold onto is narrower and more fundamental: <strong>the state file is
+      Terraform's memory of reality, <code>plan</code> is only trustworthy
+      to the extent that memory is accurate, and hand-editing that memory
+      is how it stops being accurate.</strong>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The <strong>state file</strong> is Terraform's record of what it believes currently exists &mdash; real IDs, real attributes, mapped back to your configuration's resource names.</li>
+        <li><code>plan</code>'s diff is only as trustworthy as the state file is accurate; a resource changed or deleted outside Terraform is exactly the "drift" this whole discipline exists to catch.</li>
+        <li>Hand-editing the state file directly is dangerous &mdash; it can desynchronize Terraform's belief from reality in ways that surface as a bad <code>apply</code>, not an obvious error. Use <code>terraform state</code> subcommands or <code>terraform import</code> instead.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="data-vs-resource">
+    <span class="subtopic-label">Sub-topic 4 of 5</span>
+    <h2>4. Data Sources vs. Resources</h2>
+
+    <p>
+      Not everything a configuration needs to reference is something
+      Terraform should create. A <strong>data source</strong> reads
+      information about something that already exists &mdash; created by
+      hand, by another team, by another Terraform configuration entirely
+      &mdash; without taking any ownership of it or ever destroying it.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">main.tf</span>
+      </div>
+      <pre><code>data "aws_ami" "deep_learning" {
+  most_recent = true
+  owners      = ["amazon"]
+
+  filter {
+    name   = "name"
+    values = ["Deep Learning AMI GPU*"]
+  }
+}
+
+resource "aws_instance" "gpu_trainer" {
+  ami           = data.aws_ami.deep_learning.id
+  instance_type = "g4dn.xlarge"
+}</code></pre>
+    </div>
+
+    <p>
+      The distinction is the whole point: <code>resource</code> means
+      "Terraform owns this &mdash; it will create it, and
+      <code>terraform destroy</code> will delete it." <code>data</code>
+      means "Terraform only reads this &mdash; it looks it up fresh on
+      every <code>plan</code>, but never creates, modifies, or destroys
+      it." A shared VPC that a platform team manages, a pre-existing AMI
+      published by a cloud provider, a DNS zone that another configuration
+      owns &mdash; all textbook data sources: things your configuration
+      needs to <em>reference</em>, not things it should be responsible for
+      the lifecycle of.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... what actually goes wrong if you use a resource block where a data source belongs?</span>
+      Declaring something as a <code>resource</code> when it already exists
+      and is managed elsewhere means Terraform now believes it owns that
+      object's lifecycle &mdash; the next <code>terraform destroy</code>,
+      or even a targeted destroy of just that resource, will try to delete
+      something other teams or other systems depend on, possibly something
+      Terraform didn't even create in the first place (which usually fails
+      loudly on <code>apply</code>, complaining the resource already exists
+      &mdash; but not always, and not always loudly). The
+      data-source/resource distinction is really a question about
+      ownership: "does <em>this</em> configuration get to decide whether
+      this thing lives or dies?" If the honest answer is no, it belongs in
+      a <code>data</code> block, full stop.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A <strong>data source</strong> reads information about something that already exists; Terraform never creates, modifies, or destroys it.</li>
+        <li>A <strong>resource</strong> is something this configuration owns the full lifecycle of, including deletion on <code>terraform destroy</code>.</li>
+        <li>The deciding question is ownership: does this configuration get to decide whether the thing lives or dies?</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 5 ============ -->
+  <div class="subtopic" id="variables-outputs">
+    <span class="subtopic-label">Sub-topic 5 of 5</span>
+    <h2>5. Variables, Outputs &amp; a Worked GPU Example</h2>
+
+    <p>
+      A configuration with every value hardcoded works exactly once, for
+      exactly one environment. <strong>Variables</strong> are how a
+      configuration accepts input instead of assuming it; <strong>outputs</strong>
+      are how it exposes values other configurations, scripts, or humans
+      need after <code>apply</code> finishes.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">variables.tf</span>
+      </div>
+      <pre><code>variable "region" {
+  description = "AWS region to deploy into"
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "instance_type" {
+  description = "EC2 instance type for the GPU training node"
+  type        = string
+  default     = "g4dn.xlarge"
+}
+
+variable "ami" {
+  description = "AMI ID for the GPU training node"
+  type        = string
+}</code></pre>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">main.tf</span>
+      </div>
+      <pre><code>provider "aws" {
+  region = var.region
+}
+
+resource "aws_instance" "gpu_trainer" {
+  ami           = var.ami
+  instance_type = var.instance_type
+
+  tags = {
+    Name = "gpu-training-node"
+  }
+}</code></pre>
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">outputs.tf</span>
+      </div>
+      <pre><code>output "instance_id" {
+  description = "ID of the provisioned GPU training instance"
+  value       = aws_instance.gpu_trainer.id
+}
+
+output "instance_public_ip" {
+  description = "Public IP of the provisioned GPU training instance"
+  value       = aws_instance.gpu_trainer.public_ip
+}</code></pre>
+    </div>
+
+    <p>
+      Notice what changed compared to the first section's version of this
+      same resource: nothing about instance type or region is hardcoded
+      anymore. <code>var.region</code> and <code>var.instance_type</code>
+      have sensible defaults but can be overridden per environment
+      (<code>terraform apply -var="instance_type=g5.xlarge"</code>, or a
+      <code>.tfvars</code> file per environment); <code>var.ami</code> has
+      no default at all, deliberately, because an AMI ID is genuinely
+      environment- and region-specific and forcing it to be supplied
+      explicitly is safer than baking in a guess. After <code>apply</code>,
+      <code>terraform output instance_id</code> and
+      <code>terraform output instance_public_ip</code> hand back the two
+      values almost everything downstream actually needs &mdash; the ID for
+      referencing this instance from other tooling, the IP for actually
+      reaching the GPU box to kick off a training run.
+    </p>
+
+    <div class="real-world-note">
+      This is the same "declare a capability, not a specific
+      implementation" instinct Week 6 covered for Kubernetes
+      PersistentVolumeClaims &mdash; a variable lets a configuration say "I
+      need an instance type, here's a reasonable default" without
+      hardcoding one specific value that only works in one specific
+      environment, and an output is exactly what lets a downstream
+      configuration, a CI pipeline, or a training script consume "whatever
+      instance got created" without needing to know its ID in advance.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><strong>Variables</strong> let a configuration accept input (with or without a default) instead of hardcoding values that only work for one environment.</li>
+        <li><strong>Outputs</strong> expose values &mdash; like a provisioned instance's ID or IP &mdash; for other configurations, scripts, or humans to consume after <code>apply</code>.</li>
+        <li>A GPU instance's <code>ami</code> is a good example of a variable that should have no default: it's genuinely environment-specific, and forcing an explicit value is safer than silently guessing one.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A provider is a plugin translating Terraform's generic engine into calls against one specific API</strong> (AWS, GCP, Kubernetes, ...); a <strong>resource</strong> is the declarative unit &mdash; "this exact thing should exist with these exact attributes" &mdash; not a sequence of imperative steps.</li>
+      <li><strong><code>init</code> &rarr; <code>plan</code> &rarr; <code>apply</code> &rarr; <code>destroy</code> is the core workflow</strong>, and <code>plan</code> is the single biggest safety feature Terraform has: a dry-run diff, printed before anything real happens, that tells you exactly what would be created, changed, or destroyed.</li>
+      <li><strong>The state file is Terraform's record of what it believes currently exists</strong> &mdash; <code>plan</code>'s diff is only as trustworthy as that record is accurate, and hand-editing it directly is dangerous because it can desynchronize Terraform's belief from reality in ways that surface as a bad <code>apply</code>, not an obvious error.</li>
+      <li><strong>A data source reads something that already exists without ever owning its lifecycle; a resource is something this configuration owns, including deletion on <code>destroy</code></strong> &mdash; the deciding question is always "does this configuration get to decide whether the thing lives or dies?"</li>
+      <li><strong>Variables and outputs are what make a configuration reusable</strong> instead of hardcoded to one environment &mdash; a variable with no default (like an AMI ID) is a deliberate way to force an explicit, environment-specific value rather than silently guessing one.</li>
+      <li><strong>The Core/Pro framing applies here too:</strong> writing a working provider/resource/variable/output configuration for one environment is Core-path fluency; recognizing where a hardcoded value will break the moment a second environment exists, and designing which values genuinely need defaults versus which should force an explicit choice, is the Pro-path, architect-owned extension &mdash; the exact thing Session 7.3's modules build on next.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank has
+    a Check button, so you'll know instantly if you've got it. Then the Fix
+    the Missing Argument exercise puts this chapter's exact diagnostic
+    process to work against a real, buggy GPU-instance configuration.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

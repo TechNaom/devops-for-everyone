@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.4 Project: Splitting Shared AI-Infrastructure State — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 7.4 — design a full state-splitting strategy for a shared, multi-team AI-infrastructure org: state file boundaries, team ownership, locking/access-control policy, and a cross-boundary coordination process.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.4 Project</span>
+    <span class="reading-time">45&ndash;60 min, written + config</span>
+  </div>
+  <h1>Splitting Shared AI-Infrastructure State</h1>
+  <p>
+    The Pro-path build for this session: design a full
+    <strong>state-splitting strategy</strong> for a shared, multi-team
+    AI-infrastructure organization &mdash; which resources belong in which
+    state file, where the ownership boundaries between teams should sit,
+    and what a locking and access-control policy should look like for each
+    resulting state file, including how a change that legitimately needs
+    to touch two teams' boundaries gets coordinated without collapsing
+    back into one giant state file. This is the architect-level extension
+    of Part 4's shared "GPU infrastructure" state-file example.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement a state-LOCKING algorithm and read a report of
+                which apply attempts blocked, waited, or would have
+                collided against a FIXED set of state keys
+This project:   design the state keys THEMSELVES for a real multi-team
+                org -- which resources go in which state file, who owns
+                each one, a read-vs-apply access policy per file, and a
+                concrete process for the one case that's genuinely
+                cross-boundary -- for an org that has already been
+                burned twice by not having done this</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it describes
+    an AI company with a Platform, Research, Inference, and MLOps team, all
+    still sharing one Terraform state file, and two recent incidents where
+    a Research-team change disrupted Inference's production networking.
+    Then fill in <a href="state-strategy-template.md">state-strategy-template.md</a>
+    section by section, and fill the <code>TODO</code>s in
+    <a href="backend-config-template.tf">backend-config-template.tf</a>
+    with the bucket keys and access-control notes you justified in your
+    written plan. Compare against <a href="solution/solution.md">solution/solution.md</a>
+    once you've made a genuine attempt &mdash; it includes full reasoning,
+    not just filled-in values.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="state-strategy-template.md">state-strategy-template.md</a>
+    <a href="backend-config-template.tf">backend-config-template.tf</a>
+    <a href="solution/solution.md">solution/solution.md (reference)</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>State file boundaries</strong> &mdash; a concrete list of which resource groups belong in which state file (core networking, EKS control plane, Research's GPU pools, Inference's serving networking, MLOps's feature-store infra, CI/CD runners &mdash; or your own grouping, if you'd draw the lines differently).</li>
+    <li><strong>Team ownership boundaries</strong> &mdash; which team owns which state file(s), justified against that team's actual change frequency and blast-radius tolerance, not just "it feels like theirs."</li>
+    <li><strong>A locking and access-control policy per state file</strong> &mdash; who can <code>apply</code> versus who can merely <em>read</em> state, and what locking mechanism each file needs.</li>
+    <li><strong>A concrete cross-boundary coordination process</strong> &mdash; what actually happens, step by step, when a change legitimately needs to touch the shared VPC (Platform's state) in a way that affects another team's resources, without merging state back together "just for this one case."</li>
+    <li><strong>A migration note</strong> &mdash; how you'd move today's single giant state file into the split files without destroying and recreating real, already-running infrastructure.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what changes in your plan if the org added a fifth team &mdash; say, a Platform-Security team that needs read access to every other team's state to run compliance audits, but should never have <code>apply</code> access to any of them. Where does that fit in your access-control table?</li>
+    <li>Consider what would need to change if two teams' resources were far more tightly coupled than Research and Inference are here &mdash; say, a shared GPU node pool that both teams' workloads schedule onto directly, not just a shared VPC underneath separate pools. Does state-splitting still make sense at that level of coupling, or does the ownership boundary need to be redrawn entirely?</li>
+    <li>Write out exactly what would need to be true — organizationally, not just technically — for the cross-boundary coordination process in section 4 to actually get followed under deadline pressure, instead of an engineer just being handed direct write access "temporarily" and never having it revoked.</li>
+  </ul>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking for "a Terraform state strategy for multiple teams" and getting back a generic answer ("split state by team") that never actually specifies which resources go where, what the access-control table looks like, or how the one genuinely cross-boundary case gets handled &mdash; exactly the gap that made the scenario's original single-state-file setup fail twice already. A prompt that doesn't explicitly demand a concrete resource-to-state-file mapping, a read-vs-apply access table, and a step-by-step cross-boundary process gets back a plausible-looking strategy that restates the problem instead of solving it.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a Terraform state-splitting strategy for four teams sharing one state file, with a concrete resource-to-state-file mapping, an access-control table, and a cross-boundary coordination process..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it give you a concrete resource-to-
+        state-file table (not just "split by team"), a read-vs-apply access
+        table with a real mechanism (not just "use IAM"), a numbered
+        cross-boundary process using a real Terraform feature
+        (<code>terraform_remote_state</code>, not a vague "coordinate
+        closely"), and a migration note that doesn't imply destroying and
+        recreating live infrastructure? That comparison is the real test,
+        not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run Platform engineering at an AI company with one shared Terraform state
+file covering: a shared VPC/networking, an EKS cluster, a Research team's
+GPU training node pools (changed several times a week), an Inference team's
+production model-serving networking (rarely changed, but customer-facing),
+an MLOps team's feature-store database, and CI/CD runner infrastructure.
+Twice in the last quarter, a Research-team apply meant only to add a
+training-cluster subnet has caused Terraform to recompute and briefly
+disrupt the Inference team's serving networking, purely because both live
+in the same state file.
+
+Design a full state-splitting strategy. I need:
+1. A concrete table: which resource GROUPS go in which state file (not
+   "split by team" as an abstract principle -- an actual list).
+2. Team ownership for each state file, justified by that team's real
+   change frequency and blast-radius tolerance.
+3. A table of who can `apply` vs. who can merely READ each state file's
+   state (state files can contain plaintext secrets -- read access is a
+   distinct, equally serious access-control question from apply access),
+   and what locking mechanism (S3 + DynamoDB, or native S3 locking) each
+   one uses.
+4. A numbered, concrete process for the one genuinely cross-boundary case:
+   Research needs a new subnet carved out of the shared VPC that Platform
+   owns. Use Terraform's actual remote-state data-source mechanism, not a
+   vague "coordinate with Platform" step.
+5. A short migration note: how do we move today's single state file into
+   this split layout without destroying and recreating real, already-
+   running infrastructure? Name the actual Terraform command/mechanism.
+
+Fill in backend "s3" blocks (bucket, key, region, dynamodb_table) for each
+resulting state file with your recommended key naming.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Every one of this program's later infrastructure sessions assumes a
+      team can safely make changes to their own slice of infrastructure
+      without needing to reason about every other team's resources at the
+      same time &mdash; and that property doesn't exist by accident, it
+      exists because someone deliberately drew state-file boundaries along
+      real ownership lines instead of "whatever was convenient when the
+      project started." Understanding why a shared state file causes
+      cross-team incidents is Core-path fluency; designing the full
+      decision system around fixing it &mdash; concrete state-file
+      boundaries, a justified ownership mapping, a read-vs-apply
+      access-control table, and a real cross-boundary coordination process
+      &mdash; is the architect-level extension this project is built to
+      teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

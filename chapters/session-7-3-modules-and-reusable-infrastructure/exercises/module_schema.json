@@ -1,0 +1,37 @@
+{
+  "module": "gpu-node-pool",
+  "variables": [
+    {
+      "name": "team_name",
+      "type": "string",
+      "required": true,
+      "description": "Owning team, used for tagging and naming"
+    },
+    {
+      "name": "gpu_type",
+      "type": "string",
+      "required": true,
+      "description": "GPU SKU, e.g. \"a100\", \"h100\", or \"l4\""
+    },
+    {
+      "name": "gpu_count",
+      "type": "number",
+      "required": true,
+      "description": "Number of GPU-attached nodes to provision"
+    },
+    {
+      "name": "priority_class",
+      "type": "string",
+      "required": false,
+      "default": "standard",
+      "description": "Kubernetes priority class for workloads on this pool"
+    },
+    {
+      "name": "enable_autoscaling",
+      "type": "bool",
+      "required": false,
+      "default": true,
+      "description": "Whether the node pool participates in cluster autoscaling"
+    }
+  ]
+}

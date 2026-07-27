@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 7.1: Why Infrastructure as Code — build a drift detector that compares declared infrastructure against observed cloud state and reports what was added, removed, or modified.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-1" data-chapter-id="session-7-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.1 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an Infrastructure Drift Detector</h1>
+  <p>
+    This chapter's whole point is that infrastructure with no declared
+    specification has no way to detect drift at all — you can only stare
+    at a console and hope it matches somebody's memory. You've been handed
+    two JSON files: <code>declared_infra.json</code> (what a GPU
+    platform's infrastructure is <em>supposed</em> to look like) and
+    <code>observed_state.json</code> (a snapshot of what actually exists,
+    reported by the cloud provider right now). Your job is to complete a
+    small Python script that compares them and reports every resource that
+    was added, removed, or modified — conceptually the same comparison a
+    real <code>terraform plan</code> performs.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real cloud account or Terraform installation is required for this
+    exercise — everything runs against two local JSON files with stdlib-only
+    Python, exactly like Week 4's registry-retention exercise. You'll need
+    Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="declared_infra.json">declared_infra.json (given &mdash; don't edit)</a>
+    <a href="observed_state.json">observed_state.json (given &mdash; don't edit)</a>
+    <a href="drift_detector.py">drift_detector.py (the file you complete)</a>
+    <a href="solution/drift_detector.py">solution/drift_detector.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>drift_detector.py</code>, open both files
+      side by side and see how many differences you can spot yourself:
+      five resources total — a GPU node pool, a security group, a GPU
+      quota request, an artifact bucket, and a monitoring alarm. Which
+      resource is identical in both files? Which one exists in only one of
+      the two? Which fields changed on the ones that appear in both?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>diff_keys</code></h3>
+    <p>
+      Given the two files' resource dicts (keyed by resource name), return
+      three sets: names <strong>added</strong> (in observed, not in
+      declared), names <strong>removed</strong> (in declared, not in
+      observed), and names in <strong>common</strong> (candidates for
+      field-level drift). Plain Python set arithmetic — <code>-</code> and
+      <code>&amp;</code> — is all this needs.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>diff_resource</code> and <code>classify_severity</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>diff_resource(declared_res, observed_res)
+  -> list of (field_path, declared_value, observed_value) for every
+     field that differs, including one level of nesting (tags.team,
+     tags.cost-center)
+
+classify_severity(changes)
+  -> "DANGEROUS" if the changes include: public_read flipped True,
+     a *cidr* field gaining "0.0.0.0/0", a *port* field gaining 22,
+     or a required tag present in declared but missing from observed
+  -> "COSMETIC" otherwise</code></pre>
+    </div>
+    <p>
+      Get both right and running <code>drift_detector.py</code> against
+      the two given files prints a full ADDED / REMOVED / MODIFIED report,
+      with a severity tag on every finding.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile drift_detector.py
+python drift_detector.py declared_infra.json observed_state.json
+python -c "import json; json.load(open('declared_infra.json')); json.load(open('observed_state.json'))"</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid, the
+      second should print the full report (no stack traces once your three
+      functions are implemented), and the third confirms the JSON data
+      files themselves are valid.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests that <code>classify_severity</code> should treat
+      <em>every</em> field-level change as equally severe — "modified is
+      modified, why complicate it with two tiers?" Using this chapter's
+      Sub-topic 1 and the worked scenario's five findings, explain
+      concretely why treating a missing <code>cost-center</code> tag the
+      same as a bucket's <code>public_read</code> flag flipping to
+      <code>true</code> would make the report less useful, not more
+      rigorous — and what a real on-call engineer would actually want to
+      see first.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that diffs two JSON files" gets you a generic recursive-diff tool that treats every change as equally important — it won't know that a flipped <code>public_read</code> flag or a newly-opened <code>0.0.0.0/0</code> CIDR is categorically more urgent than a renamed tag. A good prompt has to specify the domain rules explicitly (which fields and value changes count as dangerous) rather than leaving severity classification as an afterthought bolted onto a generic diff.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that compares two JSON files describing cloud resources and reports added/removed/modified, flagging security-relevant changes as dangerous..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it distinguish added/removed/modified
+        resources clearly, does it recurse one level into nested fields like
+        `tags`, and does it apply a specific, named set of dangerous-change
+        rules instead of a generic "anything changed" flag? That comparison
+        is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that compares two JSON files,
+`declared_infra.json` and `observed_state.json`, each shaped like
+{"resources": {"resource-name": {"type": ..., "tags": {...}, ...other
+fields...}, ...}}.
+
+Report three categories of drift:
+1. ADDED -- resource names present in observed but not declared.
+2. REMOVED -- resource names present in declared but not observed.
+3. MODIFIED -- resource names present in both, but with at least one
+   differing field. Recurse one level into nested dict fields (like
+   `tags`) and report differences as "tags.cost-center", not just "tags".
+
+For every MODIFIED or ADDED resource, classify it as DANGEROUS if ANY of
+these hold, COSMETIC otherwise:
+- a field named `public_read` changed to `true`
+- a field whose name contains "cidr" gained the value "0.0.0.0/0" in
+  observed that wasn't present in declared
+- a field whose name contains "port" gained the value 22 in observed that
+  wasn't present in declared
+- a required tag ("team" or "cost-center") is present in declared but
+  missing from observed
+
+Print a clear report grouped by ADDED / REMOVED / MODIFIED, each finding
+tagged DANGEROUS or COSMETIC, plus a summary count at the end. Then explain
+why a missing cost-center tag and a public_read flag flipping to true
+should NOT be treated as equally urgent findings, even though both would
+show up as "modified" in a naive diff.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/drift_detector.py">solution/drift_detector.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every finding.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

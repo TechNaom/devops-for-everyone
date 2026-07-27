@@ -1,0 +1,29 @@
+[
+  {
+    "name": "research_pool",
+    "inputs": {
+      "team_name": "research",
+      "gpu_type": "a100",
+      "gpu_count": 4,
+      "priority_class": "high"
+    }
+  },
+  {
+    "name": "finetuning_pool",
+    "inputs": {
+      "team_name": "finetuning",
+      "gpu_type": "h100",
+      "gpu_count": 2
+    }
+  },
+  {
+    "name": "batch_inference_pool",
+    "inputs": {
+      "team_name": "batch-inference",
+      "gpu_type": "l4",
+      "gpu_count": 8,
+      "priority_class": "low",
+      "enable_autoscaling": false
+    }
+  }
+]

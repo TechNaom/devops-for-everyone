@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 7.3: Modules & Reusable Infrastructure — build a module interface contract checker that flags call sites missing required variables or passing variables a module doesn't declare.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-3" data-chapter-id="session-7-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.3 Exercises</span>
+    <span class="reading-time">25&ndash;35 min, hands-on</span>
+  </div>
+  <h1>Exercise: Module Interface Contract Checker</h1>
+  <p>
+    Before <code>terraform apply</code> ever provisions anything, Terraform
+    checks every <code>module</code> call site against that module's
+    declared variable interface: does the call site supply every required
+    variable, and does it only pass variables the module actually
+    declares? This exercise has you build exactly that check, in plain
+    Python, against a module schema (this chapter's <code>gpu-node-pool</code>
+    module) and five realistic call sites &mdash; two valid, three each
+    carrying a different, genuine mistake.
+  </p>
+
+  <div class="what-is">
+    <span class="label">The three checks you're implementing</span>
+    For every call site: flag any variable the module declares
+    <code>required</code> that the call site never supplied at all
+    (<strong>missing_required</strong>); flag any key the call site passed
+    that the module doesn't declare as a variable (<strong>unknown_vars</strong>
+    &mdash; almost always a typo or a stale variable); and flag any key
+    that IS a real declared variable but whose supplied value doesn't
+    match the variable's declared <code>type</code>
+    (<strong>type_mismatches</strong> &mdash; e.g. passing the string
+    <code>"4"</code> where the module declares <code>gpu_count</code> as
+    <code>number</code>). A call site is valid only if all three lists
+    come back empty.
+  </div>
+
+  <div class="download-links">
+    <a href="contract_checker.py">contract_checker.py (starter &mdash; complete the 4 TODOs)</a>
+    <a href="module_schema.json">module_schema.json (the gpu-node-pool module's declared interface)</a>
+    <a href="call_sites.json">call_sites.json (five call sites to check)</a>
+    <a href="solution.py">solution.py (reference solution)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the schema and call sites first</h3>
+    <p>
+      Open <code>module_schema.json</code>. It declares five variables for
+      the <code>gpu-node-pool</code> module: <code>team_name</code>,
+      <code>gpu_type</code>, and <code>gpu_count</code> are
+      <code>required: true</code> with no default; <code>priority_class</code>
+      (default <code>"standard"</code>) and <code>enable_autoscaling</code>
+      (default <code>true</code>) are optional. Then open
+      <code>call_sites.json</code> and, before writing any code, work out
+      by eye which of the five call sites should pass and which should
+      fail, and why.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>load_schema</code> and <code>load_call_sites</code></h3>
+    <p>
+      <code>load_schema(path)</code> loads the schema JSON and re-keys its
+      <code>"variables"</code> list into a dict of <code>name &rarr; spec</code>
+      so later lookups are O(1). <code>load_call_sites(path)</code> just
+      parses and returns the call sites list as-is &mdash; no re-keying
+      needed there.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_call_site</code></h3>
+    <p>
+      This is the core logic: for one call site's <code>inputs</code>
+      dict, compute <code>missing_required</code>, <code>unknown_vars</code>,
+      and <code>type_mismatches</code> against the schema, and set
+      <code>valid</code> to <code>True</code> only if all three come back
+      empty. Watch the bool/int trap called out in the starter's
+      docstring &mdash; in Python, <code>isinstance(True, int)</code> is
+      <code>True</code>, so a naive type check would wrongly accept
+      <code>true</code>/<code>false</code> as a valid <code>number</code>.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>run_checks</code> and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python -m py_compile contract_checker.py
+python contract_checker.py module_schema.json call_sites.json</code></pre>
+    </div>
+    <p>
+      The first command produces no output if the file is syntactically
+      valid. The second should print one report block per call site (5
+      total) plus a summary line (<code>N/5 call sites valid</code>)
+      &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      Look closely at <code>batch_inference_pool</code> in
+      <code>call_sites.json</code>: it passes <code>gpu_cnt</code> (not
+      <code>gpu_count</code>). Once your implementation is working,
+      confirm it reports <em>two separate</em> findings for this one call
+      site, not one &mdash; explain, mechanically, why a single typo
+      produces both a <code>missing_required</code> entry (for
+      <code>gpu_count</code>, the real variable, genuinely never
+      supplied) AND an <code>unknown_vars</code> entry (for
+      <code>gpu_cnt</code>, a key the module has never heard of), rather
+      than your checker somehow recognizing they're "the same thing
+      misspelled." Then answer: could a checker like this one ever
+      auto-correct a typo like this on its own, using only the
+      information in <code>module_schema.json</code> and the call site?
+      Justify your answer.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "check if a Terraform module call has all the right variables" tends to get back a script that only checks for missing required variables and silently ignores unknown ones &mdash; which misses exactly the class of bug a typo like <code>gpu_cnt</code> for <code>gpu_count</code> produces (it looks like "everything required is present" from a naive missing-variable-only check, when in fact the real required variable was never supplied at all). A good prompt has to spell out all three checks explicitly, including the type-mismatch check and the bool/int trap, or the assistant will very plausibly build a checker that passes a call site it should reject.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that checks Terraform-style module call sites against a declared variable schema for missing required vars, unknown vars, and type mismatches..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it report unknown_vars and
+        missing_required as SEPARATE findings for a single typo (rather than
+        trying to be "smart" and merging them), does it correctly reject a
+        JSON boolean where a "number" type is declared, and does it skip
+        type-checking entirely for unknown vars instead of double-reporting
+        them? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python, stdlib-only module interface contract checker.
+
+Load a module schema JSON file with a top-level "variables" list, each
+entry having "name", "type" (one of "string", "number", "bool", "list"),
+"required" (bool), and optionally "default". Re-key this into a dict of
+name -> spec for lookups.
+
+Load a call sites JSON file: a list of {"name": ..., "inputs": {...}}
+dicts, each "inputs" a flat dict of variable-name -> supplied-value.
+
+For EVERY call site, compute three SEPARATE lists (do not merge them or
+try to detect "typos" -- treat a misspelled key purely as an unknown
+variable, and the correctly-spelled required variable as genuinely
+missing, both at once if that's what happened):
+
+1. missing_required -- schema variable names where required is true AND
+   the name is not a key in this call site's inputs at all.
+2. unknown_vars -- keys in this call site's inputs that are NOT declared
+   in the schema at all.
+3. type_mismatches -- for keys that ARE declared in the schema, check the
+   supplied value's Python type against the declared type using
+   isinstance(). Skip this check entirely for unknown vars (already
+   reported above). IMPORTANT: Python's bool is a subclass of int, so
+   isinstance(True, int) is True -- explicitly guard against a JSON
+   boolean being accepted as a valid "number", and against a non-bool
+   value being accepted as "bool".
+
+A call site is valid only if all three lists are empty. Print a report
+block per call site (name, VALID/INVALID, and any non-empty lists) and a
+final summary line "N/M call sites valid".</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your implementation and its output against
+    <a href="solution.py">solution.py</a> &mdash; run it against the same
+    <code>module_schema.json</code> and <code>call_sites.json</code> and
+    confirm your output matches line for line.
+  </div>
+
+  <div class="real-world">
+    <span class="label">A note on realism</span>
+    <ul>
+      <li>This checker captures the real structural question <code>terraform plan</code> asks about every <code>module</code> call site &mdash; required-variable presence, unknown-variable rejection, and type checking.</li>
+      <li>It deliberately leaves out everything else real Terraform variable validation can do: custom <code>validation</code> blocks with arbitrary conditions (this chapter's project extends the checker to cover exactly that), complex nested object/map types, and the fact that Terraform resolves defaults from multiple sources (CLI flags, <code>.tfvars</code> files, environment variables) in a defined precedence order.</li>
+      <li>As with every exercise in this program, there's no live Terraform binary or cloud account involved &mdash; this is a pure logic simulation you can run and validate entirely offline.</li>
+    </ul>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

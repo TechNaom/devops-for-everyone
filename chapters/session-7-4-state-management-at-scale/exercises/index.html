@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 7.4: State Management at Scale — implement a state-locking simulator that determines which apply attempts acquire a lock immediately, which get blocked, and which pairs would have collided without locking.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-7-4" data-chapter-id="session-7-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 7.4 Exercises</span>
+    <span class="reading-time">30&ndash;40 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a State-Locking Simulator</h1>
+  <p>
+    Implement the state-locking algorithm from Part 2 of the chapter
+    &mdash; the same mechanism an S3+DynamoDB backend (or Terraform
+    Cloud's native locking) uses to make sure two <code>apply</code>
+    operations against the same state key never run concurrently. You'll
+    fill in one function, then run it against a dataset of 10 apply
+    attempts across three state keys and read off which ones acquired the
+    lock immediately, which got blocked, and which pairs would have
+    collided if locking didn't exist at all.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real Terraform backend &mdash; no S3, no DynamoDB, no Terraform
+    Cloud &mdash; is wired up for this exercise, and none is needed. This
+    is a pure, deterministic discrete-event simulation over a fixed list of
+    apply attempts (<code>attempts.json</code>) &mdash; validated by simply
+    running it with <code>python</code>. Nothing here talks to a network,
+    a real backend, or real infrastructure.
+  </div>
+
+  <div class="download-links">
+    <a href="lock_sim.py">lock_sim.py (starter &mdash; one TODO)</a>
+    <a href="attempts.json">attempts.json (10-attempt dataset)</a>
+    <a href="README.md">README.md (full instructions)</a>
+    <a href="solution/lock_sim.py">solution/lock_sim.py</a>
+    <a href="solution/attempts.json">solution/attempts.json</a>
+    <a href="solution/README.md">solution/README.md (full reference walkthrough + real output)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the docstring before writing any code</h3>
+    <p>
+      Open <code>lock_sim.py</code> and read <code>simulate_locking</code>'s
+      docstring in full &mdash; it spells out the algorithm step by step:
+      group attempts by <code>state_key</code> (each key gets its own,
+      entirely independent lock and timeline), process each key's group in
+      <code>start_time_ms</code> order, and track a single
+      <code>key_free_at</code> pointer per key.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>simulate_locking</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the-acquisition-rule.txt</span>
+      </div>
+      <pre><code>For each attempt, in start_time_ms order, within its own state_key:
+
+  acquired_at_ms = max(start_time_ms, key_free_at)
+      -- can't acquire before arriving, AND can't acquire before the
+         previous holder released the lock
+
+  wait_ms = acquired_at_ms - start_time_ms
+      -- 0 means acquired immediately, no wait
+
+  released_at_ms = acquired_at_ms + duration_ms
+
+  Advance key_free_at = released_at_ms before the next attempt in
+  this state_key's group.
+
+Separately: two attempts against the SAME state_key would have collided
+without locking if their ORIGINAL [start_time_ms, start_time_ms+duration_ms)
+windows overlap -- use the provided intervals_overlap() helper.</code></pre>
+    </div>
+    <p>
+      Every attempt records its own <code>acquired_at_ms</code>,
+      <code>wait_ms</code>, <code>released_at_ms</code>, and
+      <code>status</code> (<code>"acquired immediately"</code> or
+      <code>"blocked, then acquired"</code>) &mdash; and each
+      <code>state_key</code> gets its own list of would-be-collision pairs.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Run it and read the report</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">terminal</span>
+      </div>
+      <pre><code>python lock_sim.py attempts.json</code></pre>
+    </div>
+    <p>
+      The dataset covers three state keys &mdash;
+      <code>prod/network</code>, <code>dev/app</code>, and
+      <code>staging/app</code> &mdash; from six different users, with
+      deliberately overlapping start times within each key so both the
+      blocking behavior and the would-be-collision detection have real
+      cases to exercise.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Answer, in your own words, before checking the solution</h3>
+    <ul>
+      <li>Which <code>state_key</code> has the most contention (highest total wait time), and why?</li>
+      <li>For <code>prod/network</code>: attempt <code>9</code> (ivan, starts at 42ms) and attempt <code>5</code> (erin, starts at 50ms) &mdash; do their original windows overlap? Would they have collided without locking? Walk through the acquired/released times to see whether locking changes which one runs first.</li>
+      <li>Is it possible for an attempt to have <code>wait_ms == 0</code> even though an earlier attempt against the same <code>state_key</code> already ran? Under what condition?</li>
+    </ul>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate says: "since attempt 9 (ivan) starts at <code>42ms</code>
+      and attempt 5 (erin) starts at <code>50ms</code>, and ivan started
+      first, ivan should acquire the lock first &mdash; the simulator has
+      a bug if erin's apply ends up running before ivan's finishes." Is
+      the teammate right? Walk through what <code>key_free_at</code>
+      actually is for <code>prod/network</code> at <code>t=42ms</code>
+      before answering.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "implement a locking simulator" gets back a plausible-looking function that might silently mix up which pointer gets checked first &mdash; computing <code>wait_ms</code> against the wrong baseline, or forgetting that each <code>state_key</code> needs its own, completely independent <code>key_free_at</code> pointer (accidentally sharing one lock timeline across all three keys). The skill this exercise teaches is verifying the per-key isolation and the acquisition-order math against a hand-traced example, not just accepting code that runs without a traceback.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Implement this state-locking function from the docstring spec, then trace through what it does for prod/network's four attempts by hand..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it correctly isolate each
+        <code>state_key</code>'s lock (an attempt against <code>dev/app</code>
+        should never wait on <code>prod/network</code>), and does it
+        reproduce the same acquired/released/wait numbers against this exact
+        dataset? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Here is a Python function stub with a docstring spec for a state-locking
+simulator (per-state_key independent lock, start_time_ms ordering with id
+as tiebreaker, a single key_free_at pointer per key):
+
+[paste simulate_locking's docstring and signature]
+
+Implement `simulate_locking` exactly to this spec. Then, without running the
+code yet, trace through by hand what it should produce for the four
+attempts against "prod/network" in this dataset (alice starts at 0ms for
+40ms, bob starts at 5ms for 30ms, ivan starts at 42ms for 10ms, erin starts
+at 50ms for 25ms) -- tell me each attempt's acquired_at_ms, wait_ms, and
+released_at_ms, and which pairs would have collided if locking didn't exist
+at all. Then run the actual code against attempts.json and confirm the real
+output matches your hand trace exactly.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your implementation's output and your Task 5 answer against
+    <a href="solution/README.md">solution/README.md</a>, once you've made
+    a genuine attempt &mdash; it includes the real, verified output of the
+    reference implementation against this exact dataset, not just the
+    finished code.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>
