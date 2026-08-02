@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.5 Project: A Game Day for a Model-Serving Platform's Heavier Rollback Path — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 10.5 — design a bounded, observed game-day experiment for a model-serving platform's heavier rollback path, plus the on-call runbook update the exercise should produce.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.5 Project</span>
+    <span class="reading-time">35&ndash;45 min, written</span>
+  </div>
+  <h1>A Game Day for a Model-Serving Platform's Heavier Rollback Path</h1>
+  <p>
+    The Pro-path build for this session: design a <strong>game-day scenario
+    plan for a model-serving platform's heavier rollback path</strong>
+    &mdash; not code, a written plan that decides which failure to inject,
+    what blast radius bounds it, what to observe, and what "success" means
+    for the exercise &mdash; plus the on-call runbook that should exist
+    afterward, based on what the game day is expected to reveal. The Core
+    exercise's <code>incident_report.py</code> only ever audits an incident
+    <em>after</em> it happened. This project hands you a scenario where a
+    team already lived through the lesson's "12-Minute Rollback Nobody Had
+    Tested" story once, informally, and now has to design the deliberate
+    exercise that turns "we think it took about twelve minutes" into a
+    verified number and a real decision.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  audit a completed incident timeline against on-call
+                policy, after the fact, and flag process gaps.
+This project:   design the bounded, observed experiment that would find
+                those same categories of gap BEFORE a real incident does
+                -- specifically for a mitigation path (a model-artifact
+                rollback) that doesn't behave like the generic
+                stateless-service playbook -- and turn what it reveals
+                into a concrete runbook update, including a real
+                cost/benefit call on a warm standby.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through <code>answer-svc</code>'s architecture, its existing (generic,
+    gap-ridden) on-call setup, and the informal 12-minute rollback incident
+    it already lived through once. Open
+    <a href="gameday-worksheet.md">gameday-worksheet.md</a> and fill in
+    every placeholder, designing the experiment itself, what to observe,
+    and the resulting runbook update. Compare against
+    <a href="gameday-solution.md">gameday-solution.md</a> once you've made
+    a genuine attempt &mdash; it includes the full reasoning, not just a
+    finished checklist.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="gameday-worksheet.md">gameday-worksheet.md (the file you complete)</a>
+    <a href="gameday-solution.md">gameday-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>The experiment itself</strong> &mdash; exactly what failure gets injected, a real blast radius (what's allowed to be affected and what explicitly isn't), where it runs first and why, who's watching with real authority to abort, and what the experiment's own rollback plan is if the game day itself goes worse than expected.</li>
+    <li><strong>What to observe and what "success" means</strong> &mdash; not just "did the rollback technically work," but whether the existing dashboards, escalation path, and runbook held up under a realistic rehearsal, and why a game day with zero user-facing impact and nothing learned would actually be a wasted exercise.</li>
+    <li><strong>The resulting runbook update</strong> &mdash; how to document a verified duration so an on-call engineer doesn't panic mid-rollback, the warm-standby trade-off tied to the service's actual SLO and error budget (Session 10.3), and what to do if the standard mitigation doesn't actually fix the problem.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what it would take to run this exact game day quarterly rather than once — does the blast radius or observer requirements need to change for a routine, recurring exercise versus a first-time one?</li>
+    <li>Consider whether a canary node carrying 5% of real production traffic is the right call for this specific experiment, versus running it purely against staging. What does the scenario's own reasoning (Part 1, question 2) say about why staging alone might not be enough here?</li>
+    <li>Trace through what would change if `answer-svc` added a second, smaller model that could be rolled back in under a minute. Would the same warm-standby decision-making process from Part 3 still apply, or does it only make sense for the heavier, GPU-bound checkpoint?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues the team should skip the staged rehearsal entirely
+      and just "wait for the next real incident and time it properly then"
+      &mdash; since the mechanism already happened once, why spend effort
+      simulating it again on purpose? Using this scenario and this
+      session's chaos-engineering requirements, explain concretely why
+      waiting for the next real incident is a worse plan than a deliberate
+      game day, even though the mechanism is already partially understood.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a chaos engineering plan for model rollback" and getting back a generic checklist that doesn't actually engage with this scenario's specific, already-known gaps &mdash; the missing dashboard panel, the generic runbook, the undecided warm-standby trade-off. A useful prompt has to hand over those specific gaps and ask for a plan that's designed to confirm and close them, not a plan for a system with no known history at all.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a game-day plan for a model-serving platform's rollback path, given this scenario..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `gameday-solution.md` &mdash; does it define a real, bounded blast
+        radius rather than "test it in staging," does it name specific
+        existing gaps (dashboard, runbook, warm standby) the scenario
+        already tells you are missing, and does it tie the warm-standby
+        decision to the service's actual SLO rather than a generic
+        cost/benefit gesture? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run `answer-svc`, a model-serving API on a 4-node GPU pool with a model
+registry holding the last 5 checkpoints. Three months ago we lived through
+an incident where reverting a bad checkpoint meant reloading ~40GB of
+weights onto the GPU nodes -- informally, that took around 12 minutes, but
+nobody timed it carefully during the real outage. Today: there's no
+model-registry dashboard panel (the reload was invisible on every existing
+dashboard during the real incident), the on-call runbook is generic and
+doesn't distinguish a model-artifact rollback from an app-layer one or give
+any expected duration, and we have no warm standby -- only the currently
+serving checkpoint is loaded at any time.
+
+Design a game-day plan to deliberately rehearse this exact rollback path
+under controlled conditions, before it becomes a real incident again.
+Specify: exactly what failure to inject and why it's precise enough to
+target the real mechanism, a bounded blast radius (what's allowed to be
+affected, what explicitly isn't, and why staging alone might not be
+sufficient to validate the real GPU-node mechanics), a staging dry-run
+before touching production, who needs to be watching with real authority
+to abort and what that authority actually looks like in practice, and what
+"success" means for this exercise given that some user-facing impact
+during the reload window is expected and not itself a failure.
+
+Then draft the specific new sections a runbook should contain afterward:
+how to phrase a verified expected-duration range so an on-call engineer
+doesn't panic mid-rollback, how the warm-standby trade-off should be framed
+against our SLO and error budget rather than decided by gut feeling, and
+what to do if the rollback completes but doesn't actually fix the
+problem.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A team that experiences a mitigation-path surprise once and writes
+      one paragraph about it in a postmortem, without ever deliberately
+      re-testing the mechanism under controlled conditions, is trusting
+      that the next real incident will go the same way the last one did
+      &mdash; and treating "we think it's about twelve minutes" as good
+      enough to build a runbook and a capacity decision on. Designing a
+      properly bounded, properly observed experiment that turns an informal
+      memory into a verified number, and connecting that number to a real
+      SLO-driven decision instead of a guess, is the architect-level
+      judgment a game day is built to produce &mdash; and it's exactly the
+      discipline that separates a platform that learns from its incidents
+      from one that just survives them, one at a time, forever.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

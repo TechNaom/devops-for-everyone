@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 10.3: SLOs, SLAs & Error Budgets — build an error-budget calculator that turns an SLO and a real incident log into concrete minutes and a policy verdict.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-3" data-chapter-id="session-10-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.3 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an Error-Budget Calculator &amp; Policy Decider</h1>
+  <p>
+    This chapter's whole point is that "99.9% availability" isn't a vague
+    aspiration &mdash; it's exactly 43.2 minutes of allowed downtime over a
+    30-day window, a real number you can spend and run out of. You've been
+    handed <code>slo_config.json</code> (one service's SLO: target
+    percentage and measurement window) and <code>incident_log.json</code>
+    (a real incident history &mdash; start/end timestamps). Your job is to
+    complete a small Python script that computes the total error budget,
+    how much of it the incident log actually consumed, and a mechanical
+    policy verdict &mdash; not a feeling, a lookup.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No monitoring stack or cloud account is required for this exercise
+    &mdash; everything runs against two local JSON files with stdlib-only
+    Python, exactly like Session 8.1's release-gate exercise. You'll need
+    Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="slo_config.json">slo_config.json (given &mdash; don't edit)</a>
+    <a href="incident_log.json">incident_log.json (given &mdash; don't edit)</a>
+    <a href="incident_log_light.json">incident_log_light.json (given &mdash; don't edit)</a>
+    <a href="incident_log_moderate.json">incident_log_moderate.json (given &mdash; don't edit)</a>
+    <a href="incident_log_severe.json">incident_log_severe.json (given &mdash; don't edit)</a>
+    <a href="error_budget.py">error_budget.py (the file you complete)</a>
+    <a href="solution/error_budget.py">solution/error_budget.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the files first, by eye</h3>
+    <p>
+      Before touching <code>error_budget.py</code>, open
+      <code>slo_config.json</code> and <code>incident_log.json</code>.
+      Note that the SLO describes a target and a window &mdash; nothing
+      about what actually happened. The incident log describes what
+      actually happened &mdash; nothing about what target it's being
+      measured against. The script's whole job is to combine the two.
+      Predict, before running anything: given a 99.9% SLO over 30 days and
+      a single 35-minute incident, roughly what fraction of the budget do
+      you expect that to consume?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>compute_total_budget_minutes</code></h3>
+    <p>
+      Given the loaded <code>slo_config</code>, convert the window to
+      minutes (<code>window_days * 24 * 60</code>), take the
+      allowed-failure fraction (<code>1 - slo_target_pct / 100</code>),
+      and return their product &mdash; the total error budget in minutes,
+      as a float.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>compute_consumed_minutes</code> and <code>decide_policy</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>compute_consumed_minutes(incident_log)
+  -> sum of (end - start), in minutes, across every incident in the list
+
+decide_policy(total_budget_minutes, consumed_minutes)
+  -> remaining_minutes = total_budget_minutes - consumed_minutes
+  -> remaining_pct = (remaining_minutes / total_budget_minutes) * 100
+     (can go negative -- that's a real, valid "already overspent" state)
+  -> verdict, by remaining_pct:
+       < 20   -> "BUDGET_EXHAUSTED - freeze non-critical releases"
+       < 50   -> "BUDGET_LOW - reduce release risk"
+       else   -> "BUDGET_OK - normal release velocity"
+  -> returns (verdict, remaining_minutes, remaining_pct)</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>error_budget.py</code>
+      against the given files prints the full math and a verdict, for
+      whichever incident log you pass on the command line.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile error_budget.py
+python error_budget.py slo_config.json incident_log.json
+python error_budget.py slo_config.json incident_log_light.json
+python error_budget.py slo_config.json incident_log_moderate.json
+python error_budget.py slo_config.json incident_log_severe.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      next four should each print a full report ending in a
+      <code>Verdict:</code> line (no stack traces) once your three
+      <code>TODO</code>s are implemented &mdash; and the four incident logs
+      should land on four different verdicts, moving from
+      <code>BUDGET_OK</code> down to a negative, already-overspent budget,
+      because only the incident history changed.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>decide_policy</code> by
+      clamping <code>remaining_pct</code> to a minimum of 0 before the
+      threshold checks &mdash; "a negative budget doesn't make sense, so we
+      might as well just treat it as 0%." Using this chapter's Sub-topic 2,
+      explain concretely why reporting the actual negative percentage,
+      rather than clamping it, matters &mdash; what real information does a
+      team lose if "8% remaining" and "already overspent by 16%" both get
+      collapsed into the same "0% remaining" report?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that calculates an error budget" gets you something that computes a budget in the abstract but doesn't connect it to an actual incident history or a concrete next action &mdash; two things an on-call engineer or a release manager actually needs from this tool. A good prompt has to specify the exact arithmetic (window minutes, allowed-failure fraction, the multiplication) and the exact verdict thresholds explicitly, rather than leaving "what counts as low" as an implementation detail the model guesses at.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that computes an error budget from an SLO and reports how much of it a list of incidents consumed..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it show the actual arithmetic (window
+        minutes, allowed-failure fraction, the multiplication), does it sum
+        incident durations correctly across timezone-aware timestamps, and
+        does it report a negative remaining percentage explicitly instead of
+        clamping it at zero? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that computes an error budget and a
+policy verdict from two JSON files. `slo_config.json` has `service`,
+`slo_target_pct` (e.g. 99.9), and `window_days` (e.g. 30). `incident_log.json`
+has an `incidents` list, each with `id`, `description`, and ISO 8601 `start`
+and `end` timestamps (UTC, with a "Z" suffix) marking a period the service
+failed to meet its SLI.
+
+Compute:
+1. total_budget_minutes = (window_days * 24 * 60) * (1 - slo_target_pct / 100)
+2. consumed_minutes = the sum, in minutes, of (end - start) across every
+   incident in the log
+3. remaining_minutes = total_budget_minutes - consumed_minutes, and
+   remaining_pct = remaining_minutes / total_budget_minutes * 100 -- this
+   can legitimately go NEGATIVE if incidents consumed more than the whole
+   budget; do not clamp it to zero, report it as-is
+4. a verdict string based on remaining_pct: below 20% (including negative)
+   is "BUDGET_EXHAUSTED - freeze non-critical releases", 20% up to 50% is
+   "BUDGET_LOW - reduce release risk", 50% and above is "BUDGET_OK - normal
+   release velocity"
+
+Print a clear report: the service name, the SLO target and window, the full
+arithmetic (window minutes, allowed-failure fraction, total budget) shown
+step by step, every individual incident's duration, the total consumed, the
+remaining budget in both minutes and percentage, and the verdict. Then
+explain why the remaining percentage should be reported as a real negative
+number when a service has already overspent its budget, instead of being
+clamped to zero -- what information does clamping destroy?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/error_budget.py">solution/error_budget.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every verdict.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

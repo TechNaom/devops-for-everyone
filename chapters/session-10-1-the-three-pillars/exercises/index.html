@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 10.1: The Three Pillars — build a trace bottleneck finder that reconstructs a call tree, computes self-time, and identifies which service actually caused a request to be slow.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-1" data-chapter-id="session-10-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.1 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Trace Bottleneck Finder</h1>
+  <p>
+    This chapter's whole point is that metrics, logs, and traces each
+    answer a different question, and none of them substitutes for
+    another. You've been handed <code>trace.json</code> &mdash; one
+    request's spans across multiple services, forming a call tree. Your
+    job is to complete a small Python script that reconstructs that tree,
+    computes each span's <strong>self time</strong> (its own duration
+    minus time spent waiting on its direct children), and identifies which
+    service actually consumed the most time &mdash; the real bottleneck,
+    which is <em>not</em> necessarily the deepest span or the one with the
+    longest raw duration in the list.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real tracing backend is required for this exercise &mdash;
+    everything runs against one local JSON file with stdlib-only Python,
+    exactly like Session 8.1's release-gate exercise. You'll need Python 3
+    installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="trace.json">trace.json (given &mdash; don't edit)</a>
+    <a href="trace_analyzer.py">trace_analyzer.py (the file you complete)</a>
+    <a href="solution/trace_analyzer.py">solution/trace_analyzer.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the trace first, by eye</h3>
+    <p>
+      Before touching <code>trace_analyzer.py</code>, open
+      <code>trace.json</code>. It's a flat list of 7 spans across 7
+      services. Find the root span (the one with
+      <code>"parent_span_id": null</code>) and, by hand, trace out which
+      spans are children of which. Predict, before running anything: which
+      span do you think is the actual bottleneck &mdash; and is it the
+      span with the longest <code>duration_ms</code>, the deepest span in
+      the tree, or something else?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>build_call_tree</code></h3>
+    <p>
+      Turn the flat list of spans into a dict keyed by <code>span_id</code>,
+      with a <code>"children"</code> list added to each span pointing at
+      its direct children's <code>span_id</code>s. Two passes over the
+      list is the simplest approach: build the dict first, then walk the
+      spans again to populate each parent's <code>"children"</code> list
+      using <code>parent_span_id</code>.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>compute_self_times</code> and <code>find_bottleneck</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>compute_self_times(tree)
+  -> a dict {span_id: self_time_ms} for every span
+  -> self_time_ms = duration_ms - sum(child.duration_ms for child in children)
+  -> IMPORTANT: subtract each child's own duration_ms, NOT the child's self-time
+
+find_bottleneck(tree, self_times)
+  -> the span_id with the HIGHEST self_time_ms
+  -> this is the real bottleneck -- not necessarily the deepest span,
+     and not necessarily the one with the longest raw duration_ms</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>trace_analyzer.py</code>
+      against the given <code>trace.json</code> prints the full call tree
+      with self-time annotated at every level, followed by a clear
+      bottleneck verdict.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile trace_analyzer.py
+python trace_analyzer.py trace.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print the full call tree (indented by depth, with
+      duration and self-time on every line) and a bottleneck verdict
+      naming one specific service &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>find_bottleneck</code> to just
+      return whichever span has the largest raw <code>duration_ms</code>
+      in the original list &mdash; "why bother computing self-time at
+      all, just sort by duration and take the top one." Using this
+      chapter's Sub-topic 3, explain concretely why that shortcut gives
+      the wrong answer on this exercise's own <code>trace.json</code>
+      &mdash; name the specific span it would incorrectly report, and
+      explain why a parent span's duration structurally cannot be
+      compared directly against a leaf span's duration to determine which
+      one is "the bottleneck."
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that finds the slowest span in a trace" gets you exactly the wrong shortcut this exercise's debug task warns about &mdash; sorting by raw duration and returning the top one, which is almost always the root span or another span near the top of the tree, not the actual bottleneck. A good prompt has to specify the self-time formula explicitly (subtract children's OWN duration, not their self-time) and state directly that the answer must not just be "the longest duration in the list," or an assistant will happily generate the plausible-looking, wrong version.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that reconstructs a call tree from flat trace spans and finds the real bottleneck by self-time..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it compute self-time as
+        <code>duration - sum(children's OWN duration)</code> rather than
+        subtracting children's self-times, and does it correctly avoid
+        reporting the root span (or any span with the largest raw
+        duration) as the bottleneck just because it has the biggest number
+        in the raw list? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that analyzes a distributed trace
+stored as `trace.json` -- a flat list of spans, each with a `span_id`,
+`service` name, `start_time_ms`, `duration_ms`, and `parent_span_id`
+(null for the root span).
+
+Implement three functions:
+
+1. `build_call_tree(spans)` -- return a dict mapping span_id to a copy of
+   its span dict with a "children" list added, populated with the
+   span_ids of every span whose parent_span_id points at it.
+
+2. `compute_self_times(tree)` -- return a dict mapping span_id to its
+   "self time": self_time_ms = duration_ms - sum(duration_ms of each
+   DIRECT child). This is important: subtract each child's own
+   duration_ms (its full window, including its own descendants' time),
+   NOT the child's self-time -- a parent's window is only "free" of a
+   child for exactly as long as that child's span reports it was running.
+
+3. `find_bottleneck(tree, self_times)` -- return the span_id with the
+   HIGHEST self_time_ms. Do NOT just return the span with the largest raw
+   duration_ms -- a parent span's duration always includes its children's
+   time nested inside it, so the span with the largest raw duration is
+   almost always near the root of the tree and is essentially never the
+   real bottleneck.
+
+Then print a report: the full call tree indented by depth, showing each
+span's service, duration_ms, self_time_ms, and percentage of the root's
+total duration -- followed by a clear verdict naming the bottleneck
+service and its self-time percentage. Explain in a comment why the
+bottleneck is not necessarily the deepest span in the tree either.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/trace_analyzer.py">solution/trace_analyzer.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every self-time number.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

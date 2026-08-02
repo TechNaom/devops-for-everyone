@@ -1,0 +1,7 @@
+{
+  "runbooks": {
+    "elevated-error-rate": "runbooks/elevated-error-rate.md",
+    "high-latency": "runbooks/high-latency.md",
+    "database-lock": "runbooks/database-lock.md"
+  }
+}

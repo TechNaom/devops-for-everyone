@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 10.4: Observability for AI Systems — build an AI observability anomaly detector that flags token-cost anomalies, per-model latency regressions, and quality-proxy anomalies a traditional dashboard would miss.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-4" data-chapter-id="session-10-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.4 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an AI Observability Anomaly Detector</h1>
+  <p>
+    This chapter's whole point is that traditional golden signals &mdash;
+    error rate, overall latency, traffic &mdash; are necessary but not
+    sufficient for an AI-serving system. You've been handed
+    <code>daily_metrics.json</code> &mdash; 14 days of daily aggregates for
+    a fictional customer-support LLM service, <code>support-copilot</code>,
+    including per-model latency percentiles, token usage, and a proxy
+    quality signal. Your job is to complete a small Python script that
+    flags a token-cost anomaly, a per-model latency regression, and a
+    quality-proxy anomaly &mdash; and explicitly calls out the days where
+    every traditional golden signal looked completely normal despite a real
+    problem.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real observability stack is required for this exercise &mdash;
+    everything runs against one local JSON file with stdlib-only Python,
+    exactly like Session 9.4's skew-detector exercise. You'll need Python 3
+    installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="daily_metrics.json">daily_metrics.json (given &mdash; don't edit)</a>
+    <a href="ai_observability_anomaly_detector.py">ai_observability_anomaly_detector.py (the file you complete)</a>
+    <a href="solution/ai_observability_anomaly_detector.py">solution/ai_observability_anomaly_detector.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the JSON file first, by eye</h3>
+    <p>
+      Before touching <code>ai_observability_anomaly_detector.py</code>,
+      open <code>daily_metrics.json</code>. Notice it's 14 days, with the
+      first 4 (<code>baseline_window_days</code>) as the "known good"
+      baseline window. Notice <code>latency_by_model</code> has two models
+      &mdash; <code>support-fast</code> and <code>support-frontier</code>
+      &mdash; each with its own p50/p99, alongside one blended
+      <code>overall_p99_ms</code>. Predict, before running anything: does
+      <code>overall_p99_ms</code> move much on the days where
+      <code>support-frontier</code>'s own p99 clearly regresses?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>detect_token_cost_anomalies</code></h3>
+    <p>
+      Compute the baseline average of <code>avg_tokens_per_request</code>
+      over the first <code>baseline_days</code> entries. Flag every later
+      day whose value exceeds <code>baseline * TOKEN_COST_TOLERANCE</code>,
+      and record whether error rate, overall p99 latency, and request count
+      were all within normal range that same day &mdash; the "would a
+      traditional dashboard have caught this" check.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>detect_model_latency_regressions</code> and <code>detect_quality_proxy_anomalies</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>detect_model_latency_regressions(days, baseline_days)
+  -> for EACH model name, compute that model's OWN baseline p99
+     (not one blended baseline) over the first baseline_days entries
+  -> flag every (day, model) pair whose p99 exceeds
+     that model's baseline * LATENCY_TOLERANCE
+  -> carry that day's blended overall_p99_ms alongside it, so the
+     report can show whether the aggregate reflected the regression
+
+detect_quality_proxy_anomalies(days, baseline_days)
+  -> same shape as detect_token_cost_anomalies, applied to
+     regeneration_rate and QUALITY_PROXY_TOLERANCE instead</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running
+      <code>ai_observability_anomaly_detector.py</code> against the given
+      file prints a full three-section report.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile ai_observability_anomaly_detector.py
+python ai_observability_anomaly_detector.py daily_metrics.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full three-section report once your three
+      functions are implemented &mdash; no stack traces, and you should see
+      a run of seven token-cost anomalies starting <code>2026-07-27</code>,
+      two <code>support-frontier</code> latency regressions on
+      <code>2026-07-24</code> and <code>2026-07-25</code>, and one
+      regeneration-rate anomaly on <code>2026-07-30</code>.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the detector so
+      <code>detect_model_latency_regressions</code> compares every model's
+      p99 against one shared blended baseline (the average of
+      <code>overall_p99_ms</code> over the baseline window) instead of
+      computing a separate baseline per model &mdash; "one baseline is
+      simpler, why maintain N of them?" Using this chapter's Sub-topic 2,
+      explain concretely what would happen to the
+      <code>support-frontier</code> regression on <code>2026-07-24</code>
+      under a shared-baseline version of this function, and why a fast
+      model and a frontier model needing genuinely different baselines isn't
+      an edge case this detector can skip.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that finds anomalies in this metrics file" gets you a generic outlier detector that treats every field the same way &mdash; one global threshold, one blended latency baseline, no distinction between "this looks bad and every other signal agrees" and "this looks bad but golden signals were fine, which is the whole point." A good prompt has to specify per-model baselines for latency specifically, and has to ask explicitly for the golden-signals-normal cross-check on the token-cost and quality-proxy anomalies, rather than leaving those as implementation details.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that detects token-cost, per-model latency, and quality-proxy anomalies in a daily metrics time series..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it compute a SEPARATE latency
+        baseline per model rather than one shared baseline, does it
+        explicitly cross-check whether traditional golden signals were
+        normal on each flagged day, and does it treat the three anomaly
+        categories as independent checks rather than assuming one explains
+        the others? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that detects AI-specific observability
+anomalies in a daily time series. It takes `daily_metrics.json`: a list of
+per-day dicts, each with request_count, error_rate, overall_p50_ms,
+overall_p99_ms, latency_by_model (a dict keyed by model name, each with
+p50_ms/p99_ms), total_tokens, avg_tokens_per_request, and
+regeneration_rate. The first N days (N given by baseline_window_days in the
+file) are a known-good baseline window.
+
+Implement three independent detectors:
+
+1. detect_token_cost_anomalies: flag any day after the baseline window
+   where avg_tokens_per_request exceeds 1.5x the baseline average. For
+   each flagged day, also check whether error_rate, overall_p99_ms, and
+   request_count were ALL within 1.25x of their own baseline averages that
+   same day -- report this as a boolean, since a token-cost anomaly with
+   every traditional golden signal normal is the whole point of this
+   detector.
+
+2. detect_model_latency_regressions: for EACH model name found in
+   latency_by_model across the dataset, compute that model's OWN baseline
+   p99 over the baseline window (not one shared baseline across models --
+   a small fast model and a large frontier model have fundamentally
+   different latency profiles). Flag any (day, model) pair where that
+   model's p99 exceeds 1.6x ITS OWN baseline. Include that day's blended
+   overall_p99_ms in the output so the report can show whether the
+   aggregate metric reflected the regression or hid it.
+
+3. detect_quality_proxy_anomalies: same shape as function 1, but for
+   regeneration_rate with a 2.0x tolerance.
+
+Print a report with all three sections, plus a summary count, and
+explicitly call out days where a real anomaly was detected but traditional
+golden signals looked completely normal.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/ai_observability_anomaly_detector.py">solution/ai_observability_anomaly_detector.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every flagged anomaly.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

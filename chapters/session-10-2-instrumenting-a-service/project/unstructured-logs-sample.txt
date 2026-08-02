@@ -1,0 +1,61 @@
+-- answer-svc production log excerpt, 2026-07-14, 14:10-14:18 UTC --
+-- (a small sample of ~4.2 million unstructured lines this service produced that day) --
+
+[14:10:02] handling request from user 88213
+[14:10:02] cache miss, checking db
+[14:10:02] db lookup ok, 14ms
+[14:10:03] calling llm for user 88213
+[14:10:04] llm response received, 812ms
+[14:10:04] request completed ok
+[14:10:07] handling request from user 40921
+[14:10:07] cache hit
+[14:10:07] request completed ok
+[14:11:44] handling request
+[14:11:44] cache miss, checking db
+[14:11:44] db lookup ok, 19ms
+[14:11:45] calling llm
+[14:11:47] ERROR: llm call failed: upstream timeout
+[14:11:47] retrying llm call
+[14:11:49] ERROR: llm call failed: upstream timeout
+[14:11:49] request completed with error
+[14:12:10] handling request from user 51004
+[14:12:10] cache miss, checking db
+[14:12:11] db lookup ok, 22ms
+[14:12:11] calling llm for user 51004
+[14:12:12] llm response received, 940ms
+[14:12:12] request completed ok
+[14:14:02] handling request
+[14:14:02] cache miss, checking db
+[14:14:03] db lookup ok, 17ms
+[14:14:03] calling llm
+[14:14:06] ERROR: llm call failed: upstream timeout
+[14:14:06] retrying llm call
+[14:14:08] ERROR: llm call failed: upstream timeout
+[14:14:08] request completed with error
+[14:14:31] handling request from user 22190
+[14:14:31] cache hit
+[14:14:31] request completed ok
+[14:16:55] handling request
+[14:16:55] cache miss, checking db
+[14:16:56] db lookup ok, 15ms
+[14:16:56] calling llm
+[14:16:59] ERROR: llm call failed: upstream timeout
+[14:16:59] retrying llm call
+[14:17:01] ERROR: llm call failed: upstream timeout
+[14:17:01] request completed with error
+[14:18:20] handling request from user 71355
+[14:18:20] cache miss, checking db
+[14:18:20] db lookup ok, 18ms
+[14:18:21] calling llm for user 71355
+[14:18:22] llm response received, 705ms
+[14:18:22] request completed ok
+
+-- notes --
+Some lines include a user ID, most don't (whichever engineer wrote that
+call site that week decided whether it seemed useful). No line anywhere
+in the service includes anything that identifies WHICH request it belongs
+to -- "handling request" at 14:11:44 and the "ERROR: llm call failed" five
+lines later are only inferrable as the same request because they happen
+to be adjacent in the file, and that assumption breaks completely under
+concurrent traffic, where dozens of requests interleave their log lines
+in whatever order they happen to be written.

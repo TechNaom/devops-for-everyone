@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 10.5: Incident Response & Chaos Engineering — build an on-call escalation and runbook-match simulator that checks a simulated incident timeline against on-call policy and flags process gaps.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-5" data-chapter-id="session-10-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.5 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an On-Call Escalation & Runbook-Match Simulator</h1>
+  <p>
+    This chapter's whole point is that a fast alert only produces a fast,
+    well-run response if the on-call system underneath it actually works
+    the way policy says it should. You've been handed
+    <code>oncall_schedule.json</code> (two rotations, each with a primary,
+    a secondary, and a response-time-limit threshold),
+    <code>incident_events.json</code> (four simulated incidents with real
+    page/acknowledge/mitigate timestamps), and <code>runbooks.json</code>
+    (which incident types have a documented runbook). Your job is to
+    complete a small Python script that checks each incident against
+    policy and produces a quality report &mdash; not just what happened,
+    but what <em>should</em> have happened.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real paging system or chaos-engineering tooling is required for this
+    exercise &mdash; everything runs against three local JSON files with
+    stdlib-only Python, exactly like Session 8.1's release-gate exercise.
+    You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="oncall_schedule.json">oncall_schedule.json (given &mdash; don't edit)</a>
+    <a href="incident_events.json">incident_events.json (given &mdash; don't edit)</a>
+    <a href="runbooks.json">runbooks.json (given &mdash; don't edit)</a>
+    <a href="incident_report.py">incident_report.py (the file you complete)</a>
+    <a href="solution/incident_report.py">solution/incident_report.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the three JSON files first, by eye</h3>
+    <p>
+      Before touching <code>incident_report.py</code>, open all three
+      files. Note that each incident in <code>incident_events.json</code>
+      already has real timestamps for when it was paged, acknowledged
+      (maybe never), and mitigated &mdash; the raw material for the report
+      is already there, it just hasn't been checked against
+      <code>oncall_schedule.json</code>'s policy or
+      <code>runbooks.json</code>'s index yet. Predict, before running
+      anything: which of the four incidents looks like it might have
+      breached the response-time limit just from the timestamps alone?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>should_escalate</code></h3>
+    <p>
+      Given one incident and its rotation's response-time-limit threshold,
+      return two independent booleans: whether escalation to the secondary
+      <em>should</em> have triggered (the primary never acknowledged, or
+      acknowledged later than the threshold), and whether escalation
+      <em>actually</em> happened (whether <code>secondary_paged_at</code> is
+      set). Computing these independently is what makes a mismatch between
+      them &mdash; a real process gap &mdash; detectable at all.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_runbook</code> and <code>time_to_mitigation_minutes</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>check_runbook(incident_type, runbooks)
+  -> (True, "runbook available: &lt;path&gt;") if a runbook exists
+  -> (False, "no runbook -- improvising") if it doesn't
+
+time_to_mitigation_minutes(incident)
+  -> total minutes from alert_fired_at to mitigated_at,
+     rounded to 1 decimal place</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>incident_report.py</code>
+      against the given files prints a full incident-response quality
+      report, with a "Process gaps found" summary listing every escalation
+      gap and missing-runbook gap by name.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile incident_report.py
+python incident_report.py oncall_schedule.json incident_events.json runbooks.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full report for all four incidents (no stack
+      traces), ending in "Process gaps found: 2" once your three functions
+      are implemented correctly.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>should_escalate</code> so that
+      <code>actually_escalated</code> is just set to whatever
+      <code>should_have_escalated</code> computed &mdash; "if we know what
+      should have happened, why bother checking what a field in the data
+      says actually happened?" Using this chapter's Sub-topic 2 and the
+      INC-1204 case in the sample output, explain concretely why computing
+      the two independently, and comparing them, is the entire point of
+      this exercise &mdash; what specific real-world gap would that
+      "simplification" make permanently invisible?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks on-call incidents" gets you something that narrates a timeline back at you, which isn't the point &mdash; the report has to compare what happened against what policy says should have happened, and treat a mismatch between the two as the actual finding. A good prompt has to specify that "should have escalated" and "actually escalated" are computed independently and then compared, not derived from each other.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that checks a simulated incident timeline against on-call escalation policy and a runbook index..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it compute "should have escalated"
+        and "actually escalated" independently rather than deriving one from
+        the other, does it flag a missing runbook as a named gap rather than
+        silently skipping it, and does the final summary list each gap by
+        incident ID with a specific reason? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that audits a set of simulated
+incidents against on-call policy. It takes an `oncall_schedule.json`
+(rotations, each with a primary, secondary, and response_time_limit_minutes),
+an `incident_events.json` (a list of incidents, each with alert_fired_at,
+primary_paged_at, primary_acknowledged_at (may be null), secondary_paged_at
+(may be null), secondary_acknowledged_at, mitigated_at, an incident_type,
+and which rotation it belongs to), and a `runbooks.json` (incident_type ->
+runbook path, for types that have one documented).
+
+For each incident, compute three things:
+1. Whether escalation to the secondary SHOULD have triggered, based purely
+   on policy (the primary never acknowledged, or acknowledged later than
+   the rotation's response_time_limit_minutes) -- compute this independently
+   of what the data says actually happened.
+2. Whether escalation ACTUALLY happened (secondary_paged_at is set) --
+   also computed independently, straight from the data.
+3. Whether a runbook exists for this incident_type, flagging
+   "no runbook -- improvising" if not.
+4. Total time-to-mitigation in minutes (mitigated_at - alert_fired_at).
+
+Print a per-incident report, then a summary section that explicitly lists
+every case where "should have escalated" and "actually escalated" disagree,
+and every incident with no runbook, as named process gaps -- not just a
+narration of what happened, but a check against what should have happened
+per policy. Explain why computing "should" and "actually" independently,
+rather than deriving one from the other, is the only way a real policy
+violation (like a primary who broke the response-time limit but was never
+actually escalated past) becomes visible at all.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/incident_report.py">solution/incident_report.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every incident's report.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

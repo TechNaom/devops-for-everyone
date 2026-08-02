@@ -1,0 +1,14 @@
+{
+  "rotations": {
+    "platform-primary": {
+      "primary": "Dana K.",
+      "secondary": "Marcus T.",
+      "response_time_limit_minutes": 5
+    },
+    "ml-serving": {
+      "primary": "Priya N.",
+      "secondary": "Jordan L.",
+      "response_time_limit_minutes": 5
+    }
+  }
+}

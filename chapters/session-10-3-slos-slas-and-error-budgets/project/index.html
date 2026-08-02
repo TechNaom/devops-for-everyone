@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.3 Project: SLIs, SLOs &amp; an Error-Budget Policy for a Customer-Facing LLM Feature — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 10.3 — design the full SLI/SLO set (including a quality-based SLI) for a customer-facing LLM feature, set error-budget policy thresholds, and decide what happens when two SLIs disagree in the same month.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.3 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>SLIs, SLOs &amp; an Error-Budget Policy for a Customer-Facing LLM Feature</h1>
+  <p>
+    The Pro-path build for this session: design the <strong>full SLI/SLO
+    set for `docs-assistant`</strong>, a customer-facing LLM support
+    chatbot &mdash; not new code, a written policy that includes at least
+    one quality-based SLI (not just latency and availability), sets
+    error-budget policy thresholds and their consequences, and works
+    through what should actually happen given a specific incident history
+    that includes both an infrastructure outage and a quality regression
+    the traditional availability SLI never would have caught. The Core
+    exercise's <code>error_budget.py</code> only ever evaluates one SLO
+    against one incident log at a time. This project hands you a scenario
+    where that's not enough &mdash; `docs-assistant` has two SLIs in two
+    different budget states in the same month, and nothing in the existing
+    tool combines them into one release decision.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement the error-budget arithmetic for ONE SLO against
+                ONE incident log, and read off a single policy verdict.
+This project:   given a service with TWO SLIs already in production (one
+                latency/availability, one quality-based) that land in
+                DIFFERENT budget states in the same month, design the
+                SLI/SLO set itself (including proposing a second quality
+                SLI of your own), write the policy that decides what a
+                combined, multi-SLI budget state should actually trigger,
+                and reason through two live decisions -- a low-risk UI
+                change and an urgent quality-motivated hot-fix -- against
+                that policy.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through `docs-assistant`'s two existing SLOs and this month's real
+    incident history for both. Run <a href="error_budget.py">error_budget.py</a>
+    yourself against <a href="availability_slo.json">availability_slo.json</a> /
+    <a href="incident_availability.json">incident_availability.json</a> and
+    <a href="quality_slo.json">quality_slo.json</a> /
+    <a href="incident_quality.json">incident_quality.json</a> to see exactly
+    what each SLI's budget looks like on its own, then open
+    <a href="policy-worksheet.md">policy-worksheet.md</a> and fill in every
+    placeholder. Compare against <a href="policy-solution.md">policy-solution.md</a>
+    once you've made a genuine attempt &mdash; it includes the full
+    reasoning, not just a finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="availability_slo.json">availability_slo.json (given &mdash; don't edit)</a>
+    <a href="incident_availability.json">incident_availability.json (given &mdash; don't edit)</a>
+    <a href="quality_slo.json">quality_slo.json (given &mdash; don't edit)</a>
+    <a href="incident_quality.json">incident_quality.json (given &mdash; don't edit)</a>
+    <a href="error_budget.py">error_budget.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A second quality-based SLI</strong> &mdash; groundedness alone doesn't cover every way a customer-facing LLM feature can quietly fail; propose one more, state it as a measurable ratio, and pick a target percentage you can justify.</li>
+    <li><strong>A combined error-budget policy across multiple SLIs</strong> &mdash; per-tier consequences, and specifically what happens when one SLI is healthy and another is exhausted in the same month, the way `docs-assistant`'s availability and groundedness budgets actually are right now.</li>
+    <li><strong>Two live release decisions against your policy</strong> &mdash; a UI change that doesn't touch the model or retrieval pipeline, and an urgent prompt-template fix for the exact regression that exhausted the groundedness budget in the first place.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what "detection latency" should be for each SLI &mdash; how many hours should it realistically take to notice a groundedness regression versus an outage, and does your policy assume detection happens faster than it realistically would?</li>
+    <li>Consider whether `docs-assistant`'s green-light condition (Part 2, worksheet) is specific enough to survive a team that's eager to use it as an excuse to relax standards generally, not just in the one situation it's meant for.</li>
+    <li>Trace through what changes if `docs-assistant` adds a third SLI next quarter (say, a cost-per-conversation budget, previewed in Week 11's FinOps content) &mdash; does your "follow the worst SLI" rule from Part 2 still make sense with three SLIs instead of two, or does it need refinement?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest, safest policy is "whenever
+      <em>any</em> SLI drops below `BUDGET_OK`, freeze all changes to the
+      service, full stop, no exceptions, no scoping by what the change
+      actually touches." Using this scenario's actual numbers &mdash;
+      availability at 42.1% (`BUDGET_LOW`) and groundedness at 9.7%
+      (`BUDGET_EXHAUSTED`) &mdash; explain concretely why an unscoped,
+      freeze-everything policy would cost `docs-assistant`'s team more
+      than it protects, and what a better-scoped policy needs to check
+      instead of a single service-wide freeze flag.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "an SLO policy for an AI chatbot" and getting back a generic severity table that never actually reconciles two SLIs disagreeing in the same month &mdash; the exact situation this scenario is built around. A useful prompt has to hand over both SLIs' real numbers together and ask explicitly how a combined decision should work, not just where each individual threshold sits.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design an SLI/SLO set and error-budget policy for a customer-facing LLM chatbot, given these two SLIs and this month's incident history..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it propose a genuinely different
+        second quality SLI (not just a rephrasing of groundedness), does it
+        explicitly resolve what happens when two SLIs are in different budget
+        states in the same month, and does it scope the freeze to changes
+        that plausibly affect the exhausted SLI rather than freezing
+        everything? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run `docs-assistant`, a customer-facing LLM support chatbot embedded in a
+SaaS product. It currently has two SLOs measured over a rolling 30-day
+window: (1) availability, 99.9% target, 43.2-minute error budget, and this
+month it has consumed 25 minutes (18.2 minutes / 42.1% remaining -- LOW);
+(2) groundedness -- percentage of responses that pass an automated check
+against retrieved documentation -- 97% target, 1,296-minute error budget,
+and this month it has consumed 1,170 minutes across two incidents: a
+9.5-hour knowledge-base sync bug and a 10-hour prompt-template regression
+after a model version bump (126 minutes / 9.7% remaining -- EXHAUSTED).
+
+Design: (1) a second quality-based SLI beyond groundedness, covering a
+different failure mode a groundedness check alone wouldn't catch, with a
+justified target percentage; (2) an error-budget policy with per-tier
+consequences (OK / LOW / EXHAUSTED) that explicitly resolves what happens
+when different SLIs are in different states in the same month -- does the
+team follow the worst SLI, the best, or something more scoped; (3) a
+green-light condition specific enough that a team can't just decide to
+invoke it whenever convenient; and (4) reasoned verdicts for two live
+decisions this month: a UI change that makes the chat widget more
+prominent but touches nothing about the model or retrieval, and an urgent
+prompt-template fix specifically for the regression that exhausted the
+groundedness budget in the first place.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A team that defines one SLI, sets one SLO, and calls it done has
+      built exactly the blind spot this session's Sub-topic 4 warns about
+      &mdash; a service can look perfectly healthy on availability while
+      quietly getting worse at the one thing it exists to do. Computing a
+      single error budget is Core-path knowledge; recognizing that a real
+      AI feature needs more than one SLI, designing a policy that combines
+      multiple budget states into one coherent release decision instead of
+      checking them in isolation, and scoping a freeze to what a change
+      actually touches instead of stopping all work over one exhausted
+      metric &mdash; that's the architect-level judgment this project is
+      built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

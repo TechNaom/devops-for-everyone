@@ -1,0 +1,6 @@
+{
+  "service": "answer-svc",
+  "slo_name": "monthly availability",
+  "slo_target_pct": 99.9,
+  "window_days": 30
+}

@@ -1,0 +1,5 @@
+{
+  "window_label": "last 20 requests",
+  "availability_target": 0.99,
+  "quality_target": 0.95
+}

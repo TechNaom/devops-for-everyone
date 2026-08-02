@@ -1,0 +1,13 @@
+{
+  "service": "answer-svc",
+  "window_start": "2026-07-01T00:00:00Z",
+  "window_end": "2026-07-31T00:00:00Z",
+  "incidents": [
+    {
+      "id": "INC-1042",
+      "description": "bad deploy caused elevated 5xx errors on the checkout path",
+      "start": "2026-07-03T14:10:00Z",
+      "end": "2026-07-03T14:45:00Z"
+    }
+  ]
+}

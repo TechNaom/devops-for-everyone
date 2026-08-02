@@ -1,0 +1,58 @@
+{
+  "service": "support-copilot",
+  "incidents": [
+    {
+      "id": "INC-1",
+      "name": "The tripled conversation history",
+      "summary": "A prompt-template change accidentally re-sent the full conversation history on every turn instead of just the newest message, roughly tripling avg_tokens_per_request.",
+      "detected_via": "the monthly cloud/LLM-provider invoice, which was roughly 3x the prior month",
+      "days_to_detect": 14,
+      "during_the_incident": {
+        "error_rate": "normal the entire time",
+        "overall_latency": "normal the entire time",
+        "traffic": "normal the entire time",
+        "avg_tokens_per_request": "roughly tripled for the full 14 days, and never recovered on its own"
+      }
+    },
+    {
+      "id": "INC-2",
+      "name": "The frontier-model regression the dashboard didn't show",
+      "summary": "support-frontier's p99 latency more than doubled for two days after an infrastructure change, but the team's only latency dashboard shows one blended overall_p99_ms across both models.",
+      "detected_via": "a support engineer manually noticed slow responses on a specific hard-question category and asked platform to check the frontier model specifically",
+      "days_to_detect": 2,
+      "during_the_incident": {
+        "error_rate": "normal the entire time",
+        "overall_latency (blended overall_p99_ms)": "moved from ~610ms to ~660-670ms -- a small, easy-to-dismiss wobble",
+        "support_frontier_p99_ms": "moved from ~1800ms baseline to ~4300-4460ms -- a real, severe regression",
+        "traffic": "normal the entire time"
+      }
+    },
+    {
+      "id": "INC-3",
+      "name": "The new product line nobody retrained for",
+      "summary": "The company launched a new product line. Over about three weeks, an increasing share of support questions were about the new product -- a topic the model was never trained or evaluated on. Answer quality on that category was measurably worse, but blended across all traffic the drop was small enough that no aggregate metric moved outside normal range.",
+      "detected_via": "a customer success manager escalating a pattern of complaints specifically about the new product line, after which someone finally ran a manual quality review segmented by topic",
+      "days_to_detect": 23,
+      "during_the_incident": {
+        "error_rate": "normal the entire time",
+        "overall_latency": "normal the entire time",
+        "traffic": "normal, growing gradually and unremarkably as the new product line's question volume increased",
+        "regeneration_rate (blended)": "moved only slightly, from ~4.1% to ~4.6% -- within what the team considered normal week-to-week noise"
+      }
+    },
+    {
+      "id": "INC-4",
+      "name": "The hallucination episode the regenerate metric missed",
+      "summary": "A model update introduced a subtle new failure mode: confidently fabricating specific policy details that didn't exist. Regeneration-rate stayed flat because a recent UI redesign moved the regenerate button behind a secondary menu, and most affected users simply left the conversation instead of clicking regenerate. The problem was caught only by chance, when a support lead happened to read a sample of transcripts for an unrelated reason.",
+      "detected_via": "a support lead manually reading transcripts for an unrelated audit, who noticed several confidently-wrong policy statements",
+      "days_to_detect": 9,
+      "during_the_incident": {
+        "error_rate": "normal the entire time",
+        "overall_latency": "normal the entire time",
+        "traffic": "normal the entire time",
+        "regeneration_rate": "flat / normal -- suppressed by the UI redesign, not because users were satisfied",
+        "thumbs_down_rate": "not tracked at all at the time of this incident"
+      }
+    }
+  ]
+}

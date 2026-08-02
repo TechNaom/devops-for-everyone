@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 10.1: The Three Pillars — strong-answer, red-flag, and follow-up breakdowns on metrics, logs, traces, self-time, and why AI systems need more than infra metrics, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-1" data-chapter-id="session-10-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: The Three Pillars</h1>
+  <p>
+    Interviewers reach for questions like these because "we have
+    observability" and "I can tell you exactly what question metrics,
+    logs, and traces each answer, and what each structurally cannot" are
+    very different claims, and the gap between them shows up fast under
+    follow-up. Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What specific question does each of metrics, logs, and traces answer that the other two structurally cannot?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Metrics answer "what is the overall shape of system behavior right now, and how has it changed" — cheap, aggregated, continuous. Logs answer "what exactly happened, for this one specific event" — full detail about one thing, at the cost of being expensive to search without a starting point. Traces answer "for this one slow or failed request, which of the services it touched was actually the bottleneck" — reconstructing a cross-service journey neither of the other two can see: a metric only sees its own service in isolation, and a log shows one service's event but not the chain that event was part of. Each pillar's answer depends on a trade-off the other two structurally can't make at the same time — you can't have a metric's cost profile and a log's per-event detail simultaneously, because the cheapness comes specifically from throwing that detail away.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing all three as just "different tools for monitoring" without naming the specific question each one answers. Also a red flag: claiming more logging or a richer metrics system could substitute for tracing in a multi-service system — cross-service causality is a structurally different question neither pillar was built to answer alone.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you could only pick one of the three to instrument on a brand-new service, which would you pick first, and why?" (Strong answer: metrics — they're the cheapest to add and the only one of the three that tells you something is wrong at all without a human noticing first; logs and traces are for narrowing down a problem you already know exists, but metrics are what tells you a problem exists in the first place.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why are metrics cheap enough to alert on continuously, and why is that same property exactly what limits what they can tell you?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A metric is a small, fixed-size numeric aggregate — request count, error rate, a latency percentile — updated continuously rather than growing with every individual event. A service handling ten million requests a day produces the same handful of metric time-series it would at ten thousand, which is what makes a rule like "alert if error rate exceeds 5% for five minutes" cheap to evaluate constantly. But that same aggregation is structural, not incidental: the individual detail behind any one data point — which request, what payload, what error message — is discarded the instant it's folded into the number. It's not a tooling gap a better metrics system could fix; you cannot have both the cost profile of a pre-aggregated metric and the per-event detail of a log without changing what a metric fundamentally is.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying metrics "just don't have as much detail" without explaining why that's inherent to aggregation rather than a current limitation of specific tools. Also a red flag: suggesting you could make metrics richer by attaching more fields to each data point — at that point it stops behaving like a cheap aggregate and starts becoming an expensive per-event record, i.e., a log.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Error rate just spiked from 0.2% to 6%. What's your very next step?" (Strong answer: not grepping every log — first narrow with a trace or a dashboard breakdown by service/endpoint to find where the errors are concentrated, then go to that specific service's logs for the exact cause. Jumping straight to unscoped log search on a 6% spike across a large system is usually too slow or too expensive to be the first move.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Explain why a trace becomes necessary once a system is many services calling each other rather than one monolith.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>In a monolith, "the request was slow" and "which part of the code was slow" are close to the same question — answerable from that one process's own logs and metrics, since everything happened in one place. Once a request crosses multiple services, each with its own logs and its own metrics, no single service's own signals can see the whole picture: a service's own latency metric only reflects its own processing time in isolation, with no visibility into how long it spent waiting on a downstream call to another service. "The request was slow" becomes a cross-service question, and a trace — built from linked spans across every service the request touched — is the only one of the three pillars designed to reconstruct that whole journey as one connected picture instead of scattered, individually-incomplete ones.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming metrics or logs from enough individual services, manually compared, are basically equivalent to a trace. They can eventually get you to the same answer, but only through the exact slow, manual, service-by-service process a trace exists to replace — the value of a trace is specifically that it doesn't require guessing which service's dashboard to check first.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your monolith is being split into microservices next quarter. What observability gap opens up the day that migration ships, if nobody adds anything new?" (Strong answer: cross-service latency attribution — a monolith's existing logs and metrics answer "what's slow" reasonably well on their own; the moment there are multiple services, "the request was slow" stops being answerable without either tracing or a slow, manual, per-service investigation, so tracing needs to be added roughly in step with the service split, not as an afterthought.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Walk through a typical incident debugging flow across all three pillars — what does each one narrow down, and what happens if you skip one?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Metrics fire first — an alert like "p99 latency spiked" tells you something is wrong right now, cheaply and continuously, before any human would notice manually. Traces come next — in a multi-service system, a trace narrows "something's wrong somewhere" down to "it's specifically this one service," by showing which span in the request's chain has the highest self time. Logs come last — from that specific service, for a specific request, giving the exact error message, payload, or stack trace that explains why. Skipping metrics means flying blind — nothing alerts you until someone notices manually. Skipping traces in a multi-service system means you know something's wrong but have to guess which service, checking each one's dashboard by hand. Skipping logs means you know which service is slow but not the specific cause — a dashboard that says "this service" with no way to see the actual detail behind it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the three pillars as interchangeable or redundant with each other — "logs can basically tell you the same thing as metrics if you look hard enough" misses that each one's value is specifically what the other two can't reconstruct, not overlapping coverage of the same information.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"You have metrics and logs, but no tracing, in a 12-service system. An alert fires. Walk me through what you'd actually do." (Strong answer: check the metrics dashboard first to confirm scope and severity, then — lacking a trace — manually check each service's own latency/error metrics one at a time to narrow down which service is actually elevated, then pull that specific service's logs for detail. This is slower and more manual than with tracing, but it's the same three-step shape with the middle step done by hand instead of by a tool — exactly the "40 minutes vs. under 2 minutes" gap the lesson's worked example describes.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why are traditional infrastructure metrics necessary but not sufficient for an LLM-serving system, in a way they roughly are for a typical CRUD service?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>For a typical CRUD service, a 200 OK response returned in normal time is a fairly strong proxy that the request actually worked correctly. For an LLM-serving system, that proxy breaks: a call can return 200 OK with completely normal latency and still have served a badly wrong, unsafe, or fabricated answer, because nothing about the HTTP status or timing reflects the actual content of what got generated — a hallucinated fact and a correct answer look identical on a latency/error-rate dashboard. This doesn't mean metrics, logs, and traces stop mattering for AI systems — an LLM-serving system is still a distributed system underneath, subject to every ordinary infrastructure failure mode. It means they're not sufficient on their own, which is why AI-specific signals — token cost, output quality scoring, hallucination monitoring — need to sit on top of the three foundational pillars, not replace them.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Concluding that traditional metrics are therefore not very useful for AI systems, or that AI observability is a completely separate discipline from infrastructure observability. The correct framing is additive: everything this chapter covers still applies fully; AI systems just add a fourth category of question none of the three foundational pillars were ever designed to answer.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give a concrete example of an incident that traditional metrics would completely miss on an LLM-serving system." (Strong answer: a prompt-template regression or a subtly degraded model checkpoint that causes the service to confidently hallucinate answers to a specific category of question — every request still returns 200 OK in normal latency, error rate and p99 stay flat, so a metrics dashboard shows a perfectly healthy service throughout, while users are quietly receiving wrong answers. Only an output-quality or hallucination-monitoring signal, layered on top of the three foundational pillars, would surface this at all.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Metrics answer "what is the overall <code>____</code> of system behavior right now, and how has it changed."</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="shape" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Logs are most useful once you already have a <code>____</code> about where to look — usually because a metric's alert narrowed the search first.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="hypothesis" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A parent span's duration always includes its <code>____</code>' time nested inside it, which is why raw duration alone is a misleading bottleneck signal.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="children,child" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Skipping metrics means flying <code>____</code> — nothing tells you something is wrong until a person notices manually.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="blind" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> AI-specific observability signals sit <code>____</code> the three foundational pillars, not instead of them.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="on top of,ontop of,above" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through metrics, logs, traces, and AI observability gaps in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (what each pillar structurally cannot see, why self-time beats raw duration, why 200-OK isn't enough for AI systems), not just "we have observability" &mdash; always be ready to trace a hypothetical incident through metrics, to traces, to logs, the way the exercise's own self-time calculation does.</li>
+    <li>Pair this set with Session 10.2's instrumentation questions next, since this session's vocabulary is exactly what actually adding metrics, logs, and spans to a real service has to produce.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-10-2-instrumenting-a-service/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

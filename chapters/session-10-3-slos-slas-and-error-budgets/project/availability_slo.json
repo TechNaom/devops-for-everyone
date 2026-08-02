@@ -1,0 +1,7 @@
+{
+  "service": "docs-assistant",
+  "slo_name": "monthly availability",
+  "sli": "percentage of requests served successfully within the latency target",
+  "slo_target_pct": 99.9,
+  "window_days": 30
+}

@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.1 The Three Pillars — DevOps for Everyone</title>
+<meta name="description" content="Metrics, logs, and traces — what each observability signal is actually for, the specific question each one answers that the others structurally cannot, and why traditional metrics are necessary but not sufficient for AI systems.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>The Three Pillars</h1>
+  <p><em>Every week so far has built something that can fail in production. None of that matters if, when something breaks, you can't figure out what and why &mdash; fast, and with confidence. People say "metrics, logs, and traces" together so often that the boundaries blur into one vague idea: "the monitoring stuff." This chapter draws the line precisely, because every remaining session in Week 10 assumes you already have this vocabulary exactly right.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#metrics">1. Metrics &mdash; the Shape of the System, Cheaply</a>
+    <a href="#logs">2. Logs &mdash; the Detail of One Specific Event</a>
+    <a href="#traces">3. Traces &mdash; the Journey Across Services</a>
+    <a href="#why-all-three">4. Why You Need All Three Together (and Why This Matters More for AI)</a>
+  </nav>
+
+  <div class="hook">
+    An alert fires. p99 latency is up across the board. Twelve services
+    sit in this request's call chain, and every one of their individual
+    dashboards looks locally fine. Metrics told you something is wrong.
+    They cannot tell you where. That gap &mdash; what each signal is
+    actually built to answer, and what it structurally cannot &mdash; is
+    this entire chapter.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="metrics">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Metrics &mdash; the Shape of the System, Cheaply</h2>
+
+    <p>
+      A <strong>metric</strong> is a numeric measurement, aggregated over
+      time: request count, error rate, CPU usage, p50/p95/p99 latency.
+      Metrics don't record individual events &mdash; they record a rolling
+      summary. "847 requests in the last minute, 12 of them errored, p99
+      latency was 340ms" is a metric. Nobody's specific request is in
+      there; it's already been folded into a number.
+    </p>
+
+    <p>
+      That aggregation is metrics' entire value proposition. Because a
+      metric is a small, fixed-size number (or a small set of numbers)
+      updated continuously, rather than a growing pile of individual
+      records, it is <strong>cheap to store and cheap to query at very
+      high volume</strong> &mdash; a service handling ten million requests
+      a day produces the same handful of metric time-series it would if it
+      handled ten thousand. That's exactly what makes metrics good for two
+      things nothing else in observability does as well:
+      <strong>dashboards</strong> (a handful of numbers, cheap to redraw
+      every few seconds, showing the shape of the whole system at a
+      glance) and <strong>alerting</strong> (a rule like "page someone if
+      error rate exceeds 5% for five minutes" is cheap to evaluate
+      continuously, because it's comparing one number against a threshold,
+      not scanning anything).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... "the shape of system behavior," precisely?</span>
+      "Shape" here means the aggregate pattern a metric reveals over time
+      &mdash; not any one event, but the trend: request volume climbing,
+      error rate spiking, latency percentiles drifting upward. A single
+      request succeeding or failing tells you almost nothing on its own; a
+      metric answers "is the system, as a whole, behaving normally right
+      now, and how has that changed" &mdash; precisely the question you
+      need answered first, before you know whether to look any closer at
+      all.
+    </div>
+
+    <p>
+      Metrics answer <strong>"what is the overall shape of system behavior
+      right now, and how has it changed"</strong> &mdash; cheaply, at
+      scale, continuously. But the moment a value is folded into an
+      aggregate, the individual detail behind it is gone. A metric can
+      tell you error rate spiked from 0.2% to 6% at 14:32 &mdash; it
+      cannot tell you <em>which specific request</em> failed, what that
+      request's payload was, what error message it produced, or why. That
+      detail was never stored in the metric to begin with; it was
+      averaged, counted, or percentile-bucketed away the instant it was
+      recorded. This isn't a tooling limitation someone could fix with a
+      better metrics system &mdash; it's structural. The entire reason a
+      metric is cheap at high volume is that it throws away per-event
+      detail; you cannot have both the cost profile of a metric and the
+      per-request detail of something else without changing what a metric
+      fundamentally is.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A metric is a numeric measurement aggregated over time &mdash; request count, error rate, latency percentiles &mdash; never an individual event.</li>
+        <li>Metrics answer "what is the overall shape of system behavior right now, and how has it changed" &mdash; and their pre-aggregation is exactly what makes them cheap enough for continuous dashboards and cheap alerting at high volume.</li>
+        <li>That same aggregation is the limitation: a metric can tell you error rate spiked, but the specific failing request's detail is already gone the moment it was folded into the number &mdash; structurally, not just as a tooling gap.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="logs">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Logs &mdash; the Detail of One Specific Event</h2>
+
+    <p>
+      A <strong>log</strong> is a discrete, timestamped record of one
+      specific event: a line saying exactly what happened, often with rich
+      context attached &mdash; a specific error message, a full stack
+      trace, a specific user ID, a specific request's full detail. Where a
+      metric is a number that already forgot which request contributed to
+      it, a log is the opposite: full detail about exactly one thing that
+      happened, at exactly one moment, with nothing averaged away.
+    </p>
+
+    <p>
+      Logs answer <strong>"what exactly happened, for this one specific
+      event?"</strong> &mdash; the detailed question a metric structurally
+      cannot answer, because the metric already discarded that detail on
+      the way to being cheap. When the on-call engineer needs to know the
+      <em>exact</em> exception message, the <em>exact</em> request payload
+      that triggered a failure, or the <em>exact</em> sequence of steps one
+      specific request went through inside one service, logs are the only
+      one of the three pillars built to hold that.
+    </p>
+
+    <p>
+      Logs' richness is exactly what makes them expensive at volume
+      &mdash; storing and indexing a full, searchable record of every
+      request (not a rolling summary of all of them) scales with traffic
+      in a way a metric's fixed-size aggregate never has to. And unlike a
+      metric's dashboard, which is cheap to scan for "does anything look
+      wrong," logs generally aren't something you browse to
+      <em>discover</em> a problem &mdash; searching every log line for
+      every service, with no starting point, is either too slow to be
+      useful or too expensive to run routinely. Logs are at their best
+      when you already have a hypothesis about <em>where</em> to look
+      &mdash; which time range, which service, roughly what to search for
+      &mdash; usually because a metric's alert already pointed you there
+      first.
+    </p>
+
+    <div class="real-world">
+      <span class="label">A log without a starting point is a needle search</span>
+      A team notices "some requests are failing" but has no alert, no time
+      range, and no service narrowed down &mdash; just "logs" as an
+      undifferentiated pile across forty services. Grepping all of it for
+      "error" returns thousands of irrelevant lines from services having a
+      perfectly normal day, because errors happen at some baseline rate
+      everywhere. The search only becomes tractable once something &mdash;
+      almost always a metric &mdash; narrows it to "this service, this
+      five-minute window." Logs answer the <em>what exactly happened</em>
+      question extremely well, but only once something else has already
+      answered <em>where</em> and <em>when</em> to look.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A log is a discrete, timestamped record of one specific event, with rich context a metric never retains &mdash; the exact error, the exact request, the exact stack trace.</li>
+        <li>Logs answer "what exactly happened, for this one specific event" &mdash; the opposite trade-off from metrics: more detail, but far more expensive to store and search at volume.</li>
+        <li>Logs are most useful once you already have a hypothesis about where to look &mdash; usually because a metric's alert already narrowed the search first.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="traces">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Traces &mdash; the Journey Across Services</h2>
+
+    <p>
+      A <strong>trace</strong> is the connective tissue metrics and logs
+      don't provide on their own: a single request's full journey across
+      multiple services, showing exactly how long each hop took and where,
+      in a multi-service call chain, time was actually spent. A trace is
+      built from <strong>spans</strong> &mdash; one span per service (or
+      per unit of work) the request touched &mdash; linked into a tree by
+      parent-child relationships, so the whole journey can be
+      reconstructed and inspected as one connected picture, not scattered
+      pieces.
+    </p>
+
+    <p>
+      Traces answer <strong>"for this one specific slow (or failed)
+      request, which of the services it touched was actually the
+      bottleneck?"</strong> &mdash; and this is a question a metric and a
+      log both structurally cannot answer alone, for different reasons. A
+      metric only sees its own service in isolation &mdash; an individual
+      service's latency dashboard has no visibility into what a request
+      was doing in six other services before or after it arrived. A log
+      shows one service's event in detail &mdash; but not the cross-service
+      chain that event was part of; a log line from <code>search-service</code>
+      doesn't know that <code>search-service</code> was itself waiting on
+      <code>elastic-cluster</code>, which was waiting on
+      <code>shard-lookup</code>. Only a trace connects those
+      individually-true, individually-incomplete pictures into one
+      request's actual journey.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a span, precisely?</span>
+      A span is one unit of work inside a trace &mdash; typically one
+      service's handling of one request, though a single service can also
+      emit multiple nested spans for sub-operations within itself. Every
+      span records what it was (a service or operation name), when it
+      started, how long it took, and (except for the root span) which span
+      it's a child of. A parent span's duration always includes its
+      children's time nested inside it, because the parent was "in
+      progress," waiting on the downstream call, for the entire time its
+      children were running underneath it &mdash; which is exactly why a
+      naive "which span has the longest duration" question gives a
+      misleading answer: it almost always points at a span near the root,
+      not the actual bottleneck. This session's exercise builds exactly
+      this calculation.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">why-duration-alone-misleads.txt</span>
+      </div>
+      <pre><code>api-gateway          duration=1000ms   <- longest raw duration in the list
+  auth-service         duration=  20ms
+  search-service       duration= 600ms
+    elastic-proxy        duration= 550ms
+      elastic-cluster      duration= 500ms   self=470ms  <- the ACTUAL bottleneck
+        shard-lookup         duration=  30ms               (deepest span, but tiny)
+  render-service       duration= 340ms
+
+self_time(span) = span.duration - sum(child.duration for child in span.children)
+The bottleneck is the highest SELF time, not the longest duration and not the deepest span.</code></pre>
+    </div>
+
+    <p>
+      This pillar earns its place specifically because of what Weeks 4
+      &ndash; 6 built: systems made of many services calling each other,
+      not one monolith. In a monolith, "the request was slow" and "which
+      part of the code was slow" are close to the same question, answerable
+      from that one process's own logs and metrics. Once a request crosses
+      seven, ten, or twelve services &mdash; each with its own logs, its
+      own metrics, its own dashboard &mdash; "the request was slow" stops
+      being a question any single service's own signals can answer.
+      Nothing about <em>any one</em> service's metrics or logs tells you it
+      was specifically the third hop in the chain that ate 90% of the
+      time; that's a cross-service question, and a trace is the only one
+      of the three pillars built to answer it.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A trace reconstructs one request's full journey across multiple services from linked spans, showing exactly how long each hop took.</li>
+        <li>Traces answer "which of the services this request touched was actually the bottleneck" &mdash; a question a metric (sees only its own service) and a log (shows one event, not the cross-service chain) both structurally cannot answer alone.</li>
+        <li>This matters specifically once a system is many services calling each other, not one monolith &mdash; "the request was slow" stops being answerable from any single service's own signals.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="why-all-three">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Why You Need All Three Together (and Why This Matters More for AI)</h2>
+
+    <p>
+      A typical incident moves through the three pillars in order, and
+      each one narrows the search the previous one couldn't:
+      <strong>metrics</strong> fire an alert ("p99 latency spiked") &mdash;
+      that's the "something is wrong, right now" signal, cheap enough to
+      run continuously. <strong>Traces</strong> then answer which of the
+      (possibly many) services in the request's chain is actually slow
+      &mdash; narrowing "something's wrong somewhere" down to "it's
+      specifically this one service." <strong>Logs</strong> from that
+      specific service then answer exactly what that service was doing,
+      for one specific request, in full detail &mdash; narrowing "this
+      service is slow" down to the exact cause.
+    </p>
+
+    <p>
+      Skipping any one pillar costs something specific, not just "less
+      visibility" in the abstract: skip metrics and you're flying blind
+      &mdash; nothing tells you something is wrong until a person notices
+      manually or a customer complains. Skip traces in a multi-service
+      system and you know something's wrong but have to guess which
+      service, checking each one's own dashboard by hand. Skip logs and
+      you know which service is slow but not the specific cause &mdash;
+      you're staring at a dashboard that says "this service" with no way
+      to see the actual error, the actual payload, the actual stack trace
+      behind it.
+    </p>
+
+    <div class="real-world">
+      <span class="label">40 minutes blind vs. under 2 minutes with a trace</span>
+      An on-call engineer gets paged: p99 latency is up across the board.
+      The system has 12 microservices in the request's call chain, and
+      there's no tracing set up yet &mdash; only metrics. The dashboard
+      confirms latency is elevated, but that's all it can say; each
+      service's own latency metric looks locally unremarkable on its own
+      dashboard, because the actual delay is happening in how long one
+      service waits on another, not in any one service's isolated
+      processing time. With no trace to point at a specific hop, the
+      engineer has to open each of the 12 services' own dashboards and
+      logs one at a time, checking each in turn for anything unusual
+      &mdash; a slow, manual, service-by-service search that burns roughly
+      40 minutes before the actual downstream culprit turns up.<br><br>
+      Now replay the same incident with tracing in place. A single trace
+      for one of the slow requests shows, immediately and visually, that
+      90% of the request's total time was spent in one specific downstream
+      call &mdash; the exact service, the exact hop, right there in the
+      span breakdown, exactly the way this session's exercise computes
+      self-time to find it programmatically. The same incident goes from a
+      40-minute blind, service-by-service investigation to under 2
+      minutes: metrics said something was wrong, the trace said exactly
+      where, and the engineer can go straight to that one service's logs
+      for the specific cause instead of guessing across all twelve.
+    </div>
+
+    <p>
+      Everything above holds for any multi-service system, but AI-serving
+      systems add a wrinkle traditional infrastructure metrics were never
+      built to catch. For a typical CRUD service, "200 OK, normal latency"
+      is a reasonably strong proxy for "this worked correctly" &mdash; a
+      request that returns successfully and quickly usually <em>did</em>
+      what it was supposed to do. For an LLM-backed system, that proxy
+      breaks: a call can return <strong>200 OK, completely normal latency,
+      and still have served a badly wrong, unsafe, or fabricated
+      answer</strong>. Nothing about the HTTP status code or the latency
+      number reflects the actual <em>content</em> of what got served
+      &mdash; a hallucinated fact, an unsafe recommendation, a response
+      that ignored the user's actual question, all look identical to a
+      perfectly correct response from the outside of a metrics dashboard.
+    </p>
+
+    <p>
+      That gap is exactly why traditional infrastructure metrics &mdash;
+      latency, error rate, throughput &mdash; are <strong>necessary but
+      not sufficient</strong> for AI systems in a way they roughly are for
+      most ordinary services. It's not that metrics, logs, and traces stop
+      mattering for AI systems; every argument in this chapter still
+      holds. It's that they stop being <em>enough on their own</em>, which
+      is precisely why Session 10.4 adds AI-specific observability signals
+      &mdash; token cost, output quality scoring, hallucination monitoring
+      &mdash; <strong>on top of</strong> these three foundational pillars,
+      not instead of them. You still need to know a service is up, still
+      need to know which hop in a chain is slow, still need the exact log
+      line for a specific failure &mdash; those questions don't go away.
+      AI systems just add a fourth category of question ("was the
+      <em>content</em> of this successful-looking response actually
+      correct and safe") that none of the three foundational pillars, even
+      used perfectly together, were ever designed to answer.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: if metrics/logs/traces can't catch a bad AI answer, why learn them first?</summary>
+      <p>
+        Because the AI-specific signals Session 10.4 introduces don't
+        replace the need to know your service is up, know which of twelve
+        services in a chain is the bottleneck, or have the exact log line
+        for a specific failure &mdash; an LLM-serving system is still a
+        distributed system underneath, subject to every ordinary failure
+        mode a non-AI service has (a downstream call timing out, a pod
+        getting OOM-killed, a database connection pool exhausting). Token
+        cost and hallucination monitoring answer a genuinely new question,
+        but they don't answer "why is this pod crash-looping" or "which of
+        these six services is actually slow" &mdash; those are still
+        metrics-and-traces questions, unchanged by the fact that one of
+        the services happens to be calling a model. Getting this
+        vocabulary precise now is what lets Session 10.4 cleanly say "add
+        this on top," instead of re-explaining what a metric is.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A typical incident flow is metrics (something's wrong) &rarr; traces (which service) &rarr; logs (exact cause) &mdash; each pillar narrows what the previous one found; skipping one means flying blind or guessing.</li>
+        <li>For AI systems, a "successful" 200-OK, normal-latency LLM call can still have served a badly wrong or unsafe answer &mdash; meaning traditional metrics are necessary but not sufficient the way they roughly are for typical CRUD services.</li>
+        <li>Session 10.4's AI-specific signals (token cost, output quality, hallucination monitoring) sit on top of the three foundational pillars, not instead of them &mdash; every ordinary distributed-systems failure mode still needs metrics, logs, and traces to diagnose.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Metrics answer "what is the overall shape of system behavior, and how has it changed"</strong> &mdash; cheap at high volume because they're pre-aggregated, which is exactly what makes them good for dashboards and alerting, and exactly why they can't tell you which specific request failed or why.</li>
+      <li><strong>Logs answer "what exactly happened, for this one specific event"</strong> &mdash; rich per-event detail, but expensive at volume, and generally useful only once you already have a hypothesis about where to look.</li>
+      <li><strong>Traces answer "for this one slow or failed request, which service in the chain was actually the bottleneck"</strong> &mdash; a question neither metrics (sees only its own service) nor logs (shows one event, not the cross-service chain) can answer alone.</li>
+      <li><strong>A parent span's duration includes all its children's time nested inside it</strong> &mdash; the real bottleneck is the span with the highest <em>self time</em> (its own duration minus its direct children's duration), not necessarily the deepest span or the one with the longest raw duration.</li>
+      <li><strong>The typical debugging flow is metrics &rarr; traces &rarr; logs, each pillar narrowing the previous one's answer</strong> &mdash; skipping metrics means flying blind, skipping traces in a multi-service system means guessing which service, skipping logs means knowing which service but not the exact cause.</li>
+      <li><strong>"The request was slow" stops being answerable from one service's own signals</strong> once a system is many services calling each other, not one monolith &mdash; exactly the world Weeks 4&ndash;6 built.</li>
+      <li><strong>Traditional infra metrics are necessary but not sufficient for AI systems</strong>: a 200-OK, normal-latency LLM call can still have served a wrong or unsafe answer, which is why Session 10.4 adds AI-specific signals on top of these three pillars, not instead of them.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts a real trace in your hands and asks you to find the
+    bottleneck yourself, no tracing backend required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

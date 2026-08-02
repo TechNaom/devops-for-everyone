@@ -1,0 +1,10 @@
+{
+  "incidents": [
+    {
+      "id": "INC-1050",
+      "description": "brief cache-warm blip after a routine restart",
+      "start": "2026-08-05T09:00:00Z",
+      "end": "2026-08-05T09:03:00Z"
+    }
+  ]
+}

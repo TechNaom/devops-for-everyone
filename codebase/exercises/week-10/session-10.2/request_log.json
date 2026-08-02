@@ -1,0 +1,1026 @@
+{
+  "requests": [
+    {
+      "request_id": "req-0001",
+      "timestamp": "2026-08-02T14:03:03Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 2.41,
+      "total_duration_ms": 16.13,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.93,
+          "success": true,
+          "cache_hit": true
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 11.79,
+          "success": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0002",
+      "timestamp": "2026-08-02T14:03:06Z",
+      "success": false,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 2.41,
+      "total_duration_ms": 1297.3,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.37,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 26.7,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1267.82,
+          "success": false,
+          "tokens_in": 353,
+          "tokens_out": 426,
+          "estimated_cost_usd": 0.007449
+        }
+      ]
+    },
+    {
+      "request_id": "req-0003",
+      "timestamp": "2026-08-02T14:03:09Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 1.25,
+      "total_duration_ms": 740.6,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.91,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 36.08,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 702.36,
+          "success": true,
+          "tokens_in": 582,
+          "tokens_out": 234,
+          "estimated_cost_usd": 0.005256
+        }
+      ]
+    },
+    {
+      "request_id": "req-0004",
+      "timestamp": "2026-08-02T14:03:12Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 1.43,
+      "total_duration_ms": 2.57,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.14,
+          "success": true,
+          "cache_hit": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0005",
+      "timestamp": "2026-08-02T14:03:15Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 1.77,
+      "total_duration_ms": 1651.15,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.48,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 22.01,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1625.89,
+          "success": true,
+          "tokens_in": 793,
+          "tokens_out": 376,
+          "estimated_cost_usd": 0.008019
+        }
+      ]
+    },
+    {
+      "request_id": "req-0006",
+      "timestamp": "2026-08-02T14:03:18Z",
+      "success": false,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 2.09,
+      "total_duration_ms": 878.99,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.4,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 18.71,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 857.79,
+          "success": false,
+          "tokens_in": 388,
+          "tokens_out": 111,
+          "estimated_cost_usd": 0.002829
+        }
+      ]
+    },
+    {
+      "request_id": "req-0007",
+      "timestamp": "2026-08-02T14:03:21Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 2.89,
+      "total_duration_ms": 3.97,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.08,
+          "success": true,
+          "cache_hit": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0008",
+      "timestamp": "2026-08-02T14:03:24Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 2.9,
+      "total_duration_ms": 1144.19,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.68,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 14.05,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1126.56,
+          "success": true,
+          "tokens_in": 805,
+          "tokens_out": 412,
+          "estimated_cost_usd": 0.008595
+        }
+      ]
+    },
+    {
+      "request_id": "req-0009",
+      "timestamp": "2026-08-02T14:03:27Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 2.79,
+      "total_duration_ms": 761.47,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.37,
+          "success": true,
+          "cache_hit": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 758.31,
+          "success": true,
+          "tokens_in": 730,
+          "tokens_out": 427,
+          "estimated_cost_usd": 0.008595
+        }
+      ]
+    },
+    {
+      "request_id": "req-0010",
+      "timestamp": "2026-08-02T14:03:30Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 2.0,
+      "total_duration_ms": 1432.34,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.71,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 13.17,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1415.46,
+          "success": true,
+          "tokens_in": 701,
+          "tokens_out": 194,
+          "estimated_cost_usd": 0.005013
+        }
+      ]
+    },
+    {
+      "request_id": "req-0011",
+      "timestamp": "2026-08-02T14:03:33Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 0.82,
+      "total_duration_ms": 1.6,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.78,
+          "success": true,
+          "cache_hit": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0012",
+      "timestamp": "2026-08-02T14:03:36Z",
+      "success": true,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 2.14,
+      "total_duration_ms": 1221.71,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.64,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 33.18,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1185.75,
+          "success": true,
+          "tokens_in": 544,
+          "tokens_out": 255,
+          "estimated_cost_usd": 0.005457
+        }
+      ]
+    },
+    {
+      "request_id": "req-0013",
+      "timestamp": "2026-08-02T14:03:39Z",
+      "success": false,
+      "queue_depth_at_request": 1,
+      "handler_self_time_ms": 2.89,
+      "total_duration_ms": 39.75,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 2.19,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 34.67,
+          "success": false
+        }
+      ]
+    },
+    {
+      "request_id": "req-0014",
+      "timestamp": "2026-08-02T14:03:42Z",
+      "success": false,
+      "queue_depth_at_request": 2,
+      "handler_self_time_ms": 2.25,
+      "total_duration_ms": 697.5,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.05,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 13.85,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 680.35,
+          "success": false,
+          "tokens_in": 889,
+          "tokens_out": 428,
+          "estimated_cost_usd": 0.009087
+        }
+      ]
+    },
+    {
+      "request_id": "req-0015",
+      "timestamp": "2026-08-02T14:03:45Z",
+      "success": true,
+      "queue_depth_at_request": 3,
+      "handler_self_time_ms": 1.07,
+      "total_duration_ms": 889.09,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.53,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 39.14,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 848.35,
+          "success": true,
+          "tokens_in": 353,
+          "tokens_out": 138,
+          "estimated_cost_usd": 0.003129
+        }
+      ]
+    },
+    {
+      "request_id": "req-0016",
+      "timestamp": "2026-08-02T14:03:48Z",
+      "success": true,
+      "queue_depth_at_request": 3,
+      "handler_self_time_ms": 3.57,
+      "total_duration_ms": 394.42,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.37,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 21.43,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 368.05,
+          "success": true,
+          "tokens_in": 464,
+          "tokens_out": 182,
+          "estimated_cost_usd": 0.004122
+        }
+      ]
+    },
+    {
+      "request_id": "req-0017",
+      "timestamp": "2026-08-02T14:03:51Z",
+      "success": true,
+      "queue_depth_at_request": 3,
+      "handler_self_time_ms": 3.55,
+      "total_duration_ms": 724.15,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.37,
+          "success": true,
+          "cache_hit": true
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 36.34,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 682.89,
+          "success": true,
+          "tokens_in": 712,
+          "tokens_out": 144,
+          "estimated_cost_usd": 0.004296
+        }
+      ]
+    },
+    {
+      "request_id": "req-0018",
+      "timestamp": "2026-08-02T14:03:54Z",
+      "success": true,
+      "queue_depth_at_request": 5,
+      "handler_self_time_ms": 2.03,
+      "total_duration_ms": 1305.71,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 2.34,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 33.53,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1267.81,
+          "success": true,
+          "tokens_in": 558,
+          "tokens_out": 403,
+          "estimated_cost_usd": 0.007719
+        }
+      ]
+    },
+    {
+      "request_id": "req-0019",
+      "timestamp": "2026-08-02T14:03:57Z",
+      "success": true,
+      "queue_depth_at_request": 7,
+      "handler_self_time_ms": 1.31,
+      "total_duration_ms": 2.1,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.79,
+          "success": true,
+          "cache_hit": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0020",
+      "timestamp": "2026-08-02T14:04:00Z",
+      "success": true,
+      "queue_depth_at_request": 8,
+      "handler_self_time_ms": 2.3,
+      "total_duration_ms": 13.32,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.86,
+          "success": true,
+          "cache_hit": true
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 9.16,
+          "success": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0021",
+      "timestamp": "2026-08-02T14:04:03Z",
+      "success": true,
+      "queue_depth_at_request": 9,
+      "handler_self_time_ms": 3.33,
+      "total_duration_ms": 1519.33,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.77,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 42.61,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1472.62,
+          "success": true,
+          "tokens_in": 634,
+          "tokens_out": 184,
+          "estimated_cost_usd": 0.004662
+        }
+      ]
+    },
+    {
+      "request_id": "req-0022",
+      "timestamp": "2026-08-02T14:04:06Z",
+      "success": true,
+      "queue_depth_at_request": 10,
+      "handler_self_time_ms": 3.52,
+      "total_duration_ms": 5.27,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.75,
+          "success": true,
+          "cache_hit": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0023",
+      "timestamp": "2026-08-02T14:04:09Z",
+      "success": true,
+      "queue_depth_at_request": 10,
+      "handler_self_time_ms": 2.38,
+      "total_duration_ms": 598.97,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 2.47,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 22.9,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 571.22,
+          "success": true,
+          "tokens_in": 261,
+          "tokens_out": 187,
+          "estimated_cost_usd": 0.003588
+        }
+      ]
+    },
+    {
+      "request_id": "req-0024",
+      "timestamp": "2026-08-02T14:04:12Z",
+      "success": true,
+      "queue_depth_at_request": 11,
+      "handler_self_time_ms": 4.0,
+      "total_duration_ms": 403.96,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.91,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 42.16,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 356.89,
+          "success": true,
+          "tokens_in": 713,
+          "tokens_out": 110,
+          "estimated_cost_usd": 0.003789
+        }
+      ]
+    },
+    {
+      "request_id": "req-0025",
+      "timestamp": "2026-08-02T14:04:15Z",
+      "success": true,
+      "queue_depth_at_request": 11,
+      "handler_self_time_ms": 1.08,
+      "total_duration_ms": 1669.28,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 2.34,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 14.15,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1651.71,
+          "success": true,
+          "tokens_in": 368,
+          "tokens_out": 265,
+          "estimated_cost_usd": 0.005079
+        }
+      ]
+    },
+    {
+      "request_id": "req-0026",
+      "timestamp": "2026-08-02T14:04:18Z",
+      "success": true,
+      "queue_depth_at_request": 11,
+      "handler_self_time_ms": 3.01,
+      "total_duration_ms": 1153.5,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.88,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 24.84,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1124.77,
+          "success": true,
+          "tokens_in": 898,
+          "tokens_out": 461,
+          "estimated_cost_usd": 0.009609
+        }
+      ]
+    },
+    {
+      "request_id": "req-0027",
+      "timestamp": "2026-08-02T14:04:21Z",
+      "success": true,
+      "queue_depth_at_request": 11,
+      "handler_self_time_ms": 0.68,
+      "total_duration_ms": 11.72,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.78,
+          "success": true,
+          "cache_hit": true
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 10.26,
+          "success": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0028",
+      "timestamp": "2026-08-02T14:04:24Z",
+      "success": true,
+      "queue_depth_at_request": 11,
+      "handler_self_time_ms": 2.86,
+      "total_duration_ms": 1233.04,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 2.18,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 43.55,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1184.45,
+          "success": true,
+          "tokens_in": 340,
+          "tokens_out": 95,
+          "estimated_cost_usd": 0.002445
+        }
+      ]
+    },
+    {
+      "request_id": "req-0029",
+      "timestamp": "2026-08-02T14:04:27Z",
+      "success": false,
+      "queue_depth_at_request": 11,
+      "handler_self_time_ms": 2.48,
+      "total_duration_ms": 1313.48,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 2.37,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 29.42,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1279.21,
+          "success": false,
+          "tokens_in": 233,
+          "tokens_out": 274,
+          "estimated_cost_usd": 0.004809
+        }
+      ]
+    },
+    {
+      "request_id": "req-0030",
+      "timestamp": "2026-08-02T14:04:30Z",
+      "success": true,
+      "queue_depth_at_request": 11,
+      "handler_self_time_ms": 1.61,
+      "total_duration_ms": 755.19,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.75,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 16.83,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 736.0,
+          "success": true,
+          "tokens_in": 837,
+          "tokens_out": 390,
+          "estimated_cost_usd": 0.008361
+        }
+      ]
+    },
+    {
+      "request_id": "req-0031",
+      "timestamp": "2026-08-02T14:04:33Z",
+      "success": true,
+      "queue_depth_at_request": 11,
+      "handler_self_time_ms": 1.72,
+      "total_duration_ms": 484.72,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.67,
+          "success": true,
+          "cache_hit": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 481.33,
+          "success": true,
+          "tokens_in": 668,
+          "tokens_out": 195,
+          "estimated_cost_usd": 0.004929
+        }
+      ]
+    },
+    {
+      "request_id": "req-0032",
+      "timestamp": "2026-08-02T14:04:36Z",
+      "success": true,
+      "queue_depth_at_request": 11,
+      "handler_self_time_ms": 0.53,
+      "total_duration_ms": 1314.53,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.11,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 38.85,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1274.04,
+          "success": true,
+          "tokens_in": 776,
+          "tokens_out": 473,
+          "estimated_cost_usd": 0.009423
+        }
+      ]
+    },
+    {
+      "request_id": "req-0033",
+      "timestamp": "2026-08-02T14:04:39Z",
+      "success": true,
+      "queue_depth_at_request": 10,
+      "handler_self_time_ms": 1.45,
+      "total_duration_ms": 1124.11,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.76,
+          "success": true,
+          "cache_hit": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1120.9,
+          "success": true,
+          "tokens_in": 259,
+          "tokens_out": 440,
+          "estimated_cost_usd": 0.007377
+        }
+      ]
+    },
+    {
+      "request_id": "req-0034",
+      "timestamp": "2026-08-02T14:04:42Z",
+      "success": true,
+      "queue_depth_at_request": 9,
+      "handler_self_time_ms": 2.27,
+      "total_duration_ms": 3.32,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.05,
+          "success": true,
+          "cache_hit": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0035",
+      "timestamp": "2026-08-02T14:04:45Z",
+      "success": true,
+      "queue_depth_at_request": 9,
+      "handler_self_time_ms": 2.73,
+      "total_duration_ms": 1480.66,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 2.16,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 23.67,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1452.1,
+          "success": true,
+          "tokens_in": 153,
+          "tokens_out": 230,
+          "estimated_cost_usd": 0.003909
+        }
+      ]
+    },
+    {
+      "request_id": "req-0036",
+      "timestamp": "2026-08-02T14:04:48Z",
+      "success": true,
+      "queue_depth_at_request": 9,
+      "handler_self_time_ms": 0.89,
+      "total_duration_ms": 2.16,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.27,
+          "success": true,
+          "cache_hit": true
+        }
+      ]
+    },
+    {
+      "request_id": "req-0037",
+      "timestamp": "2026-08-02T14:04:51Z",
+      "success": true,
+      "queue_depth_at_request": 8,
+      "handler_self_time_ms": 3.65,
+      "total_duration_ms": 783.25,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 1.5,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 29.55,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 748.55,
+          "success": true,
+          "tokens_in": 280,
+          "tokens_out": 81,
+          "estimated_cost_usd": 0.002055
+        }
+      ]
+    },
+    {
+      "request_id": "req-0038",
+      "timestamp": "2026-08-02T14:04:54Z",
+      "success": true,
+      "queue_depth_at_request": 8,
+      "handler_self_time_ms": 3.74,
+      "total_duration_ms": 1435.51,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.76,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 11.8,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1419.21,
+          "success": true,
+          "tokens_in": 566,
+          "tokens_out": 377,
+          "estimated_cost_usd": 0.007353
+        }
+      ]
+    },
+    {
+      "request_id": "req-0039",
+      "timestamp": "2026-08-02T14:04:57Z",
+      "success": false,
+      "queue_depth_at_request": 8,
+      "handler_self_time_ms": 3.31,
+      "total_duration_ms": 1741.21,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 2.45,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 40.61,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 1694.84,
+          "success": false,
+          "tokens_in": 490,
+          "tokens_out": 460,
+          "estimated_cost_usd": 0.00837
+        }
+      ]
+    },
+    {
+      "request_id": "req-0040",
+      "timestamp": "2026-08-02T14:05:00Z",
+      "success": true,
+      "queue_depth_at_request": 7,
+      "handler_self_time_ms": 3.71,
+      "total_duration_ms": 599.95,
+      "operations": [
+        {
+          "name": "cache_check",
+          "duration_ms": 0.89,
+          "success": true,
+          "cache_hit": false
+        },
+        {
+          "name": "db_lookup",
+          "duration_ms": 12.0,
+          "success": true
+        },
+        {
+          "name": "llm_call",
+          "duration_ms": 583.35,
+          "success": true,
+          "tokens_in": 631,
+          "tokens_out": 173,
+          "estimated_cost_usd": 0.004488
+        }
+      ]
+    }
+  ]
+}

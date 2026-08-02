@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.4 Project: The Complete AI-Specific Observability Dashboard and Alerting Policy — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 10.4 — design the complete AI-specific observability dashboard and alerting policy across token cost, per-model latency, drift, and quality-proxy signals, given four real incidents a golden-signals-only setup missed for days or weeks.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.4 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>The Complete AI-Specific Observability Dashboard and Alerting Policy</h1>
+  <p>
+    The Pro-path build for this session: design <strong>the complete
+    AI-specific observability dashboard and alerting policy</strong> for
+    <code>support-copilot</code> &mdash; not new code, a written policy that
+    decides which signals to track, what thresholds to set, and what pages
+    someone at 2 AM versus what's a daily-review item. The Core exercise's
+    anomaly detector only ever runs against a clean 14-day dataset built to
+    demonstrate the three signal categories. This project hands you a full
+    year of real incident history where those exact categories of problem
+    actually happened, went undetected for days or weeks, and were each
+    caught eventually only by luck or a human's manual hunch &mdash; because
+    the monitoring config that was actually running never had the signals to
+    catch any of them.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement three anomaly detectors against one clean
+                dataset, with fixed tolerance constants already chosen
+                for you.
+This project:   given four real incidents where each detector category's
+                real-world failure mode actually played out -- including
+                one where the quality-proxy signal itself was silently
+                broken by an unrelated UI change -- design real
+                thresholds, real page-vs-daily-review severity tiers, and
+                a policy for what happens when the one signal that should
+                catch a problem turns out not to be trustworthy alone.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through <code>support-copilot</code>'s four real incidents and the
+    monitoring config that was actually live and missed every one of them.
+    Read <a href="incident_history.json">incident_history.json</a> and
+    <a href="current_monitoring_config.json">current_monitoring_config.json</a>
+    closely, then open <a href="policy-worksheet.md">policy-worksheet.md</a>
+    and fill in every placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="incident_history.json">incident_history.json (given &mdash; don't edit)</a>
+    <a href="current_monitoring_config.json">current_monitoring_config.json (given &mdash; don't edit)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A specific signal, threshold, and severity tier (PAGE or DAILY_REVIEW) for each of the four incidents</strong> &mdash; with a justification for the tier, not just the number, including the hardest case: INC-4's hallucination episode, where the one proxy signal that should have caught it was silently suppressed by an unrelated UI change.</li>
+    <li><strong>General rules that generalize past these four specific incidents</strong> &mdash; a policy that only covers today's 4 incidents is useless the moment a different one shows up next quarter. State a rule per signal category: token cost, per-model latency, drift, and quality proxies.</li>
+    <li><strong>A plan for "monitoring the monitor"</strong> &mdash; INC-4's real lesson isn't just "add a regeneration-rate alert," it's that a proxy signal can go silently broken in a way that looks identical to "everything's fine." Decide what would actually catch that.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what a false-positive page actually costs your on-call rotation over a quarter, and use that to argue for looser or tighter thresholds than the reference solution chose &mdash; there's no single correct number, but there is a correct <em>kind</em> of reasoning behind picking one.</li>
+    <li>Consider whether INC-3's drift problem could have been caught even sooner by something other than segmenting regeneration rate by topic &mdash; would a lighter-weight signal (e.g., tracking the rate of genuinely novel topic clusters appearing in traffic at all) have caught it faster, before quality even measurably dropped?</li>
+    <li>Trace through what would happen if <code>support-copilot</code> added a third model next quarter. Does your policy's per-model latency rule (Part 2) need to change, or does it already generalize because it's written about "each model gets its own baseline," not about two specific named models?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest, safest policy is "just page
+      on-call for every one of these new signals, all the time &mdash; more
+      alerting can never make things worse." Using INC-3 (a slow-moving,
+      23-day drift problem) and INC-4 (a proxy signal that needs a second
+      signal to confirm before anyone should trust it) specifically, explain
+      concretely why paging on-call for every AI-specific signal, with no
+      severity tiering at all, would make <code>support-copilot</code>
+      <em>less</em> safe in practice, not more, and what actually happens to
+      an on-call rotation's trust in alerts once that policy runs for a
+      month.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "an alerting policy for AI observability" and getting back a generic list of metrics and thresholds that doesn't actually engage with this scenario's hardest case &mdash; a signal that looks fine because it's silently broken, not because nothing's wrong. A useful prompt has to hand over the specific incident history, including INC-4, and ask explicitly for how the policy handles a proxy signal that might not be trustworthy on its own, not just where the normal alert threshold sits.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design an AI-specific observability and alerting policy for an LLM support service, given these 4 incidents..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it assign a distinct page-vs-review
+        severity tier per incident rather than treating every anomaly the
+        same, does it propose per-model (not blended) latency baselines, and
+        does it design an explicit "monitor the monitor" check for INC-4
+        rather than just adding one more threshold to the same fragile
+        proxy? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run `support-copilot`, a customer-support LLM service. Over the past
+year it had 4 real incidents that our monitoring never caught quickly --
+our only alerts are on error_rate, blended overall_p99_ms, and traffic,
+each paging on-call immediately when crossed.
+
+INC-1: a prompt-template bug tripled avg_tokens_per_request for 14 days.
+Error rate, latency, and traffic were all normal the entire time. Caught
+only via the monthly invoice.
+
+INC-2: one specific model (support-frontier) had its p99 latency more than
+double for 2 days after an infra change, but our only latency dashboard
+blends both models into one overall_p99_ms, which barely moved. Caught by
+a support engineer's manual hunch.
+
+INC-3: a new product line launched, and over 23 days an increasing share of
+questions were about a topic the model was never trained on. Quality on
+that specific topic was measurably worse, but blended across all traffic
+the drop was small enough not to trip anything. Caught by a customer
+success escalation.
+
+INC-4: a model update introduced a new hallucination failure mode. Our
+regeneration-rate proxy should have caught it, but a recent UI redesign had
+moved the regenerate button behind a menu, so click volume on it dropped
+and the rate signal stayed flat -- not because quality was fine, but
+because the signal itself had gone quiet. Caught by pure chance during an
+unrelated transcript review, after 9 days.
+
+Design a complete AI-specific observability and alerting policy that would
+catch each of these on day one. For each incident, specify: the exact
+signal, a threshold, and whether it should PAGE on-call immediately or go
+to a DAILY_REVIEW report, with justification for the tier. Then give
+general rules per signal category (token cost, per-model latency, drift,
+quality proxies) that would generalize to incidents not on this list.
+Specifically address INC-4: should any single quality-proxy signal ever be
+allowed to page on its own, and what would you add to detect a proxy signal
+that's been silently suppressed by an unrelated change, rather than one
+that's just spiking?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A team that reads this chapter's lesson and agrees with every point
+      hasn't actually closed the gap it describes until "cost can spike
+      invisibly" and "a proxy signal can be silently broken" become an
+      actual dashboard with actual thresholds and actual page-vs-review
+      decisions. Writing three clean anomaly detectors against a tidy
+      dataset is Core-path knowledge; deciding what threshold survives
+      contact with real week-to-week noise without getting muted within a
+      month, deciding which categories of anomaly deserve to wake someone up
+      versus wait for a daily review, and designing a check for whether your
+      own monitoring signal has gone silently broken &mdash; that's the
+      architect-level judgment this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Session 10.2 Quiz — Answer Key: Instrumenting a Service
+
+**Q1. Answer: B.**
+Structured logging's value is that every field — event, user ID, reason, whatever's relevant — is a named field in a consistent record (usually JSON), so it's independently queryable and aggregable without regex or fragile string parsing. A is not the point (and structured logs are often *larger*, not smaller, than a terse sentence). C is false — a consistent timestamp field is exactly the kind of thing structured logging standardizes. D is false — structured logs and metrics are complementary pillars, not substitutes for one another.
+
+**Q2. Model answer:**
+A request ID is a unique identifier generated once when a request enters a service and threaded through every log line that request produces, no matter how many functions or sub-operations it passes through. It's the mechanism that makes the debugging flow work operationally: a metrics dashboard shows *something* broke, a trace shows *which* request was slow or failed, and the request ID is what lets you pivot directly from that one trace to the exact log lines that specific request produced — not "logs from around that time," but that request's logs and nothing else's. Without a request ID, correlating a trace back to logs means manually guessing based on timestamps across potentially millions of unrelated log lines.
+
+**Q3. Answer: traffic; saturation.**
+
+**Q4. Model answer:**
+A single "total request duration" number can't tell you which of the three operations — cache check, database query, LLM call — actually accounted for the 3.1 seconds. It could be a slow LLM call with a fast database and cache, or a hung database query with an otherwise-fast LLM call — the lump measurement looks identical either way, and an on-call engineer has no way to know where to start looking. The fix is giving each external call — the database query and the LLM call, specifically — its own span or timer, so the request's duration is broken down into which specific operation took how long. This also makes the request's self-time (Session 10.1) computable: the portion of the 3.1 seconds not accounted for by any child span.
+
+**Q5. Answer: B.**
+Instrumentation isn't free — more spans and log lines mean more storage volume to pay for and query later, plus a real (if small) latency and CPU tax paid on every single request, whether or not anyone ever looks at that data. The right question for any candidate span isn't "could this be useful someday" — it's whether that operation's duration or failure would actually change what an on-call engineer does next. A and D are false claims about technical limits that don't exist; C ignores the real cost trade-off, which is the entire point.
+
+**Q6. Model answer:**
+An LLM call breaks two assumptions that hold for a typical external call like a database query. First, its latency profile is fundamentally different — seconds rather than milliseconds is often completely normal for an LLM call, whereas the same latency on a database query would usually signal a real problem; lumping them into the same span category miscalibrates every dashboard and alert threshold built around "external call latency." Second, an LLM call's cost varies per call based on token count in a way a typical API call's cost doesn't (a database query costs about the same whether it returns 10 rows or 10,000). Because of that, an LLM span needs to capture input and output token counts and an estimated cost at call time, not just duration — that per-call data can't be reconstructed later from an aggregate monthly bill, and it's exactly what makes real cost attribution (built out in Session 10.4) possible at all.

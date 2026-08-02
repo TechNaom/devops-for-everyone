@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 10.4: Observability for AI Systems — strong-answer, red-flag, and follow-up breakdowns on token-cost tracking, per-model latency percentiles, production drift monitoring, and hallucination/quality proxy signals, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-4" data-chapter-id="session-10-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Observability for AI Systems</h1>
+  <p>
+    Interviewers reach for questions like these because "we have
+    dashboards and alerts" and "I can tell you exactly which signals a
+    traditional dashboard misses for an AI system, and why each one is
+    invisible to error rate, latency, and traffic" are very different
+    claims, and the gap between them shows up fast under follow-up. Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why does an LLM-serving system need to track cost per request, when most services never need request-level cost tracking at all?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>For a typical API call, cost is roughly fixed regardless of what's in the request — a lookup costs about the same whether the query is short or long. An LLM call breaks that: cost varies directly with token count on both the input side (prompt, conversation history, retrieved context, system instructions) and the output side. Two requests that look identical at the infrastructure level — same endpoint, same 200 status, similar latency — can cost wildly different amounts. That means cost has to be tracked per request and compared against a baseline live, not inferred later from a monthly bill, because by the time a bill arrives, a cost bug could have been running for weeks. Per-request tracking is also what makes per-team or per-feature cost attribution possible at all, which ties directly to an LLM gateway's natural ability to report cost by team as a byproduct of routing every request.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating cost tracking as a FinOps-only, end-of-month concern rather than a live observability signal with its own dashboard and alert. Also a red flag: not being able to name a concrete scenario where cost spikes while every other signal stays normal — that's the entire point, not an edge case.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would a cost-tracking alert actually threshold on — an absolute dollar figure, or something else?" (Strong answer: a relative comparison against a rolling baseline, like tokens-per-request versus its own trailing 7-day average, not a single fixed number — a fixed number goes stale as normal usage grows, while a relative multiplier still catches a sudden 2–3x jump regardless of how much the service has organically grown.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain why a single aggregate latency number is misleading for a service that routes across multiple models, and what the fix looks like.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A gateway routing across multiple models — a small fast model and a large frontier model, say — has fundamentally different latency profiles per model, often 10x apart, which is expected, not a bug. A single blended p99 across all of that traffic is close to meaningless for diagnosing anything: it can't tell you which specific model is slow, and it can actively mask a real regression in one model if that model isn't the majority of total traffic — the majority-traffic model's normal latency carries the average even while a minority model's latency has genuinely doubled or tripled. The fix is tracking p50/p99 latency segmented by model, each with its own baseline and its own alert threshold, so a regression gets compared against that specific model's own history, not a number mostly describing a different model's behavior.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Suggesting the fix is just "a tighter threshold on the blended number" — that doesn't solve the masking problem at all, since the blended number itself never reflects a minority-traffic model's regression regardless of how tight the threshold is. The fix is granularity, not sensitivity.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Should every model use the same tolerance multiplier for its own regression alert?" (Strong answer: yes to a shared relative multiplier — e.g. each model pages if its own p99 exceeds roughly 1.5–1.6x its own baseline — because that asks "is this model behaving like itself," which is a fair comparison regardless of how fast or slow that model normally is. An absolute-millisecond threshold would be unfair in either direction: too loose for a fast model, constantly tripping for a frontier model.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> How is production drift monitoring related to training/serving skew, and why can a model get worse in production without any code or model change at all?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Training/serving skew is a mismatch between how a feature is computed offline at training time and online at serving time — a silent bug, typically checked once when a serving path is stood up. Production drift monitoring asks the same underlying question — do live input distributions still match what the model was trained and evaluated on? — but continuously, over time, against real traffic, because the answer can change even when nothing about the model or its serving code changes. A model can be doing exactly what it was trained to do and still get quietly worse purely because the world shifted around it: new slang, a new product category, a change in what users are asking about. That's a distribution shift, not a bug — the model is just being asked a growing share of questions it was never particularly good at.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Conflating drift with a bug or an outage — describing it as something that would show up in error rate or an exception. The entire point is that it doesn't; that's what makes it a genuinely distinct failure mode requiring its own dedicated monitoring, not just tighter error-rate alerting.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a blended quality metric barely moves during a drift event, how would you actually catch it sooner?" (Strong answer: segment the existing quality or regeneration signal by topic or category rather than relying on the blended total — a slow-growing minority topic's quality drop can be invisible in aggregate for weeks while being clearly visible the moment it's broken out by category, the same "aggregation hides the specific problem" fix used for per-model latency.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why is hallucination monitoring structurally harder than every other observability signal covered so far, and what are the two main approaches to it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Every other signal in this chapter — cost, per-model latency, drift — has some underlying number the system already computes that can be compared against a baseline. Hallucination and quality have no built-in equivalent: there's no exception thrown and no non-200 status code when a model confidently states something false. A wrong answer looks, at the infrastructure level, identical to a correct one — same status, same response shape, same latency. That's why it needs two different approaches, ideally together. First, automated eval-scoring of a sample of live production outputs — the same kind of check Session 8.5's canary eval gates run at rollout time, run continuously instead, trading completeness for cost since scoring every request is expensive. Second, proxy signals correlated with quality problems — regeneration-request spikes, thumbs-down spikes, negative follow-up message spikes — which are cheap because the system already logs the underlying event for other reasons.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Presenting either approach as sufficient on its own without acknowledging the trade-off — eval-sampling is direct but expensive and incomplete; proxies are cheap but indirect and each has a known failure mode. A strong answer holds both trade-offs at once.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give a concrete example of a proxy signal failing silently." (Strong answer: a UI redesign that moves the regenerate button somewhere harder to find suppresses the regeneration-rate signal even if quality is genuinely worse that week — users who would have clicked regenerate simply can't find the button, so the metric stays flat while the real problem continues, and it looks identical to "everything's fine.")</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A teammate wants to use regeneration-rate alone as the single source of truth for answer quality. What's wrong with that plan, and what would you propose instead?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Regeneration rate is a proxy, not a direct measurement, and every proxy has a known failure mode where it can move — or fail to move — for a reason unrelated to quality. Concretely: a UI change that makes the regenerate button harder to find will suppress the signal even during a genuine quality regression, because the underlying user action the metric depends on has been disrupted, not because users are satisfied. Trusting one proxy alone means a single unrelated product change can silently blind the entire quality-monitoring system without anyone noticing the alert has gone quiet for the wrong reason. I'd propose tracking several signals together — regeneration rate, thumbs-down rate, negative follow-up rate, and periodic automated eval-sampling — and treating agreement across multiple independent signals as meaningfully stronger evidence than any one signal moving alone, plus a separate liveness check on each proxy's own baseline event volume (not just its rate) to catch the instrumentation itself going silently broken.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing to fix the plan by just tightening the regeneration-rate threshold — that doesn't address the actual failure mode at all, since the signal isn't wrong because it's insensitive, it's wrong because it's not moving when it should. Any single-signal fix misses the point.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Should a proxy signal ever be allowed to page on-call by itself?" (Strong answer: generally no — a single proxy crossing its threshold is reasonable grounds for a daily-review item, but paging someone at 2 AM should require either agreement from a second independent signal or confirmation from an eval-sample, precisely because any one proxy alone, per this question's own scenario, can be wrong for reasons that have nothing to do with quality.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> An LLM call's cost varies directly with <code>____</code> count on both the input and output side, unlike most API calls.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="token,tokens" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A single blended latency number across a multi-model gateway can hide which specific <code>____</code> is actually regressed.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="model" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Production drift monitoring is training/serving <code>____</code> (Session 9.4) made continuous, applied to live traffic over time.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="skew" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Hallucination monitoring is structurally hard because nothing <code>____</code> when a model confidently states something false.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="throws,fails,errors" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Every quality proxy signal is <code>____</code> and has a known failure mode, which is why a mature setup uses several together.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="imperfect" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through token-cost tracking, per-model latency, drift, and quality-proxy monitoring in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why each signal is invisible to golden signals specifically, not just "AI is different"), not just "we monitor our models" &mdash; always be ready to trace a hypothetical incident through to a concrete signal, threshold, and page-vs-review decision, the way the Pro-path project's policy work does.</li>
+    <li>Pair this set with Session 10.5's incident-response questions next, since this session's signals are exactly what has to actually fire and reach someone before an incident response process even begins.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-10-5-incident-response-and-chaos-engineering/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

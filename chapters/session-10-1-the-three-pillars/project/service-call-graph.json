@@ -1,0 +1,19 @@
+{
+  "company": "cartwheel-retail",
+  "services": [
+    {"name": "api-gateway",         "calls": ["auth-service", "catalog-service", "checkout-service"], "incidents_last_90_days": 1},
+    {"name": "auth-service",        "calls": [],                                                       "incidents_last_90_days": 0},
+    {"name": "catalog-service",     "calls": ["pricing-service", "inventory-service"],                  "incidents_last_90_days": 2},
+    {"name": "pricing-service",     "calls": [],                                                       "incidents_last_90_days": 1},
+    {"name": "inventory-service",   "calls": ["legacy-stock-db-proxy"],                                 "incidents_last_90_days": 4},
+    {"name": "checkout-service",    "calls": ["inventory-service", "payment-service", "notification-service"], "incidents_last_90_days": 3},
+    {"name": "payment-service",     "calls": [],                                                       "incidents_last_90_days": 1},
+    {"name": "notification-service","calls": [],                                                       "incidents_last_90_days": 0},
+    {"name": "legacy-stock-db-proxy","calls": [],                                                      "incidents_last_90_days": 2}
+  ],
+  "current_observability": {
+    "metrics": "in place for all 9 services -- request count, error rate, p50/p95/p99 latency per service, dashboards + alerting",
+    "structured_logging": "none -- all services log free-text lines to stdout, captured but not indexed or consistently formatted",
+    "tracing": "none -- no trace context propagation between services at all"
+  }
+}

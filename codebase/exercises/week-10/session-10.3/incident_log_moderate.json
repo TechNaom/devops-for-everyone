@@ -1,0 +1,10 @@
+{
+  "incidents": [
+    {
+      "id": "INC-1071",
+      "description": "elevated latency during a dependency upgrade, no full outage",
+      "start": "2026-08-12T11:00:00Z",
+      "end": "2026-08-12T11:22:00Z"
+    }
+  ]
+}

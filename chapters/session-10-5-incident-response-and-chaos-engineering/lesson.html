@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.5 Incident Response & Chaos Engineering — DevOps for Everyone</title>
+<meta name="description" content="Incident response as a structured process — detect, triage/declare, mitigate, resolve — why mitigation belongs before root-cause analysis, on-call discipline (escalation paths, runbooks, sustainable rotations), chaos engineering done properly vs. a self-inflicted outage, and why a game day for AI infrastructure has to rehearse a heavier model-rollback path.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.5</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Incident Response & Chaos Engineering</h1>
+  <p><em>Sessions 10.1&ndash;10.4 built the machinery to know something is wrong before a customer does. Session 1.5 built the discipline to learn from an incident once it's over. This chapter fills the gap in between: what actually happens during an incident &mdash; a structured process with defined roles, not improvisation &mdash; the on-call discipline that keeps that process staffed and functional at 3 AM, and how chaos engineering and game days find the gaps in all of it before a real outage does.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#not-improvisation">1. Incident Response Is a Process, Not Improvisation</a>
+    <a href="#on-call-discipline">2. On-Call Discipline</a>
+    <a href="#chaos-engineering">3. Chaos Engineering — Controlled Failure, Not Chaos</a>
+    <a href="#game-days">4. Game Days — Practicing the Whole Process</a>
+  </nav>
+
+  <div class="hook">
+    An alert fires. The instinct is to understand what's happening before
+    doing anything about it &mdash; and that instinct, during an active
+    outage, is usually wrong. Every minute spent diagnosing root cause live
+    is a minute the outage continues. This chapter is about running an
+    incident well: a structured process with defined roles, on-call
+    discipline that keeps it staffed by people who can actually think
+    clearly, and deliberately breaking things on a day nothing real is at
+    stake so the process gets tested before a real outage tests it for you.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="not-improvisation">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Incident Response Is a Process, Not Improvisation</h2>
+
+    <h3>The four-stage shape</h3>
+    <p>
+      A real incident, run well, has the same basic shape every time, and
+      each stage answers a different question:
+    </p>
+    <ul>
+      <li><strong>Detect.</strong> Something signals that things are wrong.
+      Session 10.2/10.3's golden-signals and burn-rate machinery exists
+      specifically to make this an automated, fast signal &mdash; an alert
+      fires because error rate crossed a threshold or an SLO's error budget
+      is burning too fast &mdash; rather than a customer support ticket
+      arriving twenty minutes after the problem started. A customer
+      complaint is a valid detection path, but it is structurally the
+      <em>worst</em> one available: it's slower, noisier, and tells you
+      nothing about scope or severity the way a dashboard-driven alert
+      does.</li>
+      <li><strong>Triage / declare.</strong> Detecting a signal and deciding
+      "this is a real incident, and we're formally responding to it" are two
+      different moments. Declaring an incident does two concrete things: it
+      names the severity, and it assigns an <strong>incident commander
+      (IC)</strong> &mdash; a specific person whose job for the duration of
+      the incident is coordinating the response, not fixing it.</li>
+      <li><strong>Mitigate.</strong> Stop the bleeding. This is deliberately
+      <em>not</em> the same step as understanding why it happened.</li>
+      <li><strong>Resolve.</strong> Service is confirmed restored to normal,
+      the incident is formally closed, and &mdash; per Session 1.5 &mdash;
+      the postmortem process begins.</li>
+    </ul>
+
+    <div class="what-is">
+      <span class="label">What is... an incident commander, precisely?</span>
+      The incident commander is the role responsible for <em>coordinating</em>
+      the response &mdash; tracking what's been tried, deciding what to try
+      next, managing communication, and deciding when to declare the
+      incident resolved. The IC does not have to be, and often should not
+      be, the person actually debugging the system. Coordinating a response
+      and deep-diving a stack trace are different cognitive tasks that both
+      demand full attention; a person doing both simultaneously does each
+      one worse than a person doing either one alone. The best debugger in
+      the room is not automatically the best person to run the incident
+      &mdash; naming the IC role explicitly, in advance, as a distinct job
+      matters more than picking the "best" person for it in the moment.
+    </div>
+
+    <h3>Mitigate before you understand &mdash; on purpose</h3>
+    <p>
+      Here is the discipline most teams get backwards under pressure:
+      <strong>the instinct during an active outage is to understand what's
+      happening before acting, and that instinct is usually wrong.</strong>
+      Every minute spent diagnosing root cause live, during an active
+      outage, is a minute the outage continues for every affected user. A
+      rollback that restores service &mdash; reverting to the last
+      known-good state &mdash; is very often a better first move than a
+      live diagnosis, <em>specifically because it doesn't require
+      understanding the failure at all</em>. You don't need to know why the
+      last deploy broke things to know that un-deploying it probably fixes
+      things.
+    </p>
+    <p>
+      This is exactly why Session 8.x's GitOps and rollback machinery
+      exists: making "revert to the last known-good state" fast, low-risk,
+      and requiring no deep understanding of the failure is a mitigation
+      strategy, built in advance, specifically so that mitigation doesn't
+      have to wait on root-cause analysis. Root-cause analysis is real,
+      necessary work &mdash; it's just deliberately deferred to the
+      postmortem, where it can be done carefully, by people who aren't also
+      trying to keep a system up at the same time.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Mitigate first, understand later &mdash; a concrete case</span>
+      An API's p99 latency triples immediately after a deploy. The on-call
+      engineer's instinct is to start reading the diff, checking recent
+      commits, tailing logs &mdash; genuinely useful debugging instincts,
+      just applied at the wrong moment. The correct first move is: roll
+      back the deploy. If latency drops back to normal within a minute of
+      the rollback, the incident is mitigated &mdash; users are no longer
+      affected &mdash; and the team now has a much easier, lower-pressure
+      investigation ahead of it: comparing the reverted commit against its
+      parent, in the postmortem, with time to actually think. If the
+      engineer had instead spent fifteen minutes reading the diff live,
+      users would have experienced fifteen more minutes of tripled latency
+      for a diagnosis the postmortem could have produced just as well,
+      twenty minutes later, with a system that was already healthy again.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Incident response has four stages &mdash; detect, triage/declare, mitigate, resolve &mdash; and each answers a different question.</li>
+        <li>Detection from an automated alert (golden signals, SLO burn rate) beats detection from a customer complaint on every axis: speed, noise, and scope information.</li>
+        <li>The incident commander coordinates the response and is not automatically the person fixing it &mdash; coordinating and deep-debugging are different skills, and doing both at once means doing both worse.</li>
+        <li>Mitigation is usually correct before root-cause analysis: a rollback that restores service, without requiring anyone to understand why the failure happened, is often the best first move &mdash; root-cause analysis is real work, deliberately deferred to the postmortem.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="on-call-discipline">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. On-Call Discipline</h2>
+
+    <p>
+      Good incident response depends on a functioning on-call system
+      underneath it, and "functioning" means three specific, concrete
+      things &mdash; not just "someone is reachable."
+    </p>
+
+    <h3>Escalation paths</h3>
+    <p>
+      A clear escalation path answers, in advance, two questions:
+      <strong>who gets paged first</strong>, and <strong>who backs them up
+      if the first person doesn't respond within a defined time</strong>.
+      Without a defined secondary and a defined timeout, "the primary
+      didn't answer" silently becomes "nobody is responding," which is a
+      much worse failure mode than a single missed page &mdash; it's an
+      entire incident with no one aware it's happening. The timeout itself
+      has to be short enough to matter and defined precisely enough that
+      "did the primary acknowledge in time" is a fact anyone can check, not
+      a judgment call made in the moment.
+    </p>
+
+    <h3>Runbooks</h3>
+    <p>
+      A runbook is a written, specific procedure for a common or
+      anticipated failure mode &mdash; written calmly, in advance, by
+      someone who has time to think clearly, rather than improvised by
+      someone who's been paged awake and is running on adrenaline and a
+      partial picture. This is Session 7.1's "a specification you can
+      review beats a memory reconstructed under pressure" argument again,
+      applied to a different layer. A good runbook for a specific alert
+      answers, concretely: what does this alert mean, what's the fastest
+      safe mitigation, what commands or dashboards does the responder
+      actually need, and who do they escalate to if the standard mitigation
+      doesn't work. "No runbook" doesn't mean an incident can't be handled
+      &mdash; it means the on-call engineer is improvising a procedure
+      live, for the first time, during the worst possible moment to be
+      improvising it.
+    </p>
+
+    <h3>Sustainable rotation design</h3>
+    <p>
+      An on-call schedule that burns people out produces <em>worse</em>
+      incident response, not just an unhappy team &mdash; this is an
+      operational and staffing concern, not a wellness nicety layered on
+      top of the "real" engineering discussion. A sleep-deprived or
+      resentful on-call engineer makes measurably worse decisions under
+      pressure: slower pattern recognition, worse judgment about when to
+      escalate versus push through alone, and a higher chance of a
+      mitigation mistake made by someone too depleted to think clearly. A
+      rotation that pages one person constantly, with no relief, is not a
+      more dedicated on-call setup &mdash; it's a system quietly degrading
+      its own incident-response quality every time it runs.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The escalation path that paged nobody</span>
+      A team's on-call schedule lists a primary and secondary for every
+      rotation &mdash; on paper, a complete escalation path. Six months
+      later, an alert fires at 2 AM. The primary's phone is on silent after
+      a run of back-to-back on-call weeks (the rotation had no relief built
+      in, so the same two people had covered every week for two months).
+      The secondary, per the schedule, is a former teammate who left the
+      company four months earlier &mdash; their name was never removed from
+      the paging tool. The alert pages two people, effectively, into a
+      void: one who can't hear it, one who doesn't work there anymore. The
+      incident is discovered ninety minutes later, by a different engineer
+      starting their morning who happens to check the dashboard. Nothing
+      about the <em>escalation policy's structure</em> was wrong &mdash;
+      primary, secondary, and a timeout all existed on paper. What was
+      missing was the discipline to keep the schedule itself current and
+      the rotation itself humane &mdash; exactly the kind of gap a game day
+      (Part 4) is built to surface before it costs ninety real minutes.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A clear escalation path defines who gets paged first, who backs them up, and how long the primary has before escalation triggers &mdash; without all three, a missed page can mean the incident goes unnoticed by anyone.</li>
+        <li>Runbooks are written, specific procedures for anticipated failures, written calmly in advance rather than improvised under pressure &mdash; "specification beats memory," applied to incident response.</li>
+        <li>Sustainable rotation design is an operational necessity, not a wellness nicety: a burned-out on-call engineer makes measurably worse decisions under pressure, which degrades incident response quality directly.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="chaos-engineering">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Chaos Engineering &mdash; Controlled Failure, Not Chaos for Its Own Sake</h2>
+
+    <p>
+      <strong>Chaos engineering</strong> is the practice of deliberately
+      injecting controlled failure into a system &mdash; killing a random
+      pod, introducing artificial network latency, simulating a dependency
+      outage &mdash; specifically to find weaknesses <em>before</em> they
+      cause a real incident, rather than discovering them for the first
+      time during one. The name is slightly misleading: the entire value of
+      the practice comes from the word "controlled," not from the word
+      "chaos."
+    </p>
+
+    <h3>The line between chaos engineering and a self-inflicted outage</h3>
+    <p>
+      Doing this recklessly &mdash; randomly breaking things in production
+      with no plan &mdash; isn't chaos engineering, it's just an outage the
+      team caused itself, with none of the learning benefit an incident's
+      postmortem would normally produce, because nobody was watching it as
+      an experiment. Doing it properly requires four things, all present
+      <em>before</em> the experiment starts:
+    </p>
+
+    <div class="real-world">
+      <span class="label">Four requirements of chaos engineering done properly</span>
+      <ul>
+        <li><strong>A defined blast radius.</strong> Exactly what's allowed to be affected, and &mdash; just as importantly &mdash; what is explicitly <em>not</em> allowed to be affected. "Kill a pod" is not a blast radius; "kill one pod in the canary deployment serving 2% of traffic, and nothing else" is.</li>
+        <li><strong>A rollback plan.</strong> A known, fast way to stop the experiment and restore normal behavior the moment something looks worse than expected.</li>
+        <li><strong>Staging before production.</strong> The same experiment run in staging first, where a mistake in the experiment's own design costs nothing real, before it's ever run against production traffic.</li>
+        <li><strong>Humans watching, ready to abort.</strong> The requirement that most separates real chaos engineering from a self-inflicted incident: someone is actively observing the system's behavior throughout the experiment, with the explicit authority and a fast mechanism to stop it immediately if it's not behaving as predicted. An unobserved or unbounded chaos experiment isn't a smaller, safer version of chaos engineering &mdash; it's just a self-inflicted outage that happened to be on purpose.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Chaos engineering deliberately injects controlled failure to find weaknesses before a real incident finds them for you.</li>
+        <li>Its value comes specifically from being controlled and observed &mdash; a defined blast radius, a rollback plan, staging before production, and humans actively watching with authority to abort.</li>
+        <li>An unbounded or unobserved chaos experiment isn't a lighter version of the practice &mdash; it's a self-inflicted outage with none of the deliberate learning benefit.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="game-days">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Game Days &mdash; Practicing the Whole Process, Not Just the System</h2>
+
+    <p>
+      A <strong>game day</strong> is a scheduled, deliberate practice
+      incident &mdash; using chaos engineering, a tabletop/simulated
+      scenario, or both &mdash; that exercises the <em>entire</em>
+      incident-response process end to end: detection, escalation,
+      mitigation, and the postmortem. The critical thing a game day is
+      built to find is gaps in the <strong>process</strong>, not just gaps
+      in the system. Chaos engineering on its own can tell you a service
+      doesn't handle a dependency outage gracefully. A game day built
+      around that same chaos experiment can additionally tell you the
+      on-call schedule pages someone who left the company, the runbook for
+      this exact failure mode doesn't exist, or the dashboard everyone
+      assumes shows the right signal doesn't actually show the thing you
+      need to diagnose this specific simulated failure &mdash; all of which
+      are true regardless of whether the underlying system handled the
+      failure well or badly.
+    </p>
+
+    <h3>Why this matters more for AI infrastructure specifically</h3>
+    <p>
+      Session 8.1 and 8.5 both made the same point from the delivery side:
+      rolling back a model deployment is heavier than rolling back a
+      typical stateless service, because it can mean re-loading
+      multi-gigabyte weights onto GPU nodes rather than simply re-pointing
+      traffic at a previous container image. That same asymmetry is exactly
+      as true during an incident as it is during a routine release &mdash;
+      a model-serving incident's mitigation path is genuinely different
+      from the generic web-service playbook, and a game day for an AI
+      platform needs to rehearse <em>that specific heavier path</em>, not
+      just assume the generic runbook transfers unchanged. A team that only
+      ever practices game days against stateless services will walk into
+      their first real model-serving incident having never actually timed
+      how long their own "rollback" takes when the artifact being rolled
+      back is a multi-gigabyte checkpoint instead of a container tag.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The 12-Minute Rollback Nobody Had Tested</span>
+      A platform team's first real model-serving incident: a newly promoted
+      checkpoint starts producing a sharp spike in low-confidence,
+      low-quality outputs shortly after rollout. The on-call engineer,
+      following the team's existing (generic, web-service-shaped) runbook,
+      does exactly what Part 1 argues is usually correct &mdash; mitigate
+      first, understand later &mdash; and initiates a rollback to the
+      previous model version. What the runbook didn't say, because nobody
+      had ever actually rehearsed this specific mitigation before, is that
+      reverting the model version means unloading the current weights and
+      re-loading the previous checkpoint &mdash; around 40GB &mdash; onto
+      the serving GPU nodes. That takes twelve minutes. Nobody planned for
+      twelve minutes, because nobody had ever timed it: not the on-call
+      engineer running the incident, not the runbook's author, not anyone
+      on the team, because this exact mitigation had never been tested
+      outside of a real, live emergency. A game day built around this exact
+      scenario beforehand &mdash; deliberately promoting a bad checkpoint in
+      a controlled experiment and rehearsing the rollback &mdash; would have
+      surfaced the twelve-minute number in a low-stakes rehearsal instead of
+      a real outage, and let the team make a deliberate choice ahead of
+      time: accept twelve minutes as a known, documented mitigation time
+      written into the runbook, or invest in a warm standby of the previous
+      checkpoint specifically to cut that number down, before it mattered
+      during an outage affecting real users.
+    </div>
+
+    <h3>What a game day is built to find</h3>
+    <p>
+      A well-run game day, afterward, should have surfaced concrete,
+      specific gaps &mdash; not a vague "it went okay":
+    </p>
+    <ul>
+      <li><strong>Detection gaps:</strong> did the alert that was supposed to fire actually fire, and did it fire on the right signal?</li>
+      <li><strong>Escalation gaps:</strong> did the page reach a real, current, available human &mdash; not someone who left the company or someone already three weeks into an unrelieved on-call stretch?</li>
+      <li><strong>Runbook gaps:</strong> did a runbook exist for this failure mode at all, and if it did, was it accurate &mdash; did it name the right dashboards, the right commands, and the right expected timings (like a 40GB weight reload taking twelve minutes)?</li>
+      <li><strong>Mitigation-path gaps:</strong> for AI infrastructure specifically, does the mitigation path assume a stateless-service rollback that doesn't actually apply to a model artifact?</li>
+    </ul>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: does every team need a formal game-day program on day one?</summary>
+      <p>
+        No &mdash; the practice scales with what's actually at stake. A
+        small team running a low-traffic internal tool can get real value
+        from a lightweight tabletop exercise (a facilitator describes a
+        failure scenario out loud, the on-call engineer walks through what
+        they'd actually do, and the group notes any gaps) with no chaos
+        tooling at all. Full production chaos experiments with defined
+        blast radii and dedicated tooling are worth the investment once a
+        system is serving real users at real scale, where an untested gap
+        in the incident-response process has a real cost. The core
+        discipline &mdash; deliberately exercise the process before a real
+        incident does &mdash; is the same either way; only the sophistication
+        of the exercise itself should scale with the stakes.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A game day rehearses the entire incident-response process end to end &mdash; detection through postmortem &mdash; specifically to find gaps in the process, not just the system.</li>
+        <li>A model-serving incident's mitigation path is heavier than a stateless service's, the same way its rollback is heavier during a routine release &mdash; a game day for AI infrastructure has to rehearse that specific heavier path, not assume the generic playbook transfers.</li>
+        <li>The value of a game day is a documented, specific finding &mdash; a missing runbook, a stale escalation path, an untested mitigation time &mdash; discovered on a day when nothing real is at stake, instead of during a real outage.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Incident response has four stages &mdash; detect, triage/declare, mitigate, resolve</strong> &mdash; and detecting from an automated alert (golden signals, burn rate) beats detecting from a customer complaint on every axis.</li>
+      <li><strong>The incident commander coordinates the response and is not automatically the best debugger in the room</strong> &mdash; coordinating and deep-debugging are different skills, and one person doing both does both worse.</li>
+      <li><strong>Mitigation usually belongs before root-cause analysis, not after</strong> &mdash; a rollback that restores service, without requiring anyone to understand the failure, is often the correct first move; deep understanding is deliberately deferred to the postmortem.</li>
+      <li><strong>A clear escalation path needs a defined primary, a defined secondary, and a defined timeout</strong> &mdash; without all three, a missed page can mean nobody is aware an incident is happening at all.</li>
+      <li><strong>Runbooks are a specification written calmly in advance, not a procedure improvised under pressure</strong> &mdash; "specification beats memory," applied to incident response instead of infrastructure.</li>
+      <li><strong>Sustainable on-call rotation design is an operational necessity</strong> &mdash; a burned-out or resentful on-call engineer makes measurably worse decisions under pressure, degrading incident response directly.</li>
+      <li><strong>Chaos engineering's value comes from being controlled and observed</strong> &mdash; a defined blast radius, a rollback plan, staging first, and humans watching with authority to abort; without those, it's a self-inflicted outage, not an experiment.</li>
+      <li><strong>A game day exercises the whole incident-response process, not just the system</strong> &mdash; its job is finding gaps like a missing runbook or a stale escalation path while nothing real is at stake.</li>
+      <li><strong>A model-serving incident needs its own rehearsed mitigation path</strong> &mdash; reverting a model version can mean reloading tens of gigabytes of weights, not just re-pointing traffic, and that cost should be a known, tested number, not a surprise discovered live during a real outage.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then the
+    exercise puts a real incident-response quality check in your hands, no
+    paging system or chaos-engineering platform required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

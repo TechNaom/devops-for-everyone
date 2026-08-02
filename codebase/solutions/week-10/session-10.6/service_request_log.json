@@ -1,0 +1,22 @@
+[
+  {"request_id": "req-101", "model": "support-copilot", "latency_ms": 180, "input_tokens": 100, "output_tokens": 50, "cost_usd": 0.0016, "queue_depth_at_arrival": 1, "success": true, "quality_ok": true},
+  {"request_id": "req-102", "model": "support-copilot", "latency_ms": 190, "input_tokens": 105, "output_tokens": 52, "cost_usd": 0.0017, "queue_depth_at_arrival": 1, "success": true, "quality_ok": true},
+  {"request_id": "req-103", "model": "support-copilot", "latency_ms": 195, "input_tokens": 110, "output_tokens": 54, "cost_usd": 0.0017, "queue_depth_at_arrival": 2, "success": true, "quality_ok": true},
+  {"request_id": "req-104", "model": "support-copilot", "latency_ms": 200, "input_tokens": 112, "output_tokens": 55, "cost_usd": 0.0018, "queue_depth_at_arrival": 1, "success": true, "quality_ok": true},
+  {"request_id": "req-105", "model": "support-copilot", "latency_ms": 205, "input_tokens": 115, "output_tokens": 57, "cost_usd": 0.0018, "queue_depth_at_arrival": 2, "success": true, "quality_ok": true},
+  {"request_id": "req-106", "model": "support-copilot", "latency_ms": 210, "input_tokens": 118, "output_tokens": 58, "cost_usd": 0.0019, "queue_depth_at_arrival": 1, "success": true, "quality_ok": true},
+  {"request_id": "req-107", "model": "support-copilot", "latency_ms": 215, "input_tokens": 120, "output_tokens": 60, "cost_usd": 0.0019, "queue_depth_at_arrival": 3, "success": true, "quality_ok": true},
+  {"request_id": "req-108", "model": "support-copilot", "latency_ms": 220, "input_tokens": 122, "output_tokens": 61, "cost_usd": 0.0019, "queue_depth_at_arrival": 2, "success": true, "quality_ok": true},
+  {"request_id": "req-109", "model": "support-copilot", "latency_ms": 225, "input_tokens": 125, "output_tokens": 62, "cost_usd": 0.0020, "queue_depth_at_arrival": 2, "success": true, "quality_ok": false},
+  {"request_id": "req-110", "model": "support-copilot", "latency_ms": 230, "input_tokens": 128, "output_tokens": 64, "cost_usd": 0.0020, "queue_depth_at_arrival": 2, "success": true, "quality_ok": true},
+  {"request_id": "req-201", "model": "rag-research-agent", "latency_ms": 1100, "input_tokens": 900, "output_tokens": 220, "cost_usd": 0.0110, "queue_depth_at_arrival": 3, "success": true, "quality_ok": true},
+  {"request_id": "req-202", "model": "rag-research-agent", "latency_ms": 1150, "input_tokens": 920, "output_tokens": 230, "cost_usd": 0.0113, "queue_depth_at_arrival": 3, "success": true, "quality_ok": false},
+  {"request_id": "req-203", "model": "rag-research-agent", "latency_ms": 1200, "input_tokens": 940, "output_tokens": 225, "cost_usd": 0.0114, "queue_depth_at_arrival": 4, "success": true, "quality_ok": true},
+  {"request_id": "req-204", "model": "rag-research-agent", "latency_ms": 1250, "input_tokens": 960, "output_tokens": 240, "cost_usd": 0.0117, "queue_depth_at_arrival": 4, "success": true, "quality_ok": false},
+  {"request_id": "req-205", "model": "rag-research-agent", "latency_ms": 1300, "input_tokens": 980, "output_tokens": 235, "cost_usd": 0.0118, "queue_depth_at_arrival": 4, "success": true, "quality_ok": true},
+  {"request_id": "req-206", "model": "rag-research-agent", "latency_ms": 1350, "input_tokens": 1000, "output_tokens": 245, "cost_usd": 0.0121, "queue_depth_at_arrival": 5, "success": true, "quality_ok": false},
+  {"request_id": "req-207", "model": "rag-research-agent", "latency_ms": 1400, "input_tokens": 1020, "output_tokens": 250, "cost_usd": 0.0124, "queue_depth_at_arrival": 5, "success": true, "quality_ok": true},
+  {"request_id": "req-208", "model": "rag-research-agent", "latency_ms": 1450, "input_tokens": 1040, "output_tokens": 255, "cost_usd": 0.0126, "queue_depth_at_arrival": 5, "success": true, "quality_ok": false},
+  {"request_id": "req-209", "model": "rag-research-agent", "latency_ms": 1500, "input_tokens": 1060, "output_tokens": 260, "cost_usd": 0.0129, "queue_depth_at_arrival": 6, "success": true, "quality_ok": true},
+  {"request_id": "req-210", "model": "rag-research-agent", "latency_ms": 1600, "input_tokens": 1100, "output_tokens": 270, "cost_usd": 0.0134, "queue_depth_at_arrival": 6, "success": true, "quality_ok": false}
+]

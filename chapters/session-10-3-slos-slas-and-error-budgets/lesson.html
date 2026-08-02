@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.3 SLOs, SLAs & Error Budgets — DevOps for Everyone</title>
+<meta name="description" content="SLI, SLO, and SLA precisely and in the order they're derived; the actual error-budget math (99.9% over 30 days is exactly 43.2 minutes); the conversations error budgets enable as both a brake and a green light; and why AI systems need a quality-based SLI, not just latency and availability.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.3</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>SLOs, SLAs &amp; Error Budgets</h1>
+  <p><em>Session 10.1 gave you the three pillars, and Session 10.2 turned that into real instrumentation &mdash; you can now actually measure latency, error rate, and traffic for a live service. A dashboard full of accurate numbers isn't a decision-making tool by itself, though. This chapter turns those measurements into an actual framework for deciding: SLIs, SLOs, SLAs, and the error-budget math that lets two teams with genuinely different risk tolerances have the same conversation instead of two different ones, using shared numbers instead of unstated assumptions.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#sli-slo-sla">1. SLI, SLO, SLA — In the Order They're Actually Derived</a>
+    <a href="#error-budget-math">2. Error Budgets — The Actual Math</a>
+    <a href="#conversations">3. The Actual Conversations Error Budgets Enable</a>
+    <a href="#why-matters-ai">4. Why This Matters More for AI Systems</a>
+  </nav>
+
+  <div class="hook">
+    "99.9% availability" sounds like a vague aspiration &mdash; something
+    you try to hit, roughly, and feel good or bad about at the end of the
+    month. It isn't vague at all. Over a 30-day window it is exactly 43.2
+    minutes of allowed downtime, a real number you can spend, track, and
+    run out of. That single reframing &mdash; from feeling to arithmetic
+    &mdash; is what turns "should we ship this risky thing right now" from
+    an argument two teams have every single time into a lookup they only
+    had to agree on once.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="sli-slo-sla">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. SLI, SLO, SLA — In the Order They're Actually Derived</h2>
+
+    <p>
+      These three terms get used interchangeably in casual conversation,
+      which is exactly how a team ends up arguing about "reliability"
+      without realizing they're arguing about three different things. They
+      form a chain, and each one is built directly on top of the one
+      before it &mdash; get the order backwards and none of the rest of
+      this chapter's math means anything.
+    </p>
+
+    <h3>SLI: the thing you actually measure</h3>
+    <p>
+      A <strong>Service Level Indicator (SLI)</strong> is a specific,
+      measured metric &mdash; a number your Session 10.2 instrumentation
+      actually produces, right now, from real traffic. "Percentage of
+      requests served in under 200ms, computed from the last hour of
+      request logs" is an SLI. So is "percentage of requests that returned
+      a 2xx status code." An SLI is not a goal and not a promise &mdash;
+      it's a fact about what already happened, computed directly from the
+      metrics, logs, or traces you instrumented in the last session. If you
+      can't compute it from data you're already collecting, it isn't an SLI
+      yet; it's a wish.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a good SLI, precisely?</span>
+      A good SLI is a ratio: good events divided by total valid events,
+      over some window &mdash; "requests under 200ms" divided by "all
+      requests," not a raw count. Raw counts don't survive changes in
+      traffic volume (100 slow requests means something very different at
+      100 requests/day versus 100,000/day), but a ratio does. This is
+      exactly why Session 10.2's instrumentation matters here: you need
+      both the numerator (requests meeting the bar) and the denominator
+      (all valid requests) coming from the same reliable measurement, or
+      the ratio itself is untrustworthy.
+    </div>
+
+    <h3>SLO: the internal target you set for that indicator</h3>
+    <p>
+      A <strong>Service Level Objective (SLO)</strong> is a target the
+      team sets for itself, for a specific SLI, over a specific window
+      &mdash; "99.5% of requests under 200ms, measured over a rolling 30
+      days." An SLO doesn't measure anything on its own; it's a goal
+      layered on top of an SLI that already does the measuring. Setting an
+      SLO is a genuine decision with trade-offs: a stricter SLO (99.99%)
+      demands more engineering investment in reliability and leaves less
+      room for risky changes; a looser one (99%) is cheaper to hit but
+      tolerates more user-facing pain. Nothing about the SLI tells you
+      which target is correct &mdash; that's a judgment call the team makes
+      based on what the service is for and what users actually need.
+    </p>
+
+    <h3>SLA: the SLO turned into an external, often contractual, promise</h3>
+    <p>
+      A <strong>Service Level Agreement (SLA)</strong> takes an SLO and
+      turns it into a promise made <em>to customers</em> &mdash; typically
+      contractual, typically with financial penalties (service credits,
+      refunds) if it's missed. Critically, the SLA's target is normally set
+      <strong>looser</strong> than the internal SLO for the same SLI. If
+      the internal SLO is 99.9% and the external SLA promises 99.5%, that
+      0.4-percentage-point gap isn't slack or sloppiness &mdash; it's
+      deliberate insurance. It gives the team room to <em>notice</em> an
+      internal SLO breach and fix it before it ever becomes an SLA breach
+      that costs real money and real trust. An SLA breach should be a rare,
+      surprising event that triggers a postmortem &mdash; not something
+      that happens routinely because the internal and external targets
+      were set to the same number.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">sli-slo-sla-chain.txt</span>
+      </div>
+      <pre><code>SLI  (measured fact, from Session 10.2's instrumentation)
+  "97.8% of requests were served under 200ms in the last 30 days"
+
+SLO  (internal target, set BY the team, FOR the team)
+  "we will keep this SLI at or above 99.5%, measured over a rolling 30 days"
+                                     |
+                                     |  deliberately stricter --
+                                     |  this gap is the team's early-warning room
+                                     v
+SLA  (external, often contractual promise, made TO customers)
+  "we promise this SLI stays at or above 99.0%, or you get a service credit"</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Why the SLO has to be stricter than the SLA</span>
+      Imagine the internal SLO and the external SLA were both set to
+      exactly 99.0%. The moment the team's own reliability target is
+      breached, the customer-facing contractual promise is <em>also</em>
+      breached, simultaneously &mdash; there was never any warning window
+      at all. Setting the SLO stricter (say, 99.5% internal against a
+      99.0% external promise) means the team gets a genuine, actionable
+      signal &mdash; "we've slipped below our own bar" &mdash; while
+      there's still real room (99.5% down to 99.0%) left before a customer
+      notices anything or a financial penalty triggers. The SLO isn't a
+      nicer-sounding version of the SLA; it's a trip wire set intentionally
+      closer than the cliff edge.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An SLI is a measured fact &mdash; a ratio computed from real instrumentation, not a goal or a promise.</li>
+        <li>An SLO is an internal target set for an SLI, over a specific window &mdash; a team decision with real trade-offs, not a measurement.</li>
+        <li>An SLA turns an SLO into an external, often contractual promise &mdash; deliberately set looser than the SLO so an internal breach gives the team room to fix things before a customer-facing, often financially penalized breach happens.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="error-budget-math">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Error Budgets — The Actual Math</h2>
+
+    <p>
+      An SLO of "99.9% availability" implicitly permits 0.1%
+      <em>unavailability</em> &mdash; and that 0.1% is not a vague
+      tolerance, it's a concrete, spendable quantity called the
+      <strong>error budget</strong>. Turning "always be up" into an actual
+      number is the whole point.
+    </p>
+
+    <h3>Computing the budget</h3>
+    <p>
+      Take a 99.9% availability SLO measured over a rolling 30-day window:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">error-budget-math.txt</span>
+      </div>
+      <pre><code>SLO:            99.9% availability, 30-day window
+Allowed failure: 100% - 99.9% = 0.1%
+
+30 days in minutes = 30 * 24 * 60 = 43,200 minutes
+
+Error budget = 43,200 minutes * 0.1%
+             = 43,200 minutes * 0.001
+             = 43.2 minutes of allowed downtime per month</code></pre>
+    </div>
+
+    <p>
+      That's it &mdash; no hand-waving. A 99.9% SLO over 30 days means the
+      service is allowed exactly 43.2 minutes of downtime (or
+      SLI-violating time) before the SLO itself is breached. Change the
+      target and the budget changes with it: 99.99% over the same 30 days
+      gives you 4.32 minutes; 99% gives you 432 minutes (7.2 hours). The
+      stricter the SLO, the smaller the budget &mdash; which is exactly why
+      an SLO isn't a free target to pick optimistically; every extra "nine"
+      shrinks the room the team has to make mistakes.
+    </p>
+
+    <h3>Why "spendable" is the important word</h3>
+    <p>
+      Reframing reliability as a <em>budget</em> rather than a vague
+      aspiration changes what happens when things go wrong. "We should
+      always be up" is a feeling nobody can act on precisely &mdash;
+      there's no threshold, no trigger, no moment where it clicks from
+      "fine" to "not fine." "We have 43.2 minutes of error budget this
+      month, and we've used 35 of them" is a number. Once the budget for
+      the period is spent, that's a mechanical, specific trigger &mdash;
+      not a vague sense of unease &mdash; for slowing down releases,
+      prioritizing reliability work over new features, or freezing
+      non-critical deploys until the window rolls forward and the budget
+      resets. It turns "should we ship this" from a political argument
+      between people with different unstated risk tolerances into a lookup
+      against a shared number.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Worked scenario: a bad deploy eats most of the month's budget</span>
+      A team runs a service with a 99.9% monthly availability SLO &mdash;
+      43.2 minutes of error budget, recomputed fresh at the start of each
+      30-day window. On day 3 of the window, a bad deploy causes a
+      35-minute outage before it's caught and rolled back.
+      <br><br>
+      <strong>The math:</strong> 43.2 minutes total budget &minus; 35
+      minutes consumed = 8.2 minutes remaining, with 27 days still left in
+      the window. That's roughly 19% of the budget left, with 90% of the
+      month still to go.
+      <br><br>
+      <strong>The decision this triggers:</strong> the team freezes all
+      non-critical deploys for the remaining three weeks of the month.
+      Notice what didn't happen &mdash; nobody had to argue for this.
+      Nobody needed to convince a skeptical product manager that "we
+      should be more careful right now" using a gut feeling. The number
+      made the decision close to uncontroversial: 8.2 minutes is not
+      enough runway to absorb another mistake like the one that just
+      happened, so non-critical risk gets paused until the budget resets.
+      That's the entire value of turning reliability into arithmetic
+      &mdash; the argument that used to happen in a meeting now happens
+      once, when the policy thresholds were set, instead of every single
+      time an incident happens.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An SLO's allowed failure percentage, multiplied by the window's total minutes, gives a concrete error budget &mdash; 99.9% over 30 days is 43.2 minutes, not a vague "try to stay up."</li>
+        <li>A stricter SLO means a smaller budget &mdash; every extra nine of reliability shrinks the room for mistakes.</li>
+        <li>Once the budget is spent, that's a mechanical trigger for slowing releases or freezing deploys &mdash; a lookup against a number, not an argument between people with different unstated risk tolerances.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="conversations">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Actual Conversations Error Budgets Enable</h2>
+
+    <p>
+      The math in Part 2 isn't the point by itself &mdash; the point is
+      what it lets two teams <em>say to each other</em> that they couldn't
+      say before.
+    </p>
+
+    <h3>The brake: a shared, number-backed way to say no</h3>
+    <p>
+      A product team wants to ship a risky feature &mdash; a big refactor
+      of the checkout path, a new caching layer, whatever carries real
+      regression risk. An SRE or platform team is worried about
+      reliability. Without an error budget, this is two people arguing
+      from two different, unstated risk tolerances: "I think it's fine"
+      versus "I have a bad feeling about this," and whoever's more senior
+      or more persistent usually wins, regardless of who's actually right.
+      With an error budget, the conversation changes shape entirely:
+      <strong>"we have 30 minutes of error budget left this month, and
+      this feature carries real risk."</strong> That's not an opinion
+      &mdash; it's a fact both teams can look at together. The
+      disagreement, if there still is one, becomes a much narrower and
+      more honest one: how risky is this feature, actually, not whether
+      caution is warranted in the abstract.
+    </p>
+
+    <h3>The green light: the half of the concept everyone forgets</h3>
+    <p>
+      Here's the part that gets missed constantly: an error budget is not
+      only a brake. A team that consistently has budget left over every
+      month &mdash; burns 10 of its 43.2 minutes and coasts the rest of the
+      way &mdash; has <strong>actual, quantified permission to take more
+      risk</strong>. That team can ship faster, try a riskier deployment
+      strategy, push a change that wouldn't have cleared a more cautious
+      bar, specifically <em>because</em> the budget says there's room for
+      it. An error budget that only ever gets invoked to slow a team down
+      isn't being used for half of what it's for. The same number that
+      justifies "no, not this month" also justifies "yes, we've earned some
+      slack to move faster" &mdash; and a team that only ever hears the
+      first half starts to treat reliability work as pure overhead instead
+      of the thing that actually buys them speed later.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... an error-budget policy, concretely?</span>
+      An error-budget policy is a pre-agreed set of consequences tied to
+      remaining budget thresholds, decided <em>before</em> an incident
+      happens &mdash; not improvised in the moment under pressure. A simple
+      version: above 50% of the budget remaining, ship normally; between
+      20% and 50%, require extra review for risky changes; below 20%,
+      freeze non-critical releases entirely. Deciding these thresholds in
+      advance is what makes the later conversation mechanical instead of
+      political &mdash; by the time there's an actual incident and an
+      actual feature waiting to ship, the policy already says what
+      happens, and nobody has to argue about it in the moment.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>"We have 30 minutes of error budget left, and this feature carries real risk" replaces two unstated risk tolerances arguing past each other with one shared, number-backed fact.</li>
+        <li>An error budget is also a green light, not only a brake &mdash; a team that consistently has budget left over has quantified permission to ship faster and take on more risk, not just a reason to slow down when things go wrong.</li>
+        <li>An error-budget policy sets the consequences at each budget threshold in advance, so the decision during a real incident is a lookup, not a negotiation.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="why-matters-ai">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Why This Matters More for AI Systems</h2>
+
+    <p>
+      Session 10.1 made this point about the three pillars, and it applies
+      with even more force here: <strong>what should the SLI even
+      <em>be</em> for an AI system?</strong>
+    </p>
+
+    <p>
+      "Did the API call return 200 OK in under 2 seconds" is a perfectly
+      reasonable SLI &mdash; and it's necessary. It's also not sufficient.
+      A fast, technically successful 200-OK response from an LLM-backed
+      feature can still be a <em>bad</em> or <em>unsafe</em> answer &mdash;
+      hallucinated, ungrounded, off-topic, or something that trips a
+      safety concern &mdash; and a traditional latency/availability SLI
+      structurally cannot see any of that. It measures whether the system
+      responded, not whether the response was any good. By a pure
+      uptime-and-latency SLI, a model that confidently makes things up 15%
+      of the time can post a flawless 99.99% SLO track record right up
+      until it says something that costs the company a customer, a
+      lawsuit, or a headline.
+    </p>
+
+    <div class="real-world">
+      <span class="label">A quality SLI, concretely</span>
+      A genuinely useful SLO for an LLM-backed feature needs at least one
+      SLI that isn't latency or availability at all &mdash; for example,
+      "percentage of responses that pass an automated groundedness check
+      against retrieved source documents" or "percentage of responses that
+      don't trigger a safety filter." A workable pairing might look like:
+      99.5% availability under 2 seconds (the traditional SLI),
+      <em>and</em> 98% of responses pass an automated groundedness/relevance
+      check, both measured over the same rolling window. A response that's
+      fast but ungrounded is a real reliability failure &mdash; the system
+      failed to do the one thing it exists to do &mdash; even though the
+      traditional SLI would count it as a perfect, on-time success.
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: if a quality SLI needs an automated check, doesn't that check itself need to be trustworthy?</summary>
+      <p>
+        Yes, and this is a real, compounding problem, not a footnote. An
+        automated groundedness or safety check is itself a piece of
+        software (often another model) that can be wrong &mdash; it can
+        pass a bad response or flag a good one. This doesn't mean quality
+        SLIs are a dead end; it means the automated check needs its own
+        validation against a human-labeled sample on some regular cadence,
+        the same way any measurement instrument needs periodic
+        calibration. The alternative &mdash; no quality SLI at all, because
+        the check that would produce one isn't perfect &mdash; is strictly
+        worse: it means shipping a system with zero visibility into the
+        one failure mode that matters most for an AI feature, in exchange
+        for avoiding a solvable trustworthiness problem in the checker
+        itself. Session 12.4 builds evaluation pipelines properly; this
+        session's point is narrower &mdash; a quality-based SLI belongs in
+        the SLO set at all, imperfect measurement and all, because its
+        absence is a bigger blind spot than its imperfection.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>"200 OK in under 2 seconds" is a necessary SLI for an AI feature but not a sufficient one &mdash; it cannot see a fast, confidently wrong answer.</li>
+        <li>A genuinely useful SLO set for an LLM-backed feature includes at least one quality-based SLI &mdash; a groundedness or safety-filter pass rate &mdash; alongside the traditional latency/availability SLI.</li>
+        <li>A quality SLI's automated check is imperfect and needs its own periodic validation, but that's a reason to calibrate it, not a reason to skip having a quality SLI at all.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>An SLI is a measured fact, an SLO is a team-set target for that fact, and an SLA is that target turned into an external, often contractual, promise</strong> &mdash; each is built directly on the one before it, and getting the order backwards makes the rest of this framework meaningless.</li>
+      <li><strong>The SLO is deliberately set stricter than the SLA</strong> so an internal breach gives the team room to notice and fix a problem before it becomes a rare, surprising, often costly SLA breach.</li>
+      <li><strong>An error budget is the SLO's allowed failure percentage turned into concrete minutes</strong> &mdash; 99.9% over 30 days is exactly 43.2 minutes, not a vague aspiration.</li>
+      <li><strong>A spent error budget is a mechanical trigger for slowing releases or freezing deploys</strong> &mdash; a lookup against a shared number, not a political argument between teams with different unstated risk tolerances.</li>
+      <li><strong>An error budget is also a green light, not only a brake</strong> &mdash; a team with budget consistently left over has quantified permission to ship faster and take on more risk.</li>
+      <li><strong>An error-budget policy sets the consequences at each threshold in advance</strong>, so the decision during a real incident is a lookup, not a negotiation improvised under pressure.</li>
+      <li><strong>A pure latency/availability SLI cannot see a fast, confidently wrong AI response</strong> &mdash; a genuinely useful SLO set for an LLM-backed feature needs at least one quality-based SLI alongside it.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts the actual error-budget arithmetic in your hands, no
+    monitoring stack or cloud account required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

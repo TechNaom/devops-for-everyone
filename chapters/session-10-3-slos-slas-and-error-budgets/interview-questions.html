@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 10.3: SLOs, SLAs & Error Budgets — strong-answer, red-flag, and follow-up breakdowns on the SLI/SLO/SLA chain, error-budget math, the conversations it enables, and quality SLIs for AI systems, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-3" data-chapter-id="session-10-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.3 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: SLOs, SLAs &amp; Error Budgets</h1>
+  <p>
+    Interviewers reach for questions like these because "we have SLOs" and
+    "I can compute an error budget from an SLO and tell you exactly what
+    decision it should trigger" are very different claims, and the gap
+    between them shows up fast under follow-up. Each question below
+    includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Explain the difference between an SLI, an SLO, and an SLA — precisely, and in the order they're derived from one another.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An SLI is a specific, measured metric — a ratio computed directly from real instrumentation, like "percentage of requests under 200ms." It's a fact, not a goal. An SLO is an internal target the team sets for that SLI, over a specific window — "99.5% of requests under 200ms, measured over a rolling 30 days." It's a decision layered on top of a measurement that already exists. An SLA takes that SLO and turns it into an external, often contractual promise to customers, typically with financial penalties for missing it — and it's normally set looser than the internal SLO for the same indicator. Each one depends on the one before it: you can't set a meaningful SLO without an SLI to measure it against, and you can't make an honest SLA without an SLO the team already believes it can hit with room to spare.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Using the three terms interchangeably, or describing an SLA as "just a stricter SLO" — it's the opposite; the SLA is normally the looser number. Also a red flag: describing an SLO as something you measure directly, rather than a target set for something you measure.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team has never defined an SLI for a service, can it have a meaningful SLO?" (Strong answer: no — an SLO without an underlying SLI is just an aspiration nobody can verify. The instrumentation has to exist first, which is exactly why this chapter builds directly on Session 10.2's work instrumenting the service before defining any targets on top of it.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why is an SLO normally set stricter than the SLA for the same underlying indicator? What would go wrong if they were set to the same number?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The gap between the SLO and the SLA is deliberate early-warning room. If the internal SLO is 99.9% and the external SLA promises 99.5%, the team notices and can react to an internal breach while there's still a real margin — half a percentage point of runway — before the customer-facing, often financially penalized promise is also broken. If both were set to the same number, the moment the internal target slipped, the external promise would break simultaneously — there'd be no chance to catch and fix the problem first. An SLA breach should be a rare, surprising event that triggers a postmortem, not something that happens routinely because there was never any buffer between the internal bar and the external one.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Framing the SLO/SLA gap as arbitrary padding or "just being conservative" rather than naming its actual function — an early-warning system that gives the team reaction time before a costly, contractual breach.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you decide how big that gap should be?" (Strong answer: it should be wide enough that a typical single incident doesn't burn through the whole gap at once — informed by how quickly the team can typically detect and respond to a degradation, not picked arbitrarily. Too narrow and ordinary incidents blow straight through it into SLA territory; too wide and the SLA stops meaning anything close to the team's actual reliability bar.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Walk through the actual arithmetic of an error budget for a 99.9% monthly availability SLO, and explain what happens, concretely, once that budget is spent.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A 99.9% SLO allows 0.1% failure. Over a 30-day window, that's 30 × 24 × 60 = 43,200 minutes total, and 0.1% of that is 43,200 × 0.001 = 43.2 minutes of allowed downtime per month — a concrete, spendable number, not a vague aspiration. Once that 43.2 minutes is consumed by real incidents within the window, the error budget for that period is spent, and a pre-agreed error-budget policy should trigger a specific, mechanical response — commonly, freezing non-critical releases and prioritizing reliability work until the window rolls forward and the budget resets. The value of the exercise is that this decision doesn't have to be argued about in the moment; the arithmetic already made the call.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Stopping at "0.1% downtime allowed" without converting it into concrete minutes — the whole point of the concept is that it's a spendable number, not a percentage left as an abstraction. Also a red flag: saying nothing concrete happens once the budget is spent, or describing the response as optional rather than policy-driven.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What happens if the incident log shows more downtime than the entire budget allows?" (Strong answer: that's a valid state, not a bug — the remaining-budget percentage goes negative, meaning the SLO has already been breached for that window, not just nearly exhausted. A well-built error-budget calculator should represent that explicitly rather than clamping it at zero, because "already overspent" and "just barely enough left" call for meaningfully different urgency.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What's a conversation an error budget enables that two teams couldn't have without it — and what's the half of the concept most people forget?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Without an error budget, a product team wanting to ship something risky and a platform/SRE team worried about reliability are arguing from two different, unstated risk tolerances — "I think it's fine" versus "I have a bad feeling," with no shared way to settle it. With an error budget, the conversation becomes "we have 30 minutes of error budget left this month, and this feature carries real risk" — a fact both sides can look at together, narrowing the disagreement to something concrete instead of two people arguing past each other. The commonly missed half: an error budget isn't only a brake. A team that consistently has budget left over every month has quantified permission to take more risk — ship faster, try a riskier deployment strategy — because the number says there's room for it. Treating the budget as a brake-only tool wastes half its value.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing error budgets purely as a way to say "no" or "slow down." Missing the green-light half entirely is the single most common gap in an otherwise-correct answer to this question.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you design a policy so the green-light function actually gets used, not just the brake?" (Strong answer: the policy needs explicit thresholds for both directions — not just "below 20%, freeze," but something like "above 50% remaining with a consistent track record, this team can adopt a faster release cadence or a riskier deployment strategy for its next change." Without writing that half down explicitly, teams tend to only ever invoke the budget when things go wrong.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why is "the API returned 200 OK in under 2 seconds" not a sufficient SLI for an LLM-backed feature, even though it's a necessary one?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>That SLI only measures whether the system responded, and responded quickly — it says nothing about whether the response was actually correct, grounded, or safe. A fast, technically successful response from an LLM-backed feature can still be hallucinated, ungrounded, off-topic, or unsafe, and a traditional latency/availability SLI structurally cannot see any of that; a confidently wrong answer looks identical to a perfect one by that measure alone. It's necessary because a slow or failed response is still a real failure — but it's not sufficient, because a system can post a flawless uptime and latency track record while regularly giving users bad answers. A genuinely useful SLO set for an LLM feature needs at least one quality-based SLI alongside it — something like the percentage of responses that pass an automated groundedness check, or that don't trigger a safety filter.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "the model responded" and "the model responded well" as the same claim. Also a red flag: dismissing quality SLIs as impractical without acknowledging that the alternative — no visibility into output quality at all — is a bigger blind spot than an imperfect automated check.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"The automated groundedness checker you'd use for a quality SLI is itself a model that can be wrong. Doesn't that undermine the whole idea?" (Strong answer: it's a real limitation, not a fatal one — the checker needs its own periodic validation against a human-labeled sample, the same way any measurement instrument needs calibration. Shipping with zero quality SLI at all, to avoid an imperfect one, trades a solvable trustworthiness problem for a much larger, permanent blind spot.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> An SLI is a measured fact; an SLO is an internal <code>____</code> set for that fact; an SLA turns the SLO into an external promise.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="target,goal" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A 99.9% availability SLO over a 30-day window allows an error budget of <code>____</code> minutes.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="43.2,43.2 minutes" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The SLO is set <code>____</code> than the SLA so an internal breach gives the team room to react before a costly external one.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="stricter,tighter" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> An error budget with room left over is also a <code>____</code>, not just a brake &mdash; quantified permission to take on more risk.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="green light,greenlight" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> An LLM-backed feature needs at least one <code>____</code>-based SLI, because latency and availability alone can't see a fast, confidently wrong answer.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="quality" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through SLIs, SLOs, SLAs, error-budget math, and quality SLIs for AI systems in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (the derivation order, the real arithmetic, the specific conversation the number enables), not just "we track SLOs" &mdash; always be ready to run a hypothetical error-budget calculation through to a concrete policy verdict, the way the Pro-path project's policy work does.</li>
+    <li>Pair this set with Session 10.4's observability-for-AI-systems questions next, since this session's SLI/SLO framework is exactly what token-cost tracking, per-model latency percentiles, and drift monitoring get layered on top of.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-10-4-observability-for-ai-systems/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

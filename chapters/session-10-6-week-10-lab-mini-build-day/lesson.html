@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.6 Week 10 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 10's lab day: instrument a small AI service with metrics, logs, and traces, and define its first SLO — a structured request log, golden signals plus per-model latency and token-cost tracking, and error-budget math applied to both an availability SLI and a quality SLI.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 10 · Session 10.6</span>
+    <span class="badge-difficulty">Observability &amp; SRE for AI Systems</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 10 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of observability and SRE theory, one small, connected instrumentation + golden-signals + error-budget simulation of a small AI service's first SLO.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, Week 10 built the whole discipline of actually knowing whether a system is
+    healthy, not just whether it technically ran without crashing: what metrics, logs, and traces
+    are each actually for, and the debugging flow they enable (Session 10.1); the concrete
+    instrumentation decisions that make that flow operational &mdash; structured logging with a
+    request ID, the four golden signals, one span per external call (Session 10.2); the actual math
+    behind SLOs, SLAs, and error budgets (Session 10.3); why an AI system specifically needs
+    token-cost tracking, per-model latency percentiles, and a quality/drift signal a clean HTTP 200
+    can never capture (Session 10.4); and how to actually run an incident and a game day once
+    something in this stack breaks (Session 10.5). Today,
+    <strong>none of that is new information</strong> &mdash; today is about proving to yourself that
+    it connects, by instrumenting a small AI service with metrics, logs, and traces, and defining
+    its first SLO, tying the week's two halves &mdash; instrumentation and reliability targets
+    &mdash; into one small, connected system.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Today's build is one small, complete simulation of observability for a minimal AI service: a
+      structured request log standing in for real instrumentation data, a golden-signals-plus-
+      AI-signals report computed from it, and a first SLO with both an availability-style SLI and a
+      quality-based SLI, turned into real error-budget math.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">System shape</span>
+      <p class="diagram-note">Two input files &mdash; a simulated structured request log and an SLO config &mdash; reconciled by one tool into golden signals, a per-model breakdown, and error-budget consumption against both an availability SLI and a quality SLI, written back as a full report.</p>
+      <pre><code>service_request_log.json (10.2)              slo_config.json (10.3, 10.4)
+  [{request_id, model, latency_ms,              {availability_target,
+    input_tokens, output_tokens,                 quality_target}
+    cost_usd, queue_depth_at_arrival,
+    success, quality_ok}, ...]
+              \                                              /
+               \                                            /
+                v                                          v
+                        instrument_ai_service.py
+                        1. compute_golden_signals    -- traffic, latency (split), errors, saturation
+                        2. compute_model_breakdown    -- per-model p50/p95, tokens, cost, quality rate
+                        3. compute_error_budget        -- availability SLI AND quality SLI, both real
+                                  |
+                                  v
+                  observability_report.json
+                  (the durable artifact a real dashboard would actually read)</code></pre>
+    </div>
+
+    <p>
+      <strong><code>service_request_log.json</code> &mdash; a simulated structured log of requests
+      to a small AI service, exactly the shape Session 10.2 argued real instrumentation needs.</strong>
+      Each entry has a <code>request_id</code>, the <code>model</code> that served it,
+      <code>latency_ms</code>, <code>input_tokens</code> and <code>output_tokens</code>,
+      <code>cost_usd</code> (captured at call time, not reconstructed later from a monthly bill),
+      <code>queue_depth_at_arrival</code> (a saturation proxy), a <code>success</code> flag, and
+      &mdash; critically &mdash; a <code>quality_ok</code> flag: a quality-proxy signal captured
+      independently of whether the request technically succeeded, the AI-specific signal Session
+      10.4 built the whole case for.
+    </p>
+
+    <p>
+      <strong><code>slo_config.json</code> &mdash; this service's first SLO.</strong> An
+      <code>availability_target</code> and a <code>quality_target</code>, each a fraction like
+      <code>0.99</code> &mdash; two separate reliability targets, not one, because 10.3's
+      error-budget math and 10.4's quality-signal argument only combine into something real if the
+      quality target is a genuine, budget-consuming SLI, not an informal aside bolted onto an
+      availability number.
+    </p>
+
+    <p>
+      <strong>One tool, <code>instrument_ai_service.py</code>, that reconciles both files into a
+      full observability report.</strong> It computes the four golden signals across the whole
+      batch (10.1, 10.2), a per-model breakdown of latency percentiles, token totals, and cost
+      (10.1's aggregation-hides-detail point, applied to an AI fleet), and error-budget consumption
+      against the SLO &mdash; computed <em>twice</em>, once for availability and once for quality
+      (10.3, 10.4).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What this deliberately is, and isn't</span>
+      It isn't a real observability stack &mdash; there's no real Prometheus, no real OpenTelemetry
+      collector, no real LLM API anywhere, and <code>service_request_log.json</code>'s entries are
+      simulated, not real captured telemetry. It <em>is</em> a real, structurally complete
+      simulation of the full instrumentation-to-error-budget chain this week's other five sessions
+      covered by name: structured, per-request data with a request ID as the correlating field
+      (10.1, 10.2), the four golden signals plus the AI-specific signals a normal service doesn't
+      need (10.2, 10.4), and error-budget math applied honestly to both an availability SLI and a
+      quality SLI (10.3, 10.4). Whether it actually embodies the week's judgment calls is exactly
+      what Part 3 walks through.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Two input files: a simulated structured request log (per-request data with a quality-proxy signal) and an SLO config (an availability target and a quality target).</li>
+        <li>One tool computes the four golden signals, a per-model breakdown, and error-budget consumption against both SLIs &mdash; then writes a full report, not just a printed verdict.</li>
+        <li>No real observability backend, cluster, or LLM API anywhere &mdash; a stdlib-only simulation, consistent with every other exercise in this course.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Five steps take you from a bare request-log shape to a fully wired instrumentation +
+      golden-signals + error-budget tool.
+    </p>
+
+    <ol>
+      <li><strong>Design the request log's shape before writing any aggregation logic.</strong>
+        <code>service_request_log.json</code> needs <code>quality_ok</code> as a first-class field,
+        separate from <code>success</code> &mdash; "completed without erroring" and "was actually
+        correct" are different claims, and the data model has to represent a request that's
+        <code>true</code> on one and <code>false</code> on the other.</li>
+      <li><strong>Never blend successful and failed latency into one number.</strong> A fast
+        failure and a slow failure are different problems with different causes &mdash; Session
+        10.2's golden-signals argument, applied structurally.</li>
+      <li><strong>Group by model before computing anything, not after.</strong> A single blended
+        quality number across a whole fleet can hide the one model that's actually the problem
+        &mdash; Session 10.1's aggregation-hides-detail argument, made literal.</li>
+      <li><strong>Compute the error budget identically for both SLIs, not just availability.</strong>
+        A quality signal isn't optional decoration on an availability number &mdash; it's an
+        equally real, equally budget-consuming SLI.</li>
+      <li><strong>Write the full computed report back out.</strong>
+        <code>observability_report.json</code> is the tool's real output, the same principle
+        Session 9.6's <code>routing_log.json</code> established one week ago.</li>
+    </ol>
+
+    <p>Never blending latency, the check this whole session is built around:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">instrument_ai_service.py (excerpt)</span>
+      </div>
+      <pre><code>def compute_golden_signals(requests):
+    successes = [r for r in requests if r["success"]]
+    failures = [r for r in requests if not r["success"]]
+    # two separate averages -- never one blended number
+    ...</code></pre>
+    </div>
+
+    <p>And the detail that's easy to skip &mdash; the same error-budget formula, applied to both SLIs, not just the familiar one:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">instrument_ai_service.py (excerpt)</span>
+      </div>
+      <pre><code>def _budget_for_sli(total_requests, target, actual_failures):
+    allowed_failures = total_requests * (1 - target)
+    # ...same formula, applied to BOTH availability and quality</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why compute the error budget twice instead of one combined "reliability score"</summary>
+      <p>
+        It would be simpler to collapse availability and quality into one blended reliability number
+        &mdash; "this service is 85% healthy," averaging the two. That collapses two genuinely
+        different failure modes into one: a request that errors outright is a different problem,
+        with a different fix, from a request that returns a normal-looking response that happens to
+        be wrong. Keeping the two SLIs &mdash; and their two error budgets &mdash; separate is what
+        lets a platform team see precisely that this session's build has zero availability problem
+        and a severe quality problem, rather than one middling number that hides which of the two is
+        actually broken &mdash; the same "different claims, kept deliberately separate" instinct
+        Session 9.6 built for a model registry's "registered" vs. "promoted" fields, applied one
+        layer up.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Five steps: design the log shape with <code>quality_ok</code> as first-class &rarr; never blend successful/failed latency &rarr; group by model before aggregating &rarr; compute the error budget identically for both SLIs &rarr; write the full report back out.</li>
+        <li>A request that "succeeded" and a request that was actually correct are different claims &mdash; the SLO has to check both.</li>
+        <li>The tool's real output is a full computed report, not a printed verdict.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to write a tool that reads both files, prints a plausible-looking
+      report, and technically "runs" &mdash; while still missing the actual judgment calls this week
+      spent five sessions building.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      A version of this build that only computes the availability error budget &mdash; skipping the
+      quality SLI entirely, on the reasoning that "error rate is what SRE has always tracked"
+      &mdash; will run cleanly against this session's own <code>service_request_log.json</code> and
+      report a perfectly healthy service: <code>100%</code> availability, <code>0%</code> of budget
+      consumed, nothing further to say. That report isn't just incomplete, it's actively wrong about
+      the service's real state: <code>70%</code> of responses failed the quality check, and
+      <code>600%</code> of a quality error budget nobody computed is already gone. Separately, a
+      version of <code>compute_model_breakdown</code> that computes one blended quality number
+      across the whole fleet instead of grouping by model "looks" done &mdash; the number it
+      produces (<code>70%</code>) isn't even wrong &mdash; while silently hiding that one model
+      (<code>support-copilot</code>, at <code>90%</code>) is fine and the other
+      (<code>rag-research-agent</code>, at <code>50%</code>) is the actual, specific problem.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      The quality SLI gets the exact same error-budget treatment as availability &mdash; the same
+      formula, applied to a different failure definition &mdash; because a quality signal isn't
+      optional decoration on top of a "real" availability SLI, it's an equally real, equally
+      budget-consuming one. Every aggregate metric &mdash; latency percentiles, token totals, cost,
+      quality rate &mdash; is computed <em>within</em> each model's own requests before anything
+      gets blended across the fleet, so a report never accidentally launders one bad model's numbers
+      into an acceptable-looking average. And the tool's real output is a written report an actual
+      dashboard or paging system could consume, not a transcript that only exists in whoever
+      happened to be watching the terminal. The instrumentation, the golden signals, and the SLO are
+      treated as one connected system with a consistent standard applied everywhere &mdash; not one
+      careful check (availability) and one skipped one (quality) that happen to run in the same
+      script.
+    </div>
+
+    <p>
+      The distinction that matters isn't more fields, or more dashboards &mdash; it's whether a
+      quality signal is actually treated as first-class, budget-consuming evidence the same way an
+      error rate is, and whether an aggregate number is actually computed at the right granularity
+      to be useful, instead of blended down to something that merely looks tidy. That's the same
+      lesson Session 9.6 taught for a registry's promotion status, now one layer up the stack: a
+      build that runs without error and a build that actually embodies the week's judgment calls are
+      not the same claim.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Skipping the quality SLI produces a report that's not just incomplete but actively misleading &mdash; this session's own data looks perfectly healthy on availability alone.</li>
+        <li>A "done technically" breakdown blends quality across the whole fleet; a "done well" one computes it per model, so the specific problem model is visible.</li>
+        <li>Instrumentation, golden signals, and the SLO are one connected system applying a consistent standard everywhere &mdash; not one careful check and one skipped one.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before Week 10's written exam, take five honest minutes to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, why a service with a
+        <code>0%</code> error rate can still be badly unhealthy &mdash; not "it depends," but the
+        actual reason <code>success</code> and <code>quality_ok</code> have to be tracked as
+        separate signals with separate error budgets? If that's fuzzy, Session 10.4 is worth a
+        second pass.</li>
+      <li>When you filled in <code>compute_model_breakdown</code>, did it occur to you immediately
+        that quality rate needed to be computed per model, or did you first write a version that
+        computed one number across the whole batch and only noticed the problem when the per-model
+        numbers told a different story?</li>
+      <li>If someone handed you this exact tool and its two input files right now and asked "would
+        you trust this SLO to actually catch a real quality regression the way this dataset's
+        <code>rag-research-agent</code> is showing one right now," could you give a real answer
+        &mdash; naming what you'd want alerted immediately versus what's fine to review at the next
+        regular check-in?</li>
+    </ul>
+    <p>
+      This isn't busywork. Week 11 builds directly on top of the assumption that a service like this
+      one is already instrumented and already has a real SLO &mdash; because Security, Compliance,
+      Cost &amp; FinOps for AI raises the next layer of this same question: once you actually know
+      what a service is doing and what it costs, how do you secure it, keep it compliant, and keep
+      its cost accountable to the teams actually driving it.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Shaky on why availability and quality need separate SLIs &rarr; Session 10.4. Shaky on the actual error-budget math &rarr; Session 10.3. Shaky on which instrumentation fields make any of this possible &rarr; Sessions 10.1 and 10.2.</li>
+        <li>Being able to say which failure mode deserves a loud alert versus a quiet log line is the specific skill this build builds.</li>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Real SRE teams running LLM-backed products increasingly define an explicit "quality" or
+      "groundedness" SLO alongside their traditional availability SLO &mdash; often built on
+      automated faithfulness/relevance scoring or sampled human review &mdash; specifically because
+      an LLM can return a fluent, confident, HTTP-200 response that's simply wrong.</li>
+      <li>Per-model breakdowns are standard practice at any team running more than one model in
+      production (different sizes, different providers, different fine-tunes for different tasks)
+      &mdash; a fleet-wide average almost always hides which specific model is driving a cost,
+      latency, or quality problem.</li>
+      <li>Capturing token counts and cost at the moment of the call, rather than reconciling against
+      a monthly provider bill afterward, is the real mechanism that makes per-feature and
+      per-customer cost attribution possible at all &mdash; exactly what Week 11's FinOps session
+      builds on directly.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A request that completed without erroring is not the same claim as a request that was actually correct.</strong> <code>success</code> and <code>quality_ok</code> are tracked as separate fields with separate error budgets &mdash; a service can be perfectly available and badly failing on quality at the same time.</li>
+      <li><strong>Latency is tracked separately for successful and failed requests, never blended.</strong> <code>compute_golden_signals</code> returns <code>None</code> for <code>latency_failed_avg_ms</code> rather than crashing or defaulting to <code>0</code> when a batch has zero failures.</li>
+      <li><strong>Every aggregate metric is computed per model before it's ever blended across the fleet.</strong> A single blended quality number can hide that one model is the actual problem while another is fine.</li>
+      <li><strong>The error budget is computed identically for both SLIs &mdash; availability and quality &mdash; via one shared formula.</strong> A quality signal isn't optional decoration; it can be the SLI that's actually in trouble while availability looks perfect.</li>
+      <li><strong>This build reuses every earlier session's rules as one connected system, not five separate facts.</strong> The three pillars explain why structured, correlated data matters at all (10.1); the request ID and golden signals explain what gets captured (10.2); error-budget math explains how a target becomes a real number (10.3); AI-specific signals explain why quality and per-model cost need their own tracking (10.4); and incident-response judgment explains what to actually do once a number like <code>600%</code> shows up (10.5).</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
+    was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 10.2: Instrumenting a Service — build structured logs, the four golden signals, and a request-ID correlation lookup from a simulated service's request log.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-2" data-chapter-id="session-10-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.2 Exercises</span>
+    <span class="reading-time">25&ndash;30 min, hands-on</span>
+  </div>
+  <h1>Exercise: Instrumented-Service Log Analyzer</h1>
+  <p>
+    This chapter's whole point is that "add metrics, logs, and traces" is
+    definitions, not practice. You've been handed
+    <code>request_log.json</code>, a fixture simulating 40 requests to a
+    small service &mdash; each doing some mix of a cache check, a database
+    lookup, and an LLM call, with pre-set simulated durations,
+    success/failure outcomes, and (for LLM calls) token counts and cost.
+    Your job is to complete a small Python script that turns that raw data
+    into structured logs tagged with a consistent <code>request_id</code>,
+    the four golden signals, and a request-ID-based correlation lookup.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real service, tracing backend, or LLM API key is required for this
+    exercise &mdash; everything runs against one local JSON fixture with
+    stdlib-only Python, exactly like Session 8.1's release-gate exercise.
+    You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="request_log.json">request_log.json (given &mdash; don't edit)</a>
+    <a href="instrument_service.py">instrument_service.py (the file you complete)</a>
+    <a href="solution/instrument_service.py">solution/instrument_service.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the fixture first, by eye</h3>
+    <p>
+      Before touching <code>instrument_service.py</code>, open
+      <code>request_log.json</code>. Notice each request already looks
+      like something a properly instrumented service would have produced:
+      a <code>request_id</code>, an overall <code>success</code> flag, a
+      <code>queue_depth_at_request</code> (the saturation proxy), and a
+      list of <code>operations</code> &mdash; each with its own
+      <code>duration_ms</code> and <code>success</code>, and (for
+      <code>llm_call</code> operations specifically) <code>tokens_in</code>,
+      <code>tokens_out</code>, and <code>estimated_cost_usd</code>. Predict,
+      before running anything: which fields would you need in a log line
+      to answer "did request X's LLM call fail, and how much did it cost"
+      without opening this file again?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>emit_structured_logs</code></h3>
+    <p>
+      Turn every request into structured log-line dicts: one per
+      operation (carrying through any extra fields that operation has
+      &mdash; don't hardcode field names), plus one summarizing the whole
+      request. Every log line belonging to one request must carry that
+      request's <code>request_id</code> &mdash; that consistency is
+      Sub-topic 1's entire argument.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>compute_golden_signals</code> and <code>trace_request</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>compute_golden_signals(requests)
+  -> traffic (request count), errors (count + rate), latency
+     (p50/p95/p99, SEPARATE buckets for success vs. failure),
+     saturation (avg + max queue depth)
+
+trace_request(logs, request_id)
+  -> every log line belonging to request_id, in order
+  -> [] if no log line matches</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running
+      <code>instrument_service.py</code> against the given fixture prints a
+      full golden-signals report, and &mdash; with <code>--trace</code>
+      &mdash; the complete structured log trail for one specific request.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile instrument_service.py
+python instrument_service.py request_log.json
+python instrument_service.py request_log.json --trace req-0002
+python instrument_service.py request_log.json --trace req-9999</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      next two should each print a full report (and a trace) once your
+      three functions are implemented &mdash; no stack traces. The last
+      one (a request ID that doesn't exist) should print a clean "no log
+      lines found" message instead of crashing.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>emit_structured_logs</code> by
+      only emitting the <code>request_complete</code> summary line, and
+      skipping a separate log line per operation &mdash; "we already have
+      <code>total_duration_ms</code> on the summary, why log every
+      sub-operation separately?" Using this chapter's Sub-topic 3 (the
+      "one span per external call" argument) and the exercise's
+      <code>req-0002</code> trace specifically, explain concretely what
+      information would be lost, and why a golden-signals dashboard alone
+      &mdash; without the per-operation log lines &mdash; wouldn't have
+      been enough to tell you <em>which</em> of <code>req-0002</code>'s
+      three operations actually failed.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that logs requests and computes some metrics" gets you free-text print statements and a single averaged latency number &mdash; exactly the two mistakes this chapter argues against. A good prompt has to specify the exact structured-log shape (every line carrying <code>request_id</code>), and specify explicitly that latency must be computed as two separate distributions for success vs. failure, not left as an implementation detail an assistant might quietly average together.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that turns a request log into structured logs and computes the four golden signals..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does every log line carry a
+        <code>request_id</code>, is latency computed as two genuinely
+        separate distributions rather than one blended average, and does
+        the LLM operation's log line carry token counts and cost instead of
+        being logged identically to a database call? That comparison is
+        the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reads a `request_log.json` file
+shaped like: {"requests": [{"request_id": str, "timestamp": str,
+"success": bool, "queue_depth_at_request": int, "total_duration_ms":
+float, "operations": [{"name": str, "duration_ms": float, "success":
+bool, ...extra fields for some operation types, e.g. tokens_in,
+tokens_out, estimated_cost_usd for "llm_call" operations}]}]}.
+
+Implement three functions:
+
+1. emit_structured_logs(requests) -- return a list of structured
+   (JSON-shaped) log-line dicts: one per operation (request_id,
+   timestamp, event="operation_complete", operation name, duration_ms,
+   success, PLUS any extra fields that specific operation has, carried
+   through generically -- don't hardcode field names beyond the three
+   core ones), then one "request_complete" summary line per request.
+   Every log line for a given request must carry that request's exact
+   request_id.
+
+2. compute_golden_signals(requests) -- return traffic (total request
+   count), errors (failed count and error rate as a percentage), latency
+   (p50/p95/p99 of total_duration_ms, computed as TWO COMPLETELY SEPARATE
+   distributions -- one for successful requests, one for failed requests,
+   never blended into one number), and saturation (average and max
+   queue_depth_at_request).
+
+3. trace_request(logs, request_id) -- return every log line belonging to
+   one request_id, in the order they appear in the log list.
+
+Print a golden-signals report, and support an optional CLI flag to trace
+one specific request_id's full structured log trail. Then explain why
+latency has to be two separate distributions instead of one average, and
+why an LLM call's log line needs token counts and cost that a database
+call's log line wouldn't have.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/instrument_service.py">solution/instrument_service.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every number.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

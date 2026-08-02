@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.2 Project: Designing Instrumentation for answer-svc — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 10.2 — given a real incident postmortem where unstructured logs cost 45 minutes to correlate, design the structured-logging schema and golden-signal dashboard answer-svc needs, with justification for what NOT to instrument.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.2 Project</span>
+    <span class="reading-time">35&ndash;45 min, written</span>
+  </div>
+  <h1>Designing Instrumentation for answer-svc</h1>
+  <p>
+    The Pro-path build for this session: given a real (simulated)
+    incident postmortem where <code>answer-svc</code>'s unstructured logs
+    and blended metrics cost the on-call team 45 minutes to diagnose,
+    design the <strong>structured-logging schema and golden-signal
+    dashboard</strong> this service actually needs &mdash; not code, a
+    written design that decides exactly which fields belong on which
+    events, which numbers deserve a dashboard panel and an alert, and,
+    just as important, what you're deliberately choosing <strong>not</strong>
+    to instrument given real instrumentation overhead. The Core exercise's
+    <code>instrument_service.py</code> already has clean, structured input
+    data handed to it. This project starts from the mess a real service
+    actually has.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given a fixture that's already structured (request_id,
+                operations, durations all present), implement the
+                mechanics -- emit log lines, compute golden signals,
+                correlate by request ID.
+This project:   given a REAL service's current unstructured log output
+                and a real incident that mess made expensive, design the
+                schema and dashboard from scratch -- which events get
+                logged, which fields on each, what gets a dashboard panel
+                and an alert threshold, AND decide what's deliberately
+                left out, with the overhead trade-off as your actual
+                justification, not an afterthought.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="incident-postmortem.md">incident-postmortem.md</a> in
+    full first &mdash; it's the real incident this design work exists to
+    fix. Then read <a href="unstructured-logs-sample.txt">unstructured-logs-sample.txt</a>
+    and try reconstructing which lines belong to the same request
+    yourself, by eye, the way the on-call engineer had to. Read
+    <a href="scenario.md">scenario.md</a> for the task itself, then open
+    <a href="schema-worksheet.md">schema-worksheet.md</a> and fill in
+    every placeholder. Compare against
+    <a href="schema-solution.md">schema-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="incident-postmortem.md">incident-postmortem.md</a>
+    <a href="unstructured-logs-sample.txt">unstructured-logs-sample.txt (given &mdash; don't edit)</a>
+    <a href="scenario.md">scenario.md</a>
+    <a href="schema-worksheet.md">schema-worksheet.md (the file you complete)</a>
+    <a href="schema-solution.md">schema-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A structured-logging schema</strong> &mdash; which events `answer-svc` should log (request received, each operation completing, request completing), which fields belong on each, and specifically why the field that's currently missing from every single log line is the one that cost 40 of the postmortem's 45 minutes.</li>
+    <li><strong>A golden-signal dashboard, specific enough to build from</strong> &mdash; not "track latency," but exactly what's measured, broken down by what, and what pages someone automatically. Specifically fix the blended, per-service error rate that sent the on-call engineer chasing the wrong root cause first.</li>
+    <li><strong>An honest, justified list of what NOT to instrument</strong> &mdash; at least three things you're deliberately leaving out, each with a real overhead-based justification, not just an oversight.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>The postmortem's root cause was an LLM provider partial outage. Work out what your dashboard design would have shown, minute by minute, starting at 14:10 UTC &mdash; at what point would your specific panels and alert thresholds have made "it's the LLM call, not the database" obvious?</li>
+    <li>Consider whether `answer-svc` should log full prompt/response text at all, ever &mdash; and if your answer is "only sometimes," design exactly what condition should turn that on, and who should be able to turn it on, given it's both a storage cost and a data-sensitivity question.</li>
+    <li>Trace through what would happen if `answer-svc` added a second downstream call next quarter &mdash; a re-ranking service between the database lookup and the LLM call. Does your schema and dashboard design already generalize to a fourth operation, or does it only work because you happened to design it around exactly three?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the fastest fix is simplest: "just add a
+      <code>request_id</code> to every log line, keep everything else
+      exactly as it is, unstructured sentences and all." Using the
+      postmortem and this chapter's Sub-topic 1, explain concretely why a
+      request ID alone &mdash; without also moving to structured,
+      consistently-fielded log lines &mdash; would still leave a real
+      chunk of that 45-minute investigation unsolved. What specifically
+      would still require manual eyeballing even with a request ID
+      present on every free-text line?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a logging schema for a service" and getting back a generic list of fields that doesn't actually engage with this incident's specific failure mode &mdash; a blended error rate that pointed the engineer at the wrong system first, and log lines with no way to tell which request they belonged to. A useful prompt has to hand over the actual postmortem and ask explicitly for a design that would have caught THIS incident faster, not a textbook schema in the abstract.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a structured-logging schema and golden-signal dashboard for a service, given this incident postmortem..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `schema-solution.md` &mdash; does it call out the missing request ID
+        as the single biggest fix, does it break error rate down by
+        operation instead of leaving it blended, does it propose a
+        saturation signal that actually fits a service that mostly waits on
+        an LLM provider rather than doing CPU-heavy work, and does it
+        justify a real "what not to instrument" list instead of proposing
+        maximum logging everywhere? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run a service, `answer-svc`, that checks a cache, falls back to a
+database lookup, and calls an LLM to generate an answer when needed. It
+currently has unstructured, free-text logs (no consistent fields, no
+request-correlating ID on any line) and metrics that track latency and
+error rate as one blended number per service, not broken down by
+operation.
+
+Here's a real incident postmortem: [paste incident-postmortem.md content
+here], and here's a sample of the actual unstructured log output from
+that incident: [paste unstructured-logs-sample.txt content here].
+
+Design:
+1. A structured-logging schema: which events should be logged (request
+   received, each operation completing -- cache check, database lookup,
+   LLM call -- and request completing), what fields belong on each event,
+   and why. Be specific about which single field is the biggest fix given
+   what actually made this incident take 45 minutes.
+2. A golden-signal dashboard: latency (split success vs. failure),
+   traffic, errors (broken down in a way that would have pointed
+   specifically at the LLM call, not the database, within the first two
+   minutes), and a saturation signal that actually fits a service whose
+   bottleneck is an outbound API call, not its own CPU.
+3. An explicit list of at least three things you are deliberately NOT
+   instrumenting, each justified by real storage/latency overhead, not
+   left out by oversight.
+
+Explain your reasoning for each choice, not just the final schema.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Implementing structured logging and golden-signal computation
+      against data that's already clean is Core-path knowledge.
+      Recognizing which specific fields would have actually shortened a
+      real 45-minute investigation, redesigning a blended metric that sent
+      an engineer chasing the wrong system first, and building a
+      restrained instrumentation plan that's honest about its own
+      overhead instead of logging everything just in case &mdash; that's
+      the architect-level judgment this project is built to teach. Every
+      real production service you'll instrument later starts out looking
+      exactly like `answer-svc` does at the top of this project: a pile of
+      unstructured print statements and a couple of blended dashboards
+      that felt like enough, until an incident proved they weren't.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

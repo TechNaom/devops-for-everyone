@@ -1,0 +1,37 @@
+{
+  "service": "support-copilot",
+  "note": "This is the monitoring config that was actually live during all four incidents in incident_history.json. It's a completely ordinary golden-signals setup -- nothing AI-specific at all.",
+  "alerts": [
+    {
+      "signal": "error_rate",
+      "threshold": "> 2% over a 5-minute window",
+      "action": "PAGE on-call immediately"
+    },
+    {
+      "signal": "overall_p99_ms",
+      "threshold": "> 2000ms over a 5-minute window",
+      "action": "PAGE on-call immediately"
+    },
+    {
+      "signal": "request_count",
+      "threshold": "drops more than 50% versus the same hour last week",
+      "action": "PAGE on-call immediately"
+    },
+    {
+      "signal": "request_count",
+      "threshold": "spikes more than 300% versus the same hour last week",
+      "action": "PAGE on-call immediately (possible bot traffic or retry storm)"
+    }
+  ],
+  "dashboards": [
+    "service overview: request rate, error rate, overall latency (p50/p99), CPU/memory"
+  ],
+  "known_gaps": [
+    "No token-cost or cost-per-request tracking of any kind.",
+    "Latency is tracked only as one blended overall_p99_ms across every model the gateway routes to -- no per-model breakdown.",
+    "No input-distribution or topic-drift monitoring of any kind.",
+    "regeneration_rate is logged in an analytics table but has no baseline, no threshold, and no alert wired to it.",
+    "No thumbs-down or explicit feedback tracking exists at all.",
+    "No automated eval-scoring of live production outputs exists at all -- eval only ever ran at model-release time (Session 8.5's canary gates), never continuously in production."
+  ]
+}

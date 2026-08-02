@@ -1,0 +1,17 @@
+{
+  "service": "docs-assistant",
+  "incidents": [
+    {
+      "id": "INC-Q1",
+      "description": "knowledge-base sync bug introduced stale product documentation; groundedness checks failed at an elevated rate before the bad sync was rolled back",
+      "start": "2026-08-09T00:00:00Z",
+      "end": "2026-08-09T09:30:00Z"
+    },
+    {
+      "id": "INC-Q2",
+      "description": "prompt-template regression after a routine model version bump caused a spike in ungrounded answers, caught by the nightly eval run and only partially mitigated for several hours",
+      "start": "2026-08-21T14:00:00Z",
+      "end": "2026-08-22T00:00:00Z"
+    }
+  ]
+}

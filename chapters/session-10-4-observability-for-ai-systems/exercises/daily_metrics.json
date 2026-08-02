@@ -1,0 +1,203 @@
+{
+  "service": "support-copilot",
+  "baseline_window_days": 4,
+  "note": "First baseline_window_days days are the known-good baseline window. Everything after that is what production actually did.",
+  "days": [
+    {
+      "date": "2026-07-20",
+      "request_count": 12034,
+      "error_rate": 0.006,
+      "overall_p50_ms": 210,
+      "overall_p99_ms": 610,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 180, "p99_ms": 320},
+        "support-frontier": {"p50_ms": 900, "p99_ms": 1800}
+      },
+      "total_tokens": 5415300,
+      "avg_tokens_per_request": 450,
+      "regeneration_rate": 0.041
+    },
+    {
+      "date": "2026-07-21",
+      "request_count": 11889,
+      "error_rate": 0.005,
+      "overall_p50_ms": 205,
+      "overall_p99_ms": 595,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 175, "p99_ms": 310},
+        "support-frontier": {"p50_ms": 880, "p99_ms": 1760}
+      },
+      "total_tokens": 5322441,
+      "avg_tokens_per_request": 448,
+      "regeneration_rate": 0.039
+    },
+    {
+      "date": "2026-07-22",
+      "request_count": 12211,
+      "error_rate": 0.007,
+      "overall_p50_ms": 215,
+      "overall_p99_ms": 625,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 185, "p99_ms": 330},
+        "support-frontier": {"p50_ms": 910, "p99_ms": 1830}
+      },
+      "total_tokens": 5554604,
+      "avg_tokens_per_request": 455,
+      "regeneration_rate": 0.042
+    },
+    {
+      "date": "2026-07-23",
+      "request_count": 12055,
+      "error_rate": 0.006,
+      "overall_p50_ms": 208,
+      "overall_p99_ms": 600,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 178, "p99_ms": 315},
+        "support-frontier": {"p50_ms": 890, "p99_ms": 1790}
+      },
+      "total_tokens": 5384520,
+      "avg_tokens_per_request": 446,
+      "regeneration_rate": 0.040
+    },
+    {
+      "date": "2026-07-24",
+      "request_count": 12177,
+      "error_rate": 0.005,
+      "overall_p50_ms": 212,
+      "overall_p99_ms": 660,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 182, "p99_ms": 310},
+        "support-frontier": {"p50_ms": 940, "p99_ms": 4320}
+      },
+      "total_tokens": 5471000,
+      "avg_tokens_per_request": 449,
+      "regeneration_rate": 0.041
+    },
+    {
+      "date": "2026-07-25",
+      "request_count": 12290,
+      "error_rate": 0.006,
+      "overall_p50_ms": 214,
+      "overall_p99_ms": 670,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 179, "p99_ms": 305},
+        "support-frontier": {"p50_ms": 955, "p99_ms": 4460}
+      },
+      "total_tokens": 5533050,
+      "avg_tokens_per_request": 450,
+      "regeneration_rate": 0.043
+    },
+    {
+      "date": "2026-07-26",
+      "request_count": 12098,
+      "error_rate": 0.005,
+      "overall_p50_ms": 209,
+      "overall_p99_ms": 605,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 181, "p99_ms": 318},
+        "support-frontier": {"p50_ms": 905, "p99_ms": 1850}
+      },
+      "total_tokens": 5424000,
+      "avg_tokens_per_request": 448,
+      "regeneration_rate": 0.040
+    },
+    {
+      "date": "2026-07-27",
+      "request_count": 12143,
+      "error_rate": 0.006,
+      "overall_p50_ms": 211,
+      "overall_p99_ms": 615,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 183, "p99_ms": 322},
+        "support-frontier": {"p50_ms": 915, "p99_ms": 1810}
+      },
+      "total_tokens": 16028760,
+      "avg_tokens_per_request": 1320,
+      "regeneration_rate": 0.042
+    },
+    {
+      "date": "2026-07-28",
+      "request_count": 12002,
+      "error_rate": 0.005,
+      "overall_p50_ms": 207,
+      "overall_p99_ms": 590,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 177, "p99_ms": 308},
+        "support-frontier": {"p50_ms": 885, "p99_ms": 1770}
+      },
+      "total_tokens": 16082680,
+      "avg_tokens_per_request": 1340,
+      "regeneration_rate": 0.041
+    },
+    {
+      "date": "2026-07-29",
+      "request_count": 12166,
+      "error_rate": 0.006,
+      "overall_p50_ms": 213,
+      "overall_p99_ms": 620,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 184, "p99_ms": 328},
+        "support-frontier": {"p50_ms": 920, "p99_ms": 1840}
+      },
+      "total_tokens": 15937460,
+      "avg_tokens_per_request": 1310,
+      "regeneration_rate": 0.040
+    },
+    {
+      "date": "2026-07-30",
+      "request_count": 12081,
+      "error_rate": 0.006,
+      "overall_p50_ms": 210,
+      "overall_p99_ms": 610,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 180, "p99_ms": 316},
+        "support-frontier": {"p50_ms": 900, "p99_ms": 1800}
+      },
+      "total_tokens": 16067730,
+      "avg_tokens_per_request": 1330,
+      "regeneration_rate": 0.115
+    },
+    {
+      "date": "2026-07-31",
+      "request_count": 12203,
+      "error_rate": 0.005,
+      "overall_p50_ms": 208,
+      "overall_p99_ms": 600,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 178, "p99_ms": 312},
+        "support-frontier": {"p50_ms": 895, "p99_ms": 1780}
+      },
+      "total_tokens": 16474050,
+      "avg_tokens_per_request": 1350,
+      "regeneration_rate": 0.044
+    },
+    {
+      "date": "2026-08-01",
+      "request_count": 11974,
+      "error_rate": 0.006,
+      "overall_p50_ms": 211,
+      "overall_p99_ms": 615,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 181, "p99_ms": 320},
+        "support-frontier": {"p50_ms": 910, "p99_ms": 1820}
+      },
+      "total_tokens": 15566200,
+      "avg_tokens_per_request": 1300,
+      "regeneration_rate": 0.041
+    },
+    {
+      "date": "2026-08-02",
+      "request_count": 12129,
+      "error_rate": 0.006,
+      "overall_p50_ms": 209,
+      "overall_p99_ms": 605,
+      "latency_by_model": {
+        "support-fast": {"p50_ms": 179, "p99_ms": 314},
+        "support-frontier": {"p50_ms": 900, "p99_ms": 1790}
+      },
+      "total_tokens": 16495440,
+      "avg_tokens_per_request": 1360,
+      "regeneration_rate": 0.043
+    }
+  ]
+}

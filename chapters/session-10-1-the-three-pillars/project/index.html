@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.1 Project: Observability Rollout Priority for cartwheel-retail — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 10.1 — design the observability rollout priority order for a company with only metrics and a recent 3-hour, 8-service outage investigation: which pillar to add first, and for which services.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.1 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Observability Rollout Priority for cartwheel-retail</h1>
+  <p>
+    The Pro-path build for this session: design an <strong>observability
+    rollout priority order</strong> for a company that currently has only
+    metrics &mdash; no tracing, no structured logging &mdash; and recently
+    spent 3 hours manually checking services' dashboards one by one during
+    a real outage. This isn't new code, it's a written plan: given a
+    limited budget for exactly one new pillar company-wide plus deep
+    instrumentation for three services, which pillar do you add first,
+    and for which services, and why &mdash; backed by the actual call
+    graph and the actual incident timeline, not a hypothetical.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given a trace that already exists, compute self-time and
+                identify the bottleneck span correctly.
+This project:   given NO trace yet, a 9-service call graph, and a real
+                3-hour incident timeline showing exactly where the time
+                was lost, decide whether tracing or structured logging
+                should be built FIRST, which 3 of 9 services deserve deep
+                instrumentation before the rest, and defend that ordering
+                against a specific, concrete alternative -- not in the
+                abstract, but against what this exact incident's timeline
+                shows actually costing the most time.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="incident-timeline.md">incident-timeline.md</a> first
+    &mdash; it's the real 3-hour outage this project is built around,
+    minute by minute. Then read
+    <a href="scenario.md">scenario.md</a> for the full task, and open
+    <a href="service-call-graph.json">service-call-graph.json</a> to see
+    the 9 services, their call relationships, and incident history. Fill
+    in every placeholder in
+    <a href="rollout-worksheet.md">rollout-worksheet.md</a>, then compare
+    against <a href="rollout-solution.md">rollout-solution.md</a> once
+    you've made a genuine attempt &mdash; it includes the full reasoning,
+    not just a ranked list.
+  </div>
+
+  <div class="download-links">
+    <a href="incident-timeline.md">incident-timeline.md</a>
+    <a href="scenario.md">scenario.md</a>
+    <a href="service-call-graph.json">service-call-graph.json (given &mdash; don't edit)</a>
+    <a href="rollout-worksheet.md">rollout-worksheet.md (the file you complete)</a>
+    <a href="rollout-solution.md">rollout-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A priority ranking for all 9 services</strong>, choosing the top 3 for deep instrumentation this quarter, justified using fan-in (how many other services depend on each one) combined with real incident history &mdash; not either signal alone.</li>
+    <li><strong>Which single pillar &mdash; tracing or structured logging &mdash; gets rolled out company-wide first</strong>, argued directly against the incident timeline's actual minute-by-minute cost, using this chapter's metrics &rarr; traces &rarr; logs debugging flow.</li>
+    <li><strong>General rules that generalize past this one incident</strong> &mdash; a prioritization rule for which services matter most, a sequencing rule for which pillar comes first (and when that answer would flip), and a process (not a pillar) for catching a completely unmonitored dependency before it becomes next quarter's hidden root cause.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what would have happened differently if the budget only covered structured logging, not tracing &mdash; would the incident still have taken 3 hours, or would it have gone faster in a different way? Be specific about which part of the 3 hours a structured-logging-only rollout would and wouldn't have fixed.</li>
+    <li>Consider whether your top-3 service list would survive a very different kind of incident next quarter &mdash; say, an authentication outage instead of a checkout slowdown. Does your ranking rule (Part 3 of the worksheet) generalize, or does it happen to work only because this particular incident touched `inventory-service`?</li>
+    <li>Trace through what happens to your rollout plan if `cartwheel-retail` adds a tenth service next quarter that calls into `inventory-service` as well &mdash; does that change anything about your Part 1 ranking, and if so, does your general rule from Part 3 predict that automatically?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the fastest fix is neither tracing nor
+      structured logging &mdash; it's just adding a metrics dashboard for
+      <code>legacy-stock-db-proxy</code>, since that's literally the
+      service that caused the incident. Using the incident timeline's own
+      numbers, explain concretely why adding one missing dashboard would
+      <em>not</em> have meaningfully shortened this specific 3-hour
+      investigation, even though it addresses a real gap &mdash; and what
+      that implies about the difference between "fixing the specific gap
+      this incident happened to expose" and "fixing the systemic reason it
+      took 3 hours to find."
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "an observability rollout plan" and getting back a generic maturity checklist (add metrics, then logs, then traces, then alerting) that doesn't actually engage with this specific incident's timeline or this specific call graph's structure. A useful prompt has to hand over the actual data &mdash; the call graph and the minute-by-minute timeline &mdash; and ask explicitly for a ranking and a sequencing decision defended against that specific evidence, not a generic best-practices list.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Given this service call graph and this incident timeline, design an observability rollout priority order..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `rollout-solution.md` &mdash; does it rank services using both fan-in
+        AND incident history rather than just one, does it pick tracing over
+        structured logging (or justify the opposite) using the specific
+        90-minute guessing-game portion of the timeline rather than a generic
+        argument, and does it separate "add a missing dashboard" from "fix
+        the systemic reason the investigation took 3 hours"? That comparison
+        is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>My company, cartwheel-retail, runs 9 services behind an api-gateway. We
+have metrics (dashboards + alerting) for 8 of them, but no tracing and no
+structured logging anywhere. Here's our service call graph:
+
+api-gateway -> auth-service, catalog-service, checkout-service
+catalog-service -> pricing-service, inventory-service
+inventory-service -> legacy-stock-db-proxy (no metrics dashboard exists for this one)
+checkout-service -> inventory-service, payment-service, notification-service
+
+Incident counts over the last 90 days: api-gateway 1, auth-service 0,
+catalog-service 2, pricing-service 1, inventory-service 4, checkout-service
+3, payment-service 1, notification-service 0, legacy-stock-db-proxy 2.
+
+We just had a 3-hour outage: a checkout latency alert fired at 14:02. The
+on-call engineer checked payment-service (14:05-14:20, normal), then
+notification-service (14:20-14:35, normal), then inventory-service
+(14:35-15:05, slightly elevated but not conclusive), then backed up to
+check catalog-service and pricing-service (15:05-15:35, both normal),
+then finally went back to inventory-service and grepped its raw logs by
+hand (15:35-16:50) to discover it was blocked on legacy-stock-db-proxy,
+which had a connection-pool exhaustion issue nobody was monitoring.
+
+We have budget for exactly ONE new pillar (tracing or structured logging)
+company-wide this quarter, plus deep instrumentation for 3 of the 9
+services. Design the rollout: which 3 services get priority and why
+(using both the call graph structure and the incident history, not just
+one), which single pillar should we add first and why (defend this
+specifically against which part of the 3-hour timeline it would have
+prevented), and what's a general rule -- not specific to this one incident
+-- for how we should sequence future observability investments as we add
+more services?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Knowing what metrics, logs, and traces are each for is Core-path
+      knowledge. Deciding, with a real and limited budget, which pillar to
+      build first and for which services &mdash; backed by an actual call
+      graph's structure and an actual incident's timeline rather than a
+      generic maturity checklist &mdash; is the architect-level judgment
+      this project is built to teach. A team that adds "more
+      observability" without this kind of prioritization tends to end up
+      with shallow, even coverage everywhere and still spends three hours
+      guessing during the next incident, because the specific gap that
+      cost the most time was never identified and targeted on purpose.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

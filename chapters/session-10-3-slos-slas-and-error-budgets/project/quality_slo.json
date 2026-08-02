@@ -1,0 +1,7 @@
+{
+  "service": "docs-assistant",
+  "slo_name": "monthly groundedness pass rate",
+  "sli": "percentage of responses that pass an automated groundedness check against retrieved documentation",
+  "slo_target_pct": 97.0,
+  "window_days": 30
+}

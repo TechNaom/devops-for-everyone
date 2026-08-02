@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 10.5: Incident Response & Chaos Engineering — strong-answer, red-flag, and follow-up breakdowns on the incident-response process, incident commanders, on-call discipline, chaos engineering, and game days, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-5" data-chapter-id="session-10-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Incident Response & Chaos Engineering</h1>
+  <p>
+    Interviewers reach for questions like these because "we have an on-call
+    rotation" and "I can tell you exactly why mitigation comes before
+    root-cause analysis, why the incident commander shouldn't automatically
+    be the best debugger in the room, and why a chaos experiment without a
+    human watching is just a self-inflicted outage" are very different
+    claims, and the gap between them shows up fast under follow-up. Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk through the four stages of incident response, and explain why "mitigate" and "understand root cause" are deliberately separate steps.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The four stages are detect, triage/declare, mitigate, and resolve. Detect is when a signal shows something's wrong — ideally an automated alert off golden signals or SLO burn rate, not a customer complaint. Triage/declare is the moment someone formally decides "this is a real incident" and assigns an incident commander. Mitigate stops the bleeding. Resolve confirms service is restored and hands off to the postmortem. Mitigate and root-cause analysis are separate on purpose: every minute spent understanding why something broke, live, during an active outage, is a minute the outage continues for real users. A rollback that restores service doesn't require understanding the failure at all — you don't need to know why a deploy broke things to know that un-deploying it probably fixes them. Root-cause analysis is real, necessary work — it's just deliberately deferred to the postmortem, done carefully by people who aren't simultaneously trying to keep the system up.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the stages without naming what specifically differs between "mitigate" and "resolve," or treating "figure out what broke" as the natural first step of an incident — that's exactly the instinct this session argues is usually wrong. Also a red flag: not mentioning that automated detection beats a customer complaint, since that's the direct link back to Week 10's observability machinery.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give an example where mitigating first, before understanding the cause, would actually be the wrong call." (Strong answer: a case where the mitigation itself is unknown or untested and could plausibly make things worse — e.g., a database-level rollback whose safety at production scale has never been dry-run, the exact "rollback script had never been dry-run" gap Session 1.5's worked postmortem describes. Mitigate-first is the right default, not an unconditional rule — it depends on the mitigation itself being a known-safe action, which is exactly what a runbook and a game day are supposed to establish in advance.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why shouldn't the incident commander automatically be the best debugger in the room?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Coordinating an incident response — tracking what's been tried, deciding what to try next, managing stakeholder communication, deciding when to call it resolved — and deep-debugging a system are different cognitive tasks that both demand full attention. A person doing both at once does each one worse: debugging gets interrupted by coordination demands, and coordination gets neglected while heads-down in a stack trace. The best debugger in the room is not automatically the best person to run the incident, because being skilled at one of these says nothing about being skilled at the other. Naming the IC as a distinct role, decided in advance rather than defaulted to "whoever's most senior walks in," is what prevents a team from quietly making this mistake by default.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "IC" as just a title for whoever's in charge, without naming the specific cognitive-load argument for why splitting the roles matters. Also a red flag: implying the IC is purely administrative and doesn't need technical understanding — a good IC needs enough technical fluency to make good coordination decisions, just not to be the one hands-on-keyboard debugging.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What happens on a very small team where there are only two on-call engineers total — does the IC/debugger split still apply?" (Strong answer: the principle still applies even if the roles are more fluid — at minimum, the person actively debugging should be able to say out loud "I need someone else tracking the timeline and coordinating updates" rather than silently trying to do both. The distinction is about not conflating the two jobs in one person's attention, not about requiring a large team.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What three things does a clear escalation path need to define, and what happens when one of them is missing?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A primary, a secondary, and a defined timeout before escalation to the secondary triggers. Without a defined secondary, a missed page from the primary just means the incident goes unnoticed — there's no backstop. Without a defined timeout, "should we escalate yet" becomes a judgment call made in the moment by someone who may not even know the primary was paged, instead of a fact anyone can check automatically. All three together are what prevent "the primary didn't answer" from silently becoming "nobody is responding to this incident at all" — which is a materially worse failure mode than one missed page.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Naming only "who gets paged" without the timeout — that's an incomplete escalation path, not a complete one. Also a red flag: treating an escalation path as a one-time setup task rather than something that needs to be kept current (the "paged a former employee" scenario) — a correct policy on paper that's gone stale is functionally the same as no policy at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A team's escalation path has a primary, secondary, and timeout, all correctly configured — but the same secondary keeps getting paged every single incident, month after month. Is that still a healthy on-call system?" (Strong answer: no — a secondary being paged constantly suggests the response-time threshold is too aggressive, the primary rotation is understaffed, or there's a deeper root cause the postmortem process should have already surfaced; a well-functioning escalation path shouldn't be routinely exercised, only exercised in real exceptions.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What's the difference between chaos engineering done properly and a self-inflicted outage? What four things have to be true before an experiment starts?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Chaos engineering's entire value comes from being controlled and observed, not from the act of breaking something itself. Four things have to be true before an experiment starts: a defined blast radius (exactly what's allowed to be affected, and explicitly what isn't), a rollback plan (a known, fast way to stop and restore normal behavior), staging before production (validating the experiment's own design somewhere a mistake costs nothing real first), and humans actively watching with the explicit authority and a fast mechanism to abort. Without all four — especially the last one — an "experiment" that breaks production with no one watching for the outcome isn't a lighter version of chaos engineering, it's just an outage the team caused itself, minus the deliberate learning benefit a real experiment or a postmortem would normally produce.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing chaos engineering as simply "breaking things on purpose" without naming the controls that make it valuable rather than reckless. Also a red flag: treating "we run chaos experiments" as inherently mature without asking whether they're actually observed and bounded — the practice's name is genuinely misleading if taken literally.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your team wants to start chaos engineering but has no staging environment at production scale. What would you recommend first?" (Strong answer: don't skip straight to production experiments — either invest in a representative staging environment first, or start with the lowest-blast-radius production experiment technically possible, always with a human actively watching and an immediate abort path, and grow the blast radius only as confidence and tooling mature. Session 10.5's whole argument is that the controls matter more than the scale of the experiment.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why does a game day for a model-serving platform need to rehearse a different mitigation path than a generic web-service game day?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Rolling back a typical stateless web service means re-pointing traffic at a previous container image — fast, cheap, near-instant. Rolling back a model deployment can mean unloading the current weights and re-loading a previous checkpoint, potentially tens of gigabytes, onto GPU serving nodes — which can take many minutes, not seconds. A game day that only ever rehearses the generic web-service playbook never actually tests that heavier path, so the team's runbook and mental model both silently assume rollback is fast, an assumption nobody has verified against the actual mechanics of a model deployment. The only way to know the real number — twelve minutes, in a real case where this exact gap went untested — is to deliberately rehearse that specific mitigation in a low-stakes game day, so the team can make a deliberate choice (accept the delay as documented, or build a warm standby to cut it) before it matters during a real outage instead of discovering it live.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "AI systems are just more complex" without naming the specific mechanism — the weight-reload cost — that makes the rollback path different. Also a red flag: implying the generic web-service incident-response process doesn't apply at all to AI infrastructure; most of it (detection, escalation, the four-stage shape) transfers unchanged — it's specifically the mitigation mechanics for a model artifact that need their own rehearsal.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"After a game day reveals a 12-minute rollback time, what are the team's actual options, and how would you decide between them?" (Strong answer: either document the twelve minutes as a known, accepted mitigation time in the runbook — reasonable if that delay is tolerable given the platform's actual SLOs — or invest in a warm standby of the previous checkpoint kept loaded on standby GPU capacity specifically to cut that number down, which costs ongoing GPU spend to buy back incident minutes. The right choice depends on what the error budget from Session 10.3 can actually absorb — a genuinely SLO-driven decision, not a default "always build the warm standby.")</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A rollback that restores service is often a better first move than diagnosing the failure live, because it doesn't require anyone to <code>____</code> the failure.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="understand" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Coordinating a response and deep-debugging a system are different __________ that both demand full attention.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="skills,cognitive tasks,tasks" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A burned-out on-call engineer makes measurably __________ decisions under pressure, which is why sustainable rotation design is an operational concern, not just a wellness one.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="worse" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> An unobserved or unbounded chaos experiment isn't a lighter version of the practice &mdash; it's a self-inflicted __________.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="outage" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A game day for a model-serving platform needs to rehearse a heavier __________ path than the generic stateless-service playbook assumes.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="rollback,mitigation" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through incident response, on-call discipline, chaos engineering, and game days in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why coordinating and debugging are different jobs, why mitigation is deliberately sequenced before root-cause analysis, what specifically makes a chaos experiment "controlled" instead of reckless), not just "we have an on-call rotation" &mdash; always be ready to name the specific gap a real incident or a real game day would surface, the way the Pro-path project's game-day plan does.</li>
+    <li>Pair this set with Session 1.5's blameless-postmortem questions, since this session's "mitigate now, understand later" argument is exactly why root-cause analysis gets deliberately deferred to the postmortem process Session 1.5 covers in full.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-10-6-week-10-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

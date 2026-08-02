@@ -1,0 +1,18 @@
+# Session 10.5 Quiz — Answer Key: Incident Response & Chaos Engineering
+
+**Q1. Answer: B.**
+An automated alert firing off a golden-signal or SLO-burn-rate threshold is faster (no human has to notice, decide to report, and route the report to an engineer), less noisy (a threshold crossing is a defined signal; one complaint could be anything, including user error), and carries information a single complaint doesn't — scope and severity. A is false: automated alerts can false-positive, but that's not the reason they beat a complaint. C is false: declaring an incident and assigning an IC is a separate step regardless of detection method. D is false: detection method has nothing to do with whether a runbook exists.
+
+**Q2. Model answer:**
+Coordinating an incident response — tracking what's been tried, deciding what to try next, managing communication — and deep-debugging a system are different cognitive tasks that both demand full attention. A person trying to do both at once does each one worse: their debugging gets interrupted by coordination demands (status updates, stakeholder questions), and their coordination gets neglected while they're heads-down in a stack trace. The best debugger in the room is not automatically the best person to run the incident, because being good at one of these skills says nothing about being good at the other — naming the IC as a distinct role, decided in advance rather than defaulted to "whoever's most senior," is what prevents this.
+
+**Q3. Answer: mitigation; rollback.**
+
+**Q4. Answer: B.**
+A clear escalation path needs a primary, a secondary, and a defined timeout before the secondary is paged — without all three, a missed page silently becomes "nobody is aware an incident is happening," which is worse than a single missed page in isolation. A is incomplete — a path with only a primary and no defined backup or timeout isn't really an escalation path. C describes chaos-engineering requirements, not escalation-path requirements. D is unrelated to escalation.
+
+**Q5. Model answer:**
+This experiment violates all four requirements of properly-run chaos engineering. There's no defined blast radius — "kill a random pod in production" doesn't specify what's allowed to be affected or, critically, what isn't. There's no advance notice or staging step — it ran directly in production with no prior staging run to validate the experiment's own design. There's no rollback plan described — nothing indicates a fast, known way to stop and restore behavior if it goes worse than expected. And most importantly, there's no human actively watching, ready to abort — the team only found out via an unrelated alert, meaning the experiment was unobserved. Without all four, this isn't chaos engineering — it's a self-inflicted outage that happened to be intentional, with none of the deliberate learning benefit a real chaos experiment or game day would produce.
+
+**Q6. Model answer:**
+The gap is the model-serving mitigation path itself — specifically, that reverting a model version can mean unloading and re-loading tens of gigabytes of weights onto GPU nodes, which took twelve minutes in the scenario, versus a stateless service's rollback, which is just re-pointing traffic at a previous container image (fast, cheap, near-instant). A generic web-service game day only ever rehearses the fast, cheap version of "rollback," so the team's runbook and mental model both assumed rollback would be quick — a assumption nobody had tested against the actual mechanics of a model deployment. The twelve-minute number only ever got discovered live, during a real outage, because no game day had ever specifically exercised that heavier path in a low-stakes rehearsal first.

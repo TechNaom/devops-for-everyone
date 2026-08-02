@@ -1,0 +1,48 @@
+{
+  "incidents": [
+    {
+      "id": "INC-1201",
+      "rotation": "platform-primary",
+      "incident_type": "elevated-error-rate",
+      "alert_fired_at": "2026-07-14T09:02:00Z",
+      "primary_paged_at": "2026-07-14T09:02:00Z",
+      "primary_acknowledged_at": "2026-07-14T09:04:30Z",
+      "secondary_paged_at": null,
+      "secondary_acknowledged_at": null,
+      "mitigated_at": "2026-07-14T09:19:00Z"
+    },
+    {
+      "id": "INC-1202",
+      "rotation": "ml-serving",
+      "incident_type": "model-quality-regression",
+      "alert_fired_at": "2026-07-18T02:11:00Z",
+      "primary_paged_at": "2026-07-18T02:11:00Z",
+      "primary_acknowledged_at": null,
+      "secondary_paged_at": "2026-07-18T02:16:00Z",
+      "secondary_acknowledged_at": "2026-07-18T02:17:40Z",
+      "mitigated_at": "2026-07-18T02:42:00Z"
+    },
+    {
+      "id": "INC-1203",
+      "rotation": "platform-primary",
+      "incident_type": "high-latency",
+      "alert_fired_at": "2026-07-22T14:00:00Z",
+      "primary_paged_at": "2026-07-22T14:00:00Z",
+      "primary_acknowledged_at": "2026-07-22T14:03:00Z",
+      "secondary_paged_at": null,
+      "secondary_acknowledged_at": null,
+      "mitigated_at": "2026-07-22T14:22:00Z"
+    },
+    {
+      "id": "INC-1204",
+      "rotation": "ml-serving",
+      "incident_type": "database-lock",
+      "alert_fired_at": "2026-07-27T22:05:00Z",
+      "primary_paged_at": "2026-07-27T22:05:00Z",
+      "primary_acknowledged_at": "2026-07-27T22:14:00Z",
+      "secondary_paged_at": null,
+      "secondary_acknowledged_at": null,
+      "mitigated_at": "2026-07-27T22:30:00Z"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "service": "docs-assistant",
+  "incidents": [
+    {
+      "id": "INC-A1",
+      "description": "load balancer misconfiguration after a routine node pool upgrade",
+      "start": "2026-08-06T03:00:00Z",
+      "end": "2026-08-06T03:25:00Z"
+    }
+  ]
+}

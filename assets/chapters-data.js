@@ -404,12 +404,42 @@ window.GFE_MODULES = [
     title: "Week 10 — Observability & SRE for AI Systems",
     examPath: "assessments/written-exams/week-10-exam.md",
     chapters: [
-      { id: "session-10-1", num: "10.1", title: "The Three Pillars", path: null, subtopics: [] },
-      { id: "session-10-2", num: "10.2", title: "Instrumenting a Service", path: null, subtopics: [] },
-      { id: "session-10-3", num: "10.3", title: "SLOs, SLAs & Error Budgets", path: null, subtopics: [] },
-      { id: "session-10-4", num: "10.4", title: "Observability for AI Systems", path: null, subtopics: [] },
-      { id: "session-10-5", num: "10.5", title: "Incident Response & Chaos Engineering", path: null, subtopics: [] },
-      { id: "session-10-6", num: "10.6", title: "Week 10 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-10-1", num: "10.1", title: "The Three Pillars", path: "chapters/session-10-1-the-three-pillars/lesson.html", subtopics: [
+        { id: "metrics", title: "Metrics — the Shape of the System, Cheaply" },
+        { id: "logs", title: "Logs — the Detail of One Specific Event" },
+        { id: "traces", title: "Traces — the Journey Across Services" },
+        { id: "why-all-three", title: "Why You Need All Three Together (and Why This Matters More for AI)" }
+      ] },
+      { id: "session-10-2", num: "10.2", title: "Instrumenting a Service", path: "chapters/session-10-2-instrumenting-a-service/lesson.html", subtopics: [
+        { id: "structured-logging", title: "Structured Logging vs. Unstructured Logging" },
+        { id: "golden-signals", title: "The Four Golden Signals" },
+        { id: "what-to-instrument", title: "What to Actually Instrument — and the Cost of Instrumenting It" },
+        { id: "ai-infrastructure", title: "Why This Matters More for AI Infrastructure" }
+      ] },
+      { id: "session-10-3", num: "10.3", title: "SLOs, SLAs & Error Budgets", path: "chapters/session-10-3-slos-slas-and-error-budgets/lesson.html", subtopics: [
+        { id: "sli-slo-sla", title: "SLI, SLO, SLA — In the Order They're Actually Derived" },
+        { id: "error-budget-math", title: "Error Budgets — The Actual Math" },
+        { id: "conversations", title: "The Actual Conversations Error Budgets Enable" },
+        { id: "why-matters-ai", title: "Why This Matters More for AI Systems" }
+      ] },
+      { id: "session-10-4", num: "10.4", title: "Observability for AI Systems", path: "chapters/session-10-4-observability-for-ai-systems/lesson.html", subtopics: [
+        { id: "token-cost-tracking", title: "Token-Cost Tracking as a First-Class Signal" },
+        { id: "per-model-latency", title: "Latency Percentiles Per Model, Not Per Service" },
+        { id: "drift-monitoring", title: "Drift Monitoring in Production — Skew, Continuously" },
+        { id: "hallucination-monitoring", title: "Hallucination and Quality Monitoring — Proxies and Their Failure Modes" }
+      ] },
+      { id: "session-10-5", num: "10.5", title: "Incident Response & Chaos Engineering", path: "chapters/session-10-5-incident-response-and-chaos-engineering/lesson.html", subtopics: [
+        { id: "not-improvisation", title: "Incident Response Is a Process, Not Improvisation" },
+        { id: "on-call-discipline", title: "On-Call Discipline" },
+        { id: "chaos-engineering", title: "Chaos Engineering — Controlled Failure, Not Chaos for Its Own Sake" },
+        { id: "game-days", title: "Game Days — Practicing the Whole Process, Not Just the System" }
+      ] },
+      { id: "session-10-6", num: "10.6", title: "Week 10 Lab — Mini Build Day", path: "chapters/session-10-6-week-10-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Actually Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

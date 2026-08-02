@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 10.2: Instrumenting a Service — strong-answer, red-flag, and follow-up breakdowns on structured logging, request IDs, the four golden signals, per-call spans, instrumentation overhead, and instrumenting LLM calls, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-10-2" data-chapter-id="session-10-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 10.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Instrumenting a Service</h1>
+  <p>
+    Interviewers reach for questions like these because "we have logging
+    and metrics" and "I can tell you exactly which fields belong on a log
+    line, which four numbers deserve a dashboard, and which calls deserve
+    their own span, and why" are very different claims, and the gap
+    between them shows up fast under follow-up. Each question below
+    includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What's the practical difference between structured and unstructured logging, and why does a request ID matter more than any other field?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Unstructured logging is free text written per call site — human-readable, but only searchable or aggregable through fragile string parsing, because nothing about it is consistent from one line to the next. Structured logging is a machine-parseable record, almost always JSON, with a consistent set of named fields — every field becomes independently queryable and aggregable without regex. Of all the fields a structured log line could carry, a request ID matters most because it's the specific mechanism that makes correlation work: it's generated once when a request enters the service and threaded through every log line that request produces, so a trace or a metric that flags one specific request can be pivoted directly to that request's complete log trail instead of "logs from around that time" and a guess.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing structured logging only as "JSON instead of text" without naming what that actually buys (queryability, aggregation) or costs (slightly less pleasant to eyeball raw). Also a red flag: naming several fields as equally important without singling out the request ID as the one that makes cross-signal correlation possible at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a service has a request ID on 95% of its log lines, is that good enough?" (Strong answer: no — the missing 5% is exactly where an investigation stalls, because you can't know in advance which lines are the exception, and the whole value of a request ID is being able to trust every single line carries it. Partial consistency isn't meaningfully better than none, because it doesn't remove the manual-guessing step, it just makes it happen less often.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Name the four golden signals and explain why latency for successful and failed requests should be tracked as two separate numbers.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Latency, traffic, errors, and saturation — the minimum metric set the Google SRE framework says any service should emit. Latency specifically should be tracked as two separate distributions, not one blended average, because a fast failure and a slow failure are different problems with different causes: a request that fails instantly (e.g., bad input rejected immediately) behaves completely differently from one that fails slowly (e.g., timing out waiting on a downstream dependency after several seconds). Blending them into one average erases that distinction — a rising average latency could mean either "successful requests are getting slower" or "we're failing slower than before," and those point an on-call engineer in very different directions.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Naming only three of the four signals, or naming saturation but describing it as just "CPU usage" without generalizing to the broader idea of "how full is the service" (queue depth, connection pool, memory). Also a red flag: treating "track latency" as sufficient without mentioning the success/failure split at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why is saturation the signal most likely to get skipped by a team that's short on time?" (Strong answer: because it's the one signal that isn't a symptom users can already feel — latency, traffic, and errors all describe something already happening; saturation is a leading indicator of something about to happen. Teams under time pressure tend to instrument what's visibly breaking first, and saturation doesn't look urgent until the moment it's too late to have been useful.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why should a database query and an LLM API call each get their own span instead of one lump "request duration" measurement?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A request that does several things — a cache check, a database query, an LLM call — measured as one number tells you the request was slow, but not which of those operations actually caused it. Giving every external call its own span turns "the request was slow" into "the LLM call specifically took 2 of the 2.3 seconds," which is the difference between an on-call engineer knowing where to look and having to guess. It's also what makes self time computable at all — the portion of a request's duration not accounted for by any child span, which only exists as a number once the child spans themselves exist to subtract out.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as "more logging is always better" without connecting it to the specific diagnostic value — telling an engineer where to look next. Also a red flag: not mentioning self time as the concrete payoff of per-call instrumentation.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a request's total duration is 2.3 seconds and its LLM call span shows 2.1 seconds, what's the self time, and what does it represent?" (Strong answer: roughly 0.2 seconds — the service's own handler logic, serialization, and routing overhead, i.e., everything not spent inside a child span. If self time itself were unusually large, that would point at the service's own code as the bottleneck, not anything it called.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Instrumentation isn't free — what's the actual cost of over-instrumenting a service, and how would you decide what's worth measuring?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Two real costs: storage — more spans and log lines multiply telemetry volume, which is billed, stored, and has to be queried later — and a latency/CPU tax paid on every single request, whether or not anyone ever looks at that particular span or log line. The right question for any candidate span isn't "could this be useful someday," since almost anything could be — it's whether that operation's duration or failure would actually change what an on-call engineer does next. External calls (network round-trips, calls crossing a service boundary) are almost always worth it, because their latency and failure modes vary independently of the rest of the request. A tight internal loop over in-memory data usually isn't, because its behavior is predictable and rarely the actual source of a production incident.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "instrument everything, storage is cheap" as a safe default — it ignores the latency/CPU tax paid on every request regardless of storage cost, and it produces so much telemetry that finding the signal that actually matters gets harder, not easier. Also a red flag: having no concrete criterion for what's worth instrumenting beyond "if in doubt, add it."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give a concrete example of something you'd deliberately choose NOT to instrument, and why." (Strong answer should name something specific and internal — e.g., a sub-millisecond, in-memory, deterministic helper function — and explain that its duration is never going to be the answer to "why was this request slow," so a dedicated span for it is pure overhead with no diagnostic upside.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why does an LLM API call need its own dedicated span type instead of being logged as a generic external call?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Two assumptions that hold for a typical external call break for an LLM call. First, latency: an 800ms database query is usually a red flag, but an 800ms — or multi-second — LLM call can be completely normal, driven by prompt length, model size, and generation length rather than a problem; lumping it into a generic "external call" category miscalibrates every dashboard and alert threshold built around that category's normal latency range. Second, cost: a typical API call's cost is roughly constant regardless of request content, but an LLM call's cost scales directly with token count in both directions — prompt length and response length — so cost varies request to request in a way ordinary infrastructure calls don't. An LLM span therefore needs to capture input and output token counts and an estimated cost at call time, not just duration, because that data isn't reconstructable later from an aggregate bill.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying only "LLM calls are slower" without naming the cost-variability point, or vice versa — both reasons matter, and a strong answer names both, not just one. Also a red flag: suggesting cost can just be computed later from a monthly bill instead of captured per call.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What becomes possible once every LLM call's token counts and cost are captured per call, tagged with a request ID, that isn't possible with just a monthly bill?" (Strong answer: cost attribution — which feature, which customer, or which specific request drove spend — becomes a query over data you already have, instead of a guess reconstructed from an aggregate total after the fact. This is exactly the foundation Session 10.4 builds real token-cost tracking on top of.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A structured log line's fields are queryable and aggregable; the single field that makes trace-to-log correlation possible is the <code>____</code> ID.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="request,trace" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The four golden signals are latency, traffic, errors, and <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="saturation" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Every external call should get its own span so that <code>____</code> time &mdash; duration minus every child span &mdash; becomes computable.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="self" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Instrumentation has real <code>____</code> &mdash; storage volume and a latency/CPU tax on every request &mdash; so what's worth measuring is a judgment call.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="cost,overhead" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> An LLM span needs to capture token counts and estimated <code>____</code> at call time, not just duration.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="cost" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through structured logging, the golden signals, per-call spans, and instrumenting LLM calls in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why a request ID specifically, why latency splits into two numbers, why an LLM call needs its own span), not just "we have observability" &mdash; always be ready to trace a hypothetical incident through to a specific fix, the way the Pro-path project's postmortem work does.</li>
+    <li>Pair this set with Session 10.3's SLO and error-budget questions next, since this session's golden signals are exactly the raw numbers an SLO is built on top of.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-10-3-slos-slas-and-error-budgets/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>
