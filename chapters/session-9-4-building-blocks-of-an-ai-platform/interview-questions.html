@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 9.4: Building Blocks of an AI Platform — strong-answer, red-flag, and follow-up breakdowns on model registries, training/serving skew, feature stores, and embedding-model-version mismatches, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-4" data-chapter-id="session-9-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Building Blocks of an AI Platform</h1>
+  <p>
+    Interviewers reach for questions like these because "we use a model
+    registry and a vector database" and "I can tell you exactly why a
+    model registry's metadata matters as much as its bytes, and why
+    training/serving skew and embedding-version mismatches are the same
+    failure shape at two different layers" are very different claims, and
+    the gap between them shows up fast under follow-up. Each question
+    below includes what a strong answer sounds like, common red flags, and
+    a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> How is a model registry similar to a container registry, and how is it critically different? What breaks if a model registry only stores the weights and nothing else?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Both exist for the same underlying reason: "the file lives on someone's laptop" isn't an addressable, trustworthy answer to "what's actually running in production." Both give an artifact a version and a stable address that downstream systems can point at by exact identifier. The critical difference is what makes each artifact trustworthy: a container image, once built and tagged, doesn't need further judgment to be trusted — Session 4.5's whole chapter is tagging discipline and promotion mechanics for bytes that are already known-good once they pass CI. A model artifact's bytes alone don't say whether the model is any good — two versions can be byte-for-byte different and indistinguishable from a storage layer's point of view, one a real improvement and one a silent regression. If a model registry only stores weights, it can't answer the question a promotion gate actually needs answered — "did this version score better or worse than what's currently serving, on what benchmark" — so the team ends up tracking that critical information somewhere unreliable, like a spreadsheet or a Slack thread, and the registry, despite doing its one job perfectly, doesn't support the decision the rest of the platform depends on it for.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a model registry as "just a registry for bigger files." Also a red flag: not naming lineage and eval scores specifically as the metadata that matters — a vague "it stores extra info" answer misses that the metadata is what makes promotion decisions possible at all, not a nice-to-have add-on.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If two model versions have identical eval scores against your benchmark, is the registry's job basically done — is there anything else you'd still want tracked?" (Strong answer: lineage still matters even when eval scores tie — knowing the exact training run, dataset version, and code commit behind each version is what lets you actually explain *why* they perform similarly or differently, and it's what makes a regression traceable to a specific cause later, not just to a symptom.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain training/serving skew concretely — how does it happen, and why is it so hard to detect compared to a normal bug?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Training/serving skew is a mismatch between how a feature is computed offline, during training, and how the same-named feature is computed online, at serving time — a different time window, different null-handling, a subtly different rounding or timezone rule. Because those two computations are usually maintained by different code paths, often by different engineers, there's no mechanism forcing them to stay identical forever. When they drift, the model receives live inputs that don't match the distribution it was actually trained on, and its predictions get quietly worse. It's much harder to detect than a normal bug because it's completely silent — no exception is thrown, no health check fails, the feature still computes *a* value, just the wrong one relative to what the model learned. There's no error message or red dashboard pointing at the cause; the only way to catch it is to deliberately go compare training-time and serving-time feature values side by side, which most teams don't think to do until they're already investigating an unexplained quality regression.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing skew only as "when training and serving code are different" without explaining *why* that's dangerous — the danger is specifically that it produces no error signal at all, unlike almost every other class of software bug. Also a red flag: suggesting unit tests would reliably catch this — unit tests verify code behaves as written, not that two independently written implementations compute an identical real-world value under every edge case.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your team notices click-through rate has been slowly declining for three weeks with no obvious cause. What would you check first, and why?" (Strong answer: pull a sample of live serving-time feature values for real users and compare them directly against what the training pipeline would have computed for the same users and time period — a side-by-side comparison is usually the fastest way to surface skew, because it's exactly the kind of gap that doesn't show up in any existing dashboard or alert.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What does a feature store actually fix, mechanically? Why isn't "just keep the training and serving code in sync" a reliable substitute?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A feature store fixes skew by construction: a feature is defined once, in one place, with one transformation logic, and both the training pipeline and the live serving path read that feature's values from the same store instead of each independently reimplementing the computation. There's no longer a second code path that can silently drift, because there's only one. "Keep the two code paths in sync through discipline" isn't reliable because it depends on two different teams, under different pressures, both remembering forever that a change to one implementation requires an equivalent change to the other — and a refactor months later, done by an engineer with no visibility into the other pipeline, has no way to know it needs to preserve bit-for-bit consistency with code it may never even see. A feature store doesn't rely on anyone remembering anything; it removes the second implementation entirely.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a feature store as "just a database for features" without naming what specifically makes it prevent skew — the single-definition, shared-read property is the actual mechanism, not just where the data happens to live. Also a red flag: claiming a feature store eliminates all possible drift — it removes the specific "two independently maintained implementations" failure mode, but real-world feature distributions can still shift over time for legitimate reasons, which is why ongoing monitoring still matters even with a feature store in place.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a company already has a feature store, is a skew-monitoring check like the one this session's exercise builds still worth running?" (Strong answer: yes — a feature store removes the specific bug class of two independently drifting implementations, but it doesn't protect against the real-world distribution of a correctly-computed feature genuinely shifting over time, or against a one-time definitional change during a migration. The structural fix and the monitoring check solve different halves of the problem.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Explain the embedding-model-version mismatch problem in a RAG system. Why doesn't the similarity search just fail or throw an error when it happens?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Documents get indexed by running them through an embedding model and storing the resulting vectors. If a query later gets embedded with a *different* version of that embedding model than the one used to index the documents it's being compared against, the similarity search ends up comparing vectors from two genuinely different vector spaces — even a "minor" version bump can place semantically similar content at meaningfully different coordinates. It doesn't throw an error because nothing about the math requires the vectors being compared to come from the same embedding space — distance and similarity calculations run just fine on any two vectors of compatible dimensionality, producing a numerically valid but semantically meaningless ranking. The database returns a confident "closest match" every time, whether or not that match means anything, because there's no built-in check anywhere for "were these two vectors actually produced by the same embedding model."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Assuming a dimension mismatch would always catch this — many embedding-model versions preserve the same vector dimensionality across updates specifically for backward compatibility, which means a dimension check catches none of the real-world mismatches that actually happen. Also a red flag: describing this as a rare edge case rather than an inevitable consequence of ever upgrading an embedding model without re-indexing everything at the same time.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A team wants to upgrade their query-time embedding model today, but re-indexing their entire document set would take a week. What would you recommend?" (Strong answer: don't require a full re-index before shipping the new model — ship it, but have the platform flag or exclude results from not-yet-re-indexed batches rather than silently including them as equally trustworthy matches, while a background job re-indexes the backlog. That gets the improvement out quickly without pretending a version-mismatched comparison is valid in the meantime.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why should model registries, feature stores, and vector-DB infrastructure be platform-level building blocks instead of something each team builds for itself?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>This is Session 9.3's paved-road argument made concrete: most of what these three building blocks solve is the same shape of problem regardless of which team or product is building it, and building each one well — with the metadata and enforcement that make them actually trustworthy — is genuinely hard to get right under normal product-delivery pressure. If every team builds its own version, you don't get ten thoughtful, differentiated solutions — you get ten teams independently at risk of the exact same failure modes this session covers: a model registry that tracks files but not eval scores, a feature pipeline with two subtly different implementations for training and serving, a vector index with no embedding-version tracking at all. Building these once, correctly, at the platform level means every team inherits the protection automatically instead of needing to reinvent — or more realistically, half-build and forget to finish — it themselves.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only "it saves engineering time" — that's true but understates the actual risk. The real cost of every team building their own version isn't duplicated effort, it's duplicated *exposure* to silent skew bugs that are extremely hard to detect after the fact, which is a categorically worse outcome than mere inefficiency.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A platform team has capacity to build exactly one of these three well this quarter. How would you decide which one first?" (Strong answer: weigh blast radius, build cost, and how likely the failure is to recur — an embedding-model upgrade is something that will happen again and again on a predictable schedule, while an ordinary registry or feature-pipeline problem might be more of a one-time root cause; cheaper-to-build, more-likely-to-recur problems often deserve to go first, with a partial, safety-net version of the others — like a scheduled monitoring check — standing in until the full build is ready.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A model registry's <code>____</code> and eval scores are as important as the artifact bytes, unlike a container registry.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="lineage" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Training/serving <code>____</code> is a silent mismatch between how a feature is computed offline vs. online.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="skew" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A feature store fixes skew by <code>____</code> — one definition, read by both training and serving, instead of two independently maintained implementations.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="construction" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> An embedding-model version mismatch makes similarity search return confident but semantically <code>____</code> results, with no error thrown.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="meaningless" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Building these AI-specific components at the platform level means every team inherits the protection instead of half-building and <code>____</code> their own version.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="forgetting,reinventing" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through model registries, training/serving skew, feature stores, and embedding-version mismatches in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why metadata matters as much as bytes, why skew is silent rather than loud, why "stay in sync" isn't a reliable fix), not just "we use a model registry and a vector database" &mdash; always be ready to trace a hypothetical incident through to the specific platform-level guardrail that would have caught it, the way the Pro-path project's guardrail design work does.</li>
+    <li>Pair this set with Session 9.5's LLM gateway questions next, since this session's paved-road building blocks sit one layer below the shared routing infrastructure that session covers.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-9-5-the-llm-gateway-routing-layer/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

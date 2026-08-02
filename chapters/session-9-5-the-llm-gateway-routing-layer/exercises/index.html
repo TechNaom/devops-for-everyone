@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 9.5: The LLM Gateway / Routing Layer — build an LLM gateway simulator that routes requests, tracks per-team token quotas, and applies an exact-match cache.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-5" data-chapter-id="session-9-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.5 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an LLM Gateway Simulator</h1>
+  <p>
+    This chapter's whole point is that a real gateway makes three decisions
+    on every request &mdash; route it, check it against a cache, check it
+    against a quota &mdash; that every team would otherwise reimplement (or
+    skip) on its own. You've been handed <code>requests.json</code> (ten
+    simulated incoming requests, in order, each with a team, a prompt, an
+    estimated token count, and a routing-priority tag) and
+    <code>team_quotas.json</code> (per-team token budgets and per-priority
+    routing rules). Your job is to complete a small Python script that
+    routes, caches, and quota-checks every request in order, and prints a
+    full report.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real LLM provider or API key is required for this exercise &mdash;
+    everything runs against two local JSON files with stdlib-only Python,
+    exactly like Session 8.1's release-gate exercise. You'll need Python 3
+    installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="requests.json">requests.json (given &mdash; don't edit)</a>
+    <a href="team_quotas.json">team_quotas.json (given &mdash; don't edit)</a>
+    <a href="gateway_sim.py">gateway_sim.py (the file you complete)</a>
+    <a href="solution/gateway_sim.py">solution/gateway_sim.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>gateway_sim.py</code>, open both files. Note
+      that three of the ten requests in <code>requests.json</code> repeat an
+      earlier prompt's text exactly, and that <code>growth</code>'s two
+      largest "capability" requests together add up to more than half of
+      its 5,000-token budget. Predict, before running anything: which
+      request in the sequence is the one that finally pushes a team over its
+      quota?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>route_request</code></h3>
+    <p>
+      Given one request dict and the <code>routing_rules</code> mapping,
+      return the model name string for that request's priority tag. Raise
+      <code>ValueError</code> if the priority tag has no routing rule at
+      all &mdash; a request should never silently fall through to an
+      undefined model.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_quota</code> and <code>is_cache_hit</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>check_quota(team, tokens_requested, team_usage, team_budgets)
+  -> True  if current usage + tokens_requested stays at or under the
+     team's token_budget
+  -> False if it would exceed the budget
+  (does NOT mutate team_usage -- main() commits the increase only when
+   this returns True)
+
+is_cache_hit(prompt, seen_prompts)
+  -> True  if this exact prompt string is already in seen_prompts
+  -> False otherwise
+  (does NOT mutate seen_prompts -- main() adds a prompt only after a
+   request is successfully routed and allowed)</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>gateway_sim.py</code>
+      against the given files prints a full routing/caching/quota decision
+      for every request, then a per-team quota summary and a cache-hit-rate
+      summary.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile gateway_sim.py
+python gateway_sim.py requests.json team_quotas.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full report (no stack traces) once your three
+      functions are implemented &mdash; including exactly one
+      <code>REJECTED</code> line and three <code>CACHE HIT</code> lines,
+      out of ten total requests.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>main()</code> so that a request
+      is added to <code>seen_prompts</code> the moment it's checked, even
+      if <code>check_quota</code> ends up rejecting it &mdash; "it's the
+      same prompt either way, so we might as well cache it now." Using this
+      chapter's Sub-topic 3 and 4, explain concretely why caching a prompt
+      whose request was <em>rejected</em> for exceeding quota would corrupt
+      the simulation's results &mdash; what would a later, otherwise-valid
+      repeat of that same prompt incorrectly receive, and why does that
+      matter for a real gateway too?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that simulates an LLM gateway" gets you something that routes and caches but treats quota rejection as an afterthought, or worse, caches an answer that was never actually produced. A good prompt has to specify the exact three-way interaction between routing, caching, and quota checks explicitly &mdash; especially that a rejected request must never be treated as if it succeeded.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that simulates an LLM gateway routing, caching, and quota-checking a sequence of requests..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it check the cache before touching
+        quota at all, does it correctly skip updating both the quota usage
+        and the cache on a rejected request, and does it report a clear
+        per-team quota status and an overall cache-hit rate? That comparison
+        is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that simulates an LLM gateway
+processing a sequence of requests in order. It takes `requests.json` (a
+list of requests, each with id, team, prompt, estimated_tokens, and a
+priority tag) and `team_quotas.json` (per-team token_budget, and
+routing_rules mapping each priority tag to a model name).
+
+For each request, in order:
+1. Check an exact-match cache (a set of prompt strings already served
+   successfully earlier in the run). If this exact prompt is already in
+   the cache, report a CACHE HIT and move on -- do not touch routing or
+   quota at all.
+2. Otherwise, route the request to a model using routing_rules, raising
+   ValueError if the priority tag has no rule.
+3. Check whether the team's cumulative token usage plus this request's
+   estimated_tokens would stay at or under its token_budget. If yes,
+   commit the usage increase, add the prompt to the cache, and report
+   ROUTED with the model and running usage. If no, report REJECTED with
+   the attempted usage vs. budget -- and do NOT add the tokens to usage or
+   the prompt to the cache, since no real answer was produced.
+
+After processing every request, print a per-team quota summary (used /
+budget / percentage) and an overall cache-hit-rate summary (hits / total
+requests / percentage), plus a rejection count. Then explain: why must a
+rejected request never be added to the cache, even though the prompt text
+itself hasn't changed?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/gateway_sim.py">solution/gateway_sim.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every decision.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

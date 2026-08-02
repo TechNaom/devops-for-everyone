@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.3 Project: Extending the Golden Path for AI Teams — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 9.3 — given the adoption analyzer's finding that model-serving teams have near-zero golden-path adoption, design the roadmap and success metrics for extending the platform's golden path to actually serve AI teams.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.3 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Extending the Golden Path for AI Teams</h1>
+  <p>
+    The Pro-path build for this session: given the adoption analyzer's
+    finding that model-serving teams have near-zero golden-path adoption
+    specifically because of missing GPU-scheduling and model-artifact-
+    mounting support, design the <strong>roadmap and prioritization for
+    extending the platform's golden path to actually serve AI teams</strong>
+    &mdash; not new code, a written roadmap that decides what to build
+    first, how the pieces depend on each other, and specifically how you'd
+    measure whether the extension actually worked, instead of declaring
+    victory the moment a capability ships. The Core exercise's analyzer
+    only ever tells you <em>that</em> something is a capability gap. This
+    project hands you a five-item backlog and asks you to sequence it,
+    place a second, unrelated finding (the `batch-job` adoption problem)
+    correctly relative to it, and define success metrics specific enough
+    that the lesson's worked scenario &mdash; a platform team that shipped
+    something well-built and ended up with 0% adoption from the audience
+    that mattered &mdash; couldn't happen again unnoticed.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement a classifier that tells you WHETHER low adoption
+                for a service type is a capability gap or an adoption
+                problem, given data that's already been collected.
+This project:   given that diagnosis, decide WHAT TO BUILD FIRST across
+                five backlog items with real dependency structure (some
+                are jointly required, one is independent and cheap),
+                decide whether a capability-gap fix and an adoption-
+                problem fix compete for the same roadmap slot or can run
+                in parallel, and design metrics that measure actual team
+                migration -- not just "the capability shipped" -- so a
+                well-built feature nobody adopts doesn't get mistaken
+                for a win.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through the platform team's starting numbers and the five-item
+    capability backlog. Run
+    <a href="golden_path_adoption.py">golden_path_adoption.py</a> yourself
+    against <a href="services.json">services.json</a> and
+    <a href="golden_path_capabilities.json">golden_path_capabilities.json</a>
+    to confirm the starting point, then open
+    <a href="policy-worksheet.md">policy-worksheet.md</a> and fill in
+    every placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished order.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="capability_backlog.json">capability_backlog.json (given &mdash; don't edit)</a>
+    <a href="services.json">services.json (given &mdash; don't edit)</a>
+    <a href="golden_path_capabilities.json">golden_path_capabilities.json (given &mdash; don't edit)</a>
+    <a href="golden_path_adoption.py">golden_path_adoption.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A build order for all five backlog items</strong>, with a
+    reason for each position that engages with dependency structure — not
+    just "high impact first," but which items are individually useless
+    without another, and which one is genuinely independent.</li>
+    <li><strong>Where the `batch-job` adoption-problem fix fits</strong>
+    relative to the model-serving capability-gap work — same roadmap,
+    same priority queue, or a parallel track a platform team can run at
+    the same time without one blocking the other?</li>
+    <li><strong>Success metrics specific enough to catch the lesson's
+    exact mistake</strong> — a dashboard number that looks like progress
+    without measuring whether the six model-serving teams actually
+    migrated off their bespoke setups.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what you'd actually say to leadership if
+      <code>gpu-node-pool-scheduling</code> slips by several weeks and
+      there's pressure to show something shipped in the meantime — Part 4
+      of the worksheet asks you to reason through this directly.</li>
+    <li>Consider what a sixth backlog item might look like if a re-ranker
+      model (mentioned in the lesson's "Go Deeper" box) joined
+      <code>answer-svc</code>-style services next quarter — does your
+      sequencing logic generalize, or was it accidentally specific to
+      exactly these five items?</li>
+    <li>Think about who should own the "did teams actually migrate"
+      metric once the capability ships — the platform team itself, or
+      someone with less incentive to declare early success?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues the roadmap should build
+      <code>gpu-cost-quota-dashboard</code> before
+      <code>gpu-node-pool-scheduling</code>, reasoning that "finance needs
+      cost visibility before we let any GPU spend happen at all, so cost
+      controls should come first." Using this scenario's own dependency
+      table, explain concretely why that ordering doesn't actually reduce
+      risk the way it sounds like it should, and what a better argument
+      for early cost visibility would need to establish instead.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a roadmap to build AI platform capabilities" and getting back a generic prioritization matrix (impact vs. effort) that never actually engages with which items are jointly dependent on each other, and never proposes a metric more specific than "adoption." A useful prompt has to hand over the backlog's actual dependency notes and ask explicitly for a sequencing justification and a migration-specific success metric, not just a priority score.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Sequence this 5-item platform capability backlog and define success metrics, given these dependencies..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it correctly sequence the two
+        jointly-dependent items before the independent one, does it treat
+        the cost dashboard as lower priority than the hard blockers, and
+        does it propose a migration-rate metric specific enough to have
+        caught the lesson's actual failure, rather than a generic
+        "adoption %" number? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run an internal developer platform. Our current golden path supports
+"web", "batch-job", and "data-pipeline" service types but NOT
+"model-serving" -- 6 of 6 model-serving services are on bespoke,
+hand-rolled setups (0% adoption). Separately, "batch-job" has a real but
+different problem: it IS supported, but only 1 of 5 batch-job services use
+it (20% adoption), because onboarding requires a manual platform-team
+ticket instead of self-service.
+
+Here's my capability backlog for closing the model-serving gap:
+1. gpu-node-pool-scheduling (6 weeks) -- hard blocker, nothing else in
+   this list produces a runnable model-serving deployment without it.
+2. model-artifact-mounting (3 weeks) -- loads a model checkpoint into the
+   container at startup; jointly required with GPU scheduling, useless
+   without it.
+3. warmup-aware-health-check (1 week) -- cheap fix; without it, deployments
+   get killed by the default readiness probe before the model finishes
+   loading, even once GPU scheduling and mounting both exist.
+4. batch-job-self-service-onboarding (2 weeks) -- fixes the separate
+   batch-job adoption problem; independent of the model-serving
+   dependency chain.
+5. gpu-cost-quota-dashboard (4 weeks) -- not a blocker to start deploying,
+   but wanted for cost visibility once teams are running production
+   workloads on shared GPU infrastructure at scale.
+
+Sequence these 5 items into a build order and justify each position based
+on dependency structure, not just "impact." Decide whether item 4 belongs
+in the same priority queue as the model-serving items or can run in
+parallel. Then define specific success metrics for this initiative that
+would catch the following failure mode: a previous platform team built a
+well-designed capability, and a dashboard showed "78% of services on the
+golden path" -- which was true, but hid the fact that it was ~0% of the
+specific team population (ML teams) the initiative was actually for.
+Propose a metric that couldn't be fooled the same way.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Diagnosing a capability gap is Core-path knowledge — the analyzer
+      tells you model-serving adoption is 0% and why. Deciding what to
+      build first when five candidate fixes have real dependencies on each
+      other, recognizing that a capability-gap fix and an adoption-problem
+      fix are different kinds of work that don't have to compete for the
+      same roadmap slot, and designing a success metric specific enough to
+      catch a well-built feature nobody actually adopted — before two
+      years pass, not after — is the architect-level judgment this
+      project is built to teach. It's the same judgment call, one level
+      up, that Part 2's worked scenario shows going wrong in real time.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

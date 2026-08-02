@@ -1,0 +1,14 @@
+{
+  "team-checkout": {
+    "token_quota": 20000,
+    "tokens_used": 12000
+  },
+  "team-search": {
+    "token_quota": 5000,
+    "tokens_used": 4700
+  },
+  "team-docs": {
+    "token_quota": 8000,
+    "tokens_used": 1000
+  }
+}

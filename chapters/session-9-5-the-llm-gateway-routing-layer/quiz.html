@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.5 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 9.5: The LLM Gateway / Routing Layer — instant Check-button feedback on credential surfaces, live routing, exact-match vs. semantic caching, and centralized quota enforcement.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-5" data-chapter-id="session-9-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Session 9.5 Quiz</span>
+  <h1>The LLM Gateway / Routing Layer</h1>
+  <p>
+    Fill in each blank, then press its <strong>Check</strong> button (or press
+    Enter) to see instantly if you're right. There's no penalty for guessing
+    again &mdash; try until you get it. Answer from memory first; that's the
+    whole point of a recall check.
+  </p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> An LLM gateway is the one
+      internal service every application authenticates to, instead of
+      authenticating directly to a model <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="provider" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> Centralizing real
+      provider credentials at one gateway shrinks the
+      <code>____</code> <code>____</code> to a single, more auditable
+      place.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="credential surface" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> A gateway turns Session
+      1.3's filter-then-rank model-selection framework into
+      <code>____</code> infrastructure &mdash; a decision made per request,
+      not once at development time.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="live" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> Provider
+      <code>____</code> falls out of the same routing mechanism &mdash; one
+      shared policy reroutes every application's traffic when a provider
+      goes down, instead of each team needing its own fallback logic.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="failover" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span>
+      <code>____</code> caching compares prompt meaning via embedding
+      similarity and can serve a cached answer for a similar-but-not-identical
+      prompt, unlike exact-match caching.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="Semantic,semantic" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> The entire risk of
+      semantic caching is managed by one number: the similarity
+      <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="threshold" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> Per-team
+      <code>____</code> enforced centrally at the gateway stop one team's
+      bug from silently exhausting a shared budget or tripping a
+      provider-level limit that blocks everyone else too.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="quotas,quota" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> Because a gateway
+      already sees which team made every request and what it cost, it gives
+      cost <code>____</code> as a natural byproduct, previewing Week 11's
+      FinOps content.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="visibility,attribution" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 Perfect score! You've got credential surfaces, live routing, the caching threshold trade-off, and centralized quota enforcement down &mdash; on to the exercises.
+    </div>
+
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

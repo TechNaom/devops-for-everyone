@@ -1,0 +1,30 @@
+[
+  {"name": "checkout-api",        "team": "commerce",     "service_type": "web",           "uses_golden_path": true},
+  {"name": "cart-api",            "team": "commerce",     "service_type": "web",           "uses_golden_path": true},
+  {"name": "pricing-api",         "team": "commerce",     "service_type": "web",           "uses_golden_path": true},
+  {"name": "search-api",          "team": "discovery",    "service_type": "web",           "uses_golden_path": true},
+  {"name": "recommendations-api", "team": "discovery",    "service_type": "web",           "uses_golden_path": true},
+  {"name": "notifications-api",   "team": "growth",       "service_type": "web",           "uses_golden_path": true},
+  {"name": "auth-api",            "team": "platform",     "service_type": "web",           "uses_golden_path": true},
+  {"name": "profile-api",         "team": "identity",     "service_type": "web",           "uses_golden_path": true},
+  {"name": "billing-api",         "team": "finance-eng",  "service_type": "web",           "uses_golden_path": true},
+  {"name": "legacy-orders-api",   "team": "commerce",     "service_type": "web",           "uses_golden_path": false},
+
+  {"name": "fraud-scoring-model",     "team": "risk-ml",      "service_type": "model-serving", "uses_golden_path": false},
+  {"name": "recsys-ranker",           "team": "discovery-ml",  "service_type": "model-serving", "uses_golden_path": false},
+  {"name": "support-triage-llm",      "team": "cx-ml",         "service_type": "model-serving", "uses_golden_path": false},
+  {"name": "demand-forecast-model",   "team": "supply-ml",     "service_type": "model-serving", "uses_golden_path": false},
+  {"name": "image-moderation-model",  "team": "trust-safety-ml","service_type": "model-serving", "uses_golden_path": false},
+  {"name": "search-embedding-model",  "team": "discovery-ml",  "service_type": "model-serving", "uses_golden_path": false},
+
+  {"name": "nightly-reconciliation",  "team": "finance-eng",   "service_type": "batch-job", "uses_golden_path": true},
+  {"name": "invoice-generation",      "team": "finance-eng",   "service_type": "batch-job", "uses_golden_path": false},
+  {"name": "warehouse-sync",          "team": "supply",        "service_type": "batch-job", "uses_golden_path": false},
+  {"name": "churn-report",            "team": "growth",        "service_type": "batch-job", "uses_golden_path": false},
+  {"name": "tax-recalc",              "team": "finance-eng",   "service_type": "batch-job", "uses_golden_path": false},
+
+  {"name": "clickstream-ingest",      "team": "data-platform", "service_type": "data-pipeline", "uses_golden_path": true},
+  {"name": "orders-cdc",              "team": "data-platform", "service_type": "data-pipeline", "uses_golden_path": true},
+  {"name": "user-events-pipeline",    "team": "data-platform", "service_type": "data-pipeline", "uses_golden_path": true},
+  {"name": "inventory-sync-pipeline", "team": "supply",        "service_type": "data-pipeline", "uses_golden_path": true}
+]

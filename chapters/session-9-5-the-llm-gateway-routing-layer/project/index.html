@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.5 Project: Cache-Threshold and Quota-Exhaustion Policy — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 9.5 — design a gateway's semantic-cache similarity-threshold policy and its quota-exhaustion response policy (hard reject vs. degrade vs. queue), grounded in real quota and cache-near-miss data.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.5 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Cache-Threshold and Quota-Exhaustion Policy for a Real Gateway</h1>
+  <p>
+    The Pro-path build for this session: design a gateway's
+    <strong>semantic-cache similarity-threshold policy</strong> and its
+    <strong>quota-exhaustion response policy</strong> &mdash; not new code,
+    a written policy grounded in two pieces of real data the Core exercise's
+    simulator skipped past. The Core exercise's <code>gateway_sim.py</code>
+    only has one move when a team's quota would be exceeded &mdash;
+    <code>REJECTED</code>, full stop &mdash; and it only implements
+    exact-match caching, with no semantic layer at all. This project hands
+    you a team on the edge of its quota and a log of real near-miss cache
+    candidates where similarity score alone does not reliably tell you
+    whether serving the cached answer would be correct.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement routing, exact-match caching, and a single-mode
+                quota check (allow or reject) against fixed data.
+This project:   given real quota-exhaustion and cache-near-miss data,
+                design what the gateway should actually DO under both
+                kinds of pressure -- a quota decision that isn't just
+                allow/reject, and a caching policy that has to admit
+                similarity scores alone cannot be trusted to separate
+                safe matches from wrong ones.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through the <code>growth</code> team's quota state and all eight rows of
+    the semantic-cache log, including the pattern that makes a single
+    similarity threshold indefensible on its own. Open
+    <a href="gateway_state.json">gateway_state.json</a> and
+    <a href="semantic_cache_log.json">semantic_cache_log.json</a> yourself
+    and check the claim directly, then open
+    <a href="policy-worksheet.md">policy-worksheet.md</a> and fill in every
+    placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished policy.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="gateway_state.json">gateway_state.json (given &mdash; don't edit)</a>
+    <a href="semantic_cache_log.json">semantic_cache_log.json (given &mdash; don't edit)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A quota-exhaustion response for the pending request</strong> &mdash; hard reject, degrade to a cheaper model, or queue for the next window &mdash; plus general rules for `"cost"`-tagged vs. `"capability"`-tagged requests, and whether how far over budget a request would go should change the response.</li>
+    <li><strong>A semantic-cache similarity-threshold policy</strong> that actually accounts for this scenario's log &mdash; where a single global threshold provably cannot separate every safe match from every unsafe one &mdash; including whether some prompt categories should use a different threshold, or skip semantic caching entirely.</li>
+    <li><strong>An honest accounting of what similarity score alone can and can't tell you</strong>, and what additional signal (a second verification call, human review of near-threshold hits, category-based rules) would actually reduce the error rate a threshold-only policy still has.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what it would take to detect, automatically, that a request like <code>c2</code>, <code>c5</code>, or <code>c8</code> is contract/legal-adjacent, without a human manually tagging every prompt. Would a keyword list be good enough, or does it need something more robust?</li>
+    <li>Consider whether your quota-exhaustion policy would survive a request that's <em>exactly</em> at the boundary &mdash; one token over budget versus one token under. Does your rule create a cliff-edge incentive to shave a request's estimated size just to sneak under, and if so, is that a problem worth designing around?</li>
+    <li>Trace through what would happen if a new team joined the gateway next quarter with a much larger quota and much higher-stakes prompts (say, a legal team). Does your Part 2 category-based caching policy already generalize to them, or does it need a new category defined explicitly?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest, safest semantic-cache policy is
+      "just raise the threshold until there are zero unsafe matches in the
+      log, and use that number everywhere." Using this scenario's own eight
+      cache-log entries &mdash; specifically that the threshold needed to
+      exclude every unsafe match (above 0.94) also excludes <code>c3</code>
+      and <code>c4</code>, two genuinely safe matches &mdash; explain
+      concretely what this "safest possible" policy actually costs the
+      gateway, and why a policy that's technically zero-error on this log
+      isn't automatically the right one to ship.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a good similarity threshold for semantic caching" and getting back a single confident number with no acknowledgment that the number can't actually separate this log's safe and unsafe matches. A useful prompt has to hand over the actual data, including the specific pairs where similarity misleads, and ask explicitly whether a single global threshold is even the right shape of answer.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a semantic-cache threshold policy and a quota-exhaustion response policy for an LLM gateway, given this data..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it notice the threshold overlap in
+        the data before proposing a number, does it propose category-based
+        rules rather than one global threshold, and does it distinguish how
+        `"cost"` vs. `"capability"`-tagged requests should be treated
+        differently under quota exhaustion? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run an LLM gateway for an org with several internal teams. I need two
+policies designed and justified, not just implemented in code.
+
+QUOTA EXHAUSTION: team "growth" has used 2,800 of its 5,000-token budget
+this window. The next pending request is tagged "capability" (the caller
+explicitly asked for a frontier-capability model, not cost-optimization)
+and is estimated at 2,600 tokens -- it would push usage to 5,400, over
+budget. The gateway currently has exactly one move: hard reject. I want you
+to design a policy that also considers degrading the request to a cheaper
+model, or queuing it for the next window, and to give general rules for how
+"cost"-tagged vs. "capability"-tagged requests should be treated
+differently when they'd exceed quota, and whether the magnitude of the
+overage (barely over vs. wildly over) should change the response.
+
+SEMANTIC CACHE THRESHOLD: here are 8 real (new_prompt, cached_prompt)
+pairs with a similarity score and a ground-truth column showing whether
+serving the cached answer would actually have been correct: [paste
+semantic_cache_log.json here]. Notice the similarity scores do NOT cleanly
+separate safe from unsafe matches -- a 0.89-similarity pair is safe while a
+0.90-similarity pair is not. Design a caching policy that accounts for
+this: should there be one global threshold, or should it vary by prompt
+category? Which categories in this data are most at risk, and what
+additional signal beyond the similarity score itself would reduce the
+error rate?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A gateway that only ever hard-rejects on quota exhaustion, or that
+      trusts a single similarity number to gate every cache hit regardless
+      of what's actually being asked, is technically "working" the same way
+      a release pipeline with no distinction between app-layer and
+      model-artifact changes is technically "working" — right up until the
+      one case it wasn't designed for causes real damage. Writing a working
+      gateway simulator is Core-path knowledge; recognizing that quota
+      exhaustion has more than one legitimate response depending on what
+      the caller actually needs, and that a semantic cache's similarity
+      score is a useful signal but not a sufficient one on its own — that's
+      the architect-level judgment this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

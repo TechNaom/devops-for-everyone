@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 9.3: Platform Engineering — build a golden-path adoption analyzer that distinguishes a capability gap from an adoption problem by service type.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-3" data-chapter-id="session-9-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.3 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Golden-Path Adoption Analyzer</h1>
+  <p>
+    This chapter's whole point is that a platform's value is measured by
+    actual adoption, not by how elegant its abstraction looks &mdash; and
+    that low adoption can mean two very different things needing two very
+    different fixes. You've been handed <code>services.json</code> (25
+    internal services, each tagged with its team, service type, and
+    whether it's on the golden path or a bespoke setup) and
+    <code>golden_path_capabilities.json</code> (which service types the
+    golden path actually supports today). Your job is to complete a small
+    Python script that computes adoption rate by service type and
+    distinguishes a genuine <strong>capability gap</strong> from a real
+    <strong>adoption problem</strong>.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real platform or cloud account is required for this exercise
+    &mdash; everything runs against two local JSON files with stdlib-only
+    Python, exactly like Session 8.1's release-gate exercise. You'll need
+    Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="services.json">services.json (given &mdash; don't edit)</a>
+    <a href="golden_path_capabilities.json">golden_path_capabilities.json (given &mdash; don't edit)</a>
+    <a href="golden_path_adoption.py">golden_path_adoption.py (the file you complete)</a>
+    <a href="solution/golden_path_adoption.py">solution/golden_path_adoption.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>golden_path_adoption.py</code>, open both
+      files. Note that <code>services.json</code> lists 25 services across
+      four service types, and <code>golden_path_capabilities.json</code>
+      declares which of those four types the golden path actually
+      supports today &mdash; and which one it explicitly doesn't. Predict,
+      before running anything: which service type do you expect to have
+      the lowest adoption, and for which of the two reasons?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>adoption_rate_by_type</code></h3>
+    <p>
+      Given the list of services, return a dict keyed by service type with
+      the total count, the count on the golden path, and the adoption
+      percentage (rounded to 1 decimal place) for each type.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>capability_gap_types</code> and <code>classify_low_adoption</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>capability_gap_types(capabilities)
+  -> sorted list of service types the golden path does NOT support at all
+
+classify_low_adoption(adoption_by_type, gap_types, threshold_pct)
+  -> for every service type BELOW threshold_pct, a dict entry labeled:
+       "capability_gap"   if the type is in gap_types
+       "adoption_problem" if the type is supported but still under-adopted
+  -> types AT OR ABOVE threshold_pct are left out of the result entirely</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running
+      <code>golden_path_adoption.py</code> against the given files prints a
+      full adoption report, with every low-adoption service type labeled
+      with the correct classification and a matching fix.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile golden_path_adoption.py
+python golden_path_adoption.py services.json golden_path_capabilities.json
+python golden_path_adoption.py services.json golden_path_capabilities.json 25</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      next two should each print a full adoption report (no stack traces)
+      once your three functions are implemented &mdash; and both should
+      still classify <code>model-serving</code> as a capability gap and
+      <code>batch-job</code> as an adoption problem, because that
+      classification depends on <em>why</em> adoption is low, not on the
+      threshold you pick.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the report so it just lists every
+      service type below the threshold as "needs platform attention,"
+      without the capability-gap vs. adoption-problem split &mdash; "the
+      platform team will figure out the right fix once they look into
+      it." Using this chapter's Sub-topic 2 and the worked scenario about
+      the ML team's deployment CLI, explain concretely what a platform
+      team is likely to get wrong if they act on an undifferentiated "low
+      adoption" list instead of a classified one &mdash; and why the two
+      categories in this exercise call for genuinely different work, not
+      just a difference in wording.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that reports platform adoption by service type" gets you a report that flags low numbers without explaining <em>why</em> they're low &mdash; which is exactly the distinction this exercise is built to teach. A good prompt has to specify the two-category classification (capability gap vs. adoption problem) and the exact rule for telling them apart explicitly, rather than leaving "why is this low" as something the reader has to infer themselves.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that reports golden-path adoption by service type and distinguishes..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it compute adoption percentage per
+        service type correctly, does it check the platform's declared
+        capabilities before concluding a service type is under-adopted
+        by choice, and does it clearly separate "capability gap" findings
+        from "adoption problem" findings with different recommended fixes,
+        rather than just flagging every low number the same way? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reports internal platform
+adoption. It takes `services.json` (a list of services, each with
+"service_type", "team", and "uses_golden_path": true/false) and
+`golden_path_capabilities.json` (a dict of service_type -> {"supported":
+true/false, "notes": "..."} describing what the platform's golden path
+currently supports).
+
+Compute adoption rate (percentage on the golden path) per service type.
+Then, for every service type below a given adoption threshold (default
+50%), classify WHY adoption is low into exactly one of two categories:
+
+1. "capability_gap" -- the golden path's capabilities file marks this
+   service type as NOT supported at all. No amount of encouraging teams
+   to adopt it will help; the platform team has to build the missing
+   capability first.
+2. "adoption_problem" -- the capabilities file marks this service type as
+   supported, but adoption is still low. This is a usability, awareness,
+   or trust issue with the paved road itself, not a missing feature.
+
+Service types at or above the threshold should not appear in the
+low-adoption findings at all. Print a report showing overall adoption,
+per-type adoption numbers, and the low-adoption findings with their
+classification and a distinct recommended next step for each category.
+Then explain: what would a platform team likely do wrong if they acted on
+an undifferentiated "these types have low adoption" list instead of one
+that separates capability gaps from adoption problems?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/golden_path_adoption.py">solution/golden_path_adoption.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every finding.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

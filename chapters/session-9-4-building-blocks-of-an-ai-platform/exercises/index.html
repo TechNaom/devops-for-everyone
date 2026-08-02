@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 9.4: Building Blocks of an AI Platform — build a training/serving skew detector that compares offline training feature stats against live serving feature stats and flags likely skew.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-4" data-chapter-id="session-9-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.4 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Training/Serving Skew Detector</h1>
+  <p>
+    This chapter's whole point is that training/serving skew is silent
+    &mdash; a feature computed one way offline and a slightly different way
+    live doesn't throw an error, it just quietly feeds the model a
+    different distribution than it was trained on. You've been handed
+    <code>training_feature_stats.json</code> (summary statistics from the
+    offline training pipeline) and <code>serving_feature_stats.json</code>
+    (the same features' statistics from live serving traffic). Your job is
+    to complete a small Python script that classifies every shared feature
+    as <code>STABLE</code>, <code>EXPECTED_VARIANCE</code>, or
+    <code>LIKELY_SKEW</code> &mdash; distinguishing small, normal
+    statistical noise from a real skew bug worth investigating.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real feature store or serving system is required for this exercise
+    &mdash; everything runs against two local JSON files with stdlib-only
+    Python, exactly like Session 7.1's drift-detector exercise. This is the
+    same declared-vs-observed comparison shape, applied to feature
+    distributions instead of infrastructure config. You'll need Python 3
+    installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="training_feature_stats.json">training_feature_stats.json (given &mdash; don't edit)</a>
+    <a href="serving_feature_stats.json">serving_feature_stats.json (given &mdash; don't edit)</a>
+    <a href="skew_detector.py">skew_detector.py (the file you complete)</a>
+    <a href="solution/skew_detector.py">solution/skew_detector.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>skew_detector.py</code>, open both files. Each
+      is keyed by feature name, with <code>mean</code>, <code>min</code>,
+      <code>max</code>, and <code>null_rate</code> for that feature. Notice
+      that one feature (<code>email_open_rate_30d</code>) appears only in
+      training, and one (<code>loyalty_tier_score</code>) appears only in
+      serving. Predict, before running anything: for the six features that
+      appear in both files, which one do you expect to look the most
+      different between the two?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>diff_features</code></h3>
+    <p>
+      Given the two loaded dicts, return the three sets Session 7.1's
+      <code>diff_keys</code> already taught you to compute: features only in
+      serving (<code>added</code>), features only in training
+      (<code>missing</code>), and features in both (<code>common</code>).
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>compute_feature_drift</code> and <code>classify_feature</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>compute_feature_drift(train_stat, serve_stat)
+  -> a list of 4 rows (mean, min, max, null_rate), each with
+     train value, serving value, a computed diff, and whether
+     it's flagged (relative diff for mean/min/max, absolute
+     diff for null_rate)
+
+classify_feature(drift_rows)
+  -> "LIKELY_SKEW" if any row is flagged
+  -> "EXPECTED_VARIANCE" if nothing's flagged but at least one
+     row crosses the lower variance threshold
+  -> "STABLE" otherwise</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>skew_detector.py</code>
+      against the given files prints a full per-feature report plus a
+      summary, classifying every shared feature.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile skew_detector.py
+python skew_detector.py training_feature_stats.json serving_feature_stats.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full per-feature drift report plus a summary
+      once your three functions are implemented &mdash; no stack traces,
+      and one feature (<code>days_since_last_purchase</code>) should come
+      back <code>LIKELY_SKEW</code>.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the detector to use a single
+      threshold for everything &mdash; "just flag anything more than 10%
+      different, why bother with a separate rule for <code>null_rate</code>
+      and a lower 'expected variance' tier?" Using this chapter's Sub-topic
+      2, explain concretely why <code>null_rate</code> needs an
+      <em>absolute</em> difference threshold rather than a relative one
+      (hint: what happens to a relative-difference calculation when the
+      training-side <code>null_rate</code> is <code>0.0</code>?), and why
+      collapsing <code>EXPECTED_VARIANCE</code> and <code>LIKELY_SKEW</code>
+      into one tier would make the report less useful, not more, for
+      someone triaging a real incident.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that compares two JSON files and finds differences" gets you a generic diff tool that treats every metric the same way &mdash; a relative-percentage comparison that breaks the moment a training-side value is zero, and a single flag/no-flag outcome that can't distinguish "this is a real bug" from "this is normal week-to-week noise." A good prompt has to specify the metric-specific comparison rules (relative for mean/min/max, absolute for a 0..1 proportion like null_rate) and the three-tier outcome explicitly, rather than leaving those as implementation details an assistant will guess at.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that compares training and serving feature statistics and flags likely skew..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it use a relative difference for
+        mean/min/max and an absolute difference for null_rate, does it
+        produce three distinct classification tiers rather than a binary
+        flag, and does it handle a training-side value of zero without
+        dividing by it directly? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that detects training/serving feature
+skew. It takes `training_feature_stats.json` and
+`serving_feature_stats.json`, each keyed by feature name with fields mean,
+min, max, and null_rate.
+
+First, compute which features exist only in serving, only in training, and
+in both -- report the only-in-one-side features separately (a feature
+missing from serving likely means a broken pipeline step; a feature
+untracked in training likely means it hasn't been backfilled yet).
+
+For every feature present in both files, compare mean/min/max using a
+RELATIVE difference (abs(serving - train) / max(abs(train), 1e-9), to
+avoid dividing by zero when train is 0), and compare null_rate using an
+ABSOLUTE difference, since it's already a 0..1 proportion where a relative
+comparison breaks down near zero.
+
+Classify each feature into exactly one of three tiers:
+1. LIKELY_SKEW if any metric's diff crosses a "skew" threshold (15% relative
+   for mean/min/max, 2 percentage points absolute for null_rate)
+2. EXPECTED_VARIANCE if nothing crosses the skew threshold, but at least one
+   metric crosses a lower "variance" threshold (5% relative, 0.5 percentage
+   points absolute) -- notable but not alarming
+3. STABLE otherwise
+
+Print a full per-feature report showing every metric's train value, serving
+value, and diff, plus a summary count of features in each tier. Then explain
+why null_rate specifically needs an absolute rather than relative threshold,
+and why collapsing EXPECTED_VARIANCE into LIKELY_SKEW would make the report
+less useful for someone triaging a real incident.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/skew_detector.py">solution/skew_detector.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every classification.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

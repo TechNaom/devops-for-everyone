@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.2 Project: Scaling a Landing Zone from 3 to 30 AI Teams — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 9.2 — design the OU structure, guardrail-per-OU policy, and account-vending SLA for a company scaling from 3 to 30 AI teams sharing GPU capacity, starting from a landing zone that already produced one shadow account.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.2 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Scaling a Landing Zone from 3 to 30 AI Teams</h1>
+  <p>
+    The Pro-path build for this session: design the <strong>OU structure, a
+    guardrail-per-OU policy, and an account-vending SLA</strong> for a
+    company scaling from 3 to 30 AI teams sharing GPU capacity &mdash; not
+    new code, a written policy that decides how many Organizational Units
+    exist, what each one requires, and specifically how fast a legitimate
+    account or GPU-capacity request has to be fulfilled to make a shadow
+    account genuinely unattractive to create. The Core exercise's
+    <code>guardrail_checker.py</code> only ever checks accounts that
+    already exist against OUs that already exist. This project hands you a
+    landing zone that's about to grow 10x, and a report that already found
+    one shadow account the current, informal setup produced &mdash; before
+    the growth even starts.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement a compliance checker against an ALREADY-DESIGNED
+                OU structure and guardrail set, for accounts that already
+                exist.
+This project:   given a landing zone that already produced a shadow
+                account at just 3-team scale, DESIGN the OU structure,
+                guardrail policy, and account-vending SLA that has to hold
+                up at 30-team scale -- including a GPU-specific OU built
+                around pooling instead of per-team allocation, and an SLA
+                fast enough that the sanctioned path beats a personal
+                credit card on speed, not just on paper.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through the company's current, informal 3-team landing zone and the
+    shadow account it already produced. Run
+    <a href="guardrail_checker.py">guardrail_checker.py</a> yourself against
+    <a href="current_org_structure.json">current_org_structure.json</a> and
+    <a href="current_account_configs.json">current_account_configs.json</a>
+    to see exactly what the current setup does and doesn't catch, then open
+    <a href="policy-worksheet.md">policy-worksheet.md</a> and fill in every
+    placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="current_org_structure.json">current_org_structure.json (given &mdash; don't edit)</a>
+    <a href="current_account_configs.json">current_account_configs.json (given &mdash; don't edit)</a>
+    <a href="guardrail_checker.py">guardrail_checker.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>An OU structure for 30 teams sharing GPU capacity</strong> &mdash; including a decision about whether GPU accounts should be one-per-team or pooled, justified using the pooling argument from the lesson, not just "more of the current structure, bigger."</li>
+    <li><strong>A guardrail-per-OU policy that tracks what each OU is actually for</strong> &mdash; using this chapter's own three reasons against one shared account (blast radius, billing, compliance) to justify at least one guardrail choice per OU, rather than picking a strictness level arbitrarily.</li>
+    <li><strong>A concrete, published account-vending SLA</strong> &mdash; specific turnaround-time targets for a plain sandbox request versus a GPU-capacity request, an escalation path for when the SLA can't be met, and a way to actually verify the SLA holds over time rather than being a promise nobody measures.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what you'd actually do with <code>team-charlie-personal-gpu-demo</code> right now &mdash; not hypothetically, but as a real decommissioning or migration plan, given that it's already sitting there with real workloads and none of the landing zone's guardrails.</li>
+    <li>Consider whether your SLA numbers would survive contact with a genuinely scarce resource &mdash; if the org's total GPU capacity really can't satisfy every request within your target turnaround, what does your escalation path actually do differently from just quietly missing the SLA?</li>
+    <li>Trace through what happens to your OU structure if the company later needs a second, geographically separate GPU pool (for latency or data-residency reasons). Does your Part 1 design already generalize to more than one shared GPU OU, or does it quietly assume there's only ever one?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest fix for the shadow-account
+      problem is a stricter enforcement rule: block any cloud account
+      signup that isn't billed to a corporate card tied to the
+      account-vending pipeline. Using this scenario's own shadow account
+      &mdash; created specifically because the sanctioned process was too
+      slow for a real deadline &mdash; explain concretely why enforcement
+      alone, without also fixing the account-vending SLA, would likely
+      produce a <em>different</em> workaround rather than eliminating the
+      underlying problem, and what that implies about which fix actually
+      has to come first.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a landing zone design for a growing AI company" and getting back a generic OU diagram that never actually engages with this scenario's central tension &mdash; that stricter guardrails without a faster sanctioned path just produce a more creative workaround, not fewer of them. A useful prompt has to hand over the specific already-happened shadow-account incident and ask explicitly for an SLA design, not just an OU diagram.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a landing zone OU structure and account-vending SLA for a company scaling from 3 to 30 AI teams..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it propose pooling GPU capacity
+        rather than one-account-per-team, does it attach a concrete SLA
+        number with an escalation path rather than just "guardrails should
+        be enforced," and does it address the existing shadow account
+        directly instead of only designing forward from a clean slate?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>My company runs a cloud landing zone with two Organizational Units today:
+Production (one account) and Sandbox (one account per team, currently 3
+teams). We're scaling to 30 AI teams over the next year, all needing GPU
+training/fine-tuning capacity. The current account-vending process is
+informal -- a platform engineer manually sets up each new sandbox account
+by hand, with no published turnaround-time commitment.
+
+This has already caused one real incident: a team facing a 5-day deadline,
+unable to get GPU capacity through the (informal, ~3-week) process in
+time, created an unauthorized personal-card-billed cloud account instead.
+It has none of our landing zone's guardrails -- no centralized logging, no
+network isolation, no MFA requirement -- and security only discovered it
+during a routine expense review.
+
+Design:
+1. An OU structure that scales to 30 teams, specifically addressing
+   whether GPU capacity should be one account per team or pooled across a
+   smaller number of shared GPU accounts, and why.
+2. A guardrail policy per OU (Production, Sandbox, SharedServices, and
+   whatever GPU-specific OU you propose), justified by blast-radius,
+   billing-attribution, and compliance-isolation reasoning -- not just an
+   arbitrary strictness level per OU.
+3. A concrete, published account-vending SLA: turnaround time for a plain
+   sandbox request vs. a GPU-capacity request, an escalation path for when
+   the SLA can't be met, and how you'd verify the SLA is actually being
+   met over time.
+4. What to actually do about the existing shadow account right now --
+   immediate deletion, migration into the landing zone, or something else
+   -- and whether disciplining the individual who created it is the right
+   primary response, given that they were reacting to a process that was
+   genuinely too slow for their deadline.
+
+Be specific about numbers and mechanisms, not just principles -- "guardrails
+should be enforced" isn't a design, a turnaround-time target with an
+escalation path is.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A landing zone that only defines guardrails, with no commitment to
+      how fast a legitimate request actually gets fulfilled, is exactly the
+      setup that produces a shadow account nobody catches until an expense
+      report surfaces it. Writing a working guardrail checker is Core-path
+      knowledge; recognizing that GPU capacity behaves differently from
+      ordinary infrastructure and needs pooling rather than per-team
+      accounts, designing guardrails that track what each OU is actually
+      for rather than applying one strictness level everywhere, and
+      treating account-vending speed as a governance requirement in its own
+      right rather than an afterthought behind the guardrails &mdash;
+      that's the architect-level judgment this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

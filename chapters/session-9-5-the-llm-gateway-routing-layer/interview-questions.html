@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 9.5: The LLM Gateway / Routing Layer — strong-answer, red-flag, and follow-up breakdowns on credential surfaces, live routing, semantic-cache threshold trade-offs, and centralized quota enforcement, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-5" data-chapter-id="session-9-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: The LLM Gateway / Routing Layer</h1>
+  <p>
+    Interviewers reach for questions like these because "we route our LLM
+    calls through a gateway" and "I can tell you exactly what centralizing
+    credentials, routing, caching, and quotas actually buys you — and where
+    each of those mechanisms can still fail" are very different claims, and
+    the gap between them shows up fast under follow-up. Each question below
+    includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why route every application's LLM calls through an internal gateway instead of letting each team call the provider directly? What does centralizing credentials actually buy you?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Without a gateway, every application holds a real provider API key and independently implements routing, retries, and cost tracking. A gateway becomes the one internal service every application authenticates to instead, and the only thing holding real provider credentials — which shrinks the credential surface (the full set of places a secret is stored or could leak from) to a single, more auditable place, even though the number of things making LLM calls hasn't changed. It's the same argument Session 8.3 made for GitOps's pull-based deployment over push-based CI credentials — don't hand every caller a credential that can act directly against the thing you actually care about protecting; let one small, heavily monitored service hold it instead.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a gateway as "just a proxy" without naming the credential-surface argument specifically. Also a red flag: treating this as purely a security nicety rather than acknowledging it's also the enabling mechanism for routing, caching, and quota enforcement — those only work because the gateway sits in the request path in the first place.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If an application's internal gateway token leaks, is that as bad as a real provider API key leaking?" (Strong answer: no — a leaked gateway token is scoped to whatever that specific application is allowed to do through the gateway, likely rate-limited and quota-bound and revocable independently, whereas a leaked real provider key can typically be used directly against the provider's billing account with none of the gateway's controls in between.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain how an LLM gateway turns model selection into "live infrastructure," and how that connects to provider failover.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Without a gateway, model selection is usually a one-time decision baked into each application's code — hardcoding a specific provider and model. A gateway instead has applications tag each request with what it actually needs ("optimize for cost," "needs frontier reasoning"), and the gateway's routing policy decides, per request, which model actually serves it — the same filter-then-rank framework from Session 1.3, now evaluated live instead of once by a developer. Because routing is centralized, the same mechanism naturally extends to failover: if a provider goes down, the gateway can reroute affected traffic to a backup provider as one shared policy change, instead of every application needing its own retry-and-fallback logic that most teams won't have gotten around to writing well.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing routing as simply "load balancing" without connecting it to the filter-then-rank decision framework or explaining what changes about *when* the decision gets made (live, per-request, vs. once at development time).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What has to be true about a gateway's health-check mechanism for automatic failover to actually be safe?" (Strong answer: it needs to distinguish a genuine provider outage from a transient blip — failing over too eagerly on a single slow response risks flapping between providers, while failing over too slowly leaves every application's traffic failing longer than necessary. Some kind of sustained-failure threshold, not a single failed request, should typically trigger a reroute.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Explain the difference between exact-match and semantic LLM response caching, and why the similarity threshold is the entire risk surface of semantic caching.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Exact-match caching serves a cached response only when the new prompt's text is identical to a previously-seen one — safe, because the new request literally is the old one, but low-yield, because real traffic rarely repeats prompts character-for-character often enough to matter much. Semantic caching compares prompt meaning, typically via embedding similarity, and serves a cached response for a similar-but-not-identical prompt — much higher potential hit rate, but riskier, because two prompts can sit close together in embedding space without actually warranting the same answer. The similarity threshold is the single number managing that entire risk: too strict and the cache barely helps; too loose and it starts serving wrong-but-plausible answers to subtly different questions, with no signal to the user that anything went wrong.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming semantic caching is strictly better than exact-match without acknowledging the correctness risk at all. Also a red flag: implying there's a single "correct" threshold that works for all use cases — the right threshold depends on how costly a wrong answer actually is for that specific domain.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Given a log of near-miss cache candidates where similarity score doesn't cleanly predict correctness, how would you improve the policy beyond just picking a better number?" (Strong answer: vary the threshold — or disable semantic caching entirely — by prompt risk category, since some domains, like legal or contractual language, are exactly where small wording differences matter most and embeddings underweight that; add a cheap secondary verification call for near-threshold hits instead of trusting the score alone.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Describe a scenario where separate per-team API credentials failed to contain the blast radius of one team's bug, and explain specifically what a gateway would have done differently.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A team's feature has a bug that retries a failed LLM call in a tight loop with no backoff. Because every team calls the provider directly with its own separate key, it looks contained at first — only the buggy team's own bill and traffic are affected. But billing and rate limits turn out to be pooled at the provider level across the whole organization, even though credentials are separate — a fact nobody had reason to check until it mattered. The runaway team's volume trips the provider's org-wide rate limit, and every other team's calls start failing too, with nobody able to explain why until someone manually correlates request logs across teams. A gateway enforcing per-team quotas internally would have throttled just the buggy team's traffic at the source, before it ever reached the provider — containing the damage regardless of what the provider does underneath with pooled limits.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Concluding "separate API keys are sufficient isolation" without probing whether rate limits or billing are actually pooled underneath at the provider — that assumption is exactly what this scenario is built to break. Also a red flag: describing the fix as "give each team its own provider account" — that avoids the pooling problem but reintroduces the decentralized-credential problems Part 1 already covers, and still leaves no shared cost visibility.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you have detected this problem faster, even without a gateway in place yet?" (Strong answer: centralized logging or a shared dashboard correlating request volume across teams in near-real-time would have surfaced the anomaly before it escalated — but that's still reimplementing, ad hoc, exactly the visibility a gateway gives you as a natural byproduct of routing every request through one place.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why does centralizing rate-limiting at a gateway give you cost visibility "for free," and how does that connect to what a FinOps practice needs?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A gateway that routes every request necessarily already knows which team made it, which model served it, and how many tokens it cost — that information has to exist for routing and quota enforcement to function at all. Reporting "who spent what" then becomes a query against data the gateway was already producing, not a special project someone has to build and maintain separately. This is the same auditability argument Session 8.3 made for GitOps at a different layer: a system that already has to know the full, current state of something to do its actual job naturally becomes the trustworthy source of truth for reporting on that state. It previews Week 11's FinOps content directly — cost attribution needs to be a byproduct of normal operation, not a quarterly archaeology project, or the numbers are always stale and someone's always chasing them down after the fact.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating cost tracking and rate-limiting as two unrelated features that happen to both live at the gateway, rather than recognizing that quota enforcement structurally requires exactly the same per-team, per-request accounting that cost attribution needs.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team disputes their attributed cost, what would you want the gateway's logs to actually contain to resolve that quickly?" (Strong answer: per-request records with team, timestamp, model used, token count, routing decision, and cache-hit status — enough granularity to reconstruct exactly why a given request cost what it did, not just an aggregate daily total that can't be broken back down.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A gateway shrinks the real <code>____</code> <code>____</code> to one place by being the only thing holding real provider credentials.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="credential surface" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Routing turns Session 1.3's filter-then-rank framework into __________ infrastructure, evaluated per request instead of once at development time.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="live" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The entire risk of semantic caching is managed by one number: the similarity <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="threshold" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> In the worked scenario, separate per-team credentials didn't mean separate blast radius because the provider pooled __________ underneath them.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="rate limits,billing,rate limits and billing" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A gateway gives cost <code>____</code> as a natural byproduct of routing every request, because it already has to know who made each call and what it cost.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="visibility,attribution" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through credential surfaces, live routing, semantic-cache trade-offs, and centralized quota enforcement in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why a smaller credential surface matters, why a similarity score alone isn't sufficient, why pooled provider limits break the "separate credentials, separate blast radius" assumption), not just "we have a gateway" &mdash; always be ready to trace a hypothetical quota-exhaustion or cache-near-miss scenario through to a concrete policy decision, the way the Pro-path project's policy work does.</li>
+    <li>Pair this set with Session 9.6's mini build-day questions next, since assembling a gateway alongside this week's other AI platform building blocks is exactly what that session's lab exercises.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-9-6-week-9-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

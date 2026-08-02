@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.4 Project: Platform-Level Guardrails for Two Silent-Skew Incidents — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 9.4 — given a training/serving skew finding and a vector-DB embedding-model-version mismatch finding at the same company, design the platform-level guardrails that should have caught each before it reached production, and prioritize which to build first.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.4 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Platform-Level Guardrails for Two Silent-Skew Incidents</h1>
+  <p>
+    The Pro-path build for this session: given a scenario where <strong>a
+    training/serving skew finding and a vector-DB embedding-model-version
+    mismatch finding</strong> happen at the same company, weeks apart, design
+    the <strong>platform-level guardrails</strong> &mdash; automated checks,
+    required metadata, and promotion/index gates &mdash; that should have
+    caught each one before it ever reached production, and decide which one
+    a platform-engineering team with limited capacity should build first.
+    The Core exercise's <code>skew_detector.py</code> only ever detects a
+    skew that's already happened, after the fact. This project asks a
+    harder question: what would have needed to exist, structurally, so
+    neither incident ran silently for weeks in the first place?
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement a detector that flags feature drift, after the
+                fact, given two already-computed sets of statistics.
+This project:   given TWO real incidents built on this session's own worked
+                scenario (feature skew) and a second, parallel failure
+                (embedding-version mismatch), design the guardrails that
+                would have caught each BEFORE production -- what metadata
+                has to exist, what check has to run and when, whether a
+                promotion/index gate should block or just flag -- then make
+                a real prioritization call under limited capacity, the kind
+                of trade-off an architect actually has to defend to a
+                platform team's leadership, not just a design that looks
+                complete on paper.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through both of AnswerCo's incidents, with real data for each. Run
+    <a href="skew_detector.py">skew_detector.py</a> yourself against
+    <a href="recsys_training_feature_stats.json">recsys_training_feature_stats.json</a>
+    and <a href="recsys_serving_feature_stats.json">recsys_serving_feature_stats.json</a>
+    to reproduce Finding 1, then read the two tables in
+    <code>scenario.md</code> built from
+    <a href="vector_index_manifest.json">vector_index_manifest.json</a> and
+    <a href="query_sample_log.json">query_sample_log.json</a> to see Finding
+    2's pattern directly. Then open
+    <a href="guardrail-worksheet.md">guardrail-worksheet.md</a> and fill in
+    every placeholder. Compare against
+    <a href="guardrail-solution.md">guardrail-solution.md</a> once you've
+    made a genuine attempt &mdash; it includes the full reasoning, not just
+    a finished list.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="recsys_training_feature_stats.json">recsys_training_feature_stats.json (given &mdash; don't edit)</a>
+    <a href="recsys_serving_feature_stats.json">recsys_serving_feature_stats.json (given &mdash; don't edit)</a>
+    <a href="skew_detector.py">skew_detector.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="vector_index_manifest.json">vector_index_manifest.json (given &mdash; don't edit)</a>
+    <a href="query_sample_log.json">query_sample_log.json (given &mdash; don't edit)</a>
+    <a href="guardrail-worksheet.md">guardrail-worksheet.md (the file you complete)</a>
+    <a href="guardrail-solution.md">guardrail-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>Guardrails for Finding 1 (training/serving skew)</strong> &mdash; what automated check, what required metadata, and what promotion gate would have caught the recommendation model's skew before it ran silently for weeks, and whether a feature store alone is sufficient or ongoing monitoring is still needed on top of it.</li>
+    <li><strong>Guardrails for Finding 2 (embedding-version mismatch)</strong> &mdash; what metadata the vector-DB service needs per indexed document, what check should run and where, and how an embedding-model upgrade should be rolled out so it doesn't silently create version-mismatched search results.</li>
+    <li><strong>A real prioritization call</strong> &mdash; given capacity to build only one guardrail well this quarter, which one, and what does a deliberately partial-but-safe first version of the other one look like in the meantime?</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Both incidents took weeks to be <em>noticed</em>, even though the underlying data existed the whole time. Work out what a shared, cross-cutting fix &mdash; independent of either full guardrail &mdash; would look like, and whether it's worth building before either full solution ships.</li>
+    <li>Consider what a false positive from either guardrail would cost the team using it (a feature falsely flagged as skewed, or a search result falsely excluded for a version mismatch that doesn't actually matter for that particular document). Does your design account for tuning that trade-off, or does it treat every flag as equally certain?</li>
+    <li>Trace through what happens if AnswerCo adds a third AI system next quarter &mdash; a fraud-detection model with its own feature pipeline. Does your Finding 1 guardrail generalize to it automatically, or does your reasoning only really cover the recommendation model specifically?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the fastest, safest fix for Finding 2 is to
+      require every document to be re-indexed immediately, synchronously,
+      the moment a new embedding-model version is adopted &mdash; "no
+      mismatched vectors can exist if we never let there be a gap." Using
+      this scenario's own numbers (1,450 + 320 documents that would need
+      re-indexing under the old model, plus whatever backlog exists by the
+      time a future embedding upgrade happens), explain concretely why a
+      synchronous full-re-index requirement would likely make this problem
+      <em>worse</em> in practice, not better, and what a better-designed
+      rollout needs instead.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "guardrails to prevent ML skew bugs" and getting back a generic checklist that doesn't actually engage with either incident's specific mechanics &mdash; a real answer has to explain what data has to exist for a check to even be possible, not just assert "add monitoring." A useful prompt hands over both incidents' actual data and asks explicitly for what metadata, what check, and what gate, not just a vague "add validation" recommendation.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design platform-level guardrails for a training/serving skew incident and an embedding-version mismatch incident..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `guardrail-solution.md` &mdash; does it name specific required
+        metadata rather than a vague "track more data," does it distinguish
+        a structural fix (feature store, version-aware indexing) from an
+        ongoing monitoring check, and does it make an actual prioritization
+        call with reasoning rather than saying "build both in parallel"?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>My company had two separate AI-quality incidents in the same month, both
+undetected for weeks because nothing was actively checking for them.
+
+Incident 1: a recommendation model's `days_since_last_purchase` feature
+drifted between training and serving -- an 18%+ shift in mean value and a
+null rate that jumped from 0.5% to 4.1% -- traced to a serving-path
+refactor that dropped a timezone-conversion step the offline training
+pipeline still performs.
+
+Incident 2: a RAG-based doc search started returning bad results for a
+subset of queries after we upgraded our query-time embedding model to a
+new version without re-indexing our existing document batches (1,450 docs
+indexed under the old model, 320 more indexed later still under the old
+model, only 890 newer docs under the new model). Every query whose top
+result came from an old-model-indexed batch got flagged as a bad result by
+users; every query matching a new-model-indexed batch was fine.
+
+For each incident, design: (1) what required metadata the platform needs
+to track to make the problem detectable at all, (2) what automated check
+should run and at what point in the pipeline (training time, serving
+deploy time, index time, query time, or on a recurring schedule), and (3)
+what promotion or index gate, if any, should block a release based on that
+check.
+
+Then, given that a platform team can build a solid version of only ONE of
+these two guardrails this quarter (and a rushed, partial version of the
+other), recommend which one to build first and justify it using blast
+radius, build cost, and likelihood of recurrence -- and describe what a
+deliberately partial-but-safe stopgap for the second one should look like
+in the meantime.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Writing a detector that flags skew after the fact is Core-path
+      knowledge; recognizing that two structurally identical failures at
+      two different layers of an AI stack call for two different
+      platform-level fixes, that a fix needs the right metadata to exist
+      before any check can run at all, and making a real, defensible
+      prioritization call under limited engineering capacity instead of
+      declaring "build everything" &mdash; that's the architect-level
+      judgment this project is built to teach. A platform team that can
+      only articulate "we should add more monitoring" hasn't actually
+      designed a guardrail; one that can say exactly what metadata, what
+      check, what gate, and in what order has.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

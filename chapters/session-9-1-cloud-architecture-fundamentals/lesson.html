@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.1 Cloud Architecture Fundamentals — DevOps for Everyone</title>
+<meta name="description" content="Compute, network, storage, and IAM — a vendor-agnostic mental model for what every cloud provider actually offers, and why IAM misconfiguration, not network misconfiguration, is the real root cause behind most cloud breaches.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Cloud Architecture Fundamentals</h1>
+  <p><em>Every session from here through the end of Week 9 &mdash; landing zones, platform engineering, the building blocks of an AI platform, the LLM gateway &mdash; assumes a shared vocabulary for what a cloud provider actually gives you. Underneath the branding, every major provider sells exactly four kinds of building block: compute, network, storage, and IAM. This chapter builds the vendor-agnostic mental model for all four, and makes the case &mdash; with a concrete worked scenario &mdash; for why IAM is the substrate the other three sit on, not just one item on the list.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#compute">1. Compute &mdash; Three Ways to Pay for Something to Run</a>
+    <a href="#network">2. Network &mdash; Controlling What Can Reach What</a>
+    <a href="#storage">3. Storage &mdash; Different Trade-offs for Different Access Patterns</a>
+    <a href="#iam">4. IAM &mdash; The Substrate Everything Else Sits On</a>
+  </nav>
+
+  <div class="hook">
+    Every cloud provider names things differently, and every console has
+    hundreds of services buried in menus. Strip the branding away and
+    there are exactly four building blocks underneath: something that
+    runs your code, something that controls what can talk to what,
+    somewhere to keep data, and something that controls who &mdash; or
+    what &mdash; is allowed to touch any of it. The fourth one is the one
+    most teams get wrong, and it's the one this chapter spends the most
+    time on.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="compute">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Compute &mdash; Three Ways to Pay for Something to Run</h2>
+
+    <p>
+      Every form of cloud compute is fundamentally the same transaction:
+      you pay for time or capacity on someone else's hardware so you
+      don't have to own and run it yourself. What differs &mdash; and
+      what actually matters when you're choosing between them &mdash; is
+      how much <strong>operational burden</strong> you take on in
+      exchange for how much <strong>control</strong> you get.
+    </p>
+
+    <p>
+      A <strong>virtual machine (VM)</strong> gives you the most control
+      and the most burden. You get something that looks and acts like a
+      real computer &mdash; you choose the OS, install whatever you want,
+      and it keeps running until you stop it. But you also own everything
+      that comes with that: patching the OS, scaling it yourself, and
+      monitoring its health, because nothing about a VM disappears or
+      heals itself just because it's "in the cloud."
+    </p>
+
+    <p>
+      A <strong>container</strong> &mdash; Week 4 and 5's territory
+      &mdash; gives you packaging and much faster scheduling than a VM: a
+      container image bundles your application with everything it needs
+      to run, and starting one takes seconds, not the minutes a VM boot
+      can take. But a container by itself is not a complete answer &mdash;
+      you still need something to decide where it runs, restart it when
+      it crashes, and route traffic to it, which is exactly the job an
+      orchestrator does. Containers reduce <em>what</em> you operate; they
+      don't eliminate the need for an operator.
+    </p>
+
+    <p>
+      A <strong>serverless function</strong> removes almost all of that
+      operational burden &mdash; no server to patch, no orchestrator to
+      run, the platform scales it for you automatically, sometimes down
+      to zero. The trade is real constraints on what you can actually
+      run: most serverless platforms cap how long a single invocation can
+      run, cold starts add latency the first time (or after inactivity),
+      and functions are expected to be stateless &mdash; anything you need
+      to persist has to live somewhere else, in storage designed for it.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a "pay for what you use" resource, precisely?</span>
+      Every compute option bills you differently, but the underlying idea
+      is the same: you're renting capacity, not owning hardware. A VM
+      bills for however long it's running, whether it's busy or idle. A
+      container bills for the compute it's scheduled onto. A serverless
+      function typically bills per invocation and execution time &mdash;
+      literally paying only for the milliseconds your code actually ran.
+      The constraint tightens as the operational burden loosens: more
+      control costs more attention; less attention costs more constraints
+      on what you're allowed to run.
+    </div>
+
+    <div class="real-world">
+      <span class="label">GPU compute is its own category</span>
+      GPU compute doesn't fit neatly into the VM/container/serverless
+      spectrum &mdash; it's a distinct compute category with its own
+      availability and quota constraints. Session 7.5 already covered
+      why: GPU instances are scarcer, more expensive, and frequently
+      subject to quota limits a provider won't lift on request alone,
+      especially for the newest, most in-demand GPU generations. A team
+      that assumes "we'll just spin up a few GPU instances when we need
+      them" the way they'd spin up ordinary VMs is planning against a
+      resource that doesn't behave like ordinary compute &mdash;
+      availability itself is a constraint to design around, not just a
+      cost line item.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Every compute option is "pay for time or capacity you use" &mdash; what differs is how much operational burden you take on for how much control you get.</li>
+        <li>VMs: most control, most burden. Containers: fast packaging and scheduling, but still need an orchestrator. Serverless: least burden, but constrained by execution time limits, cold starts, and statelessness.</li>
+        <li>GPU compute is its own category with its own scarcity and quota constraints &mdash; availability itself has to be planned around.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="network">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Network &mdash; Controlling What Can Reach What</h2>
+
+    <p>
+      Cloud networking has a small, consistent vocabulary across every
+      provider. A <strong>VPC</strong> (virtual private cloud &mdash; or
+      "virtual network," depending on the vendor) is an isolated virtual
+      network you control, logically separated from every other
+      customer's network even though it's running on shared physical
+      infrastructure. A <strong>subnet</strong> divides a VPC into
+      smaller ranges, most commonly split <strong>public vs.
+      private</strong>: a public subnet has a route to the internet, a
+      private subnet doesn't &mdash; nothing in it is directly reachable
+      from the outside world at all. A <strong>security group</strong>
+      (or firewall rule) controls what traffic is allowed in and out at
+      the resource level &mdash; Session 7.1 already covered security
+      groups from an IaC-drift angle; this session covers what they
+      actually <em>are</em> architecturally: an allow-list of traffic,
+      evaluated on every connection attempt. A <strong>load
+      balancer</strong> distributes incoming traffic across multiple
+      backend instances &mdash; Session 8.2's deployment strategies
+      (blue-green, canary, rolling) all depend on <em>something</em>
+      being able to shift traffic between old and new versions, and a
+      load balancer is almost always that something.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">network-shape.txt</span>
+      </div>
+      <pre><code>VPC (isolated virtual network)
+ |
+ +-- public subnet   (has a route to the internet)
+ |     +-- load balancer  -- accepts inbound traffic, spreads it out
+ |     +-- security group -- allow-list: which ports, from where
+ |
+ +-- private subnet  (no route to the internet at all)
+       +-- app servers, databases -- reachable only from inside the VPC
+       +-- security group -- allow-list: usually "only from the load balancer"</code></pre>
+    </div>
+
+    <p>
+      Every one of these pieces exists to answer one question:
+      <strong>what can reach what, and by extension, what's the blast
+      radius if any one thing is compromised?</strong> A private subnet
+      with no public IPs means an attacker can't reach anything in it
+      directly from the internet at all. A security group that only
+      allows traffic from the load balancer, not "anywhere," means even
+      something inside the VPC can't reach a database directly unless
+      it's explicitly allowed to. Network architecture, done well, is
+      blast-radius design: every boundary you draw is a limit on how far
+      a compromise anywhere can spread.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why this connects directly to deployment strategy and drift</span>
+      Session 8.2's canary and blue-green strategies are, mechanically,
+      "reconfigure the load balancer to send some or all traffic to the
+      new version" &mdash; without a load balancer, there's no clean way
+      to shift traffic gradually at all, only an all-or-nothing cutover.
+      And Session 7.1's drift story &mdash; someone manually opening a
+      security group rule that was never declared in code &mdash; is
+      exactly why security groups belong here as an architectural
+      concept, not just an IaC hygiene issue: an undeclared, undiscovered
+      open port is a network boundary silently missing from the
+      blast-radius design nobody knows is missing.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A VPC is an isolated virtual network; subnets divide it, typically into public (internet-routable) and private (not).</li>
+        <li>Security groups are allow-lists controlling what traffic reaches a resource; load balancers distribute traffic and are what deployment strategies actually shift traffic through.</li>
+        <li>Network architecture is fundamentally about controlling what can reach what &mdash; every boundary drawn is a deliberate limit on blast radius.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="storage">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Storage &mdash; Different Trade-offs for Different Access Patterns</h2>
+
+    <p>
+      <strong>Block storage</strong> is a raw, attached disk &mdash;
+      fast, low-latency, and tied to exactly one instance at a time (a
+      VM's root volume, or an extra volume mounted to it). It behaves
+      like a local hard drive because, architecturally, that's what it's
+      standing in for. <strong>Object storage</strong> (the S3-like
+      model) is durable, cheap at scale, and accessed over HTTP rather
+      than mounted as a filesystem &mdash; you put an object in with a
+      key, you get it back with that key, and it doesn't care how many
+      things read it concurrently. This makes it the natural home for
+      model artifacts and datasets at the scale AI workloads operate at
+      &mdash; many readers, no need for filesystem semantics, and
+      durability guarantees that make "did we lose the weights" not a
+      question you have to worry about. A <strong>managed database</strong>
+      is structured and queryable, with its own durability and backup
+      model layered on top &mdash; it's the right choice when you need to
+      query, index, and transact against data, not just retrieve a blob
+      by key.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the trade-off, precisely?</span>
+      The three storage types trade off differently on cost, durability,
+      access pattern, and latency. Block storage is fast and low-latency
+      but tied to one instance and generally more expensive per gigabyte
+      &mdash; it's built for "one machine needs its own fast disk," not
+      for sharing. Object storage is cheap and durable at scale but has
+      higher per-request latency and no filesystem semantics &mdash; it's
+      built for "many things need to read or write a blob by key," not
+      for a database's query patterns. A managed database adds structure,
+      indexing, and transactional guarantees on top of its own storage
+      layer, at a cost in flexibility and often in price per gigabyte
+      compared to object storage.
+    </div>
+
+    <p>
+      Picking the wrong storage type for a workload is one of the most
+      common real mistakes in cloud architecture, and it usually looks
+      the same way every time: someone reaches for block storage because
+      it's fast and familiar (it behaves like a disk), for something
+      that actually needs to be shared across many instances &mdash; a
+      dataset multiple training jobs need to read concurrently, or model
+      artifacts multiple serving instances need to load. Block storage's
+      entire design assumes one attached instance; sharing it across many
+      requires extra machinery (a shared filesystem layer) that object
+      storage gives you for free by design, at a fraction of the
+      operational complexity and often the cost.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Block storage: fast, tied to one instance, like a local disk. Object storage: durable, cheap at scale, accessed over HTTP, naturally shareable &mdash; the default home for datasets and model artifacts. Managed databases: structured, queryable, with their own durability and backup model.</li>
+        <li>The three types trade off differently on cost, durability, access pattern, and latency &mdash; there's no universally "best" one, only the right one for a given access pattern.</li>
+        <li>Reaching for block storage because it's familiar, for a workload that needs sharing across many instances, is one of the most common real cloud-architecture mistakes.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="iam">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. IAM &mdash; The Substrate Everything Else Sits On</h2>
+
+    <p>
+      <strong>IAM (Identity and Access Management)</strong> answers one
+      question underneath every other cloud service: who or what can do
+      what to which resource? "Who" isn't only a person &mdash; it's also
+      a <strong>service or machine identity</strong>: a service account,
+      an instance role, a workload identity, depending on the vendor's
+      name for it. This distinction is critical for exactly the systems
+      Week 8 built. A CI/CD pipeline or a GitOps agent (Session 8.3, 8.4)
+      authenticates to a cloud account as a <em>machine</em>, not as a
+      human typing a password &mdash; it's issued its own identity, with
+      its own permissions, scoped to exactly what that pipeline needs to
+      do and nothing else. <strong>The principle of least privilege</strong>
+      governs both kinds of identity the same way: grant exactly the
+      permissions a person or a service needs to do its job, no more
+      &mdash; not "grant broad access because it's easier to set up once
+      and never think about again."
+    </p>
+
+    <p>
+      Here's the point this chapter is built to make explicit:
+      <strong>a perfectly network-isolated, perfectly encrypted resource
+      is still fully compromised if IAM grants broad access to it.</strong>
+      A private subnet with no public IP and a strict security group
+      protects a resource from being reached <em>directly</em> from the
+      outside &mdash; but IAM protects (or fails to protect) what that
+      resource, or whatever's running on it, is <em>allowed to do</em>
+      once something is running there at all, including after a
+      compromise nobody network-level ever detects. If an EC2 instance
+      has a role attached that can read every S3 bucket in the account,
+      then compromising <em>that instance</em> &mdash; through an
+      application vulnerability, a leaked credential, a supply-chain
+      issue in a dependency, anything that gets an attacker code
+      execution &mdash; gives the attacker everything that role can
+      touch, regardless of how well the network around that instance was
+      locked down. This is not a hypothetical: IAM misconfiguration, not
+      network misconfiguration, is the actual root cause behind most
+      headline cloud security breaches. The network breach that makes the
+      news is usually the <em>symptom</em> &mdash; the actual failure is
+      almost always an identity that had far more access than it needed.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The team that locked down the network and left the door open anyway</span>
+      A team building an AI platform did the network side of security
+      carefully: every compute instance sits in a private subnet with no
+      public IP, security groups allow only the exact traffic each
+      service needs, nothing is reachable directly from the internet
+      except a single load balancer in front of the public API. By every
+      network-level measure, this account looks well-defended. But every
+      EC2 instance in the account &mdash; including a low-value internal
+      batch-processing box nobody thought twice about &mdash; has the
+      same broad IAM role attached, granting <code>s3:*</code> and
+      <code>ec2:*</code> on every resource in the account, because early
+      in the project "just attach the same permissive role everywhere"
+      was faster than working out what each service actually needed, and
+      nobody ever circled back. An attacker who compromises that one
+      low-value instance &mdash; through an outdated dependency, not
+      through any network path at all &mdash; inherits that role's
+      credentials, and with them, read and write access to every S3
+      bucket in the account: the model-artifacts bucket, the
+      customer-data bucket, everything. The network was never breached.
+      It didn't need to be. The IAM role was the actual perimeter, and it
+      had already granted the attacker everything the network was
+      carefully built to keep out.
+    </div>
+
+    <p>
+      Session 7.1 already made the case that infrastructure drift &mdash;
+      someone clicking a change into existence outside of code &mdash; is
+      dangerous precisely because it's undeclared and unreviewed. An
+      overly broad IAM policy is exactly that kind of thing, and it
+      deserves exactly that treatment: declared in code, reviewed like
+      any other change, and checked for drift the same way a security
+      group or a subnet configuration should be &mdash; not clicked into
+      existence "to make development easier" and left there indefinitely.
+      IAM policy is infrastructure. Treating it as a quick console click
+      instead of a reviewed, versioned artifact is how the scenario above
+      happens in practice, not just in theory.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: if IAM matters this much, why do teams keep getting it wrong?</summary>
+      <p>
+        Mostly because IAM misconfiguration is invisible in a way network
+        misconfiguration usually isn't. An open port that shouldn't be
+        open often shows up in a routine scan. An overly broad IAM role,
+        by contrast, does nothing observable at all until the moment
+        something exploits it &mdash; there's no failed connection, no
+        alert, because from the cloud provider's perspective the role is
+        functioning exactly as configured. It's also incremental: nobody
+        sits down and deliberately grants "access to everything" &mdash;
+        it accumulates one convenience shortcut at a time, each one
+        individually reasonable-sounding, until the accumulated policy is
+        far broader than anyone intended and nobody remembers exactly
+        why. The fix isn't a one-time cleanup &mdash; it's treating IAM
+        policy the same way infrastructure should be treated generally:
+        declared, reviewed, and checked for drift continuously, not
+        audited once and assumed fine forever after.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>IAM answers who or what can do what to which resource &mdash; "who" includes machine identities that CI/CD and GitOps systems use to authenticate without a human's credentials.</li>
+        <li>The principle of least privilege applies to both human and machine identities equally.</li>
+        <li>A perfectly network-isolated resource is still fully compromised if IAM grants it broad access &mdash; IAM misconfiguration, not network misconfiguration, is the actual root cause behind most headline cloud breaches.</li>
+        <li>An overly broad IAM policy should be declared, reviewed, and drift-checked like any other infrastructure.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Every compute option is "pay for time or capacity you use"</strong> &mdash; VMs trade the most control for the most operational burden, containers trade packaging and speed for still needing an orchestrator, serverless trades almost all operational burden for real constraints. GPU compute is its own category with its own scarcity and quota constraints.</li>
+      <li><strong>Network architecture is fundamentally about controlling what can reach what</strong> &mdash; VPCs isolate, subnets divide, security groups allow-list traffic, and load balancers distribute and shift traffic, which is what deployment strategies actually operate on top of.</li>
+      <li><strong>The three storage types trade off differently on cost, durability, access pattern, and latency</strong> &mdash; picking the wrong one for the access pattern is a common real mistake.</li>
+      <li><strong>IAM answers who or what can do what to which resource</strong>, covering both human identities and machine identities.</li>
+      <li><strong>A perfectly network-isolated, perfectly encrypted resource is still fully compromised if IAM grants it broad access</strong> &mdash; IAM misconfiguration, not network misconfiguration, is the actual root cause behind most headline cloud security breaches.</li>
+      <li><strong>An overly broad IAM policy should be declared, reviewed, and drift-checked</strong>, exactly like the infrastructure drift Session 7.1 covered.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts a real IAM blast-radius analysis in your hands, no
+    cloud account required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

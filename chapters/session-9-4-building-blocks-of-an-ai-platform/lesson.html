@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.4 Building Blocks of an AI Platform — DevOps for Everyone</title>
+<meta name="description" content="Model registries, feature stores, and vector-DB infrastructure as concrete AI-platform building blocks — why a model registry's metadata matters as much as its bytes, how training/serving skew silently degrades predictions, and why embedding-model-version mismatches break RAG retrieval the same silent way.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.4</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Building Blocks of an AI Platform</h1>
+  <p><em>Session 9.3 argued that a generic app-deployment platform doesn't automatically serve an AI team, and named three gaps in passing: model deployment, GPU scheduling, and a set of AI-specific building blocks it promised to cover here. This chapter is that promise kept. Model registries, feature stores, and vector-database infrastructure aren't exotic new inventions &mdash; they're the same paved-road instinct Week 4's container registry and Week 8's CD pipeline already established, applied to three problems specific to AI workloads that a generic platform never had a reason to solve.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#model-registry">1. Model Registry — More Than a Container Registry for Weights</a>
+    <a href="#feature-store">2. Feature Store — Solving Training/Serving Skew by Construction</a>
+    <a href="#vector-db">3. Vector-DB Infrastructure — the Same Skew Problem, for Retrieval</a>
+    <a href="#paved-road-concrete">4. The Paved Road, Made Concrete</a>
+  </nav>
+
+  <div class="hook">
+    A model that quietly got worse for weeks. A RAG system confidently
+    returning the wrong documents, every single time, for a specific
+    subset of queries. Neither system ever threw an error. Neither
+    dashboard ever turned red. Both failures share the same shape &mdash;
+    two independently maintained computations of "the same thing" drifting
+    silently apart &mdash; and both are exactly what a model registry, a
+    feature store, and vector-DB infrastructure exist to prevent by
+    construction, not by asking every team to stay disciplined forever.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="model-registry">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Model Registry — More Than a Container Registry for Weights</h2>
+
+    <h3>The direct parallel to Session 4.5</h3>
+    <p>
+      A <strong>model registry</strong> is versioned storage plus metadata
+      for trained model artifacts, and the parallel to Session 4.5's
+      container registry is deliberate and almost exact: both exist
+      because "the file lives on whoever trained it or built it's laptop"
+      is not an addressable, trustworthy answer to "what's actually
+      running in production." A model registry gives every trained model
+      artifact a version, a stable address, and a place downstream systems
+      &mdash; Session 8.1's promotion gates, Session 8.5's progressive
+      rollout &mdash; can point at by exact identifier instead of
+      "whatever's in someone's <code>models/</code> folder this week."
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a model registry, precisely?</span>
+      A model registry is a versioned store for trained model artifacts
+      (weights, checkpoints, serialized model files) plus the metadata
+      that makes each version meaningful: which training run produced it,
+      which dataset and code commit it was trained against, what its
+      evaluation scores were, and its current promotion status across
+      environments (dev, staging, prod &mdash; the same environments
+      Session 8.1 already established). Registering a model isn't just
+      uploading a file; it's uploading the file <em>and</em> answering
+      "why should anyone trust this specific version enough to promote it."
+    </div>
+
+    <h3>The key difference from a container registry</h3>
+    <p>
+      Here's where the parallel breaks in a way that matters. A container
+      registry's job is mostly done once the bytes are stored, addressable,
+      and tagged &mdash; Session 4.5's whole chapter is about tagging
+      discipline and promotion mechanics for bytes that, once built, don't
+      need any further judgment call to be trusted. A model artifact is
+      different: the bytes alone don't tell you whether the model is any
+      good. Two models can be byte-for-byte different but otherwise
+      indistinguishable from the registry's storage layer's point of view
+      &mdash; one might be a meaningful improvement, the other a silent
+      regression &mdash; and nothing about "is this file stored correctly
+      and addressable by version" answers that question at all.
+    </p>
+
+    <p>
+      That's why a model registry's <strong>metadata is as important as
+      the artifact bytes themselves</strong>, in a way a container
+      registry's metadata mostly isn't. A model registry entry needs, at
+      minimum:
+    </p>
+
+    <ul>
+      <li><strong>Lineage</strong> &mdash; which training run, which
+      dataset version, which code commit (and which config/hyperparameters)
+      produced this exact set of weights, so a regression can actually be
+      traced back to its cause instead of just its symptom.</li>
+      <li><strong>Eval scores</strong> &mdash; how this version performed
+      against a benchmark, and against what benchmark specifically, so "is
+      this ready to promote" has an actual number behind it instead of a
+      vibe.</li>
+      <li><strong>Promotion status</strong> &mdash; which environment this
+      version is currently approved for (dev/staging/prod), tying directly
+      back to Session 8.1's environments and Session 8.5's
+      progressive-delivery gates.</li>
+    </ul>
+
+    <div class="real-world">
+      <span class="label">A registry that stores weights but not scores doesn't support the decision it exists for</span>
+      Imagine a model registry that's purely a file store:
+      <code>models/recsys/v47.bin</code>, <code>models/recsys/v48.bin</code>,
+      addressable and versioned, nothing more. Session 8.1 already
+      established that a promotion decision for a model needs an
+      evaluation gate &mdash; a check CI's pass/fail concept structurally
+      can't express. A registry with no eval-score metadata can't answer
+      the one question that promotion gate needs answered: "did v48 score
+      better or worse than v47 on the benchmark that matters?" The team
+      ends up tracking that information in a separate spreadsheet, a Slack
+      thread, or nowhere at all &mdash; which means the registry, despite
+      doing its one job (storing versioned files) perfectly, doesn't
+      actually support the decision the rest of the platform was built to
+      make. A model registry that stores bytes without lineage and eval
+      scores is a container registry wearing a model registry's name.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A model registry is versioned storage plus metadata for trained model artifacts &mdash; the direct parallel to Session 4.5's container registry, applied to weights instead of images.</li>
+        <li>Unlike a container registry, a model registry's metadata &mdash; lineage (training run, dataset, code commit) and eval scores (against what benchmark) &mdash; is as important as the artifact bytes, because the bytes alone don't say whether the model is any good.</li>
+        <li>A registry that stores weights but not eval scores or lineage can't support the promotion-gate decisions Session 8.1 and 8.5 already established are necessary &mdash; it's a file store wearing a model registry's name.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="feature-store">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Feature Store — Solving Training/Serving Skew by Construction</h2>
+
+    <h3>The same feature, computed twice, silently differently</h3>
+    <p>
+      A <strong>feature store</strong> is a shared, consistent source of
+      computed features used by <em>both</em> the training pipeline and
+      the live serving path. To see why that matters, look at the problem
+      it exists to solve: <strong>training/serving skew</strong>. A model
+      is trained offline against a batch of historical data &mdash; a
+      feature like "user's average order value over the last 30 days"
+      gets computed once, by an offline pipeline, for every training
+      example. At serving time, that same feature needs to be computed
+      again, live, for a real-time prediction &mdash; by a completely
+      different piece of code, usually written by a different engineer,
+      running in a different system, under different latency constraints.
+    </p>
+
+    <p>
+      If those two computations aren't <em>exactly</em> the same &mdash; a
+      different time window, different null-handling, a subtly different
+      rounding rule, a timezone difference nobody thought to check &mdash;
+      the model was trained on one distribution of that feature and is
+      being fed a <em>different</em> distribution of the same feature name
+      at serving time. Nothing throws an error. The model doesn't know its
+      input changed shape; it just quietly produces worse predictions,
+      because it's making decisions based on a feature that no longer
+      means what it meant during training.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... training/serving skew, precisely?</span>
+      Training/serving skew is a mismatch between how a feature is
+      computed offline (during training) and how the same-named feature is
+      computed online (at serving time) &mdash; different logic, different
+      time windows, different edge-case handling &mdash; that causes the
+      model to receive inputs at serving time that don't match the
+      distribution it was actually trained on. It's one of the most
+      common, hardest-to-detect real ML production bugs specifically
+      because it's silent: no exception, no failed health check, no
+      obviously broken output &mdash; just a model that's mysteriously
+      gotten worse, with no error anywhere pointing at why.
+    </div>
+
+    <h3>Why "same logic, twice" isn't a reliable fix</h3>
+    <p>
+      The naive fix &mdash; "just make sure the training feature-engineering
+      code and the serving feature-engineering code compute things the
+      same way" &mdash; sounds sufficient and isn't, because it depends
+      entirely on <em>discipline</em>: two different code paths,
+      maintained by different people, under different pressures, staying
+      in sync forever, with no mechanism forcing them to. A refactor of the
+      serving path six months from now doesn't automatically know it needs
+      to stay bit-for-bit consistent with an offline pipeline it may not
+      even be visible to the engineer making the change. That's exactly
+      the shape of failure the worked scenario below shows.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Worked scenario: the recommendation model that quietly got worse for weeks</span>
+      A recommendation model uses a feature,
+      <code>days_since_last_purchase</code>, computed by both an offline
+      training pipeline and the live serving path. Both originally
+      computed it the same way: take the purchase timestamp, convert to
+      the user's local timezone, subtract from now, express in days. A
+      routine refactor of the <em>serving</em> path &mdash; done for an
+      unrelated performance reason, by an engineer with no context on the
+      training pipeline's internals &mdash; switches the serving
+      computation to use UTC directly, skipping the local-timezone
+      conversion step "since it's one less lookup and normally doesn't
+      matter much." The offline training pipeline is untouched and still
+      converts to local time first. The change is a single line. It
+      passes code review, because nothing about it looks wrong in
+      isolation &mdash; it's a small, sensible-looking simplification.
+      Predictions get quietly worse for every user whose local timezone
+      differs meaningfully from UTC, because the feature values the live
+      model now receives are systematically shifted from the distribution
+      it was trained on. No alert fires. No dashboard turns red. The team
+      eventually notices a slow, hard-to-pin-down decline in recommendation
+      click-through rate over several weeks, and only tracks it down when
+      someone finally pulls a sample of live feature values and compares
+      them side by side against the offline training data for the same
+      users &mdash; and finds the two numbers never actually match.
+    </div>
+
+    <h3>What a feature store actually fixes</h3>
+    <p>
+      A feature store's entire value proposition is making the
+      <em>same</em> feature-computation logic and the <em>same</em>
+      computed values available to both training and serving &mdash;
+      eliminating the skew gap <strong>by construction</strong>, not by
+      asking two separate teams to stay disciplined forever. Concretely: a
+      feature is defined once, in one place, with one transformation
+      logic; the feature store computes and stores that feature's values
+      (for both historical training data and live low-latency lookups at
+      serving time); and both the training pipeline and the serving path
+      read from the <em>same</em> store instead of each independently
+      reimplementing the same computation. There's no longer a second code
+      path that can silently drift, because there's only one.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Training/serving skew happens when the same-named feature is computed differently offline (training) and online (serving) &mdash; a silent mismatch with no error, just quietly degraded predictions.</li>
+        <li>"Keep the two code paths in sync through discipline" isn't reliable &mdash; different teams, different pressures, no mechanism forcing agreement, exactly what let a one-line UTC-vs-local-time refactor quietly regress a recommendation model for weeks before anyone compared training and serving values side by side.</li>
+        <li>A feature store's value is making the same feature-computation logic and values available to both training and serving, eliminating the skew gap by construction rather than by hoping two teams stay in sync forever.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="vector-db">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Vector-DB Infrastructure — the Same Skew Problem, for Retrieval</h2>
+
+    <h3>The indexing pipeline underneath RAG</h3>
+    <p>
+      <strong>Vector-database infrastructure</strong> is the retrieval
+      layer underneath RAG (retrieval-augmented generation) systems: an
+      <strong>indexing pipeline</strong> that takes documents, runs them
+      through an embedding model to produce vectors, and inserts those
+      vectors into a vector database for fast similarity search. At query
+      time, the incoming query gets embedded the same way and the vector
+      database returns the documents whose vectors are closest to it.
+      Framed as a platform building block rather than something every team
+      reinvents, a vector-DB service is the RAG equivalent of what a
+      feature store is for prediction features &mdash; shared retrieval
+      infrastructure instead of each team hand-rolling their own indexing
+      pipeline, half of them getting a subtle detail wrong.
+    </p>
+
+    <h3>Embedding-model versioning is the exact same failure shape</h3>
+    <p>
+      Here's the part that makes this section belong next to feature
+      stores rather than standing alone: vector search has its own version
+      of training/serving skew, and it's just as silent. If the embedding
+      model used to index existing documents differs from the embedding
+      model used to embed a new incoming query &mdash; even a minor
+      version bump of what's ostensibly "the same" embedding model &mdash;
+      the similarity search is comparing vectors from two genuinely
+      different vector spaces. Distances and similarity scores computed
+      between vectors from different embedding models are not meaningful;
+      nearest-neighbor search still <em>runs</em> and still
+      <em>returns results</em>, because nothing about the math throws an
+      error when you compare vectors from mismatched spaces &mdash; it
+      just returns bad, semantically unrelated results with total
+      confidence and no error message anywhere.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... an embedding-model version mismatch, precisely?</span>
+      An embedding-model version mismatch happens when documents were
+      indexed (embedded and inserted into the vector database) using one
+      version of an embedding model, and a later query is embedded using a
+      different version &mdash; even a "minor" update from the same
+      provider. Because different embedding models (and often different
+      versions of the same model) place semantically similar content at
+      different coordinates in different-dimensional or differently
+      structured vector spaces, comparing a query vector from one space
+      against document vectors from another produces similarity scores
+      that are numerically valid but semantically meaningless &mdash; the
+      database returns <em>something</em>, ranked with confidence, and
+      there's no error anywhere to signal that the comparison itself was
+      invalid.
+    </div>
+
+    <div class="real-world">
+      <span class="label">Same skew shape, different layer</span>
+      This is structurally identical to Part 2's feature-store problem,
+      just one layer over: in both cases, two different computations of
+      "the same" thing (a feature value, an embedding vector) drift apart
+      silently, and a downstream system (a prediction model, a similarity
+      search) keeps producing output with no error thrown, because nothing
+      in the system's control flow was ever designed to notice that the
+      <em>meaning</em> of its input quietly changed. A model retraining on
+      skewed features degrades gradually and invisibly; a RAG system
+      querying against a re-embedded index with a stale embedding model
+      degrades the same way &mdash; confidently wrong retrieval, with the
+      generation model then producing a fluent, plausible-sounding answer
+      built on documents that were never actually the closest match to the
+      query at all.
+    </div>
+
+    <h3>What a platform-level vector-DB service does that individual teams struggle to</h3>
+    <p>
+      A platform-level vector-DB service can enforce and track exactly
+      which embedding-model version indexed which documents, and
+      <strong>block or flag a query embedded with a mismatched
+      version</strong> before it ever reaches the similarity search &mdash;
+      in a way that's genuinely harder for every individual team to get
+      right on their own, because it requires metadata discipline
+      (recording the embedding-model version alongside every indexed
+      vector) and an enforcement point (checking that version against the
+      query's embedding-model version before running the search) that most
+      teams, left to their own devices, don't build until <em>after</em>
+      the first silent-bad-retrieval incident, if ever. The platform
+      building this once, correctly, means every team consuming the
+      vector-DB service inherits that protection automatically instead of
+      needing to reinvent &mdash; or forget to build &mdash; it themselves.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Vector-DB infrastructure is an indexing pipeline (embed documents, insert vectors) plus similarity search at query time &mdash; the retrieval layer underneath RAG.</li>
+        <li>An embedding-model version mismatch between indexing and query time is the exact same silent-skew failure shape as training/serving skew &mdash; the similarity search still runs and returns confident results, just semantically meaningless ones, with no error anywhere.</li>
+        <li>A platform-level vector-DB service can enforce and track embedding-model-version consistency and block a mismatched query before it reaches search &mdash; a control most individual teams don't build until after their first silent-bad-retrieval incident.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="paved-road-concrete">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. The Paved Road, Made Concrete</h2>
+
+    <h3>What "for free" actually means here</h3>
+    <p>
+      Session 9.3 argued that a paved road's value is absorbing shared
+      complexity once, correctly, instead of every team re-solving
+      &mdash; and likely misconfiguring &mdash; the same problem
+      independently. Model registries, feature stores, and vector-DB
+      infrastructure are what that argument looks like once it's concrete
+      rather than abstract. A team onboarding onto an AI platform's golden
+      path gets all three <strong>wired correctly by default</strong>: a
+      model registry that actually tracks lineage and eval scores (not
+      just files), a feature store that structurally prevents the
+      training/serving skew a hand-rolled two-pipeline setup would
+      silently reintroduce, and a vector-DB service that enforces
+      embedding-model-version consistency instead of trusting every team
+      to remember to check it themselves.
+    </p>
+
+    <p>
+      The alternative &mdash; every team building their own version of
+      each &mdash; doesn't just cost duplicated engineering effort, the
+      way a hand-rolled Kubernetes manifest costs duplicated YAML. It
+      specifically reintroduces the exact skew bugs this session spent two
+      full parts on, because a team building its feature pipeline from
+      scratch under deadline pressure is far more likely to end up with
+      two subtly different computations for training and serving than a
+      team that gets a feature store where there's only ever one
+      computation to begin with. The building blocks aren't just
+      convenient &mdash; the whole reason they're worth building once,
+      platform-wide, is that the failure mode they prevent is easy to
+      introduce and extremely hard to detect after the fact.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: if a team's already shipping a model without any of this, what's the highest-leverage piece to add first?</summary>
+      <p>
+        Usually the feature store, if the model is a prediction model, or
+        embedding-version tracking, if it's a RAG system &mdash; not the
+        model registry, even though it sounds like the most foundational
+        piece. The reasoning: a missing model registry costs you
+        <em>traceability</em> (which is bad, and worth fixing), but a
+        missing feature store or missing embedding-version tracking costs
+        you <em>silent, undetectable prediction quality decay in
+        production right now</em>, which is a materially worse failure
+        mode because nobody even knows to go looking for it until
+        user-facing metrics have already degraded for weeks. Traceability
+        gaps are visible the moment someone asks "where did this model
+        come from" and gets a shrug. Skew gaps are invisible until someone
+        happens to compare training and serving values side by side &mdash;
+        which is exactly what didn't happen in this session's worked
+        scenario until weeks had already passed.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Model registry, feature store, and vector-DB infrastructure are Session 9.3's "paved road" argument made concrete &mdash; a team onboarding gets all three wired correctly by default instead of building their own, likely-flawed version of each.</li>
+        <li>Every team hand-rolling its own version doesn't just duplicate engineering effort &mdash; it specifically reintroduces the training/serving and embedding-version skew bugs a platform-level building block prevents by construction.</li>
+        <li>These building blocks matter because the failure mode they prevent &mdash; silent, undetectable quality decay &mdash; is easy to introduce and extremely hard to catch after the fact, unlike a missing registry's traceability gap, which is at least visible the moment someone asks.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A model registry is versioned storage plus metadata for trained artifacts</strong> &mdash; the direct parallel to Session 4.5's container registry, but unlike a container registry, its metadata (lineage, eval scores, promotion status) is as important as the bytes, because the bytes alone don't say whether the model is any good.</li>
+      <li><strong>Training/serving skew is a silent mismatch between how a feature is computed offline vs. online</strong> &mdash; no error, just a model quietly fed a different distribution than it was trained on, degrading predictions with nothing pointing at why.</li>
+      <li><strong>A feature store eliminates that gap by construction</strong> &mdash; one definition, one computation, read by both training and serving &mdash; instead of relying on two separate code paths staying in sync through discipline alone.</li>
+      <li><strong>Vector-DB infrastructure has the identical failure shape, one layer over</strong>: an embedding-model version mismatch between indexing and query time makes similarity search return confident, numerically valid, semantically meaningless results, with no error anywhere.</li>
+      <li><strong>A platform-level vector-DB service can enforce and track embedding-model-version consistency</strong> and block a mismatched query &mdash; a control most individual teams don't build until after their first silent-bad-retrieval incident.</li>
+      <li><strong>These three building blocks are Session 9.3's paved-road argument made concrete</strong> &mdash; a team onboarding gets all three wired correctly by default, instead of every team reinventing (and likely half-building, with the skew bug lurking) their own version.</li>
+      <li><strong>The reason these matter more than they might first appear to</strong>: the failure mode they prevent is silent and hard to detect, unlike a missing registry's traceability gap, which is at least visible the moment someone asks "where did this come from."</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then the
+    exercise puts a real skew-detection decision in your hands, no feature
+    store or vector database required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

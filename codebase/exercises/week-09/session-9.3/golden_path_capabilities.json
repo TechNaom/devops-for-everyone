@@ -1,0 +1,20 @@
+{
+  "supported_service_types": {
+    "web": {
+      "supported": true,
+      "notes": "Original golden-path use case -- scaffolds Dockerfile, k8s Deployment, CI/CD pipeline, IAM role, DNS entry."
+    },
+    "batch-job": {
+      "supported": true,
+      "notes": "Supported since last year via a CronJob template, but onboarding requires a manual platform-team ticket instead of self-service."
+    },
+    "data-pipeline": {
+      "supported": true,
+      "notes": "Supported via the data-platform team's own managed template, wired into the same CLI."
+    },
+    "model-serving": {
+      "supported": false,
+      "notes": "Not supported yet. No GPU node-pool request flow, no model-artifact mounting from the registry, health check assumes a fast HTTP response rather than a warm-up period."
+    }
+  }
+}

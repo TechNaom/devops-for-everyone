@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Guided build for Session 9.6 — a model registry + LLM gateway + quota router deciding ROUTED or REJECTED for simulated requests, with 3 TODO functions to implement.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.6 Exercises</span>
+    <span class="reading-time">45&ndash;60 min, hands-on</span>
+  </div>
+  <h1>Exercises: A Model Registry + Gateway + Quota Router</h1>
+  <p>
+    There's no <code>project/</code> folder for this session &mdash; this router <em>is</em> the
+    week's capstone. You'll implement 3 TODO functions in <code>model_gateway_router.py</code>,
+    reconciling a model registry, simulated gateway requests, and per-team quotas into one of two
+    decisions &mdash; <code>ROUTED</code> or <code>REJECTED</code> &mdash; the same synthesis
+    Session 8.6 built one week ago for a GitOps canary rollout, now applied to a minimal internal
+    AI platform.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this build is the synthesis of the whole week</span>
+    Every prior exercise this week tested one Cloud &amp; AI Platform Engineering concern in
+    isolation &mdash; a vendor-agnostic infrastructure model (9.1), a landing-zone/IAM boundary
+    simulation (9.2), a platform-adoption / paved-road exercise (9.3). This one wires the week's
+    final two topics &mdash; a model registry with promotion status (9.4) and a gateway's routing
+    and quota enforcement (9.5) &mdash; into one coherent router: a registry lookup that
+    distinguishes "registered" from "production-ready," a quota check that fails closed for unknown
+    teams, and &mdash; critically &mdash; a real routing log and updated quota ledger written back
+    out, exactly the artifacts a real internal AI platform's gateway actually produces.
+  </div>
+
+  <div class="download-links">
+    <a href="model_gateway_router.py">model_gateway_router.py</a>
+    <a href="model_registry.json">model_registry.json</a>
+    <a href="gateway_requests.json">gateway_requests.json</a>
+    <a href="team_quotas.json">team_quotas.json</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read all three input files before writing any code</h3>
+    <p>Open <code>model_registry.json</code>, <code>gateway_requests.json</code>, and
+    <code>team_quotas.json</code> side by side. Which models have a <code>promoted</code> version,
+    and which don't? For each request, does the requesting team have enough quota headroom for its
+    <code>estimated_tokens</code>? Know what the files actually say before writing a check against
+    them.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_promoted_model</code></h3>
+    <p>The trap here is easy to fall into: it's tempting to just return the <em>first</em> entry
+    matching <code>model_name</code>, since most test data has one obvious "main" version per
+    model. Don't &mdash; filter on <code>promotion_status == "promoted"</code> specifically.
+    <code>doc-summarizer</code> in this exercise's data has exactly one registered version, and
+    it's <code>staged</code>, not <code>promoted</code> &mdash; your function needs to return
+    <code>None</code> for it.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_team_quota</code></h3>
+    <p>Follow the docstring's ordering: unknown team first (fail closed), then compute
+    <code>remaining</code>, then compare against <code>estimated_tokens</code>.
+    <code>team-mobile</code> doesn't appear in <code>team_quotas.json</code> at all &mdash; make
+    sure your function handles that case explicitly rather than raising a <code>KeyError</code>.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>route_request</code>, then run it</h3>
+    <p>The trickiest part is the ordering: check the registry before checking quota, and don't check
+    quota at all if there's no promoted model to route to. And remember to actually mutate
+    <code>team_quotas</code> on a successful route &mdash; a version of this function that computes
+    the right decision but never updates <code>tokens_used</code> will look correct on the first
+    request in a batch and silently under-enforce quota on every request after it. Then run the
+    script and confirm your output matches &mdash; see the README for the exact command and expected
+    results.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p><code>doc-summarizer</code>'s one registered version has an <code>eval_score</code> of
+    <code>0.86</code> &mdash; respectable, and higher than nothing. And yet the correct decision for
+    a request against it is <code>REJECTED</code>, not "route it anyway, the score looks fine."
+    Using this session's "done well vs. done technically" framing: what would a "done technically"
+    version of <code>find_promoted_model</code> do differently here, and why would it be wrong even
+    though it "passes" on every request that <em>does</em> have a promoted version? What's the
+    actual risk of routing traffic to a model version just because it's the only one registered?</p>
+    <p><em>Hint:</em> think about what <code>promotion_status</code> is actually standing in for
+    &mdash; is a registered-but-unpromoted model fundamentally different from one that's never been
+    registered at all, or is "not safe to serve" the same verdict either way?</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a gateway
+    router that serves requests against a model registry with quotas" without naming the specific
+    promotion-status gate tends to produce a tool that routes to whichever model version matches by
+    name, with no defense against serving a <code>staged</code> or <code>retired</code> version
+    &mdash; exactly the "done technically" trap this session's Debug box is built around. A good
+    prompt has to name the ordering explicitly (check promotion status before quota, and make
+    quota fail closed for unknown teams), not just describe the two possible outcomes.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python function find_promoted_model that filters registry entries on BOTH model name AND promotion_status == 'promoted', returning None if no match exists, even if other versions of the same model are registered..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you use, and compare
+        what it builds against this exercise's own reference solution &mdash; does it actually
+        check <code>promotion_status</code> specifically, or does it match on name alone and hope
+        for the best? Does its quota check fail closed for an unrecognized team, or does it quietly
+        let an unknown team through with no limit? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python CLI tool, model_gateway_router.py, that routes
+simulated LLM gateway requests. It reads three JSON files:
+
+1. model_registry.json -- {"models": [{name, version, eval_score,
+   lineage, promotion_status}, ...]}. promotion_status is one of
+   "promoted", "staged", "retired".
+
+2. gateway_requests.json -- a list of {request_id, team, model,
+   estimated_tokens}.
+
+3. team_quotas.json -- {team_name: {token_quota, tokens_used}, ...}.
+
+Implement THREE functions:
+
+- find_promoted_model(registry, model_name) -> the registry entry
+  whose "name" matches model_name AND whose "promotion_status" is
+  EXACTLY "promoted", or None if no such entry exists. Do NOT match on
+  name alone -- a "staged" or "retired" entry must never be returned,
+  even if it's the only version registered.
+
+- check_team_quota(team_quotas, team_name, estimated_tokens) ->
+  (allowed, remaining, reason). If team_name is not a key in
+  team_quotas, return (False, 0, ...) -- fail closed, do NOT treat an
+  unrecognized team as unlimited. Otherwise compute
+  remaining = token_quota - tokens_used, and return
+  allowed = estimated_tokens <= remaining.
+
+- route_request(request, registry, team_quotas) -> a decision dict
+  with request_id, team, model, status ("ROUTED" or "REJECTED"),
+  served_version, and reason. CHECK THE REGISTRY FIRST: if there's no
+  promoted model, reject immediately without checking quota at all.
+  Only if a promoted model exists, check quota. On a successful route,
+  MUTATE team_quotas in place -- increment tokens_used by
+  estimated_tokens -- so later requests in the same batch see the
+  updated total.
+
+Then write the per-request decisions to routing_log.json and the
+updated team_quotas to team_quotas.next.json (never overwrite the
+original input), and print a clear report showing each request's
+decision and the final quota state for every team.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your filled-in file against the worked reference in
+    <a href="../../../codebase/solutions/week-09/session-9.6/">codebase/solutions/week-09/session-9.6/</a>,
+    which includes the fully implemented <code>model_gateway_router.py</code> plus a README
+    documenting real, verified output.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    Extend <code>model_gateway_router.py</code> with one additional, genuinely useful check of your
+    own design &mdash; for instance, a per-request <code>max_tokens_per_request</code> ceiling
+    independent of a team's overall quota, or a fallback that routes to a different promoted model
+    entirely if the requested one's registry entry is malformed. Then write a short paragraph, from
+    a platform-team lead's seat, on which of this router's rejection reasons you'd want to trigger
+    an immediate alert versus which are fine to just log and move on &mdash; the same
+    required-vs-advisory line Sessions 1.6 through 8.6 have each raised, now applied to a live
+    gateway's routing decisions.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+  <p class="page-toc" style="margin-top: -0.5rem;">
+    <a href="../../session-10-1-the-three-pillars/lesson.html">Continue to Week 10: The Three Pillars &rarr;</a>
+  </p>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

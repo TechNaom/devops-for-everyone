@@ -1,0 +1,78 @@
+{
+  "roles": {
+    "platform-admin-role": {
+      "description": "The only IAM role in the account. Attached to every compute resource because the platform team never split it up as the account grew from a weekend prototype into the company's production AI platform.",
+      "permissions": [
+        { "actions": ["s3:*"], "resources": ["*"] },
+        { "actions": ["ec2:*"], "resources": ["*"] },
+        { "actions": ["eks:*"], "resources": ["*"] },
+        { "actions": ["rds:*"], "resources": ["*"] }
+      ]
+    }
+  },
+  "resources": {
+    "notebook-env-shared": {
+      "type": "ec2-instance",
+      "service": "ec2",
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-notebook01",
+      "publicly_reachable": true,
+      "attached_roles": ["platform-admin-role"]
+    },
+    "training-cluster-node-1": {
+      "type": "ec2-instance",
+      "service": "ec2",
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-train01",
+      "publicly_reachable": false,
+      "attached_roles": ["platform-admin-role"]
+    },
+    "serving-api-i-01": {
+      "type": "ec2-instance",
+      "service": "ec2",
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-serve01",
+      "publicly_reachable": true,
+      "attached_roles": ["platform-admin-role"]
+    },
+    "ci-runner-vm": {
+      "type": "ec2-instance",
+      "service": "ec2",
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-ci01",
+      "publicly_reachable": false,
+      "attached_roles": ["platform-admin-role"]
+    },
+    "model-artifacts-bucket": {
+      "type": "s3-bucket",
+      "service": "s3",
+      "arn": "arn:aws:s3:::model-artifacts-prod",
+      "publicly_reachable": false,
+      "attached_roles": []
+    },
+    "customer-pii-bucket": {
+      "type": "s3-bucket",
+      "service": "s3",
+      "arn": "arn:aws:s3:::customer-pii-prod",
+      "publicly_reachable": false,
+      "attached_roles": []
+    },
+    "training-dataset-bucket": {
+      "type": "s3-bucket",
+      "service": "s3",
+      "arn": "arn:aws:s3:::training-datasets-prod",
+      "publicly_reachable": false,
+      "attached_roles": []
+    },
+    "prod-rds-db": {
+      "type": "rds-instance",
+      "service": "rds",
+      "arn": "arn:aws:rds:us-east-1:123456789012:db:prod-app-db",
+      "publicly_reachable": false,
+      "attached_roles": []
+    },
+    "prod-eks-cluster": {
+      "type": "eks-cluster",
+      "service": "eks",
+      "arn": "arn:aws:eks:us-east-1:123456789012:cluster/prod-cluster",
+      "publicly_reachable": false,
+      "attached_roles": []
+    }
+  }
+}

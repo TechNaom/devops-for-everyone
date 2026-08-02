@@ -1,0 +1,12 @@
+[
+  {"id": "r1",  "team": "search",   "prompt": "Summarize the Q2 earnings report in 3 bullet points.",                           "estimated_tokens": 800,  "priority": "cost"},
+  {"id": "r2",  "team": "search",   "prompt": "Draft a legal-sounding refund policy paragraph for enterprise contracts.",       "estimated_tokens": 1500, "priority": "capability"},
+  {"id": "r3",  "team": "search",   "prompt": "Summarize the Q2 earnings report in 3 bullet points.",                           "estimated_tokens": 800,  "priority": "cost"},
+  {"id": "r4",  "team": "growth",   "prompt": "Generate 5 subject-line variants for a cart-abandonment email.",                 "estimated_tokens": 600,  "priority": "cost"},
+  {"id": "r5",  "team": "growth",   "prompt": "Explain, step by step, how to reconcile a discrepancy between two ledger exports.", "estimated_tokens": 2200, "priority": "capability"},
+  {"id": "r6",  "team": "growth",   "prompt": "Generate 5 subject-line variants for a cart-abandonment email.",                 "estimated_tokens": 600,  "priority": "cost"},
+  {"id": "r7",  "team": "growth",   "prompt": "Draft an apology email for a shipping delay affecting VIP customers.",           "estimated_tokens": 2600, "priority": "capability"},
+  {"id": "r8",  "team": "search",   "prompt": "Classify this support ticket into billing, technical, or other.",                "estimated_tokens": 300,  "priority": "cost"},
+  {"id": "r9",  "team": "platform", "prompt": "Write a one-paragraph incident postmortem summary.",                            "estimated_tokens": 900,  "priority": "capability"},
+  {"id": "r10", "team": "search",   "prompt": "Summarize the Q2 earnings report in 3 bullet points.",                           "estimated_tokens": 800,  "priority": "cost"}
+]

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.5 The LLM Gateway / Routing Layer — DevOps for Everyone</title>
+<meta name="description" content="What an LLM gateway is and why centralize it, routing as live infrastructure with provider failover, exact-match vs. semantic caching and the similarity-threshold trade-off, and why centralized per-team rate-limiting and quota enforcement stops one team's bug from becoming everyone's outage.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.5</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>The LLM Gateway / Routing Layer</h1>
+  <p><em>Session 9.3 made the general case for platform engineering: build the repeated infrastructure once instead of forty times, badly. Session 9.4 got concrete about an AI platform's building blocks. This session covers the piece every team's application actually touches on every single request &mdash; the LLM gateway, a single internal service every application routes its LLM calls through instead of each team calling a provider directly with its own raw API key. Without one, every team reinvents credential management, model selection, and cost tracking on its own &mdash; and, as this chapter's worked scenario shows, one team's bug can silently become everyone's outage.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#what-and-why">1. What an LLM Gateway Is, and Why Centralize It</a>
+    <a href="#routing">2. Routing &mdash; Picking the Right Model, Live</a>
+    <a href="#caching">3. Caching &mdash; Cutting Cost and Latency on Repeated Prompts</a>
+    <a href="#rate-limiting">4. Rate-Limiting, Quota Enforcement, and Why Centralizing Them Matters</a>
+  </nav>
+
+  <div class="hook">
+    Every team calling an LLM provider directly with its own API key feels
+    harmless right up until it isn't &mdash; each team's blast radius looks
+    contained, because the credentials are separate. But separate
+    credentials don't automatically mean separate consequences. A gateway
+    isn't a nice-to-have wrapper around a provider call; it's the single
+    place routing, caching, and quota decisions actually get made on
+    purpose, instead of by accident, per team, inconsistently.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="what-and-why">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. What an LLM Gateway Is, and Why Centralize It</h2>
+
+    <h3>The default, decentralized shape</h3>
+    <p>
+      Without a gateway, every application that calls an LLM holds its own
+      real provider API key, calls the provider's endpoint directly, and
+      implements its own logic for everything downstream of "make the
+      request" &mdash; which model to use, what to do on a timeout, how to
+      track what it spent. That's the default shape teams fall into by
+      accident, not by decision, the same way an undifferentiated CI/CD
+      pipeline (Session 8.1) is the default shape a team falls into when
+      nobody deliberately draws a boundary. It works fine for one team's one
+      prototype. It stops working the moment a second team exists, because
+      now there are two teams independently holding real provider
+      credentials, two independently-written retry loops, and zero shared
+      visibility into what either one is actually spending or doing.
+    </p>
+
+    <h3>What a gateway changes</h3>
+    <p>
+      An <strong>LLM gateway</strong> sits between every application and
+      every model provider. Applications authenticate to the gateway
+      &mdash; an <em>internal</em> service &mdash; instead of authenticating
+      directly to OpenAI, Anthropic, or any other provider. The gateway is
+      the only thing that holds real provider credentials; it exchanges an
+      application's internal request for a real, credentialed call to
+      whichever provider and model the routing policy selects.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">before-and-after-the-gateway.txt</span>
+      </div>
+      <pre><code>WITHOUT A GATEWAY (decentralized):
+  search-svc   --[real provider API key #1]--&gt; OpenAI
+  growth-svc   --[real provider API key #2]--&gt; OpenAI
+  platform-svc --[real provider API key #3]--&gt; Anthropic
+  (three teams, three real credentials, three retry/routing implementations,
+   zero shared visibility into cost or usage)
+
+WITH A GATEWAY (centralized):
+  search-svc   --[internal gateway token]--\
+  growth-svc   --[internal gateway token]----&gt; LLM GATEWAY --[the one real credential set]--&gt; OpenAI / Anthropic / ...
+  platform-svc --[internal gateway token]--/        |
+                                                      +-- routing, caching, quotas, logging, in one place</code></pre>
+    </div>
+
+    <p>
+      This is the same "shrink the credential surface" argument Session
+      8.3's GitOps made for pull-based deployment over push-based CI
+      credentials, one layer up the stack. GitOps's case was: don't hand
+      every CI pipeline standing production credentials &mdash; let a
+      cluster-side agent pull instead, so a compromised pipeline can't act
+      as production. The gateway's case is structurally identical: don't
+      hand every application team a real, billable provider API key
+      &mdash; let a small, heavily monitored internal service hold the real
+      credentials instead, so a compromised or careless application can
+      leak only an internal gateway token, not a key that works directly
+      against a provider's billing account.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a credential surface, precisely?</span>
+      A credential surface is the full set of places a given secret is
+      stored, used, or could be exposed from &mdash; every config file,
+      environment variable, log line, or process that holds it. Every
+      application team independently holding a real provider API key means
+      the credential surface for "can spend money against our provider
+      account" is as large as the number of teams and their entire
+      deployment footprints. Route every call through one gateway instead,
+      and the real provider credential lives in exactly one place &mdash; a
+      much smaller, much more auditable surface, even though the
+      <em>number</em> of things making LLM calls hasn't shrunk at all.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Without a gateway, every team independently holds a real provider API key and reimplements routing, retries, and cost tracking on its own.</li>
+        <li>A gateway is the one internal service every application authenticates to instead &mdash; it's the only thing holding real provider credentials.</li>
+        <li>This shrinks the credential surface the same way GitOps's pull-based deployment shrinks it for CI &mdash; fewer places a real, damaging credential can leak from, even though the number of callers hasn't changed.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="routing">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Routing &mdash; Picking the Right Model, Live</h2>
+
+    <h3>Model selection stops being a hardcoded choice</h3>
+    <p>
+      Session 1.3 built a filter-then-rank framework for choosing a model:
+      filter out anything that structurally can't meet a requirement
+      (context length, modality, licensing), then rank what's left on
+      cost, latency, and capability for the task at hand. Without a
+      gateway, that framework lives in a slide deck or a one-time decision
+      baked into each application's code &mdash; <code>search-svc</code>
+      hardcodes "call gpt-X," <code>growth-svc</code> hardcodes "call
+      claude-Y," and neither one revisits that choice unless someone
+      remembers to.
+    </p>
+    <p>
+      A gateway turns that framework into <strong>live
+      infrastructure</strong>. Instead of an application hardcoding a
+      specific provider and model, it tags its request with what it
+      actually needs &mdash; "simple classification, optimize for cost" or
+      "needs frontier reasoning" &mdash; and the gateway's routing policy
+      decides, per request, which model actually serves it. The
+      filter-then-rank decision doesn't happen once, at development time,
+      by a person; it happens on every request, against policy that can
+      change without any application redeploying.
+    </p>
+
+    <h3>Failover falls out of the same mechanism</h3>
+    <p>
+      The same routing layer that picks a model based on a capability tag
+      can also pick a <em>backup</em> provider when the primary one is
+      down. If every application called its provider directly, a provider
+      outage means every application independently needs its own
+      retry-and-fallback logic &mdash; and most won't have it, because
+      writing good fallback logic isn't any single team's core job.
+      Centralize routing at the gateway, and provider failover becomes one
+      policy, maintained in one place, that every application benefits
+      from automatically the moment the gateway's health check notices a
+      provider is failing.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Routing operationalizes Session 1.3's filter-then-rank framework as live policy, not a one-time hardcoded choice baked into each application.</li>
+        <li>Applications tag requests by need ("optimize for cost," "needs frontier reasoning"); the gateway decides which model actually serves that request, and can change the policy without any application redeploying.</li>
+        <li>Provider failover falls out of the same mechanism &mdash; one shared routing policy handles an outage for every application, instead of each team needing its own retry logic.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="caching">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Caching &mdash; Cutting Cost and Latency on Repeated Prompts</h2>
+
+    <h3>Exact-match caching</h3>
+    <p>
+      The simplest case: if a gateway sees the exact same prompt text it's
+      already served an answer for, it can return the cached response
+      instead of paying for and waiting on another provider call. This is
+      straightforward &mdash; no ambiguity about whether the cached answer
+      is actually correct for the new request, because the new request
+      <em>is</em> the old one, verbatim. The trade-off is a limited hit
+      rate: real traffic rarely repeats prompts character-for-character
+      often enough for exact-match caching alone to save much.
+    </p>
+
+    <h3>Semantic caching, and why the threshold is the whole problem</h3>
+    <p>
+      <strong>Semantic caching</strong> compares a new prompt's meaning
+      &mdash; typically via embedding similarity &mdash; against
+      previously-seen prompts, and serves a cached answer if a past prompt
+      is similar <em>enough</em>, even if the text isn't identical. The
+      potential hit rate is much higher, because real traffic has far more
+      near-duplicate prompts than exact duplicates. But semantic caching is
+      riskier in a way exact-match caching structurally isn't: two prompts
+      can sit close together in embedding space without actually
+      warranting the same answer. "Summarize this contract's termination
+      clause" and "summarize this contract's payment clause" can be
+      embedding-similar while requiring completely different answers.
+    </p>
+    <p>
+      That risk is entirely managed by one number: the
+      <strong>similarity threshold</strong> that decides how close is
+      "close enough" to serve a cached response. Get it wrong in either
+      direction and the cache stops doing its job:
+    </p>
+
+    <div class="output-block">
+      <span class="output-label">The similarity-threshold trade-off</span>
+      <pre><code>Threshold too STRICT (high similarity required):
+  -&gt; fewer cache hits, most near-duplicate prompts still go to the
+     provider -- the cache barely helps, but it's also basically never
+     wrong when it does hit.
+
+Threshold too LOOSE (low similarity required):
+  -&gt; more cache hits, cost and latency improve -- but some of those
+     hits serve a WRONG cached answer to a subtly different question,
+     and the user has no way to know the answer wasn't actually
+     computed for what they asked.</code></pre>
+    </div>
+
+    <p>
+      There's no threshold that's correct in the abstract &mdash; it has to
+      be tuned against the actual cost of serving a wrong-but-plausible-looking
+      answer for a given use case, which is a very different cost for
+      "summarize this public blog post" than for "answer this question
+      about a customer's contract terms." A gateway is exactly the right
+      place to own that tuning, once, instead of every team either
+      skipping semantic caching entirely (losing the cost and latency win)
+      or building their own ad hoc version with no consistent threshold
+      policy at all.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Exact-match caching is safe and simple, but only catches literal repeats &mdash; real traffic rarely repeats prompts verbatim often enough for it alone to matter much.</li>
+        <li>Semantic caching serves a cached answer to a similar-but-not-identical prompt, with a much higher potential hit rate &mdash; and a real risk that "similar" doesn't mean "warrants the same answer."</li>
+        <li>The similarity threshold is the entire risk surface: too strict wastes the cache's value, too loose risks serving a wrong cached answer to a subtly different question, and the right threshold depends on how costly a wrong-but-plausible answer actually is for that use case.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="rate-limiting">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Rate-Limiting, Quota Enforcement, and Why Centralizing Them Matters</h2>
+
+    <h3>Per-team budgets, enforced in one place</h3>
+    <p>
+      A gateway is also the natural place to enforce <strong>per-team (or
+      per-application) request and token quotas</strong> &mdash; a budget
+      for how much a given team can spend or call in a given time window,
+      checked and enforced centrally rather than left to each application
+      to self-police. Without that, nothing stops one team's bug &mdash; a
+      retry loop with no backoff, a feature that's more expensive than
+      anyone budgeted for &mdash; from silently consuming far more than
+      anyone expected, with no gate anywhere to catch it before it becomes
+      a real problem.
+    </p>
+
+    <div class="real-world">
+      <span class="label">One Team's Retry Loop, Everyone's Outage</span>
+      A newly-shipped feature has a subtle bug: on a failed LLM call, it
+      retries in a tight loop with no backoff. Because every team calls the
+      provider directly with its own API key, nobody else's traffic is
+      affected at first &mdash; the buggy team's own bill climbs, and
+      that's the whole blast radius, or so everyone assumes. It turns out
+      billing and rate limits are actually pooled at the <em>provider</em>
+      level across the whole organization, even though each team's
+      credentials are separate &mdash; a fact nobody had reason to check
+      until it mattered. The runaway team's retry volume trips the
+      provider's org-wide rate limit, and suddenly every other team's LLM
+      calls start failing too. Nobody has any visibility into
+      <em>why</em> &mdash; each team only sees its own calls failing
+      against a provider that, from its own logs, looks completely healthy
+      &mdash; until someone manually correlates request volume across teams
+      and finds the retry loop. A gateway with per-team rate limits
+      enforced internally would have throttled just the buggy team's
+      traffic at the source, long before it reached the provider at all,
+      and every other team's calls would never have been touched.
+    </div>
+
+    <h3>Why centralizing this specifically pays off</h3>
+    <p>
+      Enforcing quotas per-team at the gateway &mdash; rather than leaving
+      each application to track and limit its own usage &mdash; buys three
+      things no single team gets by acting alone:
+    </p>
+
+    <div class="real-world">
+      <span class="label">Three things centralized quota enforcement buys you</span>
+      <ul>
+        <li><strong>A shared provider limit can't become a shared outage.</strong> If the provider pools rate limits or billing across the organization (as the scenario above shows, often invisibly), then one team's mistake blocked only by its own internal discipline is one team's mistake away from blocking everyone. A gateway enforcing quotas <em>before</em> a request ever reaches the provider stops a runaway team's traffic without needing the provider to be the one drawing the line.</li>
+        <li><strong>Cost visibility and attribution, for free.</strong> A gateway that routes every request necessarily sees which team made it, which model served it, and how many tokens it cost &mdash; which means "who spent what" is a query against gateway logs, not an archaeology project stitched together after the fact. This is the same auditability argument Session 8.3 made for GitOps &mdash; a system that already has to know the full state of what's happening naturally becomes the source of truth for reporting on it &mdash; and it previews Week 11's FinOps content directly: cost attribution has to exist as a byproduct of normal operation, not as a special project someone runs once a quarter.</li>
+        <li><strong>One place to enforce safety and prompt-injection filtering, consistently.</strong> Input and output filtering is the kind of thing every team should do and, left to each team individually, is exactly the kind of thing some teams will implement carefully, some will implement halfway, and some will forget entirely. A gateway that filters every request on the way through applies the same policy to every team's traffic, without depending on every individual team remembering to.</li>
+      </ul>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Per-team quotas enforced centrally stop one team's bug from silently exhausting a shared budget or triggering a provider-level rate limit that blocks every other team too.</li>
+        <li>The worked scenario's core lesson: separate credentials don't mean separate blast radius if the provider pools limits underneath &mdash; only a gateway enforcing quotas before the provider sees the traffic actually contains the damage.</li>
+        <li>Centralizing at the gateway also gives cost visibility/attribution for free (previewing Week 11's FinOps) and one consistent place to enforce safety/prompt-injection filtering, instead of relying on every team to implement it correctly on its own.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>An LLM gateway is the one internal service every application routes its LLM calls through</strong> &mdash; applications authenticate to it, not directly to a provider, which shrinks the real credential surface to one place.</li>
+      <li><strong>This is the same "shrink the credential surface" argument Session 8.3 made for GitOps</strong> &mdash; pull-based deployment over push-based CI credentials &mdash; applied one layer up the stack.</li>
+      <li><strong>Routing turns Session 1.3's filter-then-rank model-selection framework into live infrastructure</strong> &mdash; a request's tagged need decides which model serves it, per request, without any application redeploying.</li>
+      <li><strong>Provider failover falls out of the same routing mechanism</strong> &mdash; one shared policy handles an outage for every application, instead of each team needing its own fallback logic.</li>
+      <li><strong>Exact-match caching is safe but low-yield; semantic caching has a much higher potential hit rate but lives or dies on its similarity threshold</strong> &mdash; too strict wastes the cache, too loose risks serving a wrong answer to a subtly different question.</li>
+      <li><strong>Per-team quotas enforced centrally stop one team's mistake from becoming everyone's outage</strong>, especially where provider-level rate limits or billing are pooled underneath separate credentials.</li>
+      <li><strong>Centralizing usage tracking at the gateway gives cost attribution and consistent safety filtering as a natural byproduct</strong>, not a special project bolted on after the fact.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts a real gateway's routing, caching, and quota
+    decisions in your hands, no provider account required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

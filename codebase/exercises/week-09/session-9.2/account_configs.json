@@ -1,0 +1,38 @@
+{
+  "payments-prod": {
+    "mfa_enforced": true,
+    "centralized_logging": true,
+    "no_direct_console_access": true
+  },
+  "api-prod": {
+    "mfa_enforced": true,
+    "centralized_logging": false,
+    "no_direct_console_access": true
+  },
+  "team-a-sandbox": {
+    "mfa_enforced": false,
+    "centralized_logging": true
+  },
+  "team-b-sandbox": {
+    "mfa_enforced": false,
+    "centralized_logging": false
+  },
+  "shared-networking-hub": {
+    "mfa_enforced": true,
+    "centralized_logging": true
+  },
+  "shared-logging": {
+    "mfa_enforced": false,
+    "centralized_logging": true
+  },
+  "gpu-training-pool": {
+    "mfa_enforced": true,
+    "centralized_logging": true,
+    "no_direct_console_access": true,
+    "network_isolated": false
+  },
+  "demo-gpu-personal-card": {
+    "mfa_enforced": false,
+    "centralized_logging": false
+  }
+}

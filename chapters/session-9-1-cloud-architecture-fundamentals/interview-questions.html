@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 9.1: Cloud Architecture Fundamentals — strong-answer, red-flag, and follow-up breakdowns on compute, network, storage, and why IAM misconfiguration is the real root cause behind most cloud breaches, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-1" data-chapter-id="session-9-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Cloud Architecture Fundamentals</h1>
+  <p>
+    Interviewers reach for questions like these because "I've used AWS/GCP/Azure"
+    and "I can explain what compute, network, storage, and IAM actually are
+    underneath any provider's branding, and why IAM is the one that actually
+    determines blast radius" are very different claims, and the gap between
+    them shows up fast under follow-up. Each question below includes what a
+    strong answer sounds like, common red flags, and a natural follow-up.
+    Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Compare a VM, a container, and a serverless function purely in terms of operational burden versus control. Where does GPU compute fit into that picture, and why doesn't it fit neatly?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>All three are the same underlying transaction — pay for time or capacity on someone else's hardware — but they trade control for operational burden differently. A VM gives the most control (choose the OS, install anything) at the cost of owning patching, scaling, and monitoring yourself. A container packages and schedules much faster than a VM, but still needs an orchestrator to decide where it runs and keep it healthy — it reduces what you operate, not the need for an operator. Serverless removes almost all of that operational burden, but constrains what you can run: execution time limits, cold starts, and an expectation of statelessness. GPU compute doesn't sit cleanly on that same spectrum, because its defining constraint isn't operational burden — it's availability. GPU instances are scarcer and frequently quota-limited in a way ordinary CPU compute isn't, so "we'll spin up GPUs when we need them" is planning against a resource whose bottleneck is supply, not operational effort.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the three as simply "cheapest to most expensive" without naming the actual trade-off (control vs. burden). Also a red flag: treating GPU compute as "just an expensive VM" without acknowledging its distinct quota and availability constraints.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a workload has a strict, predictable execution time under a second and runs occasionally, which would you pick, and why not the others?" (Strong answer: serverless — the constraint that would normally be a problem, a time limit, isn't binding here, and you get the lowest operational burden and pay only for actual invocations, rather than a VM or container sitting idle and billing anyway.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What does a security group actually control, architecturally, and how does that connect to what a load balancer needs to exist for a canary or blue-green deployment to work at all?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A security group is an allow-list evaluated on every connection attempt — it controls which traffic, on which ports, from which sources, is permitted to reach a resource. It's the mechanism behind "what can reach what" at the resource level, not just a firewall in the abstract. A load balancer distributes incoming traffic across backend instances, and that's exactly the mechanism a canary or blue-green rollout depends on to work at all — shifting traffic gradually to a new version, or cutting over all at once, requires something that can redirect requests between old and new targets. Without a load balancer (or an equivalent like a service mesh), a rollout has no clean way to move traffic incrementally, only an all-or-nothing DNS-level or instance-level cutover, which is a much blunter and riskier tool.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a security group as just "a firewall" without connecting it to the blast-radius framing — the point isn't the term, it's that every allow-list rule is a deliberate limit on what a compromise can reach. Also a red flag: not connecting load balancers to deployment strategy at all, treating them as a purely networking-layer concern unrelated to how releases actually happen.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A teammate manually opens a security group rule in the console to unblock themselves, then forgets to close it. What's the actual risk, beyond 'it's messy'?" (Strong answer: it's an undeclared, unreviewed change to the blast-radius boundary — exactly the drift problem from Session 7.1 — and because it happened outside code, nothing will flag it as a deviation from intended state unless a drift check specifically looks for it.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A team wants to share a large dataset across ten training instances. Why is block storage the wrong default, and what should they use instead?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Block storage is designed to be a fast, low-latency disk attached to exactly one instance at a time — it's built for "one machine needs its own fast disk," not for concurrent access from many instances. Sharing it across ten training instances would require extra machinery, like a shared filesystem layer, that block storage wasn't designed to need, adding operational complexity for no real benefit. Object storage is the better fit: it's accessed over HTTP by key, durable and cheap at scale, and doesn't care how many things read the same object concurrently — which is exactly the access pattern ten training instances reading the same dataset actually have. This is a very common real mistake specifically because block storage feels familiar (it behaves like a disk), so people reach for it out of habit rather than matching the storage type to the actual access pattern.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Recommending a managed database for this case — a database adds structure and query capability neither useful nor free for reading a large dataset by key. Also a red flag: not naming *why* block storage fails here (the single-instance design assumption), just asserting "it doesn't scale" without a mechanism.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What if instead of a static dataset, this were a shared cache that many services both read and write to frequently, with low-latency requirements?" (Strong answer: neither block nor plain object storage fits well then — object storage's per-request latency and lack of strong consistency guarantees can be a problem for a frequently-mutated shared cache; that's a case for a purpose-built caching or database service, which is a different access pattern again from either a static shared dataset or a single-instance disk.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Explain the difference between a human identity and a machine identity in IAM, and why that distinction matters specifically for how a CI/CD pipeline authenticates to a cloud account.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A human identity belongs to a person and is typically used interactively — someone logging in, typing credentials or using SSO. A machine (or service) identity — a service account, an instance role, a workload identity — belongs to a system, not a person, and is issued its own scoped permissions so that system can authenticate and act without a human's credentials ever being involved. This matters directly for CI/CD and GitOps: a pipeline that needs to push a container image or apply a Kubernetes manifest authenticates as a machine identity scoped to exactly that action, not as "whoever happens to be logged in when the pipeline runs" or, worse, a long-lived human credential embedded in a config file. The principle of least privilege applies identically to both kinds of identity — the only difference is who or what is on the other end of it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying CI/CD systems "use an admin account" or "whatever credentials are easiest" as if that's a reasonable default — that's precisely the anti-pattern this session is built to argue against. Also a red flag: treating machine identities as a niche or advanced concept rather than the standard way automated systems are expected to authenticate.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a machine identity's credentials leak — say, in a public repo — how does the blast radius compare to a human's leaked credentials?" (Strong answer: it depends entirely on what that identity was scoped to, which is exactly the point of least privilege — a narrowly scoped CI deploy role leaking is a much smaller incident than a broad admin credential leaking, and a well-designed machine identity should be scoped tightly enough that its leak is a contained, specific problem rather than an account-wide one.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why is IAM misconfiguration, not network misconfiguration, the more common actual root cause behind cloud security breaches? Walk through a concrete scenario where a perfectly isolated network still gets breached.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Network controls protect a resource from being reached directly from outside — a private subnet with no public IP and a strict security group does that job well. But they say nothing about what that resource, or whatever's running on it, is allowed to do once something is executing there at all, including after a compromise that never touched the network (an application vulnerability, a leaked credential, a compromised dependency). Concretely: a team locks every instance into private subnets with strict security groups, but attaches the same broad IAM role — granting <code>s3:*</code> on every resource — to every instance "to make development easier." An attacker compromises one low-value instance through an outdated dependency, never touching the network at all, and inherits that role's credentials — gaining access to every S3 bucket in the account, including ones with no relationship to the compromised instance. The network was never breached; it didn't need to be, because the IAM role was the actual perimeter, and it had already granted everything the network was carefully built to keep out. This is why IAM misconfiguration is the more common actual root cause — network breaches are often the visible symptom, but the identity that had too much access is usually the real mechanism.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating network isolation and IAM as redundant or substitutable — "well, if the network is locked down, IAM matters less" is exactly backwards. Also a red flag: not being able to name a concrete mechanism (a shared broad role, a wildcard grant) and instead giving a vague "IAM is important too" answer.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why does this kind of IAM misconfiguration tend to go undetected for so long, compared to an open network port?" (Strong answer: an overly broad IAM role produces no observable symptom until the moment it's actually exploited — no failed connection, no scan flag, because from the provider's perspective it's functioning exactly as configured. It also accumulates incrementally, one reasonable-sounding shortcut at a time, rather than as one obviously risky decision, which is why it needs continuous review and drift-checking rather than a one-time audit.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A container needs an <code>____</code> to decide where it runs, restart it when it crashes, and route traffic to it.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="orchestrator" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A <code>____</code> distributes incoming traffic across multiple backend instances, and is what canary and blue-green deployments actually shift traffic through.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="load balancer" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> <code>____</code> storage is tied to one instance at a time; <code>____</code> storage is naturally shareable and accessed over HTTP by key.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="Block,block,Object,object" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> IAM answers who or what can do what to which <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="resource" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A network-isolated resource with a broad IAM role attached is still fully <code>____</code> if that role's credentials are obtained.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="compromised" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through compute, network,
+      storage, and IAM blast radius in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why a role's scope matters more than a network boundary, why block storage fails for a shared access pattern), not just "I've used cloud consoles before" &mdash; always be ready to trace a hypothetical compromise scenario through to a concrete blast-radius conclusion, the way the Pro-path project's account-boundary work does.</li>
+    <li>Pair this set with Session 9.2's landing-zone questions next, since this session's four building blocks are exactly what a landing zone organizes across multiple accounts from day one.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-9-2-landing-zones-and-account-structure/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

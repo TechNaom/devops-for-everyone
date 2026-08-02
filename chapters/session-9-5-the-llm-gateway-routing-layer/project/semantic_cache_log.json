@@ -1,0 +1,58 @@
+[
+  {
+    "id": "c1",
+    "new_prompt": "What's our refund window for enterprise customers?",
+    "cached_prompt": "What is the refund period for enterprise customers?",
+    "similarity_score": 0.97,
+    "would_cached_answer_actually_be_correct": true
+  },
+  {
+    "id": "c2",
+    "new_prompt": "Summarize the termination clause in this contract.",
+    "cached_prompt": "Summarize the payment clause in this contract.",
+    "similarity_score": 0.91,
+    "would_cached_answer_actually_be_correct": false
+  },
+  {
+    "id": "c3",
+    "new_prompt": "List 3 risks in this vendor SOW.",
+    "cached_prompt": "List 3 risks in this partner SOW.",
+    "similarity_score": 0.95,
+    "would_cached_answer_actually_be_correct": true
+  },
+  {
+    "id": "c4",
+    "new_prompt": "How do I reset my password?",
+    "cached_prompt": "How do I reset my email password?",
+    "similarity_score": 0.89,
+    "would_cached_answer_actually_be_correct": true
+  },
+  {
+    "id": "c5",
+    "new_prompt": "Draft a termination notice for cause.",
+    "cached_prompt": "Draft a termination notice without cause.",
+    "similarity_score": 0.93,
+    "would_cached_answer_actually_be_correct": false
+  },
+  {
+    "id": "c6",
+    "new_prompt": "What's the SLA uptime commitment?",
+    "cached_prompt": "What's the SLA response-time commitment?",
+    "similarity_score": 0.90,
+    "would_cached_answer_actually_be_correct": false
+  },
+  {
+    "id": "c7",
+    "new_prompt": "Summarize this week's incident postmortem.",
+    "cached_prompt": "Summarize last week's incident postmortem.",
+    "similarity_score": 0.98,
+    "would_cached_answer_actually_be_correct": true
+  },
+  {
+    "id": "c8",
+    "new_prompt": "Explain our liability cap for this contract tier.",
+    "cached_prompt": "Explain our liability cap for a different contract tier.",
+    "similarity_score": 0.94,
+    "would_cached_answer_actually_be_correct": false
+  }
+]

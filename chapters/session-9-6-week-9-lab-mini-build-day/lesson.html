@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.6 Week 9 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 9's lab day: design and partially implement a minimal internal AI platform — a model registry, an LLM gateway, and one served model — tied together end to end into a registry lookup + routing + quota enforcement simulation.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 9 · Session 9.6</span>
+    <span class="badge-difficulty">Cloud &amp; AI Platform Engineering</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 9 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of cloud and AI platform theory, one small, connected registry + gateway + quota simulation of a minimal internal AI platform.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, Week 9 built the whole discipline of treating "the platform" as a real system
+    with real boundaries, not a vague aspiration: a vendor-agnostic mental model of compute,
+    network, storage, and IAM (Session 9.1); how real organizations structure multi-account landing
+    zones so that boundary is actually enforced (Session 9.2); what an internal developer platform
+    actually is, and the line between a paved road that reduces complexity and one that just renames
+    it (Session 9.3); the concrete building blocks an AI platform team assembles — registries,
+    feature stores, vector-DB infrastructure — and why "registered" isn't the same claim as
+    "safe to serve" (Session 9.4); and how an LLM gateway routes, caches, and rate-limits calls
+    organization-wide, with quota enforcement as a deliberate policy decision (Session 9.5). Today,
+    <strong>none of that is new information</strong> &mdash; today is about proving to yourself that
+    it connects, by designing and partially implementing a minimal internal AI platform: a model
+    registry, a gateway that routes requests to it, and one served model, tied together end to end.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Today's build is one small, complete simulation of a minimal internal AI platform: a model
+      registry, a gateway that routes incoming requests to whichever registered model is actually
+      production-ready, and the team-level quota boundary that platform enforces.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">System shape</span>
+      <p class="diagram-note">Three input files &mdash; a model registry, simulated gateway requests, and per-team quotas &mdash; reconciled by one router into ROUTED or REJECTED decisions, written back as a routing log and an updated quota ledger.</p>
+      <pre><code>model_registry.json (9.4)         gateway_requests.json (9.5)      team_quotas.json (9.1, 9.2)
+  models: [                         [{request_id, team,              {team: {token_quota,
+    {name, version,                   model, estimated_tokens},               tokens_used}}
+     eval_score, lineage,             ...]
+     promotion_status}, ...]
+              \                                |                              /
+               \                               |                             /
+                v                              v                            v
+                        model_gateway_router.py
+                        1. find_promoted_model      -- registered? PROMOTED specifically?
+                        2. check_team_quota         -- known team? enough headroom?
+                        3. route_request             -- ROUTED (log version + update quota)
+                                                          or REJECTED (registry gap / quota)
+                                  |
+                                  v
+                  routing_log.json + team_quotas.next.json
+                  (the durable record a real gateway would actually produce)</code></pre>
+    </div>
+
+    <p>
+      <strong><code>model_registry.json</code> &mdash; registered model VERSIONS, exactly the shape
+      Session 9.4 argued a registry needs.</strong> Each entry has a <code>name</code>,
+      <code>version</code>, <code>eval_score</code>, <code>lineage</code> (the version it was
+      trained or fine-tuned from), and <code>promotion_status</code> (<code>"promoted"</code>,
+      <code>"staged"</code>, or <code>"retired"</code>). Only a <code>promoted</code> version is
+      production-ready to serve real traffic &mdash; a model existing in the registry, even with a
+      strong <code>eval_score</code>, is not the same claim as it being safe to serve.
+    </p>
+
+    <p>
+      <strong><code>gateway_requests.json</code> &mdash; simulated incoming requests, standing in
+      for Session 9.5's gateway layer.</strong> No real LLM API, no real HTTP traffic &mdash; just a
+      JSON file listing each request's <code>team</code>, the <code>model</code> it wants served,
+      and an <code>estimated_tokens</code> cost.
+    </p>
+
+    <p>
+      <strong><code>team_quotas.json</code> &mdash; each team's token ceiling and consumption so
+      far</strong>, the account/team boundary this minimal platform lives inside (Sessions 9.1 and
+      9.2's landing-zone and IAM boundary argument, made concrete as a quota instead of an IAM
+      policy).
+    </p>
+
+    <p>
+      <strong>One router, <code>model_gateway_router.py</code>, that reconciles all three.</strong>
+      For each request, it looks up the currently <code>promoted</code> version of the requested
+      model, checks the requesting team's quota, and decides exactly one of two outcomes:
+      <code>ROUTED</code> (logging which model version actually served it, and updating the team's
+      running quota) or <code>REJECTED</code> (no promoted model registered for that name at all, or
+      the team's quota can't cover this request's cost).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What this deliberately is, and isn't</span>
+      It isn't a real internal AI platform &mdash; there's no real cloud account or IAM boundary
+      actually being enforced, no real LLM being called, no real gateway proxy actually routing HTTP
+      traffic, and <code>gateway_requests.json</code>'s requests are simulated, not real inbound
+      calls. It <em>is</em> a real, structurally complete simulation of the full registry-gateway-
+      quota chain this week's other five sessions covered by name: a vendor-agnostic account/IAM
+      boundary the platform lives inside (9.1, 9.2), a paved-road self-service surface a team
+      interacts with instead of hand-rolling its own routing logic (9.3), a registry that
+      distinguishes "registered" from "production-ready" (9.4), and a gateway that enforces routing
+      and quota as real, structural decisions (9.5). Whether it actually embodies the week's
+      judgment calls is exactly what Part 3 walks through.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Three input files: a model registry (registered versions with promotion status), simulated gateway requests, and per-team quotas.</li>
+        <li>One router decides ROUTED or REJECTED per request, and writes both a routing log and an updated quota ledger.</li>
+        <li>No real cloud, cluster, or LLM API anywhere &mdash; a stdlib-only simulation, consistent with every other exercise in this course.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Five steps take you from three bare input file shapes to a fully wired registry + gateway +
+      quota router.
+    </p>
+
+    <ol>
+      <li><strong>Design the three input files' shapes before writing any routing logic.</strong>
+        <code>model_registry.json</code> needs <code>promotion_status</code> as a first-class field
+        &mdash; "registered" and "production-ready" are different claims, and the data model has to
+        represent a model's best-scoring version and its actually-promoted version disagreeing with
+        each other.</li>
+      <li><strong>Check the registry before checking quota, and mean it.</strong> A request against
+        a model with no <code>promoted</code> version has nothing to route to, regardless of the
+        requesting team's quota headroom &mdash; Session 9.4's core judgment call, applied
+        structurally.</li>
+      <li><strong>Fail closed on unknown teams, not open.</strong> A team with no entry in
+        <code>team_quotas.json</code> is treated as <em>not allowed</em>, not unlimited &mdash;
+        Session 9.5's quota argument made literal.</li>
+      <li><strong>Route with a side effect, not just a verdict.</strong> A successful route has to
+        actually increment the team's <code>tokens_used</code>, in place, immediately, so the
+        <em>next</em> request in the same batch sees the updated total.</li>
+      <li><strong>Write the decisions and the updated quota state back out.</strong>
+        <code>routing_log.json</code> and <code>team_quotas.next.json</code> are the router's real
+        output, the same principle Session 8.6's <code>desired_state.next.json</code> established
+        one week ago.</li>
+    </ol>
+
+    <p>The registry checked first, short-circuiting quota entirely on a gap &mdash; the check this whole session is built around:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">model_gateway_router.py (excerpt)</span>
+      </div>
+      <pre><code>def route_request(request, registry, team_quotas):
+    promoted = find_promoted_model(registry, request["model"])
+    if promoted is None:
+        return {"status": "REJECTED", "reason": "no promoted version registered..."}
+
+    # only now does quota get checked
+    ...</code></pre>
+    </div>
+
+    <p>And the detail that's easy to skip &mdash; a route that actually updates the shared quota state instead of just deciding in isolation:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">model_gateway_router.py (excerpt)</span>
+      </div>
+      <pre><code>if allowed:
+    team_quotas[team_name]["tokens_used"] += estimated_tokens
+    # ...return a ROUTED decision</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why "registered" and "promoted" have to be different fields, not one status</summary>
+      <p>
+        It would be simpler to give each model exactly one registry entry with no separate
+        promotion concept &mdash; "the model is in the registry, therefore it's servable." That
+        collapses two genuinely different facts into one: a model version being evaluated, tracked,
+        and given a lineage (registered) is a claim about bookkeeping, while a model version being
+        cleared to serve real production traffic (promoted) is a claim about a real gate having been
+        passed. Keeping them separate is what lets a registry hold a newer, better-scoring version
+        (staged, being evaluated) alongside the version actually serving traffic (promoted) at the
+        same time, without either silently overwriting the other's role &mdash; the same
+        "declared vs. observed, kept deliberately separate" instinct Session 8.3 built for GitOps,
+        applied one layer up.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Five steps: design the three file shapes &rarr; check the registry before quota &rarr; fail closed on unknown teams &rarr; route with a side effect &rarr; write the decisions and updated quota state back out.</li>
+        <li>A model existing in the registry and a model being <code>promoted</code> are different claims &mdash; routing has to check the second, not just the first.</li>
+        <li>The router's real output is a routing log and an updated quota ledger, not a printed verdict.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to write a router that reads all three files, prints a
+      plausible-looking decision, and technically "runs" &mdash; while still missing the actual
+      judgment calls this week spent five sessions building.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      A version of <code>find_promoted_model</code> that just returns the first registry entry
+      matching a model's name &mdash; ignoring <code>promotion_status</code> entirely &mdash; will
+      "work" on most test files, because most hand-built registry data happens to list a model's
+      main version first. But hand it this session's actual <code>model_registry.json</code>, where
+      <code>support-bot</code>'s <code>"retired"</code> <code>v2</code> is listed before its
+      <code>"promoted"</code> <code>v3</code>, and it can silently route production traffic to a
+      retired version with no error, no warning. Separately, a version of <code>route_request</code>
+      that computes the correct decision for each request but never actually updates
+      <code>team_quotas[team_name]["tokens_used"]</code> "looks" done &mdash; every individual
+      decision it prints is correct in isolation &mdash; while silently failing to enforce anything
+      across a batch: a team that should have been rejected on its third request of the day sails
+      through, because the running total was never actually touched.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      The registry is checked on <code>promotion_status</code> specifically, every time, regardless
+      of what order entries happen to appear in the file &mdash; because "registered" and
+      "production-ready" are different claims, and only one of them is safe to route traffic
+      against. Quota is checked second, only after a promoted model is confirmed to exist, so a
+      rejection reason always names the real, most fundamental problem rather than whichever check
+      happened to run first. And every successful route actually updates the shared quota state, in
+      place, immediately &mdash; so a batch of requests against the same team behaves like a real
+      running ledger, not five independent snapshots that never talk to each other. The registry,
+      the gateway, and the quota boundary are treated as one connected system with a real order of
+      operations, the way Sessions 9.1 through 9.5 argued a real platform has to be.
+    </div>
+
+    <p>
+      The distinction that matters isn't more fields, or more thresholds &mdash; it's whether
+      "registered" and "promoted" are actually treated as different claims requiring different
+      evidence, and whether a decision that depends on shared state actually updates that state
+      instead of computing each request's answer in a vacuum. That's the same lesson Session 8.6
+      taught for a canary rollout's promote/rollback decision, now one layer up the stack: a build
+      that runs without error and a build that actually embodies the week's judgment calls are not
+      the same claim.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Ignoring <code>promotion_status</code> (or trusting array order instead of it) produces a router that silently serves the wrong model the moment real data isn't conveniently ordered.</li>
+        <li>A "done technically" router computes the right decision per request in isolation; a "done well" one actually updates the shared quota state those decisions depend on.</li>
+        <li>Registry, gateway, and quota are one connected system with a real order of operations, not three independent checks.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before Week 9's written exam, take five honest minutes to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, why a model existing in the
+        registry and a model being safe to serve are two different claims &mdash; not "it depends,"
+        but the actual reason a high <code>eval_score</code> on a <code>staged</code> version
+        doesn't make it routable? If that's fuzzy, Session 9.4 is worth a second pass.</li>
+      <li>When you filled in <code>route_request</code>, did it occur to you immediately that a
+        successful route needs to update <code>team_quotas</code> in place, or did you first write
+        a version that computed the right decision per request but never touched the shared quota
+        state?</li>
+      <li>If someone handed you this exact router and its three input files right now and asked
+        "would you trust this to run unattended in front of real traffic," could you give a real
+        answer &mdash; naming which failure mode (a registry gap, a quota rejection, an unknown
+        team) you'd want a loud alert for versus which is fine to just log and move on?</li>
+    </ul>
+    <p>
+      This isn't busywork. Week 10 builds directly on top of the assumption that a minimal platform
+      like this one is already running &mdash; because Observability &amp; SRE for AI Systems raises
+      the next layer of this same question: once requests are actually being routed and quota is
+      actually being enforced, how do you know, in real time, whether the thing you built is
+      actually healthy, not just whether it technically ran without crashing.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Shaky on registered-vs-promoted &rarr; Session 9.4. Shaky on quota-as-a-policy-decision &rarr; Session 9.5. Shaky on the account/team boundary underneath it all &rarr; Sessions 9.1 and 9.2.</li>
+        <li>Being able to say which failure mode deserves a loud alert versus a quiet log line is the specific skill this build builds.</li>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Real LLM gateways (LiteLLM, Portkey, internal platform-team-built proxies) implement
+      exactly this registry-lookup-plus-quota-enforcement shape as a request-time middleware layer
+      &mdash; checking which model deployment is actually live, and whether the caller's budget
+      allows the call, before a single token is generated.</li>
+      <li>Treating "registered" and "promoted" as genuinely separate fields, not a single status, is
+      the real mechanism that lets a platform team stage and evaluate a new model version in
+      production-adjacent conditions without it ever accidentally serving real user traffic.</li>
+      <li>Quota systems that fail closed for unrecognized callers &mdash; rather than defaulting to
+      unlimited access &mdash; are a standard, deliberate security posture in real internal
+      platforms, not an edge case worth skipping.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A model existing in the registry is not the same claim as it being safe to serve.</strong> <code>find_promoted_model</code> filters on <code>promotion_status == "promoted"</code> specifically &mdash; a higher <code>eval_score</code> on a <code>staged</code> version never overrides that gate.</li>
+      <li><strong>The registry is checked before quota, and short-circuits everything below it.</strong> A request against a model with no promoted version is rejected outright, regardless of the requesting team's quota standing.</li>
+      <li><strong>Quota enforcement fails closed for unknown teams.</strong> A team with no entry in <code>team_quotas.json</code> is treated as <em>not allowed</em>, not as unlimited.</li>
+      <li><strong>A successful route has a real side effect: the shared quota state actually updates.</strong> <code>team_quotas[team_name]["tokens_used"]</code> is incremented in place, immediately, so later requests in the same batch see the updated total.</li>
+      <li><strong>This build reuses every earlier session's rules as one connected system, not five separate facts.</strong> A vendor-agnostic compute/network/storage/IAM model explains what this platform's boundary is made of (9.1); landing-zone account structure explains where that boundary lives (9.2); the paved-road argument explains why a router like this exists instead of every team hand-rolling its own (9.3); the registry's promotion status explains the router's first check (9.4); and the gateway's quota enforcement explains its second (9.5).</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
+    was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

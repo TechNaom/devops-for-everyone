@@ -1,0 +1,18 @@
+# Session 9.5 Quiz — Answer Key: The LLM Gateway / Routing Layer
+
+**Q1. Answer: B.**
+A gateway shrinks the real credential surface to one place — it's the only thing holding real provider credentials, so applications authenticate to a smaller, more controllable internal service instead. It also centralizes routing, caching, quota enforcement, and cost visibility that would otherwise be reimplemented (often inconsistently, or skipped entirely) by every team independently. A is false: the code isn't necessarily shorter, it's differently structured. C is false: no provider requires this. D is false: applications still need to handle errors from the gateway itself.
+
+**Q2. Model answer:**
+Session 1.3's filter-then-rank framework — filter out models that can't meet a requirement, then rank the rest on cost, latency, and capability — is normally a one-time decision made by a developer at build time, hardcoded into the application ("call model X"). A gateway turns that same decision into something evaluated live, per request: the application tags its request with what it actually needs ("optimize for cost," "needs frontier reasoning"), and the gateway's routing policy decides, on every single request, which model actually serves it. The policy can change centrally — a new model added, a provider deprioritized — without any application redeploying, because the decision no longer lives inside the application's code at all.
+
+**Q3. Answer: Exact; semantic.**
+
+**Q4. Answer: B.**
+The central risk is that two prompts can be close together in embedding space without actually warranting the same answer — "similar" doesn't guarantee "should get an identical response." The similarity threshold is the single setting that manages how much of that risk the cache takes on: too strict and the cache barely helps (low hit rate); too loose and it starts serving wrong-but-plausible cached answers to subtly different questions. A, C, and D mischaracterize the trade-off — semantic caching's value and risk both come from the threshold, not from an inherent flaw or an inherent safety.
+
+**Q5. Model answer:**
+A gateway enforcing per-team quotas checks and throttles a team's own requests centrally, before they ever reach the provider — so the buggy team's retry-loop traffic would have been capped at its own internal quota, well short of any volume large enough to affect the provider's org-wide limit at all. "Separate credentials" only isolates the *authentication* boundary between teams, not the *rate-limit or billing* boundary, which in this scenario turned out to be pooled underneath at the provider — a fact that was invisible to every team until it mattered. Because nothing internally throttled the runaway team, its traffic reached the provider at full volume and tripped a limit that had nothing to do with any individual team's credentials, taking every other team down with it, with no shared logs or visibility to explain why quickly.
+
+**Q6. Model answer:**
+A gateway that routes every LLM request necessarily already knows which team made the request, which model served it, and how many tokens it cost — because that information has to exist for routing and quota enforcement to work at all. Reporting "who spent what" then becomes a query against data the gateway was already producing, not a special project someone has to build and maintain separately. This is exactly Session 8.3's auditability argument for GitOps applied at a different layer: a system that already has to know the full, current state of something in order to do its actual job naturally becomes the trustworthy source of truth for reporting on that state, instead of accuracy depending on every team remembering to self-report separately.

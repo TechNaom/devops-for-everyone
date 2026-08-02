@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 9.2: Landing Zones & Account Structure — strong-answer, red-flag, and follow-up breakdowns on landing zones, blast radius, OUs, hub-and-spoke networking, account vending, and shadow AI, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-2" data-chapter-id="session-9-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Landing Zones &amp; Account Structure</h1>
+  <p>
+    Interviewers reach for questions like these because "we use multiple AWS
+    accounts" and "I can tell you exactly why an account boundary beats an
+    IAM policy boundary, and why shadow AI is a process failure, not a
+    security-tooling failure" are very different claims, and the gap between
+    them shows up fast under follow-up. Each question below includes what a
+    strong answer sounds like, common red flags, and a natural follow-up.
+    Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What is a landing zone, precisely, and in what sense is it "infrastructure as code" when the thing being declared is account structure rather than a single VPC?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A landing zone is a pre-built, opinionated baseline environment — accounts, IAM guardrails, network topology, centralized logging — that new workloads get provisioned into instead of every team starting from a blank account and re-deriving security basics from scratch. It's infrastructure as code in exactly the same sense Week 7 defined IaC — declared, versioned, reviewable, reproducible state that a tool reconciles reality against — except scoped one layer up: instead of declaring what one VPC or GPU node pool should look like, it declares what the organization's account structure itself should look like, including which OU every account belongs to and which guardrails each OU requires. It's still a diff someone reviews before it takes effect, still a single source of truth instead of "whatever the console shows," just applied to account boundaries instead of resources inside one account.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing a landing zone as just "a folder of accounts" without naming the guardrails, network topology, and logging that actually make it a *baseline* rather than a list. Also a red flag: treating it as unrelated to IaC generally, rather than recognizing it as the same declared-state argument applied at a different scope.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a company's account structure currently lives only in the memory of whoever set up the first few accounts, what specifically goes wrong, concretely, the same way click-ops goes wrong for a single VPC?" (Strong answer: no durable record of what guardrails are supposed to exist, no reviewable diff before a new account's setup takes effect, and no way to detect drift between what an account is supposed to look like and what it actually looks like — the account-level version of exactly what Session 7.1 describes for a single resource.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Give three concrete reasons a company shouldn't put every team's workloads in one shared cloud account, and explain why an IAM policy boundary isn't an adequate substitute for an account boundary.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>First, blast radius: an account boundary is structurally hard — a compromised credential in one account has no cross-account trust path to another account's resources at all, whereas within a shared account, a misconfigured or overly broad IAM policy theoretically could let one team's compromised credential reach another team's resources. Second, billing: a per-account cost report is unambiguous by construction, while a shared account's bill requires tagging discipline to attribute costs at all — and tagging discipline is exactly the thing that erodes under manual, repetitive work. Third, compliance: a production account can enforce controls (mandatory MFA, no direct console access, required change approval) that would be painfully slow to also force onto a dev or sandbox account sharing the same boundary. The reason an IAM policy boundary isn't an adequate substitute is that it depends on every policy being written correctly, forever, by every engineer who ever touches it — a *hope*, not a structural guarantee — whereas an account boundary doesn't depend on anyone getting a policy right; there's simply no path across it by default.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Naming only one reason (usually just security) without the billing and compliance arguments — all three are independently sufficient reasons a shared account is the wrong default. Also a red flag: claiming IAM policies alone can achieve equivalent isolation to accounts with "careful enough" policy design — that's true in principle and false in practice, because "careful enough, forever, across every engineer who touches it" isn't a property real IAM policies reliably have.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A teammate says the security argument is overblown because you can just write very restrictive IAM policies within a shared account. What's the actual flaw in that reasoning?" (Strong answer: it's not that restrictive IAM policies can't work in theory — it's that the account boundary doesn't depend on every policy being correct, while the IAM-policy approach requires every policy, across every team sharing the account, to stay correct indefinitely as people join, leave, and make changes under time pressure. One approach is a structural guarantee; the other is an ongoing operational bet.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Explain Organizational Units, hub-and-spoke networking, and account vending, and how the three patterns work together in a real landing zone.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Organizational Units group accounts by function or environment — Production, Sandbox, Shared Services — with guardrails attached at the OU level so every account placed inside automatically inherits them, instead of a human manually applying the right controls to each new account one at a time. Hub-and-spoke networking centralizes DNS, logging, and network egress/ingress in one shared hub account, with individual team "spoke" accounts connecting back to it rather than each independently reinventing network setup. Account vending is the self-service, guardrail-enforced pipeline that actually creates new accounts — a team requests one, and the pipeline automatically places it in the right OU (inheriting that OU's guardrails) and wires it into the hub (inheriting the shared network setup), rather than a human configuring all three by hand from memory. The three work together: OUs define *what* guardrails apply, hub-and-spoke defines *how* accounts reach shared infrastructure, and account vending is the automated mechanism that actually applies both, consistently, every time a new account is requested.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the three patterns as unrelated features rather than a system — the value is specifically that vending applies OU placement and hub connectivity automatically, not that each pattern independently sounds good.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What happens to a landing zone's guarantees if account vending exists but a team still occasionally creates accounts manually, outside the pipeline?" (Strong answer: those manually created accounts are shadow accounts — they exist without ever being placed in an OU or wired into the hub, so none of the landing zone's guardrails, network isolation, or centralized logging apply to them at all. The landing zone's guarantees only hold for accounts that actually went through vending; a parallel manual path undermines the whole system regardless of how well-designed the vending pipeline itself is.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why does GPU infrastructure specifically benefit from a shared account or OU, in a way that doesn't apply as strongly to most other infrastructure?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>GPU quota is typically allocated per team or per account, and an individual team's allocation can be too small to actually run a real training job on its own — a handful of GPUs sitting mostly idle in one team's account most of the time is much less useful than the same GPUs available in a shared pool multiple teams can burst into when they actually need capacity. A shared GPU-training account or OU exists specifically to make that pooling possible: fragmenting quota across many small per-team allocations can leave every team individually under-provisioned even when the org's total GPU capacity, pooled, would be more than enough. Most other infrastructure — a team's own API service, its own database — doesn't have this "individually too small to be useful, useful when pooled" property nearly as strongly, since those resources scale more divisibly per team without needing to be shared to be usable at all.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only "GPUs are expensive" without naming the specific pooling mechanic — cost alone doesn't explain why *sharing* specifically helps; the point is that fragmented allocations can be individually unusable regardless of total cost.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If GPU quota is pooled across teams in a shared account, what new problem does that create that a per-team account structure wouldn't have?" (Strong answer: cost attribution and scheduling fairness — if the account boundary is no longer per-team, you lose the "per-account bill is unambiguous" property from earlier, and now need some other mechanism, like tagging or a scheduling/quota system within the shared account, to answer "which team used how much" — trading one problem for a different, though often more tractable, one.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A team explains that they spun up a personal, unauthorized cloud account to get GPU access for a deadline. Is that a technology problem or a governance problem, and what's the actual fix?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>It's a governance failure, not a technology failure. The org's landing zone guardrails may be perfectly well-designed — the actual problem is that the legitimate, sanctioned path to get GPU resources was slower than the path around it, so someone under real deadline pressure took the faster unauthorized route instead. Nobody bypasses a fast, sanctioned process; they bypass a slow one. The guardrails were never actually tested by this incident, because the workload that needed them never went through them in the first place — it existed entirely outside the landing zone, with no logging, no network isolation, no IAM guardrails, invisible to security until an expense report surfaced it. The actual fix isn't a stricter guardrail on the account-creation process nobody circumventing it will ever encounter — it's making the sanctioned account-vending and quota-request path fast enough that going around it stops being the path of least resistance, e.g. a concrete SLA on how quickly a legitimate request gets fulfilled.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this primarily as a security-tooling gap ("we need better detection of unauthorized accounts") without addressing the underlying speed problem — better detection catches the next incident faster, but doesn't stop the next team from doing the same thing when their own request is stuck in the same slow queue.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you actually put in place to prevent the next version of this story?" (Strong answer: a real, published SLA on account-vending and quota-request turnaround, fast enough that the sanctioned path is genuinely competitive with "just create an account myself" — plus, separately, technical detection for accounts outside the landing zone, since a good SLA reduces the incentive but doesn't guarantee zero shadow accounts on its own. Both matter, but the SLA is the one that actually changes the incentive, not just the one that catches the aftermath.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A landing zone is infrastructure as code applied to the organization's <code>____</code> structure, not to one team's resources.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="account,accounts" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A compromised credential in one account has no <code>____</code>-account trust path into a different account's resources at all.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="cross" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Organizational Units attach <code>____</code> at the group level, so every account placed inside inherits them automatically.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="guardrails" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Account <code>____</code> turns new-account creation into a self-service, guardrail-enforced pipeline instead of a manual runbook.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="vending" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Shadow AI is a landing-zone <code>____</code> failure, not a technology failure &mdash; the fix is making the sanctioned path fast enough that going around it isn't worth it.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="governance" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through landing zones, account boundaries, OUs, hub-and-spoke, account vending, and shadow AI in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why an account boundary is structurally harder to cross than an IAM policy, why shadow AI is a speed problem not a tooling problem), not just "we use multiple AWS accounts" &mdash; always be ready to trace a hypothetical account-vending request through to a concrete OU placement and guardrail set, the way the Pro-path project's SLA design does.</li>
+    <li>Pair this set with Session 9.3's platform-engineering questions next, since this session's account-level guardrails are exactly the kind of thing a paved road automates on top of.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-9-3-platform-engineering/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

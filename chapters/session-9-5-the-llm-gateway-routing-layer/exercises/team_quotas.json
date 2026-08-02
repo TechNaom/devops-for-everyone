@@ -1,0 +1,12 @@
+{
+  "window": "1 hour",
+  "teams": {
+    "search":   {"token_budget": 3000},
+    "growth":   {"token_budget": 5000},
+    "platform": {"token_budget": 2000}
+  },
+  "routing_rules": {
+    "cost":       "gpt-mini-cheap",
+    "capability": "frontier-model-large"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "organizational_units": {
+    "Production": {
+      "required_guardrails": {
+        "mfa_enforced": true,
+        "centralized_logging": true,
+        "no_direct_console_access": true
+      }
+    },
+    "Sandbox": {
+      "required_guardrails": {
+        "centralized_logging": true
+      }
+    },
+    "SharedServices": {
+      "required_guardrails": {
+        "mfa_enforced": true,
+        "centralized_logging": true
+      }
+    },
+    "GPUTraining": {
+      "required_guardrails": {
+        "mfa_enforced": true,
+        "centralized_logging": true,
+        "no_direct_console_access": true,
+        "network_isolated": true
+      }
+    }
+  },
+  "accounts": {
+    "payments-prod": "Production",
+    "api-prod": "Production",
+    "team-a-sandbox": "Sandbox",
+    "team-b-sandbox": "Sandbox",
+    "shared-networking-hub": "SharedServices",
+    "shared-logging": "SharedServices",
+    "gpu-training-pool": "GPUTraining"
+  }
+}

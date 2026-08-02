@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.1 Project: Account and IAM Boundary Design for an AI Platform — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 9.1 — design the account and IAM boundary structure that should replace a company's flat single-account, single-role AI platform setup, justifying which resources need isolation from which others and why.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.1 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Account and IAM Boundary Design for an AI Platform</h1>
+  <p>
+    The Pro-path build for this session: design the <strong>account and
+    IAM boundary structure</strong> that should replace a company's
+    current flat, single-account, single-role setup for their AI
+    platform &mdash; not new code, a written design that decides which
+    resources need isolation from which others, and justifies every
+    boundary you draw. The Core exercise's <code>blast_radius.py</code>
+    only ever <em>measures</em> blast radius against whatever account
+    structure already exists. This project hands you a scenario where
+    that measurement is as bad as it can get &mdash; a single shared,
+    publicly reachable notebook environment whose compromise reaches
+    every other resource in the account, including the customer PII
+    bucket &mdash; and asks you to design the structure that would have
+    prevented it.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement a blast-radius analyzer against a small,
+                already-designed IAM landscape, and read its output.
+This project:   given an account where the analyzer's output is "one
+                compromised resource reaches literally everything," design
+                the account and role boundaries that should exist instead
+                &mdash; deciding per resource whether it needs its own
+                account, what its role should actually be scoped to, and
+                which general rules (public reachability, data
+                sensitivity, function) should govern every future resource
+                too, not just today's nine.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through the AI platform's nine-resource inventory and its one shared
+    admin role. Run <a href="blast_radius.py">blast_radius.py</a>
+    yourself against <a href="current-iam-landscape.json">current-iam-landscape.json</a>
+    to see exactly how bad the current blast radius is, then open
+    <a href="boundary-worksheet.md">boundary-worksheet.md</a> and fill in
+    every placeholder. Compare against
+    <a href="boundary-solution.md">boundary-solution.md</a> once you've
+    made a genuine attempt &mdash; it includes the full reasoning, not
+    just a finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="current-iam-landscape.json">current-iam-landscape.json (given &mdash; don't edit)</a>
+    <a href="blast_radius.py">blast_radius.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="boundary-worksheet.md">boundary-worksheet.md (the file you complete)</a>
+    <a href="boundary-solution.md">boundary-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A recommended role scope and account placement for each of the 9 resources</strong> &mdash; with a one- or two-sentence justification for each, including the hardest case: a shared notebook environment used interactively by many people that's also directly exposed to the public internet.</li>
+    <li><strong>General rules that generalize past this scenario's specific resources</strong> &mdash; a design that only covers today's 9 resources is useless the moment a new one shows up next quarter. State a rule per category: publicly reachable resources, PII-adjacent data, new compute added for a new function, and the CI/CD runner specifically.</li>
+    <li><strong>An honest accounting of what the current flat setup gets wrong structurally</strong> &mdash; why two very different kinds of resource (an interactive public notebook, an unattended CI runner) end up with identical blast radii, why a bucket with no direct exposure of its own can still be maximally at risk, and what the single highest-leverage fix would be if a full redesign can't happen today.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what would have to be true for <code>notebook-env-shared</code> to stay in the same account as production, if the team genuinely couldn't split accounts right now. What role scope alone (no account change) would meaningfully shrink its blast radius, and what would it still fail to fix?</li>
+    <li>Consider whether your design's account boundaries would survive a new hire needing broad, fast access "just to get started quickly." What would keep a fast-onboarding shortcut from re-creating <code>platform-admin-role</code> under a new name in six months?</li>
+    <li>Trace through what changes if this company adds a second, separate model-serving product next year, sharing the same training data but needing its own production environment. Does your Part 2 general rules already cover that, or do they only work because you were looking directly at this exact inventory?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest fix is to leave the account
+      structure alone entirely and just remove the <code>publicly_reachable</code>
+      flag from <code>notebook-env-shared</code> by putting it behind a
+      VPN &mdash; "then the network problem is solved, and we don't have
+      to touch IAM at all." Using this session's core argument and this
+      scenario's own blast-radius numbers, explain concretely why that
+      fix, on its own, leaves the account exactly as exposed as before to
+      a very realistic class of compromise &mdash; and name that class of
+      compromise specifically.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a secure AWS account structure for an AI platform" and getting back a generic multi-account diagram that doesn't actually engage with this scenario's specific resources or its worst finding &mdash; that a public, interactively-used notebook environment currently has a blast radius covering the customer PII bucket. A useful prompt has to hand over the actual resource inventory and the actual blast-radius measurement, and ask explicitly for a decision per resource, not just an abstract best-practices diagram.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design account and IAM boundaries for an AI platform currently running in one account with one shared admin role, given these 9 resources..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `boundary-solution.md` &mdash; does it treat public reachability and
+        data sensitivity as two independent factors rather than collapsing
+        them into one severity score, does it give the CI/CD runner a
+        narrower and more specific role than a human's identity would get
+        for the same actions, and does it name a single highest-leverage
+        fix a team under time pressure could do before a full redesign
+        ships? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>My company's AI platform runs in a single AWS account with a single IAM
+role, `platform-admin-role`, granting s3:*, ec2:*, eks:*, and rds:* on
+every resource ("*"), attached to every compute resource in the account.
+Here's the current inventory:
+
+- notebook-env-shared: shared Jupyter environment, used interactively by
+  the whole data science team, has a public IP
+- training-cluster-node-1: a training compute node, internal only
+- serving-api-i-01: the production model-serving API, has a public IP
+- ci-runner-vm: the CI/CD pipeline's runner, internal only
+- model-artifacts-bucket, customer-pii-bucket, training-dataset-bucket:
+  three S3 buckets, none with a role attached directly
+- prod-rds-db: the production application database
+- prod-eks-cluster: the Kubernetes cluster serving production traffic
+
+I ran a blast-radius analysis: compromising notebook-env-shared (or
+serving-api-i-01, or ci-runner-vm -- all three give identical results)
+reaches every other resource in the account, including customer-pii-bucket.
+
+Design the account and IAM role structure that should replace this.
+For each of the 9 resources, tell me: what role should be attached to it
+(name + one-line scope, not a full policy), and whether it needs its own
+separate AWS account or can share one with others. Then give me general
+rules -- not tied to these specific 9 resources -- for: any publicly
+reachable resource, anything touching PII-class data, any brand-new
+resource added for a new function, and the CI/CD runner specifically
+(how should its role differ from what a human's IAM identity should be
+allowed to do). Finally, tell me: if I can only make ONE change today,
+before any full account redesign, what's the single highest-leverage fix,
+and why that one specifically?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A single shared IAM role attached to every resource in an account is
+      exactly the setup where a compromise of the least suspicious,
+      lowest-value resource in the entire inventory ends in full account
+      compromise, and it's a genuinely common real-world starting point,
+      not a contrived worst case &mdash; almost every team that's grown
+      fast has some version of <code>platform-admin-role</code> sitting
+      somewhere in their account history. Measuring blast radius with a
+      script is Core-path knowledge; deciding what should actually replace
+      a flat, over-permissioned setup &mdash; scoping every role to a
+      specific function, treating public reachability and data
+      sensitivity as separate axes that both raise the bar, and drawing
+      account boundaries around the resources where a mistake is most
+      expensive &mdash; is the architect-level judgment this project is
+      built to teach, and exactly what Session 9.2's landing-zone pattern
+      builds into repeatable, automated structure next.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

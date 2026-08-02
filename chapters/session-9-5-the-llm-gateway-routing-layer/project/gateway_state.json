@@ -1,0 +1,15 @@
+{
+  "window": "1 hour",
+  "team": "growth",
+  "token_budget": 5000,
+  "tokens_used_so_far": 2800,
+  "requests_served_so_far": 2,
+  "pending_request": {
+    "id": "r7",
+    "team": "growth",
+    "prompt": "Draft an apology email for a shipping delay affecting VIP customers.",
+    "estimated_tokens": 2600,
+    "priority": "capability"
+  },
+  "note": "2800 + 2600 = 5400, which exceeds the 5000-token budget by 400 tokens. This is the exact pending request the Core exercise's gateway_sim.py rejects outright as r7. This project asks what the gateway should actually DO in response, not just whether to allow it."
+}

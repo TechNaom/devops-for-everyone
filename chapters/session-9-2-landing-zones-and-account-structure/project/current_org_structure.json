@@ -1,0 +1,22 @@
+{
+  "organizational_units": {
+    "Production": {
+      "required_guardrails": {
+        "mfa_enforced": true,
+        "centralized_logging": true,
+        "no_direct_console_access": true
+      }
+    },
+    "Sandbox": {
+      "required_guardrails": {
+        "centralized_logging": true
+      }
+    }
+  },
+  "accounts": {
+    "core-api-prod": "Production",
+    "team-alpha-sandbox": "Sandbox",
+    "team-bravo-sandbox": "Sandbox",
+    "team-charlie-sandbox": "Sandbox"
+  }
+}

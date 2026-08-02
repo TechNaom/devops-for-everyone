@@ -1,0 +1,23 @@
+{
+  "core-api-prod": {
+    "mfa_enforced": true,
+    "centralized_logging": true,
+    "no_direct_console_access": true
+  },
+  "team-alpha-sandbox": {
+    "mfa_enforced": false,
+    "centralized_logging": true
+  },
+  "team-bravo-sandbox": {
+    "mfa_enforced": false,
+    "centralized_logging": true
+  },
+  "team-charlie-sandbox": {
+    "mfa_enforced": false,
+    "centralized_logging": true
+  },
+  "team-charlie-personal-gpu-demo": {
+    "mfa_enforced": false,
+    "centralized_logging": false
+  }
+}

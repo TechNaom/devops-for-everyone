@@ -1,0 +1,32 @@
+{
+  "models": [
+    {
+      "name": "support-bot",
+      "version": "v2",
+      "eval_score": 0.88,
+      "lineage": "v1",
+      "promotion_status": "retired"
+    },
+    {
+      "name": "support-bot",
+      "version": "v3",
+      "eval_score": 0.93,
+      "lineage": "v2",
+      "promotion_status": "promoted"
+    },
+    {
+      "name": "support-bot",
+      "version": "v4",
+      "eval_score": 0.95,
+      "lineage": "v3",
+      "promotion_status": "staged"
+    },
+    {
+      "name": "doc-summarizer",
+      "version": "v1",
+      "eval_score": 0.86,
+      "lineage": null,
+      "promotion_status": "staged"
+    }
+  ]
+}

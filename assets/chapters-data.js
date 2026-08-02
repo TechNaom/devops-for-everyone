@@ -362,12 +362,42 @@ window.GFE_MODULES = [
     title: "Week 9 — Cloud & AI Platform Engineering",
     examPath: "assessments/written-exams/week-09-exam.md",
     chapters: [
-      { id: "session-9-1", num: "9.1", title: "Cloud Architecture Fundamentals", path: null, subtopics: [] },
-      { id: "session-9-2", num: "9.2", title: "Landing Zones & Account Structure", path: null, subtopics: [] },
-      { id: "session-9-3", num: "9.3", title: "Platform Engineering", path: null, subtopics: [] },
-      { id: "session-9-4", num: "9.4", title: "Building Blocks of an AI Platform", path: null, subtopics: [] },
-      { id: "session-9-5", num: "9.5", title: "The LLM Gateway / Routing Layer", path: null, subtopics: [] },
-      { id: "session-9-6", num: "9.6", title: "Week 9 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-9-1", num: "9.1", title: "Cloud Architecture Fundamentals", path: "chapters/session-9-1-cloud-architecture-fundamentals/lesson.html", subtopics: [
+        { id: "compute", title: "Compute — Three Ways to Pay for Something to Run" },
+        { id: "network", title: "Network — Controlling What Can Reach What" },
+        { id: "storage", title: "Storage — Different Trade-offs for Different Access Patterns" },
+        { id: "iam", title: "IAM — The Substrate Everything Else Sits On" }
+      ] },
+      { id: "session-9-2", num: "9.2", title: "Landing Zones & Account Structure", path: "chapters/session-9-2-landing-zones-and-account-structure/lesson.html", subtopics: [
+        { id: "what-is-a-landing-zone", title: "What a Landing Zone Actually Is" },
+        { id: "why-not-one-account", title: "Why Not One Giant Shared Account" },
+        { id: "multi-account-patterns", title: "Multi-Account Patterns" },
+        { id: "why-matters-ai", title: "Why This Matters More for AI Infrastructure" }
+      ] },
+      { id: "session-9-3", num: "9.3", title: "Platform Engineering", path: "chapters/session-9-3-platform-engineering/lesson.html", subtopics: [
+        { id: "cognitive-load", title: "The Cognitive Load Argument" },
+        { id: "platform-as-product", title: "Platform as a Product, Not Just an Abstraction" },
+        { id: "golden-path-vs-mandate", title: "Golden Path vs. Mandate" },
+        { id: "why-matters-ai", title: "Why This Matters More for AI Infrastructure" }
+      ] },
+      { id: "session-9-4", num: "9.4", title: "Building Blocks of an AI Platform", path: "chapters/session-9-4-building-blocks-of-an-ai-platform/lesson.html", subtopics: [
+        { id: "model-registry", title: "Model Registry — More Than a Container Registry for Weights" },
+        { id: "feature-store", title: "Feature Store — Solving Training/Serving Skew by Construction" },
+        { id: "vector-db", title: "Vector-DB Infrastructure — the Same Skew Problem, for Retrieval" },
+        { id: "paved-road-concrete", title: "The Paved Road, Made Concrete" }
+      ] },
+      { id: "session-9-5", num: "9.5", title: "The LLM Gateway / Routing Layer", path: "chapters/session-9-5-the-llm-gateway-routing-layer/lesson.html", subtopics: [
+        { id: "what-and-why", title: "What an LLM Gateway Is, and Why Centralize It" },
+        { id: "routing", title: "Routing — Picking the Right Model, Live" },
+        { id: "caching", title: "Caching — Cutting Cost and Latency on Repeated Prompts" },
+        { id: "rate-limiting", title: "Rate-Limiting, Quota Enforcement, and Why Centralizing Them Matters" }
+      ] },
+      { id: "session-9-6", num: "9.6", title: "Week 9 Lab — Mini Build Day", path: "chapters/session-9-6-week-9-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Actually Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

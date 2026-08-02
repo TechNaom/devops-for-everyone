@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 9.2: Landing Zones & Account Structure — build an account-vending guardrail checker that flags OU guardrail violations and shadow accounts.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-2" data-chapter-id="session-9-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.2 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an Account-Vending Guardrail Checker</h1>
+  <p>
+    This chapter's whole point is that a landing zone is a declared
+    specification for what every account in a given Organizational Unit is
+    supposed to look like, and drift between that specification and reality
+    is exactly as detectable as any other kind of infrastructure drift, if
+    someone builds a checker for it. You've been handed
+    <code>org_structure.json</code> (which OU each account belongs to, and
+    each OU's required guardrails) and <code>account_configs.json</code>
+    (every account's actual, observed settings). Your job is to complete a
+    small Python script that flags every account violating its OU's
+    guardrails, and every account that was never placed in any OU at all
+    &mdash; a "shadow" account the landing zone never vetted.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real cloud account is required for this exercise &mdash; everything
+    runs against two local JSON files with stdlib-only Python, exactly like
+    Session 7.1's drift-detector exercise and Session 8.1's release-gate
+    exercise. You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="org_structure.json">org_structure.json (given &mdash; don't edit)</a>
+    <a href="account_configs.json">account_configs.json (given &mdash; don't edit)</a>
+    <a href="guardrail_checker.py">guardrail_checker.py (the file you complete)</a>
+    <a href="solution/guardrail_checker.py">solution/guardrail_checker.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>guardrail_checker.py</code>, open both files.
+      Note that <code>org_structure.json</code> declares four
+      Organizational Units, each with its own required guardrails, and maps
+      every account the landing zone knows about to exactly one OU.
+      <code>account_configs.json</code> lists eight accounts' actual
+      settings &mdash; but one of them doesn't appear in
+      <code>org_structure.json</code>'s account map at all. Predict, before
+      running anything: which account is that, and what does its absence
+      from the OU map actually mean?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_shadow_accounts</code></h3>
+    <p>
+      Given both loaded files, return a sorted list of account names that
+      exist in <code>account_configs.json</code> but were never placed in
+      any OU in <code>org_structure.json</code> at all &mdash; a set
+      difference between the two files' account lists.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_account_guardrails</code> and <code>build_compliance_report</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>check_account_guardrails(account_name, org_structure, account_configs)
+  -> a list of reason strings, one per guardrail this account's OU
+     requires that its actual config doesn't satisfy (missing or false)
+  -> empty list if the account satisfies every guardrail its OU requires
+
+build_compliance_report(org_structure, account_configs)
+  -> {"violations": {account_name: [reasons], ...},  # only accounts with >=1 violation
+      "shadow_accounts": [account_name, ...]}          # from find_shadow_accounts</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>guardrail_checker.py</code>
+      against the given files prints a full compliance report, listing every
+      violating account and every shadow account.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile guardrail_checker.py
+python guardrail_checker.py org_structure.json account_configs.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full report &mdash; four accounts with
+      violations, one shadow account &mdash; once your three functions are
+      implemented, with no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the report so that shadow accounts
+      also get run through <code>check_account_guardrails</code>, using
+      some "default" OU's guardrails as a stand-in, "so we at least get
+      some signal about them instead of nothing." Using this chapter's
+      Sub-topic 1 and Sub-topic 4's shadow-AI discussion, explain concretely
+      why checking a shadow account against a made-up default OU would be
+      actively misleading rather than merely incomplete &mdash; what false
+      impression would a report like that give a security reviewer skimming
+      it quickly?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks account compliance" gets you a generic pass/fail checker that quietly assumes every account belongs to some OU, which is exactly the assumption that makes shadow accounts invisible. A good prompt has to ask explicitly for the two-part output &mdash; guardrail violations for known accounts, and a completely separate shadow-account list for accounts with no OU at all &mdash; rather than letting an accidental "unknown OU, default to Sandbox" fallback quietly happen.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that checks whether cloud accounts satisfy their Organizational Unit's required guardrails..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it treat "no OU at all" as a
+        distinct category from "OU assigned, guardrail missing," or does it
+        quietly default unassigned accounts into some OU and check them
+        against that OU's rules? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that checks cloud-account guardrail
+compliance for a landing zone. It takes an `org_structure.json` (fields:
+`organizational_units`, a dict mapping OU name to a `required_guardrails`
+dict of guardrail-name -> boolean; and `accounts`, a dict mapping account
+name -> OU name) and an `account_configs.json` (a dict mapping account
+name -> that account's actual guardrail settings).
+
+The script must produce TWO distinct kinds of finding, not one blended
+list:
+
+1. Guardrail violations: for every account that IS listed in
+   org_structure.json's `accounts` map, check its actual config against
+   its OU's required_guardrails. A guardrail required as true fails if
+   the account's config is missing that key OR has it set to false.
+   Report every account with at least one violation, and every specific
+   guardrail it's missing.
+
+2. Shadow accounts: every account that appears in account_configs.json
+   but does NOT appear in org_structure.json's `accounts` map at all --
+   these accounts were never placed in any OU, so they were never
+   assigned any guardrail requirement in the first place. Do not attempt
+   to guess a default OU for them or check them against any guardrail
+   set -- report them as a completely separate category, since "exists
+   with no requirements defined" is a different problem than "exists
+   with requirements defined and unmet."
+
+Print a report showing total known accounts, total violating accounts,
+total shadow accounts, then the full detail for both categories. Then
+explain why silently defaulting a shadow account to some OU's guardrails
+"to get some signal" would be actively misleading to someone skimming the
+report quickly, not just incomplete.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/guardrail_checker.py">solution/guardrail_checker.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every finding.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

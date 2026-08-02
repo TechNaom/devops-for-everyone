@@ -1,0 +1,8 @@
+{
+  "avg_order_value_30d": {"mean": 83.95, "min": 0.0, "max": 912.40, "null_rate": 0.006},
+  "num_orders_30d": {"mean": 3.25, "min": 0.0, "max": 39.0, "null_rate": 0.0},
+  "days_since_last_purchase": {"mean": 11.6, "min": 0.0, "max": 365.0, "null_rate": 0.041},
+  "discount_used_rate": {"mean": 0.185, "min": 0.0, "max": 1.0, "null_rate": 0.0},
+  "cart_abandon_rate": {"mean": 0.31, "min": 0.0, "max": 1.0, "null_rate": 0.002},
+  "loyalty_tier_score": {"mean": 0.55, "min": 0.0, "max": 1.0, "null_rate": 0.0}
+}

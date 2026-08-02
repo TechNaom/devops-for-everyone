@@ -1,0 +1,10 @@
+{
+  "queries": [
+    {"query_id": "q-101", "timestamp": "2026-07-22T09:14:00Z", "embedding_model_version": "embed-v3", "top_result_source_batch": "batch-001", "user_flagged_bad_result": true},
+    {"query_id": "q-102", "timestamp": "2026-07-22T09:20:00Z", "embedding_model_version": "embed-v3", "top_result_source_batch": "batch-003", "user_flagged_bad_result": false},
+    {"query_id": "q-103", "timestamp": "2026-07-23T11:02:00Z", "embedding_model_version": "embed-v3", "top_result_source_batch": "batch-002", "user_flagged_bad_result": true},
+    {"query_id": "q-104", "timestamp": "2026-07-23T14:45:00Z", "embedding_model_version": "embed-v3", "top_result_source_batch": "batch-003", "user_flagged_bad_result": false},
+    {"query_id": "q-105", "timestamp": "2026-07-24T08:30:00Z", "embedding_model_version": "embed-v3", "top_result_source_batch": "batch-001", "user_flagged_bad_result": true},
+    {"query_id": "q-106", "timestamp": "2026-07-24T16:12:00Z", "embedding_model_version": "embed-v3", "top_result_source_batch": "batch-003", "user_flagged_bad_result": false}
+  ]
+}

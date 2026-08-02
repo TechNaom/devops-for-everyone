@@ -1,0 +1,34 @@
+{
+  "backlog": [
+    {
+      "capability": "gpu-node-pool-scheduling",
+      "estimated_effort_weeks": 6,
+      "unlocks_service_types": ["model-serving"],
+      "impact_notes": "Without this, model-serving deployments cannot run through the platform at all -- it's a hard blocker, not a nice-to-have. No amount of the other four items matters if a model can't get a GPU in the first place."
+    },
+    {
+      "capability": "model-artifact-mounting",
+      "estimated_effort_weeks": 3,
+      "unlocks_service_types": ["model-serving"],
+      "impact_notes": "Loads a checkpoint from the model registry into the container at startup. Needed for a model deployment to actually serve anything, but a deployment with this and no GPU scheduling still can't run -- the two are jointly required, not independently useful."
+    },
+    {
+      "capability": "warmup-aware-health-check",
+      "estimated_effort_weeks": 1,
+      "unlocks_service_types": ["model-serving"],
+      "impact_notes": "Small fix, but without it every model deployment gets killed by the platform's default readiness probe (expects a fast HTTP response) before the model finishes loading. Cheap, and blocks real usage even after GPU scheduling and artifact mounting both ship."
+    },
+    {
+      "capability": "batch-job-self-service-onboarding",
+      "estimated_effort_weeks": 2,
+      "unlocks_service_types": ["batch-job"],
+      "impact_notes": "Removes the manual platform-team ticket step that's suppressing batch-job adoption (currently 20%) despite the CronJob template already existing and working. This is an adoption-problem fix, not a capability gap -- see the Core exercise's classification."
+    },
+    {
+      "capability": "gpu-cost-quota-dashboard",
+      "estimated_effort_weeks": 4,
+      "unlocks_service_types": ["model-serving"],
+      "impact_notes": "Not a hard blocker for any team to start deploying -- but both ML teams and finance want per-team GPU cost visibility before committing production workloads to shared GPU infrastructure at scale. Matters for sustained adoption, not initial onboarding."
+    }
+  ]
+}

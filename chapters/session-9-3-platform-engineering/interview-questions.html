@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 9.3: Platform Engineering — strong-answer, red-flag, and follow-up breakdowns on paved roads, platform as a product, golden path vs. mandate, and why AI infrastructure needs a deliberately extended paved road, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-3" data-chapter-id="session-9-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.3 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Platform Engineering</h1>
+  <p>
+    Interviewers reach for questions like these because "we have a
+    platform team" and "I can tell you exactly what makes a platform a
+    paved road instead of just an abstraction, and why adoption &mdash;
+    not architecture &mdash; is the real measure of whether it worked" are
+    very different claims, and the gap between them shows up fast under
+    follow-up. Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What does an internal developer platform actually do, and why doesn't asking every engineer to personally learn Kubernetes, CI/CD, and IAM scale?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Most of the infrastructure complexity a modern stack requires — the shape of a CI/CD pipeline, the shape of a Kubernetes deployment, the shape of the IAM role a service needs — is the same for every team's service, not unique to any one team's business logic. If every team independently learns and configures all of that, you don't get differentiated solutions, you get slightly different, often subtly misconfigured versions of the same thing, because getting the infrastructure right was never any individual team's actual job — shipping the feature was. A platform team's job is to build a paved road: a self-service interface that absorbs that shared complexity once, correctly, so product engineers interact with a simpler surface — "give me a new service" — instead of every team re-solving the same problem independently.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the platform team as "the people who run Kubernetes for everyone" — that's an ops function, not a platform function. Also a red flag: failing to name that the underlying justification is *repetition*, not just "infrastructure is hard." Infrastructure being hard would justify better documentation; repetition is what specifically justifies building a shared abstraction.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team's service genuinely needs something unusual the platform doesn't provide, should the platform team say no?" (Strong answer: not automatically — that's exactly the golden-path-vs-mandate distinction. The answer is an escape hatch with more review and friction than the paved road, not an outright refusal, because refusing outright just pushes the team into an unofficial, unreviewed workaround instead.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What's the difference between a genuine paved road and an abstraction that's just indirection with extra steps? How would you tell them apart in a real platform?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A genuine paved road reduces what an engineer needs to understand to ship a service — it absorbs real complexity. An abstraction that's just indirection wraps existing tools in a different format (a custom YAML schema on top of Kubernetes, say) without actually removing anything the engineer has to learn — they now have to understand both the platform's format *and* effectively the same underlying complexity it's supposedly hiding, because the wrapper leaks or doesn't cover enough. The test is concrete: if you removed the wrapper, would using the underlying tools directly actually be harder for a typical engineer, or about the same? If it's about the same, the wrapper isn't reducing complexity, it's renaming it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Judging a platform by its architecture diagram or how comprehensive its abstraction looks, rather than by whether it demonstrably reduces what an engineer has to know. Also a red flag: assuming any abstraction layer is automatically progress — the session's whole point is that this isn't automatic at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you actually measure whether a platform is 'genuine paved road' versus 'indirection with extra steps,' rather than just judging it by inspection?" (Strong answer: adoption data broken out by team and workload type, the same way the Core exercise's adoption analyzer does — a platform that's genuinely reducing complexity gets used voluntarily; one that's just indirection gets bypassed or grudgingly tolerated, which shows up as low or stalled adoption even when the capability technically exists.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why should a platform team think of internal engineers as customers? What happens when they don't?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The self-service interface — the CLI, the portal, the modules — is the product, and like any product it survives on being genuinely easier to use than the alternative, not on being architecturally elegant or officially sanctioned. If a platform team doesn't think of engineers as customers, they optimize for the wrong signal: architectural cleanliness, executive sign-off, feature completeness on paper — none of which guarantee anyone actually uses the thing. When engineers aren't treated as customers whose actual workflow needs to be served, the predictable outcome is exactly the lesson's worked scenario: a well-built platform that a whole category of users (ML teams, in that case) quietly routes around, because going around it was genuinely less friction than using it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "internal" as a reason adoption doesn't matter as much as it would for an external product — "they have to use it, they work here" is exactly the mandate mindset the session argues backfires. Internal users without a viable alternative still find unofficial alternatives; they just do it less visibly.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your platform has 100% mandatory usage — no alternative is allowed. Does the 'treat engineers as customers' framing still matter?" (Strong answer: yes, maybe more — a mandate without genuine usability doesn't produce adoption, it produces compliance with unofficial workarounds happening anyway, just hidden rather than visible, which is strictly worse for the platform team's ability to know what's actually happening in their own infrastructure.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Explain the difference between a golden path and a mandate — and why a golden path with no escape hatch usually backfires.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A golden path is the supported, easy route — its value depends entirely on being the path of least resistance, not on being the only path available. A mandate makes the golden path the *only* allowed option, blocking every alternative outright. The backfire mechanism is specific: teams with genuinely unusual requirements don't stop having those requirements just because the platform refuses to accommodate them — they build a workaround anyway, except now it's unofficial, unreviewed, and invisible to the platform team, which is strictly worse than an explicit off-road exception the platform team knows about and can review. The fix isn't "allow anything" — it's an escape hatch that costs more friction and review than the golden path, so the golden path stays attractive on its own merits rather than by being the only legal choice.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "golden path" and "mandate" as synonyms, or assuming stricter enforcement always produces more consistency. The session's argument is specifically that it doesn't — it produces the same inconsistency, just hidden from the people responsible for catching it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you design the friction on the escape hatch so it doesn't just become the new default?" (Strong answer: require something the golden path doesn't — an explicit review from the platform team, a documented justification, maybe a higher on-call/support burden on the requesting team itself — enough that teams genuinely prefer the golden path when it covers their case, but not so much friction that the escape hatch becomes purely theoretical, which just reproduces the mandate problem with extra paperwork.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why doesn't a generic, well-built internal developer platform automatically serve an AI team's needs? What's specifically missing?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A generic platform is typically built around deploying stateless web services — CI/CD, Kubernetes manifests, IAM scoping, DNS — none of which structurally covers what a model-serving workload needs. Specifically missing, at minimum: model deployment support (loading and warming up a multi-gigabyte artifact, health-checking a process that doesn't simply bind to an HTTP port the way a typical web service does) and GPU scheduling (a fundamentally different, scarcer, more expensive resource-allocation problem than CPU-only scheduling). Beyond that, AI-specific building blocks like model registries, feature stores, and vector-database infrastructure — covered in detail in Session 9.4 — usually don't exist in a platform that was never asked to support them. None of this means the existing platform is badly built; it means it was built for a different, narrower workload shape.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Concluding that AI teams therefore need a completely separate, disconnected platform. The stronger answer is that the shared parts (CI/CD's shape, IAM scoping, the basic self-service request model) still apply — the platform needs to be *extended* with AI-specific capabilities, not replaced wholesale, unless the extension work is never actually done, in which case AI teams end up building a parallel system by necessity rather than by preference.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you had to extend an existing platform for AI workloads with limited budget, how would you decide what to build first?" (Strong answer: identify the hard blockers first — the capabilities nothing else is usable without, like GPU scheduling — before cheaper, more visible items that produce nothing usable on their own if the blocker isn't done yet. This is exactly the sequencing judgment the Pro-path project is built around.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A paved road absorbs shared infrastructure complexity once so engineers interact with a simpler <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="surface" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A real platform team treats internal engineers as <code>____</code>, not just users of a mandated tool.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="customers" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A golden path should be the path of least <code>____</code>, not the only path allowed.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="resistance" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A platform's value is measured by actual <code>____</code>, not by how elegant its abstraction looks.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="adoption" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> An AI platform's golden path needs model deployment and <code>____</code> scheduling that a generic web-service platform never had to provide.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="GPU,gpu" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through paved roads, platform-as-product, golden path vs. mandate, and AI-specific platform gaps in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why a paved road reduces cognitive load structurally, what specifically distinguishes a real platform from indirection, why a mandate backfires), not just "we have a platform team" &mdash; always be ready to trace a hypothetical low-adoption finding through to a concrete capability-gap-vs-adoption-problem diagnosis, the way the Core exercise's analyzer does.</li>
+    <li>Pair this set with Session 9.4's building-blocks questions next, since this session's paved-road argument is exactly what model registries, feature stores, and vector-DB infrastructure get built into.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-9-4-building-blocks-of-an-ai-platform/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

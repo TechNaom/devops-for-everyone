@@ -1,0 +1,7 @@
+{
+  "index_batches": [
+    {"batch_id": "batch-001", "indexed_at": "2026-05-01T00:00:00Z", "embedding_model_version": "embed-v2", "document_count": 1450},
+    {"batch_id": "batch-002", "indexed_at": "2026-06-15T00:00:00Z", "embedding_model_version": "embed-v2", "document_count": 320},
+    {"batch_id": "batch-003", "indexed_at": "2026-07-20T00:00:00Z", "embedding_model_version": "embed-v3", "document_count": 890}
+  ]
+}

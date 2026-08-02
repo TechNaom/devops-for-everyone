@@ -1,0 +1,88 @@
+{
+  "roles": {
+    "dev-convenience-role": {
+      "description": "Attached to every EC2 instance in the account 'to make development easier' -- nobody remembers exactly why anymore.",
+      "permissions": [
+        { "actions": ["s3:*"], "resources": ["*"] },
+        { "actions": ["ec2:*"], "resources": ["*"] }
+      ]
+    },
+    "ci-deploy-role": {
+      "description": "Attached to the CI runner's service account. Scoped to exactly what the deploy pipeline needs.",
+      "permissions": [
+        {
+          "actions": ["ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage"],
+          "resources": ["arn:aws:ecr:us-east-1:123456789012:repository/app-*"]
+        },
+        {
+          "actions": ["eks:DescribeCluster"],
+          "resources": ["arn:aws:eks:us-east-1:123456789012:cluster/prod-cluster"]
+        }
+      ]
+    },
+    "readonly-metrics-role": {
+      "description": "Attached to the metrics dashboard service account. Read-only actions, but no resource scoping was ever added.",
+      "permissions": [
+        { "actions": ["cloudwatch:GetMetricData", "cloudwatch:ListMetrics"], "resources": ["*"] }
+      ]
+    }
+  },
+  "resources": {
+    "bastion-i-0a1": {
+      "type": "ec2-instance",
+      "service": "ec2",
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-0a1",
+      "publicly_reachable": true,
+      "attached_roles": ["dev-convenience-role"]
+    },
+    "internal-worker-i-0b2": {
+      "type": "ec2-instance",
+      "service": "ec2",
+      "arn": "arn:aws:ec2:us-east-1:123456789012:instance/i-0b2",
+      "publicly_reachable": false,
+      "attached_roles": ["dev-convenience-role"]
+    },
+    "model-artifacts-bucket": {
+      "type": "s3-bucket",
+      "service": "s3",
+      "arn": "arn:aws:s3:::model-artifacts-prod",
+      "publicly_reachable": false,
+      "attached_roles": []
+    },
+    "customer-data-bucket": {
+      "type": "s3-bucket",
+      "service": "s3",
+      "arn": "arn:aws:s3:::customer-data-prod",
+      "publicly_reachable": false,
+      "attached_roles": []
+    },
+    "app-ecr-repo": {
+      "type": "ecr-repository",
+      "service": "ecr",
+      "arn": "arn:aws:ecr:us-east-1:123456789012:repository/app-backend",
+      "publicly_reachable": false,
+      "attached_roles": []
+    },
+    "prod-eks-cluster": {
+      "type": "eks-cluster",
+      "service": "eks",
+      "arn": "arn:aws:eks:us-east-1:123456789012:cluster/prod-cluster",
+      "publicly_reachable": false,
+      "attached_roles": []
+    },
+    "ci-runner-sa": {
+      "type": "service-account",
+      "service": "iam",
+      "arn": "arn:aws:iam::123456789012:role/ci-runner",
+      "publicly_reachable": false,
+      "attached_roles": ["ci-deploy-role"]
+    },
+    "metrics-dashboard-sa": {
+      "type": "service-account",
+      "service": "iam",
+      "arn": "arn:aws:iam::123456789012:role/metrics-dashboard",
+      "publicly_reachable": true,
+      "attached_roles": ["readonly-metrics-role"]
+    }
+  }
+}

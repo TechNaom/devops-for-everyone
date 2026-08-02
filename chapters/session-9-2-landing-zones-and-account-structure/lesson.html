@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.2 Landing Zones &amp; Account Structure — DevOps for Everyone</title>
+<meta name="description" content="What a landing zone is, why not one giant shared cloud account, Organizational Units, hub-and-spoke networking, account vending, and why shadow AI is a landing-zone governance failure, not a technology failure.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>Landing Zones &amp; Account Structure</h1>
+  <p><em>Session 7.1 made the case for treating infrastructure as reviewable, versioned code instead of whatever a human clicked into existence &mdash; but that argument was scoped to one team's resources. This chapter asks the same question one level up: who decides how the cloud accounts themselves are structured, and what happens when nobody does? The default failure mode isn't chaos on day one &mdash; it's fifteen teams quietly sharing one account nobody meant to share, discovered only after an incident.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#what-is-a-landing-zone">1. What a Landing Zone Actually Is</a>
+    <a href="#why-not-one-account">2. Why Not One Giant Shared Account</a>
+    <a href="#multi-account-patterns">3. Multi-Account Patterns</a>
+    <a href="#why-matters-ai">4. Why This Matters More for AI Infrastructure</a>
+  </nav>
+
+  <div class="hook">
+    Every new cloud account starts empty &mdash; no guardrails, no logging,
+    no network topology, just a login and a bill waiting to start. If every
+    team that needs an account has to personally re-derive "how do we set
+    up logging correctly" and "what IAM policy keeps this locked down," you
+    get click-ops all over again, except now it's happening at the account
+    level instead of the resource level. A landing zone is what a
+    deliberately designed answer to that looks like, before fifteen teams
+    are sharing an account nobody meant to share.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="what-is-a-landing-zone">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. What a Landing Zone Actually Is</h2>
+
+    <p>
+      Every new cloud account starts empty. No IAM guardrails, no logging,
+      no network topology &mdash; just a login and a bill waiting to start.
+      If every team that needs a new account has to personally re-derive
+      "how do we set up logging correctly," "what IAM policy keeps this
+      reasonably locked down," and "how does this account's network reach
+      the rest of the company," you get exactly what Session 7.1 warned
+      about with click-ops, except now it's happening at the account level
+      instead of the resource level: fifteen slightly different, mostly-copied
+      answers to the same questions, several of them subtly wrong, discovered
+      only after an incident.
+    </p>
+
+    <p>
+      A <strong>landing zone</strong> is the fix: a pre-built, opinionated
+      baseline environment &mdash; accounts, IAM guardrails, network
+      topology, centralized logging &mdash; that new workloads get
+      provisioned <em>into</em>, instead of every team starting from a
+      blank account and re-deriving security basics from scratch. "Give a
+      team a new account" through a landing zone should mean the account
+      arrives already wired into central logging, already carrying the
+      org's baseline IAM guardrails, already reachable through the org's
+      network topology &mdash; not a blank slate the team has to configure
+      correctly themselves, alone, under time pressure.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a landing zone, precisely?</span>
+      A landing zone is the multi-account equivalent of Session 7.1's
+      declared infrastructure &mdash; except what's being declared isn't
+      one team's VPC, it's the organization's account structure itself:
+      which accounts exist, which guardrails every account in a given
+      category must satisfy, how accounts reach the shared network, and
+      where every account's logs centrally land. Like any other
+      infrastructure, a landing zone is itself <strong>infrastructure as
+      code</strong> &mdash; versioned, reviewable, reproducible &mdash;
+      applied one layer up, to the org's account boundaries, not to a
+      single team's resources inside one of them.
+    </div>
+
+    <p>
+      This point is easy to say and easy to under-appreciate: a landing
+      zone isn't a separate discipline from what Week 7 already taught.
+      It's the exact same argument &mdash; declared state beats click-ops,
+      reproducibility beats "ask the one person who remembers," a diff
+      beats a forensic question asked six months later &mdash; applied to a
+      different scope. Session 7.1 asked "what does this VPC look like, and
+      can we reproduce it." A landing zone asks "what does <em>every</em>
+      account in this org look like by default, and can we reproduce
+      <em>that</em>." If the org's account structure lives only in the
+      memory of whoever set up the first few accounts, it has exactly the
+      same failure mode click-ops has for a single VPC &mdash; except the
+      blast radius, as Sub-topic 2 argues, is the size of an entire team's
+      infrastructure instead of one resource.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A blank new cloud account has no guardrails at all &mdash; every team re-deriving logging, IAM, and network setup independently produces fifteen slightly different, mostly-wrong answers to the same questions, the account-level version of click-ops.</li>
+        <li>A landing zone is a pre-built, opinionated baseline &mdash; accounts, IAM guardrails, network topology, centralized logging &mdash; that new workloads get provisioned into instead of starting from a blank account.</li>
+        <li>A landing zone is itself infrastructure as code, applied one layer up: to the organization's account structure, not to one team's resources inside a single account.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="why-not-one-account">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Why Not One Giant Shared Account</h2>
+
+    <p>
+      If a landing zone is going to define multiple accounts with
+      guardrails, the obvious question is why not skip the complexity and
+      put everything in one account with careful IAM policies. Three
+      concrete reasons say no.
+    </p>
+
+    <p>
+      <strong>Reason 1: blast radius containment.</strong> An account
+      boundary is a structurally harder security boundary than an IAM
+      policy boundary within one account. If Team A's credentials are
+      compromised inside Team A's own account, the blast radius stops at
+      that account's edge &mdash; Team A's compromised credential
+      structurally <em>cannot</em> reach Team B's resources at all, because
+      there is no cross-account trust relationship granting it access.
+      Compare that to a shared account where Team A and Team B's resources
+      coexist behind IAM policies: a misconfigured or overly broad policy
+      <em>could</em>, in principle, let a compromised credential from Team
+      A's corner reach Team B's resources. The account boundary doesn't
+      rely on every policy being written correctly forever &mdash; it's a
+      hard line by construction.
+    </p>
+
+    <p>
+      <strong>Reason 2: billing and cost attribution.</strong> A
+      per-account cost report is unambiguous &mdash; every dollar spent in
+      Team A's account is Team A's spend, full stop, no interpretation
+      required. A shared account's bill requires tagging discipline to
+      attribute costs at all, and Session 7.1 already made the case for
+      exactly why tagging discipline is the thing that erodes under
+      click-ops. Account boundaries don't require anyone to remember
+      anything &mdash; the account <em>is</em> the cost boundary, enforced
+      by the cloud provider's own billing system, not by a tagging
+      convention someone has to maintain by hand forever.
+    </p>
+
+    <p>
+      <strong>Reason 3: compliance and control isolation.</strong> A
+      production account can enforce controls that would be painfully slow
+      to also apply to a dev or sandbox account: mandatory MFA on every
+      action, no direct console access at all, a required change-approval
+      step before anything ships. Bundling production and sandbox into one
+      account forces an uncomfortable choice &mdash; either the sandbox
+      inherits production's friction, or production inherits the sandbox's
+      laxness. Separate accounts let each environment carry exactly the
+      controls it needs, with production's friction actually buying safety
+      instead of being a tax the whole org pays for one environment's
+      requirements.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The same misconfiguration, two different outcomes</span>
+      Picture the same IAM mistake &mdash; a policy that's broader than
+      intended, attached during a rushed Friday deploy &mdash; happening in
+      two different setups. In a shared account, that overly broad policy
+      can, in principle, reach every other team's resources sharing the
+      account, because nothing at the account layer stops it. In a
+      properly separated landing zone, the same mistake is contained to the
+      one account it happened in &mdash; a real problem for that team, but
+      structurally incapable of reaching a different team's production
+      data, because there's no cross-account trust path for it to travel
+      across. The account boundary did the job a dozen individually-correct
+      IAM policies would otherwise have had to do perfectly, forever.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Blast radius: an account boundary is structurally harder to cross than an IAM policy boundary &mdash; a compromised credential in one account cannot reach another account's resources at all, versus a shared account where a misconfigured policy theoretically could.</li>
+        <li>Billing: a per-account cost report is unambiguous by construction; a shared account's bill depends on tagging discipline, which is exactly the discipline that erodes under click-ops.</li>
+        <li>Compliance: a production account can enforce controls (mandatory MFA, no direct console access, required approval) that would be painfully slow to also force onto a dev or sandbox account sharing the same account boundary.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="multi-account-patterns">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Multi-Account Patterns</h2>
+
+    <p>
+      Once the decision is "multiple accounts, not one," three patterns
+      show up in almost every real landing zone.
+    </p>
+
+    <p>
+      <strong>Organizational Units (OUs).</strong> An org root account sits
+      at the top, and every other account is grouped into
+      <strong>Organizational Units</strong> by function or environment
+      &mdash; an OU for "Production," an OU for "Sandbox," an OU for
+      "Shared Services." Guardrails attach to the OU, not to individual
+      accounts one at a time: every account dropped into the "Production"
+      OU automatically inherits that OU's required controls, and every
+      account in "Sandbox" inherits a much lighter set. This is what makes
+      the landing zone reusable rather than a one-time setup &mdash; a new
+      production account doesn't need someone to remember and manually
+      apply every production-grade control; it needs to be placed in the
+      Production OU, and the OU's policy does the rest.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">ou-structure.txt</span>
+      </div>
+      <pre><code>Org Root
+├── OU: Production
+│   ├── account: payments-prod
+│   ├── account: api-prod
+│   └── (guardrails: MFA required, no direct console access, change-approval required)
+├── OU: Sandbox
+│   ├── account: team-a-sandbox
+│   ├── account: team-b-sandbox
+│   └── (guardrails: cost alarms only, broad self-service access)
+└── OU: Shared Services
+    ├── account: shared-networking-hub
+    ├── account: shared-logging
+    └── (guardrails: tightly restricted, few teams need direct access)</code></pre>
+    </div>
+
+    <p>
+      <strong>Hub-and-spoke networking.</strong> Rather than every team's
+      account independently managing its own DNS, centralized logging
+      pipeline, and network egress/ingress, a shared <strong>hub</strong>
+      account holds all of that centrally, and individual team
+      <strong>spoke</strong> accounts connect back to the hub instead of
+      each reinventing it. A spoke account doesn't need its own path to the
+      public internet configured from scratch, its own DNS zone
+      management, or its own log-aggregation pipeline &mdash; it connects
+      to the hub, and the hub's already-reviewed, already-correct
+      configuration does the work every spoke would otherwise have had to
+      duplicate.
+    </p>
+
+    <p>
+      <strong>Account vending.</strong> <strong>Account vending</strong> is
+      self-service, policy-guardrailed account creation: a team requests a
+      new account through a pipeline, and that pipeline automatically
+      applies the landing zone's baseline guardrails &mdash; the right OU
+      placement, the right IAM boundaries, the right connection back to the
+      hub &mdash; rather than a human manually configuring a new account's
+      IAM, network, and logging from memory each time. This is exactly the
+      click-ops failure mode from Session 7.1, applied one layer up: a
+      human manually setting up a new account's guardrails from memory is
+      no more reliable than a human manually clicking through a VPC's
+      security group rules, and it fails the same way &mdash;
+      inconsistently, with no durable record of what was configured or why,
+      discovered only when something's missing.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... account vending, precisely?</span>
+      Account vending turns "create a new account with the correct
+      guardrails" from a manual runbook a human executes from memory into a
+      reviewable, automated pipeline &mdash; the account-structure
+      equivalent of Session 7.1's declarative IaC turning "configure this
+      VPC" from a sequence of console clicks into a file a tool applies
+      consistently every time. The account that comes out the other end of
+      a vending pipeline is guaranteed to have the guardrails the landing
+      zone defines &mdash; not "probably has them, if whoever set it up
+      remembered everything."
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Organizational Units group accounts by function or environment (Production, Sandbox, Shared Services) &mdash; guardrails attach to the OU, and every account placed in it inherits them automatically.</li>
+        <li>Hub-and-spoke networking centralizes DNS, logging, and network egress/ingress in a shared hub account, with spoke accounts connecting back instead of each independently reinventing the same setup.</li>
+        <li>Account vending is self-service, guardrail-enforced account creation through a pipeline &mdash; the account-level version of Session 7.1's click-ops-to-IaC argument.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="why-matters-ai">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Why This Matters More for AI Infrastructure</h2>
+
+    <p>
+      Two things about AI infrastructure specifically raise the stakes on
+      getting landing zones right.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Two reasons the stakes are higher for AI infrastructure</span>
+      <ul>
+        <li><strong>GPU quota often needs to be pooled to be usable at all.</strong> An individual team's GPU quota allocation might be too small to run a real training job on its own &mdash; a handful of GPUs sitting idle in one team's account most of the time is much less useful than the same GPUs available in a shared pool multiple teams can burst into when they actually need a training run. A shared "GPU training" account or OU exists specifically to make pooling possible: quota that's fragmented across fifteen small per-team allocations is quota that's mostly unusable for anything beyond a toy experiment, while the same quota pooled in one place can actually run something real.</li>
+        <li><strong>"Shadow AI" is a landing-zone governance failure, not a technology failure.</strong> A team spinning up an unauthorized personal cloud account to get GPU access faster than the official account-vending process allows isn't a security team failing to build the right guardrails &mdash; the guardrails may be perfectly designed. It's the <em>self-service path to get resources legitimately</em> being slower than the path around it. Nobody bypasses a fast, sanctioned process; they bypass a slow one. The fix isn't a stricter guardrail nobody's circumventing anyway &mdash; it's making the sanctioned path fast enough that going around it stops being the path of least resistance.</li>
+      </ul>
+    </div>
+
+    <div class="real-world">
+      <span class="label">The Personal-Card GPU Account</span>
+      A team's official GPU-quota request takes three weeks of approval
+      &mdash; a form, a review, a capacity check, a sign-off from a
+      director who's traveling. The team has a demo in five days. A
+      manager, under real pressure and out of patience with the process,
+      spins up a brand-new cloud account billed to a personal credit card,
+      gets GPU capacity approved same-day because it's a fresh account with
+      no quota history to review, and the demo ships on time. That account
+      sits entirely outside the landing zone: no centralized logging, no
+      network isolation tying it back to the hub, none of the org's IAM
+      guardrails, because it was never vended through the process that
+      would have applied any of them. Nobody in security even knows the
+      account exists until the credit card bill shows up on an expense
+      report &mdash; at which point the honest question isn't "how did this
+      happen," it's "how many other teams did exactly the same thing,
+      quietly, and just haven't been caught yet." The guardrails were never
+      actually tested here, because the workload that needed them was
+      never inside them in the first place.
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: doesn't stricter enforcement just stop shadow accounts directly?</summary>
+      <p>
+        Enforcement (blocking corporate credit cards on personal cloud
+        signups, requiring SSO on every account) helps close the specific
+        loophole in one incident, but it doesn't fix the underlying
+        incentive &mdash; a team facing the same three-week wait next
+        quarter will find a different workaround, because the actual
+        problem was never "this specific bypass was too easy," it was "the
+        sanctioned path was slower than any alternative a motivated person
+        could find." Enforcement without also fixing the account-vending
+        SLA just makes the next workaround more creative and harder to
+        detect, not less likely to happen. The durable fix treats speed of
+        the legitimate path as a governance requirement in its own right,
+        not an afterthought behind the guardrails themselves.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>GPU quota fragmented across many small per-team allocations is often unusable for real training runs &mdash; a shared pool lets teams burst into capacity that would otherwise sit underused.</li>
+        <li>Shadow AI &mdash; an unauthorized personal account created to get GPU access faster &mdash; is a governance failure, not a technology failure: the guardrails existed, but the legitimate path to get resources was slower than the path around them.</li>
+        <li>The fix for shadow AI is making the sanctioned account-vending path fast enough that circumventing it stops being the path of least resistance &mdash; not a stricter guardrail on a process nobody who's already bypassing it will ever go through.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A landing zone is a pre-built, opinionated baseline &mdash; accounts, IAM guardrails, network topology, centralized logging &mdash; that new workloads get provisioned into</strong>, instead of every team re-deriving security basics from a blank account.</li>
+      <li><strong>A landing zone is infrastructure as code applied one layer up</strong>, to the organization's account structure rather than to one team's resources inside a single account.</li>
+      <li><strong>An account boundary contains blast radius in a way an IAM policy boundary within one account structurally cannot</strong> &mdash; a compromised credential in one account has no cross-account trust path to another account's resources at all.</li>
+      <li><strong>Per-account billing is unambiguous by construction; a shared account's bill depends on tagging discipline</strong>, which is exactly the discipline that erodes under click-ops.</li>
+      <li><strong>A production account can enforce controls that would be painfully slow to also apply to sandbox</strong> &mdash; separating accounts lets each environment carry exactly the friction it needs.</li>
+      <li><strong>OUs group accounts and attach guardrails at the group level; hub-and-spoke networking centralizes DNS, logging, and egress/ingress; account vending turns account creation into a reviewable, guardrail-enforced pipeline.</strong></li>
+      <li><strong>A shared GPU-training account or OU exists because GPU quota often needs pooling to be usable at all</strong> &mdash; fragmented small allocations are frequently too small for a real training job.</li>
+      <li><strong>Shadow AI is a landing-zone governance failure, not a technology failure</strong> &mdash; the guardrails existed, but the sanctioned path to get resources legitimately was slower than the path around them, and the fix is speed, not stricter guardrails.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts a real guardrail-compliance report in your hands, no
+    cloud account required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

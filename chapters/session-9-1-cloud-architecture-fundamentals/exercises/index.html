@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 9.1: Cloud Architecture Fundamentals — build an IAM policy blast-radius analyzer that flags over-broad grants, finds publicly-exposed over-broad roles, and computes what a compromise of one resource could transitively reach.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-9-1" data-chapter-id="session-9-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 9.1 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an IAM Policy Blast-Radius Analyzer</h1>
+  <p>
+    This chapter's core point is that a perfectly isolated network doesn't
+    save you if the one thing an attacker can reach carries an IAM role
+    with broad access. You've been handed <code>iam_landscape.json</code>
+    &mdash; one small account's worth of IAM roles and the resources
+    they're attached to. Your job is to complete three functions in a
+    small Python script that flag over-broad grants, find which of those
+    over-broad roles are attached to publicly-reachable resources, and
+    compute &mdash; transitively, through shared roles &mdash; what a
+    compromise of any one given resource could reach.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real cloud account is required for this exercise &mdash; everything
+    runs against one local JSON file with stdlib-only Python, exactly like
+    Session 8.1's release-gate exercise. You'll need Python 3 installed;
+    nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="iam_landscape.json">iam_landscape.json (given &mdash; don't edit)</a>
+    <a href="blast_radius.py">blast_radius.py (the file you complete)</a>
+    <a href="solution/blast_radius.py">solution/blast_radius.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the data first, by eye</h3>
+    <p>
+      Before touching <code>blast_radius.py</code>, open
+      <code>iam_landscape.json</code>. Note the shape: a <code>"roles"</code>
+      dict, where each role has a list of permission blocks (actions +
+      resource scopes), and a <code>"resources"</code> dict, where each
+      resource has a <code>"service"</code>, an <code>"arn"</code>, whether
+      it's <code>publicly_reachable</code>, and which roles are
+      <code>attached_roles</code> to it. Find <code>dev-convenience-role</code>
+      and predict, before running anything: which resources should be
+      reachable from <code>bastion-i-0a1</code> if it's compromised?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_overbroad_grants</code></h3>
+    <p>
+      Given the <code>roles</code> dict, return a dict of
+      <code>role_name -&gt; [reason strings]</code> for every role with at
+      least one issue: a full wildcard action (<code>"*"</code>), a
+      whole-service wildcard action (<code>"s3:*"</code>,
+      <code>"ec2:*"</code>), or a wildcard resource scope
+      (<code>"*"</code> in the permission's <code>resources</code> list).
+      A single permission block can trigger more than one reason.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>find_public_exposure</code> and <code>compute_blast_radius</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>find_public_exposure(resources, roles, overbroad_grants)
+  -> a list of {"resource": rid, "role": role_name, "reasons": [...]}
+     for every publicly-reachable resource whose attached role appears
+     in overbroad_grants
+
+compute_blast_radius(start_id, resources, roles)
+  -> a set of resource IDs (not including start_id) reachable from the
+     compromised resource, found via breadth-first search: follow each
+     attached role's permissions to every OTHER resource whose "service"
+     and "arn" match that permission's granted services and resource
+     scope, then repeat from each newly-reached resource too</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>blast_radius.py</code>
+      against the given file prints a full three-section report for
+      whichever resource ID you pass on the command line (or every
+      publicly-reachable resource, if you pass none).
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile blast_radius.py
+python blast_radius.py iam_landscape.json bastion-i-0a1
+python blast_radius.py iam_landscape.json internal-worker-i-0b2
+python blast_radius.py iam_landscape.json ci-runner-sa</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      next three should each print a full report (no stack traces) once
+      your three functions are implemented &mdash; and
+      <code>ci-runner-sa</code>'s blast radius should be much smaller than
+      <code>bastion-i-0a1</code>'s, because its role is properly scoped
+      and the other two share the same over-broad role.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate argues that <code>find_public_exposure</code> is
+      redundant &mdash; "if we already have <code>find_overbroad_grants</code>,
+      why do we need a second function just to check
+      <code>publicly_reachable</code>? Just fix every over-broad role,
+      full stop, regardless of what it's attached to." Using this
+      chapter's Sub-topic 2 and 4, explain concretely why a resource's
+      network reachability still matters even after you've found every
+      over-broad grant &mdash; what does knowing a role is <em>both</em>
+      over-broad <em>and</em> attached to something publicly reachable
+      tell a security team that knowing about the over-broad grant alone
+      doesn't?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks IAM permissions" gets you a generic policy linter that flags every wildcard equally, with no way to tell "an over-broad role attached to something nobody can reach from outside" apart from "an over-broad role attached to the one thing facing the internet" &mdash; two very different priorities for a security team with limited time. A good prompt has to specify the graph-traversal blast-radius piece explicitly, not just a flat list of flagged roles, because the whole point is that access spreads transitively through shared roles.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that reads IAM roles and resources from JSON and flags over-broad permissions..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it treat "over-broad" and "publicly
+        exposed" as two separate signals that combine into a priority, does
+        it do a real breadth-first traversal for blast radius rather than
+        just listing resources sharing the same role, and does it stop
+        expanding a wildcard-resource permission correctly when no resource
+        in the account actually matches that service? That comparison is
+        the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that analyzes an account's IAM setup
+from a JSON file shaped like: a `roles` dict, where each role has a list
+of permission blocks (`actions`: list of strings like "s3:*" or
+"ec2:Describe*", `resources`: list of ARN patterns or "*"), and a
+`resources` dict, where each resource has a `type`, a `service` string,
+an `arn`, whether it's `publicly_reachable`, and a list of `attached_roles`.
+
+Implement three functions:
+
+1. `find_overbroad_grants(roles)` -- flag any role with a fully wildcard
+   action ("*"), a whole-service wildcard action (ends with ":*"), or a
+   wildcard resource scope ("*" in the resources list). Return
+   role_name -> list of specific reason strings, one per issue found.
+
+2. `find_public_exposure(resources, roles, overbroad_grants)` -- return
+   every case where a publicly-reachable resource has an over-broad role
+   (from function 1) attached to it -- the intersection of "reachable from
+   outside" and "carries too much power," which is a materially different
+   priority than an over-broad role that's never attached to anything the
+   public can reach at all.
+
+3. `compute_blast_radius(start_id, resources, roles)` -- given one
+   compromised resource, do a breadth-first search: for each role attached
+   to the current resource, find every OTHER resource whose `service`
+   matches one of the role's granted services (derived from the action
+   prefix before the colon, with "*" matching every service) AND whose
+   `arn` matches the permission's resource scope (via fnmatch, with "*"
+   matching every resource). Add every newly reachable resource to both
+   the result set and the search frontier, so a resource reached in one
+   hop that itself has roles opens up further access transitively. Return
+   the full reachable set, excluding the starting resource.
+
+Print a clear three-section report for a given resource ID: over-broad
+grants across the account, publicly-exposed over-broad roles, and the
+blast radius if that specific resource is compromised. Then explain why
+"over-broad" and "publicly exposed" need to be tracked as two separate
+signals rather than collapsed into one check.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/blast_radius.py">solution/blast_radius.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every result.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>
