@@ -1,0 +1,18 @@
+# Session 8.1 Quiz — Answer Key: CD vs. CI
+
+**Q1. Answer: B.**
+CI answers exactly one question — is this change, combined with everything else on the branch, good — and its output is a verdict plus a versioned artifact. A is false: CI has no concept of a deployment environment, rollout strategy, or rollback plan, so it structurally cannot certify release safety. C is false: CI is an automated check, not a human review step (that belongs to CD, if the pipeline includes one). D is false: comparing declared vs. observed deployment state is a CD/GitOps concern (Session 8.3), not something CI's build-and-test process reasons about.
+
+**Q2. Model answer:**
+An artifact is the durable, versioned output of a successful CI run — a container image tagged with a commit SHA, a compiled binary, a serialized model file — stored somewhere addressable so it can be referenced by an exact, immutable identifier. CD's entire job (deciding what should be running, where, and rolling it out safely) depends on having something concrete and unambiguous to point at. Without an artifact, "passed CI" is a claim about a fleeting moment on a branch, not something CD could reliably deploy, roll back to, or verify is actually what's running in production.
+
+**Q3. Answer: Delivery; Deployment.**
+
+**Q4. Answer: B.**
+Bundling CI and CD into one undifferentiated pipeline costs a team independent rollback (rolling back means re-running the whole pipeline instead of re-pointing at a known-good artifact), a place to insert gates that aren't pass/fail tests (an evaluation score, a manual approval, a deploy-window restriction), and a clear, intentional answer to "what's actually running right now" (instead of "whichever run most recently didn't fail"). A, C, and D are not the actual cost — the problem isn't speed or container compatibility, it's the loss of a deliberate boundary between "validated" and "released."
+
+**Q5. Model answer:**
+The pipeline never distinguished CI's verdict (tests passed) from a CD release decision (this should go to production now) — the moment tests passed, `kubectl apply` ran against production with no staging step and no human approval gate in between. CI did its job correctly: the tests that existed passed, because none of them exercised the database migration the dependency bump quietly triggered. The actual failure is a CD failure — there was no gate to catch what CI's test suite structurally couldn't, and no human decision point where someone could have asked "should this go out on a Friday afternoon with no one watching." A properly separated CD process would have inserted at least one of: a staging deploy with broader validation, a required manual approval before production, or a deploy-window policy blocking Friday-afternoon releases — none of which CI's pass/fail concept was ever built to express.
+
+**Q6. Model answer:**
+Ordinary CI tests can verify that a model-serving container starts up correctly and returns a response in the right shape, but they generally cannot verify that the model's actual *answers* got better or worse on the kinds of inputs real users send — that's a quality judgment, not a pass/fail correctness check, and it's exactly the kind of regression that can ship silently and go unnoticed for a long time (unlike a broken web page, which fails loudly and immediately). A model-delivery pipeline needs an evaluation gate — scoring the new model's outputs against a benchmark and requiring the score to clear a threshold, or a human to review the comparison, before promotion — because that's a check CI's binary pass/fail concept structurally cannot express or perform.

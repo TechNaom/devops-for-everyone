@@ -1,0 +1,31 @@
+{
+  "model_version": "support-llm-v3",
+  "baseline": {
+    "eval_score": 0.89,
+    "negative_feedback_rate": 0.04
+  },
+  "thresholds": {
+    "min_sample_size": 500,
+    "eval_score_floor": 0.85,
+    "max_negative_feedback_rate_delta": 0.02
+  },
+  "steps": [
+    {
+      "traffic_pct": 25,
+      "sample_size": 4000,
+      "eval_score": 0.92,
+      "negative_feedback_rate": 0.045
+    }
+  ],
+  "_segment_breakdown_not_read_by_ramp_decider_py": {
+    "note": "ramp_decider.py has no field for this and never reads it -- that's the whole point of this scenario. It's included here only for the humans working through the project.",
+    "english_queries": {
+      "share_of_sample": 0.97,
+      "eval_score": 0.94
+    },
+    "non_english_queries": {
+      "share_of_sample": 0.03,
+      "eval_score": 0.61
+    }
+  }
+}

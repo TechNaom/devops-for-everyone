@@ -1,0 +1,32 @@
+{
+  "model_version": "chat-model-v7",
+  "baseline": {
+    "eval_score": 0.91,
+    "negative_feedback_rate": 0.04
+  },
+  "thresholds": {
+    "min_sample_size": 500,
+    "eval_score_floor": 0.85,
+    "max_negative_feedback_rate_delta": 0.02
+  },
+  "steps": [
+    {
+      "traffic_pct": 5,
+      "sample_size": 650,
+      "eval_score": 0.90,
+      "negative_feedback_rate": 0.045
+    },
+    {
+      "traffic_pct": 25,
+      "sample_size": 42,
+      "eval_score": 0.83,
+      "negative_feedback_rate": 0.07
+    },
+    {
+      "traffic_pct": 25,
+      "sample_size": 5300,
+      "eval_score": 0.79,
+      "negative_feedback_rate": 0.095
+    }
+  ]
+}

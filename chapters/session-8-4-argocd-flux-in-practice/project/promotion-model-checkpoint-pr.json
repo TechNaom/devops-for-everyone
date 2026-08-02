@@ -1,0 +1,10 @@
+{
+  "pr_id": "PR-4822",
+  "target_environment": "prod",
+  "change_type": "model",
+  "description": "Promote fine-tuned checkpoint checkpoint-2026-07-29 to prod",
+  "files_changed": ["environments/prod/deployment.yaml (image tag: checkpoint-2026-07-14 -> checkpoint-2026-07-29)"],
+  "eval_score_delta": -0.4,
+  "canary_tested": false,
+  "reviewers_required": 1
+}

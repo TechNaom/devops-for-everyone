@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.6 Week 8 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 8's lab day: build a GitOps-managed canary rollout for two versions of a small service — a declared desired state, simulated observed metrics, and a controller deciding advance, hold, rollback, or promote.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 8 · Session 8.6</span>
+    <span class="badge-difficulty">Continuous Delivery &amp; GitOps</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 8 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of CD and GitOps theory, one small, GitOps-managed canary rollout for a toy service running two versions side by side.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, Week 8 built the whole discipline of treating a deployment as something you
+    declare and reconcile, not something you push and hope: where CI's job ends and CD's begins,
+    and why a release-readiness gate has to be a structural decision, not a message someone
+    remembers to send (Session 8.1); the real trade-offs between blue-green, canary, and rolling
+    deployments (Session 8.2); why Git has to be the single declared source of truth, reconciled
+    against observed reality (Session 8.3); how ArgoCD and Flux perform that exact reconciliation
+    for real (Session 8.4); and how progressive delivery for a model adds one more constraint on
+    top of all of that &mdash; a canary's metrics can't be trusted until its sample size is large
+    enough (Session 8.5). Today, <strong>none of that is new information</strong> &mdash; today is
+    about proving to yourself that it connects, by building one small, complete GitOps-managed
+    canary rollout: a declared desired state, a simulated observed-metrics feed, and one Python
+    controller that reconciles the two into a real advance/hold/rollback/promote decision.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Today's build is one small, complete simulation of a GitOps-managed canary rollout for a toy
+      service, <code>checkout-api</code>, running two versions side by side &mdash; <code>v1</code>
+      (currently stable) and <code>v2</code> (the canary being rolled out).
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">System shape</span>
+      <p class="diagram-note">Two input files &mdash; declared state and observed metrics &mdash; reconciled by one controller into a decision, written back as the next desired state.</p>
+      <pre><code>desired_state.json (DECLARED -- Git)         observed_metrics.json (OBSERVED -- simulated)
+  service: "checkout-api"                      service: "checkout-api"
+  stable_version: "v1"                         canary_version: "v2"
+  canary_version: "v2"                         baseline: { error_rate, eval_score }
+  canary_traffic_pct: 5                        thresholds: { min_sample_size,
+  ramp_steps: [5, 25, 100]                                   max_error_rate, min_eval_score }
+  status: "canarying"                          observed: { sample_size, error_rate, eval_score }
+              \                                          /
+               \                                        /
+                v                                      v
+                  gitops_canary_controller.py
+                  1. evaluate_health_signal       -- trusted? (sample size)  healthy? (thresholds)
+                  2. decide_reconciliation_action  -- ADVANCE / HOLD / ROLLBACK / PROMOTE
+                  3. build_next_desired_state      -- the NEXT desired_state.json, not a printout
+                            |
+                            v
+                  desired_state.next.json  (the next commit a real GitOps repo would receive)</code></pre>
+    </div>
+
+    <p>
+      <strong><code>desired_state.json</code> &mdash; the DECLARED state, exactly as Git says it
+      should be.</strong> <code>service</code>, <code>stable_version</code>,
+      <code>canary_version</code>, <code>canary_traffic_pct</code>, <code>ramp_steps</code>
+      (the promotion path &mdash; <code>[5, 25, 100]</code>), and <code>status</code>. This is
+      Session 8.3's "declared state lives in Git" principle, made concrete as one small file.
+    </p>
+
+    <p>
+      <strong><code>observed_metrics.json</code> &mdash; simulated OBSERVED reality for the
+      canary's traffic slice.</strong> No real cluster, no real traffic-splitting proxy, no real
+      metrics backend &mdash; just a JSON file standing in for what a real observability stack
+      would report: <code>observed.sample_size</code>, <code>observed.error_rate</code>,
+      <code>observed.eval_score</code>, plus the stable version's own <code>baseline</code>
+      numbers, and the <code>thresholds</code> that define "good enough."
+    </p>
+
+    <p>
+      <strong>One controller, <code>gitops_canary_controller.py</code>, that reconciles the
+      two.</strong> It decides whether the observed sample is even large enough to trust before
+      looking at anything else (Session 8.5's core judgment call, generalized past models
+      specifically), then decides exactly one of four actions: <code>ADVANCE</code>,
+      <code>HOLD</code>, <code>ROLLBACK</code>, or <code>PROMOTE</code>.
+    </p>
+
+    <p>
+      <strong>The decision writes an updated desired-state file, not just a printed verdict.</strong>
+      In a real ArgoCD/Flux setup, a reconciliation decision <em>is</em> the next commit to the
+      file Git treats as authoritative. A tool that only prints "ADVANCE to 25%" and stops has
+      thrown away the one artifact that actually matters.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What this deliberately is, and isn't</span>
+      It isn't a real GitOps deployment &mdash; there's no real Git repository being watched, no
+      real ArgoCD Application syncing anything, no real traffic-splitting proxy actually routing
+      5% of requests to <code>v2</code>, and <code>observed_metrics.json</code>'s numbers are
+      simulated, not pulled from a real metrics backend. It <em>is</em> a real, structurally
+      complete simulation of the full reconciliation loop this week's other five sessions covered
+      by name: a declared desired state (8.3), a canary rollout with a real promotion path (8.2),
+      a gate-shaped decision with clear reasons (8.1), the exact ArgoCD/Flux-style "declared vs.
+      observed, reconciled by a controller" shape (8.4), and 8.5's sample-size-before-trusting-a-
+      signal judgment, applied to any two-version service instead of a model specifically. Whether
+      it actually embodies the week's judgment calls is exactly what Part 3 walks through.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Two input files: declared state (from Git) and observed metrics (simulated live signal) &mdash; deliberately kept separate.</li>
+        <li>One controller decides ADVANCE / HOLD / ROLLBACK / PROMOTE and writes the decision back as an updated desired-state file.</li>
+        <li>No real cluster or ArgoCD anywhere &mdash; a stdlib-only simulation, consistent with every other exercise in this course.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Five steps take you from two bare input file shapes to a fully wired reconciliation
+      controller.
+    </p>
+
+    <ol>
+      <li><strong>Design the two input files' shapes before writing any reconciliation
+        logic.</strong> <code>desired_state.json</code> deliberately contains no metrics &mdash;
+        metrics are observed reality, and mixing the two into one file would blur the exact
+        distinction Session 8.3 spent a whole session establishing.</li>
+      <li><strong>Check sample size before anything else, and mean it.</strong> A canary's
+        <code>sample_size</code> has to clear <code>thresholds["min_sample_size"]</code> before
+        its <code>error_rate</code> or <code>eval_score</code> gets looked at at all &mdash;
+        Session 8.5's judgment call, applied generically.</li>
+      <li><strong>Turn the health signal into one of four actions, using the declared ramp as the
+        promotion path.</strong> The interesting case is deciding between <code>ADVANCE</code>
+        and <code>PROMOTE</code>: reaching <code>100</code> isn't "advance to 100%," it's
+        <code>PROMOTE</code> &mdash; a distinct action, because it means the canary becomes the
+        new stable version.</li>
+      <li><strong>Write the decision back as an updated desired-state file, not just a printed
+        line.</strong> <code>PROMOTE</code> sets <code>stable_version</code> to the old
+        <code>canary_version</code> and clears <code>canary_version</code>.
+        <code>ROLLBACK</code> zeroes traffic but deliberately leaves <code>canary_version</code>
+        in the file &mdash; a rolled-back canary is still a fact worth keeping visible.</li>
+      <li><strong>Refuse to reconcile mismatched inputs.</strong> If the two files disagree about
+        which service or canary version they describe, the controller refuses outright rather
+        than silently reconciling metrics against the wrong declared state.</li>
+    </ol>
+
+    <p>Sample size checked first, short-circuiting everything else &mdash; the check this whole session is built around:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">gitops_canary_controller.py (excerpt)</span>
+      </div>
+      <pre><code>def evaluate_health_signal(observed_metrics):
+    observed = observed_metrics["observed"]
+    thresholds = observed_metrics["thresholds"]
+
+    if observed["sample_size"] < thresholds["min_sample_size"]:
+        return False, False, ["sample size too small to trust either way"]
+
+    # only now do error_rate and eval_score get checked
+    ...</code></pre>
+    </div>
+
+    <p>And the detail that's easy to skip &mdash; a rollback that keeps the canary version visible instead of erasing it:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">gitops_canary_controller.py (excerpt)</span>
+      </div>
+      <pre><code>if action == "ROLLBACK":
+    next_state["canary_traffic_pct"] = 0
+    next_state["status"] = "rolled_back"
+    # canary_version is deliberately NOT cleared here.</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why the tool writes a NEW file instead of overwriting the input</summary>
+      <p>
+        The controller writes its decision to <code>desired_state.next.json</code> by default,
+        rather than overwriting <code>desired_state.json</code> directly. In a real GitOps setup,
+        this maps to a real workflow step: the reconciliation decision becomes a proposed commit
+        &mdash; possibly auto-merged for a low-risk action like <code>ADVANCE</code>, possibly
+        requiring a human's sign-off for something as consequential as <code>ROLLBACK</code> or
+        <code>PROMOTE</code> &mdash; not something that silently mutates the source-of-truth file
+        in place with no review step at all. Whether that decision should be fully automated or
+        require a human in the loop is exactly the same required-vs-advisory question this program
+        has asked about every other gate since Session 1.6.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Five steps: design the two file shapes &rarr; check sample size first &rarr; decide the action &rarr; write the updated state &rarr; reject mismatched inputs.</li>
+        <li><code>PROMOTE</code> is a distinct action from <code>ADVANCE</code>, not just "advance to 100%."</li>
+        <li>The controller's real output is an updated desired-state file, not a printed verdict.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to write a controller that reads both files, prints a
+      plausible-looking decision, and technically "runs" &mdash; while still missing the actual
+      judgment calls this week spent five sessions building.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      A version of <code>evaluate_health_signal</code> that checks <code>error_rate</code> and
+      <code>eval_score</code> directly, with no sample-size gate at all, will "work" on most test
+      files &mdash; it produces a decision, the decision often happens to be correct, and nothing
+      about running it throws an error. But hand it a 47-request sample with a 0% error rate and a
+      0.97 eval score, and it confidently returns <code>ADVANCE</code>, treating a statistically
+      meaningless sample as proof of health. Separately, a version of
+      <code>build_next_desired_state</code> that just bumps <code>canary_traffic_pct</code> to 100
+      on a <code>PROMOTE</code> without also updating <code>stable_version</code> and clearing
+      <code>canary_version</code> "looks" done &mdash; the traffic number is right &mdash; while
+      leaving the file internally contradictory: canary at 100% traffic, but still declared to be
+      a canary, with no stable version reflecting what's actually serving everyone now.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      Sample size gets checked, and trusted, before <em>anything</em> else is evaluated &mdash;
+      not as an extra nice-to-have check bolted onto the quality checks, but as the first,
+      short-circuiting question, exactly mirroring the reasoning Session 8.5 built for model
+      rollouts specifically, generalized to any two-version service. And the desired-state file
+      that comes out the other end is actually internally consistent for every action: a
+      <code>PROMOTE</code> genuinely retires the old stable version and the canary designation
+      both; a <code>ROLLBACK</code> genuinely reverts traffic to zero while keeping the canary
+      version visible as a fact, not erasing it. The desired-state file is treated as the actual
+      source of truth this whole build is organized around &mdash; the way Session 8.3 argued Git
+      must be &mdash; not as an output log a human might or might not bother reading.
+    </div>
+
+    <p>
+      The distinction that matters isn't more fields, or more thresholds &mdash; it's whether a
+      canary's small sample gets treated with the same suspicion in both directions, and whether
+      the file this tool writes actually reflects the full consequence of its own decision, not
+      just the one number that's easiest to update. That's the same lesson Session 7.6 taught for
+      a Terraform module's call sites, now one layer up the stack: a build that runs without error
+      and a build that actually embodies the week's judgment calls are not the same claim.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Checking thresholds before sample size (or not checking it at all) produces confident, wrong decisions on small samples &mdash; in either direction.</li>
+        <li>A "done technically" <code>PROMOTE</code> updates the traffic number; a "done well" one updates the whole story the file tells.</li>
+        <li>The desired-state file is the actual source of truth this build is organized around, not an afterthought output.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before Week 8's written exam, take five honest minutes to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, why a canary's sample size has
+        to be checked <em>before</em> its error rate or eval score &mdash; not "it depends," but
+        the actual reason a small sample that looks healthy is just as untrustworthy as one that
+        looks unhealthy? If that's fuzzy, Session 8.5 is worth a second pass.</li>
+      <li>When you filled in <code>build_next_desired_state</code>'s <code>PROMOTE</code> branch,
+        did it occur to you immediately that <code>stable_version</code> and
+        <code>canary_version</code> both needed to change, or did you first write a version that
+        only touched <code>canary_traffic_pct</code> and had to come back to it?</li>
+      <li>If someone handed you this exact controller and its two input files right now and asked
+        "would you trust this to auto-commit its decision with no human review," could you give a
+        real answer &mdash; naming which of the four actions you'd actually want fully automated
+        versus which should require a person to look first?</li>
+    </ul>
+    <p>
+      This isn't busywork. Week 9 builds directly on top of the assumption that a deployment's
+      promotion path is now something you declare, gate, and reconcile automatically &mdash;
+      because Cloud &amp; AI Platform Engineering raises the next layer of this same question: once
+      a team can reliably ship one service this way, what does the platform underneath it actually
+      need to look like to support many teams doing this at once, safely, without every team
+      reinventing this exact controller from scratch.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Shaky on sample-size-before-trusting-a-signal &rarr; Session 8.5. Shaky on declared-vs-observed reconciliation generally &rarr; Session 8.3.</li>
+        <li>Being able to say which of ADVANCE/HOLD/ROLLBACK/PROMOTE you'd trust fully automated is the specific skill this build builds.</li>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Real progressive-delivery tools (Argo Rollouts, Flagger) implement exactly this shape as a Kubernetes controller: a declared rollout strategy, a live metrics query against Prometheus or a similar backend, and an automated promote/pause/abort decision &mdash; this session's Python simulation is a small, honest stand-in for what those controllers actually do in a loop, continuously.</li>
+      <li>Treating a small canary sample as untrustworthy in both directions, not just as a rollback risk, is a real statistical discipline real platform teams enforce with minimum-sample-size gates before any automated promotion is allowed to fire at all.</li>
+      <li>Writing a reconciliation decision back as a proposed Git commit, rather than mutating live state directly, is the actual mechanical difference between "GitOps" and "a script that changes things" &mdash; the audit trail and review opportunity live in that one design choice.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A canary's metrics are only as trustworthy as its sample size, checked first, every time.</strong> <code>evaluate_health_signal</code> refuses to look at <code>error_rate</code> or <code>eval_score</code> at all until <code>sample_size</code> clears the minimum.</li>
+      <li><strong><code>PROMOTE</code> is a distinct, more consequential action than <code>ADVANCE</code>, not "advance to 100%."</strong> Reaching the ramp's final step healthily means the canary becomes the new stable version &mdash; both <code>stable_version</code> and <code>canary_version</code> have to change.</li>
+      <li><strong>The desired-state file is the actual source of truth, not an output log.</strong> This build's controller writes an updated desired-state file specifically because that's what a real reconciliation decision produces in a real GitOps setup.</li>
+      <li><strong>A <code>ROLLBACK</code> doesn't erase the canary &mdash; it stops routing traffic to it.</strong> Clearing <code>canary_traffic_pct</code> to zero while leaving <code>canary_version</code> visible keeps the rollback itself a fact in Git history.</li>
+      <li><strong>This build reuses every earlier session's rules as one connected system, not five separate facts.</strong> A release gate's ALLOW/BLOCK/NEEDS_APPROVAL shape explains this controller's decision structure (8.1); canary as a strategy explains what's being rolled out (8.2); declared-vs-observed reconciliation explains the two input files (8.3); ArgoCD/Flux's real reconciliation loop explains what this tool simulates (8.4); and sample-size-before-trusting-a-signal explains the one check that gates everything else (8.5).</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
+    was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

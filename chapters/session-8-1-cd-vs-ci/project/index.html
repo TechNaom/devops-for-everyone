@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.1 Project: Promotion Gates for a Model-Serving Release Pipeline — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 8.1 — design promotion-gate policy across dev/staging/prod for a model-serving pipeline: why an ordinary app-layer release policy silently misses quality regressions and skipped canary testing on model-artifact releases.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.1 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Promotion Gates for a Model-Serving Release Pipeline</h1>
+  <p>
+    The Pro-path build for this session: design <strong>promotion-gate
+    policy across dev, staging, and production for a model-serving
+    pipeline</strong> &mdash; not new code, a written policy that decides
+    which gates apply at each environment tier, and specifically how the
+    policy has to change once the artifact being promoted is a new model
+    checkpoint rather than an ordinary application build. The Core
+    exercise's <code>release_gate.py</code> only ever checks three fields
+    &mdash; tests, coverage, security scan. This project hands you a
+    scenario where that's not enough &mdash; a model release with a real
+    quality regression gets the exact same <code>NEEDS_APPROVAL</code>
+    verdict as a routine, safe app-layer fix, and a regressed checkpoint
+    sails straight through <code>staging</code> as a plain
+    <code>ALLOW</code>, purely because neither field the regression shows
+    up in is something the existing checker was ever told to look at.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement a three-outcome (ALLOW/BLOCK/NEEDS_APPROVAL)
+                gate against three fixed quality checks, on a single
+                already-designed environment policy.
+This project:   given a scenario where those three checks visibly miss
+                real risk (a model quality regression, a skipped canary
+                test), design policy for TWO kinds of change (app-layer vs.
+                model-artifact) across three environments, reason about
+                when a quality regression should be blocked outright vs.
+                approved as a deliberate, logged exception (a safety-fix
+                hot-patch that regresses eval score on purpose), and decide
+                whether "staging" should mean something different for a
+                model release than it does for an app-layer one.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through the <code>answer-svc</code> release pipeline and its six
+    example releases, including the two that expose the existing checker's
+    blind spot. Run <a href="release_gate.py">release_gate.py</a> yourself
+    against <a href="release-2-model-regression-prod.json">release-2-model-regression-prod.json</a>
+    and <a href="release-6-model-regression-staging.json">release-6-model-regression-staging.json</a>
+    to see exactly what the unmodified checker does and doesn't catch, then
+    open <a href="policy-worksheet.md">policy-worksheet.md</a> and fill in
+    every placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="release-2-model-regression-prod.json">release-2-model-regression-prod.json (given &mdash; don't edit)</a>
+    <a href="release-6-model-regression-staging.json">release-6-model-regression-staging.json (given &mdash; don't edit)</a>
+    <a href="release_policy.json">release_policy.json (given &mdash; don't edit)</a>
+    <a href="release_gate.py">release_gate.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A decision for each of this scenario's 6 releases</strong> &mdash; ALLOW, NEEDS_APPROVAL, BLOCK, or BLOCK-pending-canary &mdash; with a one- or two-sentence justification for each, including the hard case: an urgent safety-fix checkpoint that regresses eval score on purpose.</li>
+    <li><strong>General rules that generalize past this scenario's specific releases</strong> &mdash; a policy that only covers today's 6 releases is useless the moment a different one shows up next month. State a rule per category: app-layer changes, negative eval-score deltas, skipped canary testing, and releases targeting staging specifically.</li>
+    <li><strong>An honest accounting of the existing checker's blind spots</strong> &mdash; <code>release_gate.py</code>'s <code>check_quality_gates</code> has no rule at all for <code>eval_score_delta</code> or <code>is_canary_tested</code>. Decide whether that's safe to leave as-is, and if not, what a direction-sensitive, override-aware rule for those fields should actually check.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what additional information &mdash; not visible in the pipeline result itself &mdash; you'd want before approving release 4's safety-motivated regression. Where would that information actually live in a real organization (an incident ticket, a risk sign-off from a specific role, an eval report)?</li>
+    <li>Consider whether your policy's BLOCK-pending-canary tier would survive contact with a team under real deadline pressure &mdash; a policy with an "urgent" escape hatch that's too easy to invoke will train people to label everything urgent. What would keep that override meaningful?</li>
+    <li>Trace through what would happen if `answer-svc` added a second model &mdash; a re-ranker running alongside the main generation model &mdash; next quarter. Does your policy's category rules (Part 2 of the worksheet) need to change, or do they already generalize because they're written about change types, not specific artifacts?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest, safest policy is "any negative
+      <code>eval_score_delta</code>, no matter how small, blocks the
+      release automatically, no exceptions." Using this scenario's own six
+      releases &mdash; specifically release 4's safety-motivated hot-patch
+      &mdash; explain concretely why a policy with no exception path at all
+      would make <code>answer-svc</code> <em>less</em> safe in practice,
+      not more, and what a better-designed exception path needs to require
+      instead of an outright ban.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a release policy for model deployments" and getting back a generic severity list that doesn't actually engage with this scenario's hardest case &mdash; a release that should ship despite a real quality regression, because the regression is the price of fixing something worse. A useful prompt has to hand over the specific releases, including the one where blocking on regression alone is the wrong call, and ask explicitly for how the override path should work, not just where the normal block threshold sits.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design promotion-gate policy for a model-serving pipeline across dev/staging/prod, given these 6 releases..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it distinguish app-layer from
+        model-artifact changes explicitly, does it propose a
+        direction-sensitive rule for eval-score regressions rather than a
+        flat threshold, and does it design an explicit, logged override path
+        for the safety-fix case rather than either ignoring it or banning
+        regressions outright? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run a release pipeline for a model-serving API, `answer-svc`, through
+dev/staging/prod. My current release gate only checks three fields:
+tests_passed, coverage_pct, and security_scan -- it has no rule at all for
+two fields that only apply to model-artifact releases: eval_score_delta
+(the change in an automated quality score vs. whatever's currently
+serving; negative means worse) and is_canary_tested (whether the candidate
+has already run against a slice of real production traffic).
+
+Here are 6 releases going through this pipeline: (1) an app-layer routing
+fix, no eval fields, prod; (2) a model checkpoint with eval_score_delta
+-0.6%, not canary-tested, prod; (3) a model checkpoint with eval_score_delta
++1.2%, not canary-tested, prod; (4) a model checkpoint with eval_score_delta
+-2.1%, not canary-tested, prod, submitted as an URGENT fix for a
+harmful-output bug; (5) an app-layer logging-only change, prod; (6) a model
+checkpoint with eval_score_delta -0.3%, staging.
+
+Design a promotion-gate policy that decides ALLOW, NEEDS_APPROVAL, BLOCK,
+or BLOCK-pending-canary for each of the 6 releases, plus general rules for
+each category (app-layer changes, negative eval-score deltas, skipped
+canary testing, releases targeting staging) that would generalize to
+releases not on this list. Specifically address: should staging require
+approval for model-artifact releases even though it doesn't for app-layer
+ones, what magnitude of eval regression (if any) is acceptable without
+escalation, and how release 4's case should work -- should an urgent
+safety fix ever be allowed to ship despite a real quality regression, and
+if so, what has to be true for that to be a deliberate decision rather than
+a policy loophole anyone could invoke by just labeling their release
+"urgent"?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A release pipeline that treats every artifact the same &mdash; app
+      code and model checkpoints alike &mdash; is exactly the setup where a
+      quietly regressed model ships with the same rubber-stamp approval as
+      a routine logging change, and nobody notices until a pattern of bad
+      answers accumulates days later. Writing a working release gate is
+      Core-path knowledge; recognizing that "the checks passed" means
+      something different depending on <em>what kind of thing</em> is being
+      released, designing a rule that treats a quality regression as a real
+      signal without banning every regression outright, and building an
+      exception path deliberate enough that it can't be invoked by just
+      typing the word "urgent" &mdash; that's the architect-level judgment
+      this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.4 Project: Sync Policy and Promotion Review for a Model-Serving Platform — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 8.4 — design ArgoCD sync policy across dev/staging/prod for a model-serving platform, and how a model-checkpoint promotion pull request should be reviewed differently from an app-code promotion.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.4 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Sync Policy and Promotion Review for a Model-Serving Platform</h1>
+  <p>
+    The Pro-path build for this session: design the <strong>ArgoCD
+    Application and sync-policy setup for a model-serving platform across
+    dev, staging, and prod</strong> &mdash; not new code, a written policy
+    that decides where automated sync + selfHeal is safe versus dangerous,
+    and specifically how a model-version promotion pull request should be
+    reviewed differently from an ordinary application-code promotion. The
+    Core exercise's <code>sync_policy_validator.py</code> only ever checks
+    four fields on an already-deployed Application &mdash; this project
+    hands you a scenario where fixing every flag it raises still leaves a
+    real gap: a promotion pull request with a genuine quality regression
+    and no canary testing that the validator structurally cannot see at
+    all, because it isn't a property of a deployed Application.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement three sync-policy checks against a fixed set of
+                Application fields, on data that's already been captured.
+This project:   given a scenario where those three checks all fire for the
+                same reason across every environment, design a REAL sync
+                policy per environment for a model-serving service
+                specifically (is automated sync + selfHeal safe in prod, or
+                does the risk actually belong upstream in the promotion
+                review?), decide how two different kinds of promotion pull
+                request should be reviewed differently, and name precisely
+                what category of risk no sync-policy checker could ever
+                catch, no matter how many fields you added to it.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through the <code>answer-model-svc</code> platform, its currently
+    copy-pasted sync policy, and the two example promotion PRs. Run
+    <a href="sync_policy_validator.py">sync_policy_validator.py</a>
+    yourself against
+    <a href="current-model-platform-applications.json">current-model-platform-applications.json</a>
+    to see exactly what it does and doesn't catch, then open
+    <a href="policy-worksheet.md">policy-worksheet.md</a> and fill in
+    every placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="current-model-platform-applications.json">current-model-platform-applications.json (given &mdash; don't edit)</a>
+    <a href="promotion-app-code-pr.json">promotion-app-code-pr.json (given &mdash; don't edit)</a>
+    <a href="promotion-model-checkpoint-pr.json">promotion-model-checkpoint-pr.json (given &mdash; don't edit)</a>
+    <a href="sync_policy_validator.py">sync_policy_validator.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A sync policy per environment for this model-serving Application</strong> &mdash; <code>automated_sync</code>, <code>self_heal</code>, <code>prune</code>, and whether a custom health check is required &mdash; with a real justification per environment, including the hard case: is automated sync + selfHeal actually the right call for <code>prod</code>, or does the real risk belong upstream in the promotion review instead?</li>
+    <li><strong>A review policy for the two given promotion PRs</strong> &mdash; reviewer count, whether an eval-score gate applies, whether canary testing is required before merge, and whether merging should trigger an automatic rollout or a deliberate manual sync &mdash; and why the model-checkpoint PR needs a different bar than the app-code PR.</li>
+    <li><strong>An honest accounting of the validator's blind spot</strong> &mdash; name precisely what category of risk no version of <code>sync_policy_validator.py</code> could ever catch, because it isn't a property of a deployed Application at all, and where that risk actually needs to be enforced instead.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what would actually happen, mechanically, if PR-4822 merged into <code>environments/prod/</code> today with the platform's <em>current</em> sync policy (automated sync + selfHeal everywhere) and no PR-level gates at all. Trace it from merge to a broken model serving real traffic.</li>
+    <li>Consider whether your policy's "manual sync for model-checkpoint promotions to prod" idea (if you chose it) would survive contact with an on-call engineer at 2 a.m. during an actual incident that needs an urgent model rollback, not just a routine promotion.</li>
+    <li>Trace through what changes in your policy if <code>answer-model-svc</code> is joined by a second, much lower-stakes model next quarter &mdash; a spam classifier feeding an internal dashboard nobody customer-facing depends on. Does the same review bar make sense for both, or does your policy need a way to distinguish "how much does a regression here actually cost"?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest fix is to add <code>eval_score_delta</code>
+      and <code>canary_tested</code> as new fields directly on the ArgoCD
+      Application resource itself, so <code>sync_policy_validator.py</code>
+      can check them the same way it checks <code>self_heal</code> and
+      <code>prune</code> today. Using this scenario specifically, explain
+      concretely why that doesn't actually work &mdash; what is
+      structurally different about a promotion PR's properties versus a
+      deployed Application's sync-policy fields, and what would go wrong if
+      a team tried to force the former into the latter anyway?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a good ArgoCD sync policy for production" and getting back a generic best-practices list that never engages with this scenario's actual hard case &mdash; that a clean sync-policy report and a genuinely unsafe promotion can coexist, because they're two different control points. A useful prompt has to hand over both promotion PRs, including the one with a real regression and no canary testing, and ask explicitly where the review bar needs to differ, not just what the "correct" sync-policy field values are.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design ArgoCD sync policy and PR review requirements for a model-serving platform across dev/staging/prod, given these two promotion PRs..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it distinguish sync-policy
+        decisions from promotion-review decisions as two separate control
+        points, does it propose a different reviewer/gate bar for the
+        model-checkpoint PR specifically, and does it correctly identify
+        that a promotion PR's properties can't be forced onto a deployed
+        Application's sync-policy fields? That comparison is the real test,
+        not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run `answer-model-svc`, a model-serving API deployed via ArgoCD through
+dev/staging/prod, one Application per environment, each pointing at its
+own environments/&lt;env&gt;/ path in the same deploy repo. Right now all three
+Applications run an identical, copy-pasted sync policy: automated_sync,
+self_heal, and prune all true, with no custom health check configured
+anywhere.
+
+Here are two example promotion pull requests currently going through the
+same review process (one required reviewer, no other gates):
+1. PR-4821 -- an app-layer change, a one-line timeout-value fix in the
+   request-routing layer in front of the model server.
+2. PR-4822 -- promotes a new fine-tuned checkpoint to prod. eval_score_delta
+   is -0.4 (a real, measured quality regression against a benchmark) and
+   canary_tested is false (this checkpoint has never run against real
+   production traffic).
+
+Design: (a) a sync policy per environment (automated_sync, self_heal,
+prune, whether a custom health check is required) specifically for this
+model-serving Application, addressing whether automated sync + selfHeal is
+actually the right default for prod or whether that risk belongs upstream
+in the promotion review instead; (b) a review policy for each of the two
+PRs -- reviewer count, whether an eval-score gate applies, whether canary
+testing must be true before merge is even allowed, and whether merging
+should trigger an automatic prod rollout or require a separate, deliberate
+manual sync step; and (c) an explanation of why a promotion PR's
+eval-score delta and canary-tested status can't just be added as new
+fields on the ArgoCD Application resource itself, and where that kind of
+check actually needs to be enforced instead.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A sync-policy checker that reports every Application clean is a real,
+      useful signal &mdash; and also not remotely the same claim as "this
+      platform is safe to promote a new model version through." Writing a
+      working sync-policy validator is Core-path knowledge; recognizing
+      that a deployed Application's configuration and a promotion pull
+      request's review requirements are two genuinely separate control
+      points, designing sync policy that accounts for what's actually
+      different about a model-serving service in prod, and building a
+      review bar for a model-checkpoint promotion that a generic app-code
+      review process was never built to provide &mdash; that's the
+      architect-level judgment this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

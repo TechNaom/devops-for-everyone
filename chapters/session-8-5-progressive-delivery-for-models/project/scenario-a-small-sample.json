@@ -1,0 +1,20 @@
+{
+  "model_version": "support-llm-v3",
+  "baseline": {
+    "eval_score": 0.89,
+    "negative_feedback_rate": 0.04
+  },
+  "thresholds": {
+    "min_sample_size": 500,
+    "eval_score_floor": 0.85,
+    "max_negative_feedback_rate_delta": 0.02
+  },
+  "steps": [
+    {
+      "traffic_pct": 10,
+      "sample_size": 55,
+      "eval_score": 0.80,
+      "negative_feedback_rate": 0.09
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "answer-model-dev",
+    "target_environment": "dev",
+    "automated_sync": true,
+    "self_heal": true,
+    "prune": true,
+    "health_check_configured": false
+  },
+  {
+    "name": "answer-model-staging",
+    "target_environment": "staging",
+    "automated_sync": true,
+    "self_heal": true,
+    "prune": true,
+    "health_check_configured": false
+  },
+  {
+    "name": "answer-model-prod",
+    "target_environment": "prod",
+    "automated_sync": true,
+    "self_heal": true,
+    "prune": true,
+    "health_check_configured": false
+  }
+]

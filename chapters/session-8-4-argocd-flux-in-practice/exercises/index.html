@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 8.4: ArgoCD / Flux in Practice — build an ArgoCD sync-policy validator that flags risky Application configurations (missing selfHeal in prod, automated sync with no health check, prune without automated sync).">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-4" data-chapter-id="session-8-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.4 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an ArgoCD Sync-Policy Validator</h1>
+  <p>
+    This chapter's whole point is that a sync policy that's technically
+    valid YAML and a sync policy that's actually safe to run in a given
+    environment are two different things. You've been handed
+    <code>applications.json</code> &mdash; six ArgoCD-style Application
+    summaries spanning dev, staging, and prod, each with
+    <code>automated_sync</code>, <code>self_heal</code>, <code>prune</code>,
+    and <code>health_check_configured</code>. Your job is to complete a
+    small Python script that flags risky sync-policy configurations against
+    three policy rules and prints a clear per-Application risk report.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real ArgoCD install, cluster, or cloud account is required for this
+    exercise &mdash; everything runs against one local JSON file with
+    stdlib-only Python, exactly like Session 8.1's release-gate exercise.
+    You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="applications.json">applications.json (given &mdash; don't edit)</a>
+    <a href="sync_policy_validator.py">sync_policy_validator.py (the file you complete)</a>
+    <a href="solution/sync_policy_validator.py">solution/sync_policy_validator.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the data first, by eye</h3>
+    <p>
+      Before touching <code>sync_policy_validator.py</code>, open
+      <code>applications.json</code>. Six Applications, a deliberate mix of
+      environments and sync-policy combinations. Predict, before running
+      anything: which of the six do you expect to get flagged, and for
+      which of the three reasons &mdash; a prod Application missing
+      selfHeal, an automated-sync Application with no health check, or
+      prune enabled without automated sync?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>check_self_heal_gap</code></h3>
+    <p>
+      Given one Application dict, return a reason string if it's a
+      <code>prod</code> Application running automated sync
+      <em>without</em> <code>self_heal</code> enabled &mdash; drift won't
+      be reverted to match Git. Return <code>None</code> otherwise.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_health_check_gap</code> and <code>check_prune_without_sync</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>check_health_check_gap(app)
+  -> a reason string if automated_sync is True and health_check_configured
+     is False (sync status and health status are different signals --
+     ArgoCD can report Synced while the workload is actually broken)
+  -> None otherwise
+
+check_prune_without_sync(app)
+  -> a reason string if prune is True and automated_sync is False
+     (deletions only happen when a human manually triggers a sync)
+  -> None otherwise</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running
+      <code>sync_policy_validator.py</code> against the given
+      <code>applications.json</code> prints a full risk report with a
+      summary count of OK / WARN / HIGH_RISK Applications.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile sync_policy_validator.py
+python sync_policy_validator.py applications.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full report for all six Applications (no stack
+      traces) once your three functions are implemented &mdash; three
+      should come back <code>OK</code>, one <code>WARN</code>, and two
+      <code>HIGH_RISK</code>.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>evaluate_application</code> so
+      that any flagged reason at all &mdash; self-heal gap, health-check
+      gap, or prune-without-sync &mdash; produces the same
+      <code>HIGH_RISK</code> level, "since a flag is a flag." Using this
+      chapter's Sub-topic 2 and Sub-topic 3, explain concretely why
+      treating a missing selfHeal or missing health check as the same
+      severity as a prune-without-sync configuration smell would make the
+      report less useful, not more &mdash; what would an on-call engineer
+      lose if every flagged Application looked equally urgent?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks if ArgoCD Application configs are risky" gets you a generic linter that treats every flag as equally severe, which is exactly the trap Task 5 is built to expose &mdash; a report where "prune is enabled without automated sync" reads as urgently as "prod has no selfHeal" trains an on-call engineer to stop trusting the report at all. A good prompt has to specify the three rules explicitly and demand a severity distinction between reconciliation-correctness risks and configuration-shape smells, not leave severity as an implementation detail.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that flags risky ArgoCD Application sync-policy configurations..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it check all three rules, does it
+        distinguish HIGH_RISK from WARN rather than flattening everything
+        into one severity, and does it print a reason string specific
+        enough that an on-call engineer could act on it without re-reading
+        the source code? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that validates a list of ArgoCD
+Application summaries for risky sync-policy configurations. Input is a
+JSON file, a list of objects with fields: name, target_environment
+("dev"/"staging"/"prod"), automated_sync (bool), self_heal (bool), prune
+(bool), health_check_configured (bool).
+
+Implement three independent checks, each returning a reason string or
+None:
+1. A "prod" Application with automated_sync true and self_heal false is
+   risky -- drift from manual/out-of-band cluster changes won't be
+   reverted to match Git.
+2. Any Application with automated_sync true and health_check_configured
+   false is risky -- sync status and health status are different signals,
+   and ArgoCD can report "Synced" while the workload is actually broken.
+3. Any Application with prune true and automated_sync false is risky --
+   deletions will only happen when a human manually triggers a sync, with
+   no automatic warning first.
+
+Combine the three checks per Application into a risk level: HIGH_RISK if
+either check 1 or check 2 fires (both represent an active reconciliation
+gap -- drift that won't self-correct, or a broken workload that won't be
+flagged unhealthy), WARN if only check 3 fires (a configuration-shape
+issue, not something currently wrong), OK otherwise.
+
+Print a per-Application report showing every field, the risk level, and
+every triggered reason, plus a summary count of OK/WARN/HIGH_RISK across
+all Applications. Then explain why check 1 and check 2 should outrank
+check 3 in severity rather than all three producing the same risk level --
+what would an on-call engineer lose if every flagged Application looked
+equally urgent?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/sync_policy_validator.py">solution/sync_policy_validator.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every risk level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

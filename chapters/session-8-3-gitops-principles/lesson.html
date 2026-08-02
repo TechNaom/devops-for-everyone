@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.3 GitOps Principles — DevOps for Everyone</title>
+<meta name="description" content="What GitOps actually is, push-based vs. pull-based deployment and why the credential-exposure difference is the strongest practical argument for GitOps, the four OpenGitOps principles, and why GitOps's audit trail and continuous drift correction matter more for AI infrastructure.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.3</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>GitOps Principles</h1>
+  <p><em>Session 7.1 made the case for Infrastructure as Code: write down what infrastructure is supposed to look like, in a file, checked into version control, and treat that file as the source of truth. This chapter takes that exact idea &mdash; declared state vs. observed state, drift, reconciliation &mdash; and applies it to a narrower, more urgent question: does what's actually running in the cluster right now match what a Git repository says should be running? Continuous, automatic, and about deployment instead of infrastructure provisioning.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#what-is-gitops">1. What GitOps Actually Is</a>
+    <a href="#push-vs-pull">2. Push-Based vs. Pull-Based Deployment</a>
+    <a href="#four-principles">3. The Four GitOps Principles</a>
+    <a href="#why-matters-ai">4. Why This Matters More for AI Infrastructure</a>
+  </nav>
+
+  <div class="hook">
+    Session 7.1 taught you to distinguish what infrastructure is
+    <em>supposed</em> to look like from what's actually live &mdash; and
+    to detect the gap once a month, by hand. GitOps asks the same
+    question about deployments &mdash; which images, which versions, how
+    many replicas &mdash; and answers it continuously, automatically,
+    from inside the cluster, with an architectural side effect that turns
+    out to matter more than the declarative part: your CI pipeline never
+    needs to hold the keys to production at all.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="what-is-gitops">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. What GitOps Actually Is</h2>
+
+    <h3>The same idea, one layer up</h3>
+    <p>
+      Recall Session 7.1's core distinction precisely, because this
+      chapter reuses it on purpose: <strong>declared state</strong> is a
+      specification of what should exist, checked into version control;
+      <strong>observed state</strong> is what's actually live right now,
+      as reported by the real system; <strong>drift</strong> is the gap
+      between the two. Session 7.1 applied that to infrastructure &mdash;
+      VPCs, subnets, security groups, GPU node pools. GitOps applies the
+      identical framework to <em>deployments</em> &mdash; which container
+      images are running, at which versions, with how many replicas, in
+      which namespaces.
+    </p>
+
+    <p>
+      <strong>GitOps</strong> is the practice of storing that declared
+      deployment state in a Git repository &mdash; a set of Kubernetes
+      manifests, a Helm chart's values, a Kustomize overlay &mdash; and
+      running an <strong>agent</strong> (a piece of software living
+      <em>inside</em> the cluster, not outside it) whose entire job is to
+      continuously compare Git's declared state against the cluster's
+      observed state and reconcile any difference it finds, automatically,
+      without a human triggering that comparison. ArgoCD and Flux (Session
+      8.4 covers both directly) are the two tools nearly every team reaches
+      for to be that agent.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... reconciliation, precisely?</span>
+      Reconciliation is the act of comparing declared state against
+      observed state and taking whatever action closes the gap &mdash;
+      creating what's declared but missing, updating what's declared but
+      different, and (in a strict GitOps setup) removing what's running
+      but not declared anywhere in Git at all. Session 7.1's drift
+      detector performed half of this: it found the gap and reported it,
+      but a human had to decide what to do next. A GitOps agent performs
+      the whole loop itself &mdash; find the gap, act on it, and do this
+      again on a short interval, forever, without anyone deciding "let's
+      go check now."
+    </div>
+
+    <h3>Continuous and automatic, not periodic and manual</h3>
+    <p>
+      The word "continuous" is doing real work here, and it's the specific
+      thing that separates GitOps from Session 7.1's approach applied to
+      deployment. A drift check that runs once a month is enormously
+      better than nothing &mdash; but between checks, a manual
+      <code>kubectl edit</code> during an incident, a rollback nobody wrote
+      back into Git, or a deployment scaled up by hand during a traffic
+      spike can all sit un-reconciled for weeks. A GitOps agent runs its
+      comparison loop every few seconds to a few minutes, continuously, for
+      as long as the cluster exists. The moment something drifts &mdash;
+      someone runs <code>kubectl scale</code> directly against the
+      cluster, or an old rollback never got captured back into Git &mdash;
+      the agent notices on its very next pass and reconciles it back to
+      what's declared, typically within moments, not at the next scheduled
+      review.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>GitOps applies Session 7.1's declared-state/observed-state/drift framework to deployment and runtime state specifically &mdash; which images and versions are actually running &mdash; not infrastructure provisioning.</li>
+        <li>A GitOps agent runs inside the cluster and performs the whole reconciliation loop itself: find the gap between Git and the cluster, act on it, and repeat continuously, without a human triggering the comparison.</li>
+        <li>"Continuous" is the operative difference from Session 7.1's periodic manual drift check &mdash; reconciliation happens on every loop, typically seconds to minutes apart, not once a month.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="push-vs-pull">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Push-Based vs. Pull-Based Deployment</h2>
+
+    <h3>The distinction that matters more than "it's declarative"</h3>
+    <p>
+      Everything in Sub-topic 1 explains <em>what</em> GitOps does, but the
+      single most important practical argument for GitOps isn't about
+      declarative state at all &mdash; it's about <strong>who holds the
+      credentials that can change your cluster</strong>, and that comes
+      down to a sharp architectural split between two ways any deployment
+      pipeline can be built.
+    </p>
+
+    <p>
+      <strong>Push-based deployment</strong> is what nearly every CI/CD
+      pipeline does by default: a pipeline running <em>outside</em> the
+      cluster &mdash; on a CI runner, a build server &mdash; has been
+      handed credentials to the cluster (a kubeconfig, a service-account
+      token with broad permissions) and runs <code>kubectl apply</code>
+      (or an equivalent) <em>against</em> the cluster from that external
+      system. This is what Session 8.1's "Friday Deploy Nobody Reviewed"
+      story described mechanically: <code>docker push</code> immediately
+      followed by <code>kubectl apply</code>, executed by the pipeline
+      itself.
+    </p>
+
+    <p>
+      <strong>Pull-based deployment &mdash; GitOps &mdash; inverts who
+      initiates the change entirely.</strong> An agent running
+      <em>inside</em> the cluster holds read-only credentials to a Git
+      repository, nothing more, and <em>pulls</em> whatever's declared
+      there, applying it to the cluster itself, from the inside. The
+      cluster's own credentials never leave the cluster. Nothing external
+      is ever handed the ability to write to the cluster at all.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">push-vs-pull.txt</span>
+      </div>
+      <pre><code>PUSH-BASED (most CI/CD pipelines, by default):
+  CI pipeline (OUTSIDE the cluster)
+    -- holds: cluster-admin-like kubeconfig / service-account token
+    -- runs: kubectl apply, FROM the pipeline, AGAINST the cluster
+    -- attack surface: every system that can trigger a pipeline run,
+       every credential the pipeline stores, standing and permanent
+
+PULL-BASED (GitOps -- ArgoCD, Flux):
+  Agent (INSIDE the cluster)
+    -- holds: read-only credentials to a GIT REPOSITORY, nothing more
+    -- runs: git pull, then applies the change ITSELF, from the inside
+    -- the cluster's write credentials NEVER leave the cluster at all
+    -- attack surface: whatever can get READ+MERGE access to a
+       reviewable, revertable Git repo -- a much smaller, much more
+       visible target than a live cluster-admin credential</code></pre>
+    </div>
+
+    <h3>Why this shrinks the attack surface so dramatically</h3>
+    <p>
+      A push-based pipeline needs standing, broad, cluster-admin-like
+      credentials sitting in a CI system, permanently, because it has no
+      way to know in advance exactly when the next deploy will happen
+      &mdash; so the credential has to be valid at all times. That is a
+      large, constant attack surface: anyone who compromises the CI
+      system, a build script, a third-party CI plugin, or a leaked
+      environment variable inherits the ability to push <em>anything</em>
+      directly to production, immediately, using credentials that were
+      never scoped to "this one deploy" &mdash; they were scoped to "any
+      deploy, at any time."
+    </p>
+
+    <p>
+      A pull-based GitOps setup never hands out cluster credentials
+      externally at all. The worst a compromised external credential can
+      do is gain access to the Git repository itself &mdash; and a Git
+      repository is reviewable (a malicious commit still has to go
+      somewhere visible, as a diff, with an author), revertable
+      (<code>git revert</code> undoes it as fast as it happened), and
+      typically protected by branch rules and required reviewers, none of
+      which apply to a raw <code>kubectl apply</code> executed directly
+      against a live cluster. The cluster's own credentials &mdash; the
+      ones that can actually change what's running &mdash; never left the
+      cluster to begin with.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The Leaked CI Credential, Two Ways</span>
+      A CI pipeline's deploy credential leaks &mdash; a misconfigured log
+      line prints it, a compromised dependency exfiltrates it, doesn't
+      matter how. In a <strong>push-based</strong> setup, that credential
+      is a live kubeconfig with standing write access to the production
+      cluster. An attacker uses it to run <code>kubectl apply</code>
+      directly against production, deploying a malicious image. There is
+      no trace of this anywhere in Git &mdash; the change never touched a
+      repository at all, it went straight from the attacker's terminal to
+      the cluster, and the only way anyone finds out is by noticing the
+      cluster is doing something it shouldn't, after the fact.
+      <br><br>
+      In a <strong>pull-based GitOps</strong> setup, the leaked credential
+      is, at most, read access to a Git repository &mdash; the pipeline
+      was never handed cluster credentials in the first place, because it
+      never needed them; the in-cluster agent holds those. If the leaked
+      credential somehow also included write access to the deploy repo,
+      the attacker's only path to changing the cluster is a Git commit
+      &mdash; which is reviewable before merge if branch protection
+      requires it, and even if it merges, it's a specific commit, by a
+      specific author, at a specific time, sitting in <code>git log</code>
+      forever, revertable with one command. The same leak that's an
+      untraceable production compromise under push becomes, at worst, a
+      visible and reversible incident under pull.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Push-based deployment means a pipeline outside the cluster holds standing cluster-write credentials and runs <code>kubectl apply</code> against the cluster itself &mdash; a large, permanent attack surface.</li>
+        <li>Pull-based (GitOps) deployment means an agent inside the cluster holds read-only Git credentials and applies changes itself &mdash; the cluster's write credentials never leave the cluster at all.</li>
+        <li>This is the strongest practical argument for GitOps beyond "it's declarative": a compromised push credential can deploy anything to prod with zero trace, while a compromised pull-side credential is limited to a reviewable, revertable Git commit at worst.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="four-principles">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Four GitOps Principles</h2>
+
+    <p>
+      The ideas in Sub-topics 1 and 2 aren't informal folklore &mdash; the
+      <a href="https://opengitops.dev" target="_blank" rel="noopener">OpenGitOps</a>
+      working group formalized them into four principles that define what
+      "doing GitOps" actually means, precisely enough to tell a real
+      GitOps setup apart from "we also keep our YAML in a repo somewhere."
+    </p>
+
+    <ol>
+      <li><strong>Declarative.</strong> The desired state of the system is expressed declaratively &mdash; a specification of <em>what</em> should exist (this deployment, this image version, this many replicas), not a script describing <em>how</em> to get there. This is exactly Session 7.1's declarative-vs-imperative distinction, applied to Kubernetes manifests instead of Terraform resources.</li>
+      <li><strong>Versioned and Immutable.</strong> The desired state is stored in a way that enforces versioning and immutability &mdash; in practice, Git. This buys a complete, permanent audit trail for free: every change to what's supposed to be running is a commit, with an author, a timestamp, and a diff, and rolling back to any prior state is <code>git revert</code>, not a reconstruction project.</li>
+      <li><strong>Pulled Automatically.</strong> Software agents automatically pull the desired state declarations from the source &mdash; this is Sub-topic 2's pull-based architecture, stated as a principle rather than an implementation detail. Nothing external pushes changes into the cluster; the cluster's own agent retrieves them.</li>
+      <li><strong>Continuously Reconciled.</strong> Software agents continuously observe actual system state and attempt to apply the desired state, correcting drift automatically as it's detected &mdash; not on a schedule, not when someone remembers to check, but as an ongoing loop for as long as the system runs.</li>
+    </ol>
+
+    <div class="what-is">
+      <span class="label">What is... OpenGitOps, precisely?</span>
+      OpenGitOps is a CNCF-affiliated working group whose main contribution
+      is a small, precise, tool-agnostic definition of these four
+      principles &mdash; deliberately vendor-neutral, so "is this actually
+      GitOps" has a real answer independent of whether you're using
+      ArgoCD, Flux, or something else entirely. It matters here because
+      "GitOps" gets used loosely in the industry to mean "we keep some
+      config in a repo" &mdash; a claim that can be true while still
+      missing principle 3 or 4 entirely (config that's versioned but
+      pushed by CI, or pulled but only reconciled when someone remembers
+      to run a script, isn't GitOps by this definition, even if it feels
+      adjacent).
+    </div>
+
+    <p>
+      None of these four principles is optional in practice &mdash;
+      dropping any one of them breaks the property that makes the other
+      three valuable together. Declarative state that isn't versioned has
+      no audit trail. Versioned state that's pushed rather than pulled
+      reintroduces Sub-topic 2's standing-credential attack surface.
+      Automatically pulled state that isn't continuously reconciled
+      degrades back into Session 7.1's periodic check, drifting silently
+      between reconciliation passes. All four together are what make the
+      specific claim "what's running matches Git, continuously, provably"
+      actually true rather than aspirational.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>OpenGitOps defines four principles precisely: Declarative (state expressed as a specification, not a script), Versioned and Immutable (stored in Git &mdash; full audit trail, instant rollback via revert), Pulled Automatically (agents retrieve state themselves, nothing pushes in), and Continuously Reconciled (drift corrected on an ongoing loop, not a schedule).</li>
+        <li>These principles exist to make "GitOps" a precise, checkable claim rather than a loose synonym for "we keep config in a repo somewhere."</li>
+        <li>All four principles depend on each other &mdash; dropping any one undermines the value the other three provide together.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="why-matters-ai">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Why This Matters More for AI Infrastructure</h2>
+
+    <p>
+      Everything above applies to any Kubernetes-based deployment, but
+      three things about serving models specifically raise the value of
+      GitOps beyond what it's worth for a typical stateless web service.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Three reasons the stakes are higher for model deployment</span>
+      <ul>
+        <li><strong>"What was actually serving production at a specific moment" becomes a literal Git question, not an archaeology project.</strong> For a typical incident, "what version was live when the customer complained" might be answerable from logs or a deploy dashboard with some effort. For a model that gave a customer a bad answer at 3pm last Tuesday, the equivalent question &mdash; which exact checkpoint, which exact prompt template, which exact model-serving configuration was actually running at that moment &mdash; is precisely the kind of thing that's easy to lose track of under push-based deployment, where "what's live" is only ever an inference from the most recent successful pipeline run. Under GitOps, it's <code>git log</code> and <code>git blame</code> on the deployment manifest: an exact commit, an exact timestamp, an exact author, no reconstruction required.</li>
+        <li><strong>The audit trail compliance and safety review demand for AI systems is satisfied automatically, not maintained by hand.</strong> Serious model deployments increasingly need to answer "who approved deploying which model version, and when" as a standing compliance or safety requirement, not a one-off investigation. Under push-based deployment, that answer lives wherever someone remembered to write it down &mdash; a deploy ticket, a Slack message, a wiki page that goes stale. Under GitOps, it's Git's own history: a required-reviewer rule on the deploy repository means the approval <em>is</em> the merged pull request, and the audit trail is a structural side effect of how the system works, not a separate process someone has to remember to maintain.</li>
+        <li><strong>Continuous drift correction matters more when "drift" means which model is actually serving live traffic.</strong> Session 7.1's example &mdash; a security group opened during an incident and never closed &mdash; is a real risk, but a misconfigured security group sitting un-reconciled for a month is a narrower, more contained problem than a model silently continuing to serve an old, possibly-regressed checkpoint because a manual rollback during an incident never got written back into Git. The stakes of "drift persists until someone happens to notice" scale directly with how consequential the thing that's drifted actually is &mdash; and "which model is answering real users right now" is about as consequential as deployment drift gets.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: does GitOps replace the evaluation gate from Session 8.1?</summary>
+      <p>
+        No &mdash; they solve different problems, and a mature
+        model-serving pipeline needs both. Session 8.1's evaluation gate
+        answers "should this new model version be promoted at all" &mdash;
+        a quality judgment made once, before the change reaches Git.
+        GitOps answers a completely different question: "once a version
+        has been declared in Git as what should be running, does the
+        cluster actually match that, continuously, for as long as it's
+        declared." A model that passed its evaluation gate and got merged
+        into the deploy repo can still drift out of sync with the cluster
+        the same way any deployment can &mdash; an agent crashing
+        mid-reconciliation, a manual <code>kubectl edit</code> during an
+        incident that never got reverted. GitOps doesn't decide whether a
+        model is good enough to deploy; it guarantees that whatever was
+        decided is what's actually running, continuously, and that the
+        decision itself is permanently recorded in Git's history.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>"What was serving production at a specific moment" becomes a direct <code>git log</code>/<code>git blame</code> question under GitOps, instead of reconstruction from logs or memory.</li>
+        <li>The audit trail &mdash; who approved deploying which model version, when &mdash; compliance and safety review often require is a structural side effect of Git's own history under GitOps, not a separate system someone has to remember to update.</li>
+        <li>Continuous drift correction matters more when the thing drifting is which model is actually serving live traffic, not just an infrastructure misconfiguration.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>GitOps applies Session 7.1's declared-state/observed-state/drift framework specifically to deployment and runtime state</strong> &mdash; which images and versions are actually running &mdash; not infrastructure provisioning.</li>
+      <li><strong>A GitOps agent runs inside the cluster and reconciles continuously</strong>, not on a periodic schedule &mdash; it finds drift and corrects it automatically, typically within moments of it appearing.</li>
+      <li><strong>Push-based deployment means an external pipeline holds standing, broad cluster-write credentials; pull-based (GitOps) means an in-cluster agent holds only read-only Git credentials and applies changes itself</strong> &mdash; the cluster's write credentials never leave the cluster at all.</li>
+      <li><strong>This is the strongest practical argument for GitOps: attack surface.</strong> A compromised push-based credential can deploy anything to prod with zero trace in Git; a compromised pull-side credential is limited, at worst, to a reviewable, revertable Git commit.</li>
+      <li><strong>The four OpenGitOps principles &mdash; Declarative, Versioned and Immutable, Pulled Automatically, Continuously Reconciled &mdash; define what "doing GitOps" precisely means</strong>, and depend on each other; dropping any one undermines the value of the rest.</li>
+      <li><strong>For AI infrastructure specifically:</strong> "what was serving production at a given moment" becomes a direct Git-history question, the approval audit trail compliance demands is a structural side effect of Git rather than a separately maintained record, and continuous drift correction matters more when what's drifting is which model is actually answering real users.</li>
+      <li><strong>GitOps doesn't replace the evaluation gate from Session 8.1</strong> &mdash; evaluation decides whether a version should be promoted at all; GitOps guarantees that whatever was decided is what's actually running, continuously, once it's declared.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts a real reconciliation decision in your hands, no
+    cluster or ArgoCD/Flux install required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

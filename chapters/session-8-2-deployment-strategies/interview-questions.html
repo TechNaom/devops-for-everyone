@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 8.2: Deployment Strategies — strong-answer, red-flag, and follow-up breakdowns on rolling, blue-green, and canary deployments, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-2" data-chapter-id="session-8-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Deployment Strategies</h1>
+  <p>
+    Interviewers reach for questions like these because "we use rolling
+    deployments" and "I can tell you exactly why rolling is wrong for
+    this specific service, and what I'd use instead" are very different
+    claims, and the gap between them shows up fast under follow-up. Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Compare rolling, blue-green, and canary deployments on three dimensions: blast radius, infrastructure cost, and rollback speed.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Rolling replaces instances gradually in place — no doubled infrastructure, so cost stays flat, but blast radius grows as the rollout progresses (a bad version reaches an increasing share of the fleet before anyone might notice), and rollback isn't instant since reverting is another rolling update in reverse. Blue-green runs two full parallel environments and switches all at once — zero mixed-version blast radius and instant rollback, but roughly double infrastructure cost during the provision and cutover phases. Canary routes a small, growing percentage of traffic to the new version and watches metrics before advancing — smallest blast radius of the three, moderate infrastructure cost (some extra capacity for the canary slice, not a full second environment), and rollback speed depends on how much traffic had already been shifted when a problem was caught, but it's capped by design since the rollout only ever advances when the metrics look good.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing only one dimension per strategy instead of comparing all three consistently. Also a red flag: claiming one strategy is unconditionally "best" — the whole point is that each wins on a different dimension and loses on another, so the right choice depends on which dimension matters most for the specific service.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Which of the three requires the most additional infrastructure to set up before you can even use it?" (Strong answer: canary — it needs real traffic-splitting infrastructure to route a specific percentage of requests to the new version, which is more machinery than rolling needs and different machinery than blue-green's all-or-nothing switch.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why is blue-green's infrastructure cost a bigger deal for a GPU-backed model-serving fleet than for a typical stateless web service?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Blue-green doubles infrastructure during the provision and cutover phases for any service — that's true regardless of what's running. For an ordinary stateless web service on cheap, elastic compute, a few extra containers for a short window is a rounding error on the bill. For a GPU-backed model-serving fleet, doubling means doubling GPU allocation specifically — GPUs are expensive per-unit, and GPU capacity is often quota-constrained, so there may not even be a spare fleet's worth of GPUs available to provision on demand. On top of the raw cost, green needs real warm-up time — loading multi-gigabyte model weights onto GPU memory isn't instant — which extends the window where the team is paying for two full environments.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "GPUs are expensive" without naming the mechanism — the quota constraint and the warm-up-time compounding are both specific, concrete reasons, not just "expensive is expensive." Also a red flag: implying blue-green is simply unusable for GPU-backed services — it's a sharper trade-off, not an impossible one; a team might still choose it for a small, correctness-critical GPU service where the cost is worth it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What alternative gets you most of blue-green's safety without doubling the GPU fleet?" (Strong answer: canary — it bounds a bad version's blast radius to a small slice of traffic without provisioning a full second GPU environment, which is exactly why it's the natural fit for GPU-backed model serving.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What does a canary deployment actually require to be safe, beyond just splitting traffic by percentage? What happens if that requirement isn't met?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Canary's entire value depends on the "watch metrics, then decide" step being real — something has to be genuinely observing the new version's behavior at each stage and making an actual decision about whether to advance, hold, or roll back. If a team advances on a fixed timer regardless of what's happening, or watches a dashboard that doesn't actually cover the failure mode the new version might introduce, they haven't built a canary deployment — they've built a slower rolling deployment with extra steps and false confidence. All the delay and complexity of staged traffic shifting, with none of the actual safety benefit, because nothing is deciding based on real signal.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing canary as just "gradual traffic shifting" without naming the metrics requirement at all — that's the single most commonly missed piece of this topic. Also a red flag: assuming any dashboard is sufficient — the metrics specifically need to cover the failure mode a bad release could actually cause, not just generic uptime or latency.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"For a model-serving canary specifically, what would 'good metrics' actually need to measure, beyond error rate and latency?" (Strong answer: output quality signals — something closer to an evaluation score comparing the candidate's responses against a benchmark or against the currently-serving version, since a model can be perfectly healthy by uptime/latency standards while quietly giving worse answers, which is exactly the gap Session 8.1's evaluation-gate discussion and Session 8.5's progressive delivery both address.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A team's rolling deployment of a model-serving fleet causes users to get contradictory answers mid-conversation. What went wrong, and why doesn't this same failure mode usually show up for a stateless web service using the same strategy?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>During a rolling deployment, some instances run the old model version and some run the new one for the duration of the rollout, and both serve live traffic simultaneously. For a typical stateless web service, that's usually fine because separate requests are independent of each other — request A hitting the old version and request B hitting the new version rarely produces anything a user would notice as inconsistent. A model conversation isn't independent turn to turn — the model's earlier response is part of the context for what it says next. If a user's first message hits an old-model instance and their follow-up hits a new-model instance, the two turns can visibly contradict each other, because the two versions don't share a consistent understanding of what was already said in that conversation.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Blaming this on "a bug in the rollout" rather than recognizing it's an inherent property of rolling deployments applied to a stateful, conversational workload — nothing was misconfigured; the strategy was simply the wrong fit for this kind of service. Also a red flag: suggesting the fix is "just don't use rolling deployments ever for models" without naming the actual fix (canary, or rolling plus session affinity).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Is there any way to keep using a rolling-style deployment safely for a service like this?" (Strong answer: session affinity / sticky routing, which pins a given conversation to a consistent backend version for its duration — that eliminates the specific mid-conversation-contradiction failure mode, though it doesn't eliminate the broader mixed-fleet window or give rolling an instant rollback the way blue-green or canary would.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> If you had to pick a default deployment strategy for a new GPU-backed model-serving service with no other information, which would you pick and why?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Canary, as a default — it avoids blue-green's doubled GPU cost (which is expensive and often quota-constrained) while still bounding a bad version's blast radius to a small slice of traffic, catching problems before they reach every user rather than after. It's a reasonable default even without knowing whether the service is conversational (where rolling's mixed-version window is dangerous) or has independent requests (where rolling's cost problem shifts from "conversation consistency" to "a bad version's decision quality reaching the whole fleet before anyone notices") — canary handles both cases better than rolling does, and without blue-green's cost. That said, it's a default, not a rule — if the specific service turns out to have a shared-mutable-state risk like a cache with incompatible serialization formats, that would override the GPU-based default entirely, because that risk has nothing to do with GPUs and canary doesn't solve it either.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Picking blue-green "because it's the safest option" without acknowledging the GPU cost problem this session specifically raises. Also a red flag: treating the answer as a rigid rule rather than a reasonable default that a service's specific properties could override.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What single piece of additional information about the service would most likely change your answer?" (Strong answer: whether the service has shared mutable state that two incompatible versions could both touch at once — a risk neither rolling nor canary solves, and the one case where blue-green's instant, all-at-once cutover is worth the GPU cost despite the general default pointing toward canary.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Rolling deployments carry a window where old and new versions are both <code>____</code> traffic simultaneously.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="serving,handling" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Blue-green's infrastructure cost roughly <code>____</code> during the provision and cutover phases.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="doubles,doubled" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Without a genuine "watch and decide" step, canary is just a slower <code>____</code> deployment with extra steps and false confidence.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="rolling" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Rolling is riskier for models than stateless services because a conversation's turns aren't <code>____</code> of each other the way separate stateless requests are.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="independent" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Canary is the natural fit for GPU-backed model rollouts because it avoids blue-green's doubled <code>____</code> cost.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="GPU,gpu" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through rolling, blue-green, and canary's real trade-offs in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why rolling's mixed-version window matters for models specifically, why blue-green's cost is sharper for GPUs, why canary needs real metrics to be worth anything), not just naming the three strategies &mdash; always be ready to trace a hypothetical service's profile through to a concrete strategy choice, the way the Pro-path project's fleet assignment does.</li>
+    <li>Pair this set with Session 8.3's GitOps questions next, since this session's deployment strategies are exactly what a GitOps reconciliation process has to trigger correctly once desired state changes.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-8-3-gitops-principles/lesson.html">Session 8.3: GitOps Principles &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

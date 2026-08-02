@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 8.4: ArgoCD / Flux in Practice — strong-answer, red-flag, and follow-up breakdowns on the Application resource, sync policies, selfHeal/prune trade-offs, sync vs. health status, and model-serving promotion pipelines, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-4" data-chapter-id="session-8-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: ArgoCD / Flux in Practice</h1>
+  <p>
+    Interviewers reach for questions like these because "we use ArgoCD" and
+    "I can tell you exactly what selfHeal changes about incident response,
+    and why sync status and health status are different signals" are very
+    different claims, and the gap between them shows up fast under
+    follow-up. Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through the fields of an ArgoCD Application manifest — what does each one actually control?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p><code>spec.source</code> declares where desired state lives — a Git repository, a specific ref to track (branch, tag, or commit), and a path within that repo holding the manifests (plain YAML, Helm, or Kustomize). <code>spec.destination</code> declares where it should be applied — which cluster's API server and which namespace. <code>spec.syncPolicy</code> declares how aggressively ArgoCD should enforce the match between the two — manual (wait for a human to trigger sync) or automated, and within automated, whether selfHeal and prune are enabled. <code>spec.project</code> groups Applications for access control — which repos, destinations, and resource kinds an Application is even allowed to touch. The Application itself is a Kubernetes custom resource, which is what lets it be stored in Git too — GitOps managing its own GitOps configuration.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the Application only as "a YAML file that tells ArgoCD what to deploy" without naming the source/destination/syncPolicy split specifically — that split is the whole reason the resource is structured the way it is. Also a red flag: not knowing that Application is itself a Kubernetes object, which is the detail that makes app-of-apps possible at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If two different Applications both declare a destination.namespace of 'production' but point at different source paths, what happens?" (Strong answer: nothing inherently prevents this — ArgoCD will try to reconcile both sets of manifests into the same namespace, which can work fine for genuinely separate resources but will fight over the same resource if both Applications happen to declare it, each repeatedly reverting the other's changes. This is exactly why real multi-team setups lean on `spec.project` and clear resource-ownership conventions, not just namespace isolation.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain selfHeal and prune, and describe a real scenario where selfHeal surprises a team that isn't expecting it.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>selfHeal reverts drift caused by changes — if a live resource is modified out-of-band (a manual kubectl edit), ArgoCD's next reconcile loop notices the mismatch against Git and automatically reverts it back. prune reverts drift caused by deletions in Git — if a resource is removed from the manifests, prune deletes the corresponding live resource on the next sync; without it, the resource just sits there, orphaned. The scenario where selfHeal surprises a team: an on-call engineer manually patches a Secret with a fresh credential during an outage, the fix works for a few minutes, then the alert fires again — selfHeal reverted the Secret back to the stale value still declared in Git, because the manual edit never touched the actual source of truth. The lesson isn't "selfHeal is dangerous" — it's that the incident-response playbook has to change to "fix Git, not the cluster," even mid-incident.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing selfHeal as risky or something teams should generally avoid — it's doing exactly what it's configured to do, and disabling it just means drift accumulates silently instead of being actively caught. Also a red flag: not distinguishing selfHeal (change-drift) from prune (deletion-drift) — they solve different problems and can be enabled independently.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Should every environment run automated sync with selfHeal enabled, or are there cases where that's the wrong default?" (Strong answer: it depends on how expensive an unreviewed automatic change would be — a low-stakes dev environment benefits from selfHeal keeping things consistent with minimal friction, while a very sensitive production system might deliberately stay on manual sync, or automated-without-selfHeal, specifically so a human reviews every change before it lands, trading the "continuously reconciled" guarantee for a deliberate approval gate. This is the exact Session 8.1 Delivery-vs-Deployment trade-off, expressed as a sync policy choice.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What's the difference between an Application's sync status and its health status? Give an example where they'd disagree.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Sync status (Synced/OutOfSync) is a pure diff comparison — does live cluster state match what Git declares. Health status (Healthy/Progressing/Degraded/Missing/Unknown) answers a different question — is the deployed thing actually functioning, based on a health check that, for a standard Deployment, waits for replicas to actually report Ready, not just for the apply call to succeed. They disagree constantly and informatively: Synced + Degraded means the exact desired state was applied and the desired state itself is broken — a bad image tag or a crashing config value. OutOfSync + Healthy means everything currently running is fine, it just no longer matches Git — classic drift, or a change waiting on manual sync. A dashboard or on-call runbook that only shows one of the two is answering half the question.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "Synced" as equivalent to "healthy" or "deployment succeeded" — that's exactly the conflation this session exists to break. Also a red flag: assuming the default health check is always sufficient — it's a generic proxy (replica readiness) that can be wrong for workloads where "the pod is Running" doesn't mean "this is working."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you build if you needed a health check ArgoCD doesn't ship by default?" (Strong answer: a custom health check written in Lua, evaluated against the live resource's status fields, returning the same Healthy/Progressing/Degraded vocabulary — most commonly needed for custom resources, or for workloads like model servers where the standard replica-readiness proxy for "working" doesn't actually hold.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why does a model-serving Application typically need a custom health check instead of relying on Kubernetes' default readiness signal?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The default health check's proxy for "working" is replica count and pod readiness — reasonable for a stateless web service, where "the process started and is accepting connections" genuinely implies the service works. A model-serving container breaks that assumption: it can start successfully, pass its liveness probe, and report Running while the model weights are still loading, failed to load entirely, or loaded onto the wrong device — none of which a generic readiness probe was ever built to detect. "The pod is Running" and "the model actually loaded and is responding correctly" are different claims, the same gap Session 8.1 described between "tests passed" and "this model is safe to serve." Closing it requires a custom readiness endpoint that actually attempts a small inference and reports failure if it can't, wired into ArgoCD as a custom health check.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying model-serving workloads just need "better liveness probes" without distinguishing readiness/liveness (a Kubernetes-native mechanism gating traffic and restarts) from ArgoCD's health check (a separate signal ArgoCD itself uses to report Healthy/Degraded) — they're related but not the same mechanism, and a thorough answer should be able to connect them without collapsing them.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If the custom readiness probe itself has a bug and always returns healthy, what happens?" (Strong answer: ArgoCD reports Healthy regardless of the model's actual state, because the health signal is only as trustworthy as the check itself — this is the same "garbage in, garbage out" risk any monitoring signal has, and it argues for testing the health check's failure path deliberately, not just its happy path, the same discipline a real alerting system needs for any custom check.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> How would you implement a dev → staging → prod promotion pipeline for a model checkpoint using GitOps, and what makes that promotion auditable in a way a manual deploy isn't?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Structure the deploy repo with a directory (or branch) per environment — environments/dev, environments/staging, environments/prod — each with its own Application resource pointing at its own path. Promoting a checkpoint from staging to prod means changing one line, typically an image tag or checkpoint reference, in the prod directory's manifest, via a pull request. That PR is what makes it auditable: it's a reviewable diff showing exactly what changed, the merge is a permanent Git-history record of who approved promoting that specific checkpoint and when, and the review process can require whatever gate makes sense — a human sign-off, an automated eval-score threshold, or both — using the same mechanism code review already uses. A manual deployment action, by contrast, depends entirely on someone remembering to perform it correctly and consistently, with no automatic record of who decided to do it or why.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing promotion only in terms of "copy the config to the next environment" without naming what makes it auditable specifically — the PR-based review trail, not just the directory structure, is the actual answer to "what makes this better than a manual deploy."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Should the prod directory's Application run automated sync with selfHeal, or manual sync, specifically for a model-serving service?" (Strong answer: this is a real trade-off, not a fixed answer — automated sync + selfHeal keeps prod continuously matching whatever the latest merged promotion PR says, which is valuable, but it also means the promotion PR's merge *is* the release decision with no additional human gate at the moment of rollout. Many teams reasonably choose manual sync specifically for prod model promotions, so a human can watch the rollout and health status in real time before confirming, even though the PR review already happened — treating "reviewed in Git" and "confirmed safe to roll out right now" as two separate checkpoints, not one.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> An Application's <code>spec.__________</code> declares the Git repo, ref, and path holding desired state.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="source" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> <code>__________</code> reverts out-of-band cluster changes back to match Git; <code>__________</code> deletes resources no longer declared in Git.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="selfHeal,self_heal,self heal,prune" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Sync status and <code>____</code> status are two different, independent signals ArgoCD tracks for every Application.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="health,Health" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Under GitOps with selfHeal enabled, the incident-response playbook has to change to "fix <code>____</code>, not the cluster."</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="Git,git" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A model-serving Application needs a <code>____</code> health check because "the pod is Running" can't tell you the model actually loaded correctly.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="custom" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the Application resource, sync policies, and model-serving health checks in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (what selfHeal changes about incident response, why sync and health are separate signals, why a model-serving health check needs to be custom), not just "we use ArgoCD" &mdash; always be ready to trace a hypothetical incident or promotion through to a concrete field-by-field explanation, the way the Pro-path project's policy work does.</li>
+    <li>Pair this set with Session 8.5's progressive-delivery questions next, since this session's GitOps-managed deployment is exactly what a canary rollout or shadow test for a new model version has to operate on top of.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-8-5-progressive-delivery-for-models/lesson.html">Session 8.5: Progressive Delivery for Models &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

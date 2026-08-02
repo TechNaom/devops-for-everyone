@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 8.5: Progressive Delivery for Models — build a canary ramp-up decider that takes per-step canary metrics and decides PROMOTE, HOLD, or ROLLBACK for each step.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-5" data-chapter-id="session-8-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.5 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Canary Ramp-Up Decider</h1>
+  <p>
+    Session 8.1's release gate decided whether one artifact should ship to
+    one environment, once. This exercise picks up a step later: a new
+    model version is already mid-canary, moving through a traffic ramp (5%
+    -&gt; 25% -&gt; 100%), and at each step you have real metrics for that
+    step's traffic slice. You've been handed <code>canary_metrics.json</code>
+    (the model version, the currently-serving baseline's own eval score and
+    negative-feedback rate, the thresholds that define "good enough," and a
+    list of ramp steps in the order they happened). Your job is to complete
+    a small Python script that decides, <strong>for each step</strong>,
+    whether to <code>PROMOTE</code> (advance to the next traffic
+    percentage), <code>HOLD</code> (not enough data yet &mdash; stay put),
+    or <code>ROLLBACK</code> (a threshold breached, on a sample large enough
+    to trust) &mdash; with a clear reason.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real traffic router or eval pipeline is required for this exercise
+    &mdash; everything runs against one local JSON file with stdlib-only
+    Python, exactly like Session 8.1's release-gate exercise. You'll need
+    Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="canary_metrics.json">canary_metrics.json (given &mdash; don't edit)</a>
+    <a href="ramp_decider.py">ramp_decider.py (the file you complete)</a>
+    <a href="solution/ramp_decider.py">solution/ramp_decider.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the fixture first, by eye</h3>
+    <p>
+      Before touching <code>ramp_decider.py</code>, open
+      <code>canary_metrics.json</code>. Note the three steps: an early 5%
+      step, a just-started 25% step with a very small sample, and a later
+      re-check of that same 25% step once far more traffic has accumulated.
+      Predict, before running anything: do steps 2 and 3 get the same
+      decision, even though their eval score and feedback rate look
+      similarly bad?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>check_sample_size</code></h3>
+    <p>
+      Given one step and the thresholds dict, return <code>None</code> if
+      the step's sample size is large enough to trust, or a reason string
+      if it's too small. This check exists because a 2% canary slice with
+      only 40 requests can't reliably tell a real regression apart from
+      noise &mdash; acting on it either way is a mistake this check exists
+      to prevent.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_quality_metrics</code> and <code>decide_step</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>check_quality_metrics(step, baseline, thresholds)
+  -> list of reason strings, one per breached quality metric
+     (eval score below floor, or negative-feedback rate too far
+     above baseline's own rate) -- assumes the sample is already
+     adequate; that's what check_sample_size is for.
+
+decide_step(step, baseline, thresholds)
+  -> ("HOLD", [reason]) if the sample size is too small -- checked
+     FIRST, so the quality metrics below are never even consulted
+     on a sample too small to trust in either direction
+  -> ("ROLLBACK", reasons) if the sample is adequate but a quality
+     metric breached its threshold
+  -> ("PROMOTE", []) otherwise</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>ramp_decider.py</code>
+      against the given file prints a full step-by-step report, one
+      PROMOTE/HOLD/ROLLBACK decision per step.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile ramp_decider.py
+python ramp_decider.py canary_metrics.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full three-step report once your three
+      functions are implemented &mdash; step 1 should read
+      <code>PROMOTE</code>, step 2 should read <code>HOLD</code> (despite
+      bad-looking numbers &mdash; too few requests to trust yet), and step
+      3 should read <code>ROLLBACK</code> (same bad-looking numbers, but
+      now backed by a sample big enough to act on).
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>decide_step</code> so that
+      <code>check_quality_metrics</code> runs <em>before</em>
+      <code>check_sample_size</code> &mdash; "if the numbers already look
+      bad, why waste time checking whether the sample is big enough?" Using
+      this chapter's Sub-topic 3, explain concretely why checking sample
+      size first is the correct order, not just a stylistic choice &mdash;
+      what would go wrong, using step 2 of the given
+      <code>canary_metrics.json</code> as the concrete example, if quality
+      metrics were checked before sample size?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that decides if a canary should be promoted" gets you a script that reacts to whatever numbers it's given, with no concept that a tiny sample's numbers shouldn't be trusted at all. A good prompt has to specify the three-way outcome (PROMOTE/HOLD/ROLLBACK) and the exact precedence between sample-size adequacy and quality-metric thresholds explicitly, rather than leaving "what happens on a small sample" as an implementation detail an assistant might get wrong by default.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that decides PROMOTE/HOLD/ROLLBACK for each step of a model canary ramp..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it check sample size before quality
+        metrics, does it treat HOLD as a distinct outcome from PROMOTE and
+        ROLLBACK rather than collapsing them, and does it correctly leave a
+        bad-looking small sample as HOLD rather than an automatic ROLLBACK?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that decides, for each step of a
+model canary rollout, whether to PROMOTE (advance to the next traffic
+percentage), HOLD (not enough data yet), or ROLLBACK (a real quality
+regression, on a sample large enough to trust).
+
+It reads a `canary_metrics.json` with: model_version, a `baseline` (the
+currently-serving version's own eval_score and negative_feedback_rate),
+`thresholds` (min_sample_size, eval_score_floor,
+max_negative_feedback_rate_delta), and a list of `steps`, each with
+traffic_pct, sample_size, eval_score, and negative_feedback_rate.
+
+For each step, in this precedence order:
+1. If sample_size is below min_sample_size, the decision is HOLD --
+   regardless of what the eval score or feedback rate look like, don't
+   act on them yet. Give a reason naming the actual sample size and the
+   minimum required.
+2. Otherwise, if eval_score is below eval_score_floor, OR
+   (negative_feedback_rate - baseline.negative_feedback_rate) exceeds
+   max_negative_feedback_rate_delta, the decision is ROLLBACK -- list
+   every breached metric, not just the first one found.
+3. Otherwise, PROMOTE.
+
+Print a step-by-step report showing the model version, the baseline
+metrics, and for each step: traffic percentage, sample size, eval score,
+negative feedback rate, the decision, and every reason. Then explain why
+sample size must be checked before the quality metrics, not after --
+what goes wrong if a step with only 40 requests and a bad-looking eval
+score is rolled back automatically, versus held for more data?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/ramp_decider.py">solution/ramp_decider.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every decision.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

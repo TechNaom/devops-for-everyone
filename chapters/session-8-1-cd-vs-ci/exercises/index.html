@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 8.1: CD vs. CI — build a release-readiness gate that takes a CI pipeline result and a per-environment policy and decides ALLOW, BLOCK, or NEEDS_APPROVAL.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-1" data-chapter-id="session-8-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.1 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Release-Readiness Gate Checker</h1>
+  <p>
+    This chapter's whole point is that a green CI result and a safe
+    production release are two different decisions. You've been handed
+    <code>pipeline_result.json</code> (what CI produced for one artifact)
+    and <code>release_policy.json</code> (a per-environment release policy
+    &mdash; minimum coverage, whether manual approval is required, allowed
+    deploy windows). Your job is to complete a small Python script that
+    decides, for one target environment and one proposed deploy time,
+    whether the release is <code>ALLOW</code>, <code>BLOCK</code>, or
+    <code>NEEDS_APPROVAL</code> &mdash; with a clear reason.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real CI system or cloud account is required for this exercise
+    &mdash; everything runs against two local JSON files with stdlib-only
+    Python, exactly like Session 7.1's drift-detector exercise. You'll
+    need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="pipeline_result.json">pipeline_result.json (given &mdash; don't edit)</a>
+    <a href="release_policy.json">release_policy.json (given &mdash; don't edit)</a>
+    <a href="release_gate.py">release_gate.py (the file you complete)</a>
+    <a href="solution/release_gate.py">solution/release_gate.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>release_gate.py</code>, open both files. Note
+      that <code>pipeline_result.json</code> describes exactly one
+      artifact &mdash; CI already gave its one verdict, and it doesn't
+      change. <code>release_policy.json</code> describes three
+      environments (<code>dev</code>, <code>staging</code>,
+      <code>prod</code>) with progressively stricter requirements. Predict,
+      before running anything: does the same artifact get the same
+      decision in all three environments?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>check_quality_gates</code></h3>
+    <p>
+      Given the pipeline result and one environment's policy, return a
+      list of reason strings for every quality gate that fails: tests not
+      passed, coverage below the environment's minimum, or (if the
+      environment blocks it) a security scan that isn't <code>"clean"</code>.
+      An empty list means every quality gate passed.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_deploy_window</code> and <code>decide</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>check_deploy_window(env_policy, deploy_time)
+  -> None if the deploy time is allowed (or there's no window restriction)
+  -> a reason string if the weekday or hour is blocked
+
+decide(pipeline_result, env_policy, deploy_time)
+  -> ("BLOCK", reasons) if any quality gate fails
+  -> ("BLOCK", [reason]) if the deploy window blocks this time
+  -> ("NEEDS_APPROVAL", [reason]) if everything passes but the
+     environment requires manual approval
+  -> ("ALLOW", []) otherwise</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>release_gate.py</code>
+      against the given files prints a full decision with a clear reason,
+      for whichever environment and deploy time you pass on the command
+      line.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile release_gate.py
+python release_gate.py pipeline_result.json release_policy.json dev 2026-08-07T21:30:00Z
+python release_gate.py pipeline_result.json release_policy.json prod 2026-08-07T21:30:00Z
+python release_gate.py pipeline_result.json release_policy.json prod 2026-08-04T14:00:00Z</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      next three should each print a full decision (no stack traces) once
+      your three functions are implemented &mdash; and the last two should
+      print two <em>different</em> decisions for the same environment,
+      because only the deploy time changed.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>decide</code> so that
+      <code>requires_manual_approval</code> is checked <em>first</em>,
+      before the quality gates &mdash; "if a human's going to review it
+      anyway, why waste time checking coverage first?" Using this
+      chapter's Sub-topic 1 and 3, explain concretely why checking quality
+      gates before the approval requirement is the correct order, not just
+      a stylistic choice &mdash; what would go wrong, and for whom, if a
+      broken artifact reached a human reviewer framed as "just needs your
+      approval" instead of "failed its quality gates"?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks if a release is allowed" gets you a generic pass/fail gate that conflates "this artifact is broken" with "this artifact just needs a human to say go" &mdash; two very different outcomes an on-call engineer needs to be able to tell apart instantly. A good prompt has to specify the three-way outcome (ALLOW/BLOCK/NEEDS_APPROVAL) and the exact precedence between quality gates, deploy windows, and approval requirements explicitly, rather than leaving the ordering as an implementation detail.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that decides ALLOW/BLOCK/NEEDS_APPROVAL for a release based on CI results and a per-environment policy..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it check quality gates before the
+        deploy window and approval requirement, does it return a specific
+        reason string rather than just a boolean, and does it treat
+        NEEDS_APPROVAL as a distinct outcome from BLOCK rather than
+        collapsing them together? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that decides whether a CI-built
+artifact should be released to a given environment. It takes a
+`pipeline_result.json` (fields: artifact_version, tests_passed,
+coverage_pct, security_scan) and a `release_policy.json` keyed by
+environment name (fields per environment: min_coverage,
+requires_manual_approval, block_security_scan_warnings, and an optional
+deploy_window with blocked_weekdays and blocked_before_hour_utc /
+blocked_after_hour_utc), plus a target environment name and a proposed
+ISO 8601 deploy timestamp.
+
+Return exactly one of three decisions, in this precedence order:
+1. BLOCK if tests_passed is false, coverage is below the environment's
+   minimum, or (when the environment blocks it) the security scan isn't
+   "clean" -- list every failing reason, not just the first one found.
+2. BLOCK if the deploy time falls on a blocked weekday or outside the
+   allowed hour range for that environment -- give a specific reason
+   naming the weekday or hour violated.
+3. NEEDS_APPROVAL if everything above passes but the environment requires
+   manual approval.
+4. ALLOW otherwise.
+
+Print a clear report showing the artifact version, environment, deploy
+time (with weekday name), the decision, and every reason. Then explain why
+quality gates must be checked before the approval-required check, not
+after -- what goes wrong if a broken artifact reaches a human reviewer
+framed only as "needs approval" instead of "failed its quality gates"?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/release_gate.py">solution/release_gate.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every decision.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

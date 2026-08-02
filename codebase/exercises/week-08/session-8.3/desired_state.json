@@ -1,0 +1,8 @@
+{
+  "deployments": {
+    "answer-svc": {"image": "answer-svc:v2.4.1", "replicas": 4},
+    "reranker-svc": {"image": "reranker-svc:v1.0.0", "replicas": 2},
+    "web-frontend": {"image": "web-frontend:v3.1.0", "replicas": 3},
+    "batch-worker": {"image": "batch-worker:v1.2.0", "replicas": 1}
+  }
+}

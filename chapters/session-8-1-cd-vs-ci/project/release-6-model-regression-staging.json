@@ -1,0 +1,7 @@
+{
+  "artifact_version": "checkpoint-answer-svc-2026.08.04-r6",
+  "tests_passed": true,
+  "coverage_pct": 78,
+  "security_scan": "clean",
+  "built_at": "2026-08-04T09:40:00Z"
+}

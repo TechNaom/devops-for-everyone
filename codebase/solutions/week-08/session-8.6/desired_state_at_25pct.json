@@ -1,0 +1,8 @@
+{
+  "service": "checkout-api",
+  "stable_version": "v1",
+  "canary_version": "v2",
+  "canary_traffic_pct": 25,
+  "ramp_steps": [5, 25, 100],
+  "status": "canarying"
+}

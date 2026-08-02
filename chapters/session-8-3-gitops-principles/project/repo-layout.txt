@@ -1,0 +1,38 @@
+deploy-repo/                          <- the single Git repo the in-cluster
+├── CODEOWNERS                           GitOps agent (ArgoCD) pulls from
+├── argocd/
+│   └── application.yaml               <- tells the agent WHICH repo/branch/
+│                                          path to sync from at all
+├── environments/
+│   ├── dev/
+│   │   ├── ml-platform/
+│   │   │   ├── answer-svc.yaml
+│   │   │   └── reranker-svc.yaml
+│   │   ├── web/
+│   │   │   └── web-frontend.yaml
+│   │   └── data/
+│   │       └── batch-worker.yaml
+│   ├── staging/
+│   │   ├── ml-platform/
+│   │   │   ├── answer-svc.yaml
+│   │   │   └── reranker-svc.yaml
+│   │   ├── web/
+│   │   │   └── web-frontend.yaml
+│   │   └── data/
+│   │       └── batch-worker.yaml
+│   └── prod/
+│       ├── ml-platform/
+│       │   ├── answer-svc.yaml
+│       │   └── reranker-svc.yaml
+│       ├── web/
+│       │   └── web-frontend.yaml
+│       └── data/
+│           └── batch-worker.yaml
+
+Three teams -- ml-platform, web, data -- share ONE cluster and ONE deploy
+repo. Every deployment's declared state (image, replicas) lives in exactly
+one YAML file, at a path that encodes both WHICH TEAM owns it and WHICH
+ENVIRONMENT it targets. The GitOps agent watches this whole repo and
+reconciles the cluster to match whatever's merged to the branch it syncs
+from -- which is exactly why WHO can merge WHAT, WHERE, is the entire
+security model, not an afterthought bolted on top of it.

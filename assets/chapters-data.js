@@ -320,12 +320,42 @@ window.GFE_MODULES = [
     title: "Week 8 — Continuous Delivery & GitOps",
     examPath: "assessments/written-exams/week-08-exam.md",
     chapters: [
-      { id: "session-8-1", num: "8.1", title: "CD vs. CI", path: null, subtopics: [] },
-      { id: "session-8-2", num: "8.2", title: "Deployment Strategies", path: null, subtopics: [] },
-      { id: "session-8-3", num: "8.3", title: "GitOps Principles", path: null, subtopics: [] },
-      { id: "session-8-4", num: "8.4", title: "ArgoCD / Flux in Practice", path: null, subtopics: [] },
-      { id: "session-8-5", num: "8.5", title: "Progressive Delivery for Models", path: null, subtopics: [] },
-      { id: "session-8-6", num: "8.6", title: "Week 8 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-8-1", num: "8.1", title: "CD vs. CI", path: "chapters/session-8-1-cd-vs-ci/lesson.html", subtopics: [
+        { id: "ci-job-ends", title: "Where CI's Job Actually Ends" },
+        { id: "delivery-vs-deployment", title: "Continuous Delivery vs. Continuous Deployment" },
+        { id: "blurring-the-line", title: "Why Teams Blur the Line (and What It Costs Them)" },
+        { id: "why-matters-ai", title: "Why This Distinction Matters More for AI/ML Delivery" }
+      ] },
+      { id: "session-8-2", num: "8.2", title: "Deployment Strategies", path: "chapters/session-8-2-deployment-strategies/lesson.html", subtopics: [
+        { id: "rolling", title: "Rolling — Replace in Place, Gradually" },
+        { id: "blue-green", title: "Blue-Green — Two Full Environments, One Instant Switch" },
+        { id: "canary", title: "Canary — Small Slice, Watch, Then Decide" },
+        { id: "why-matters-ai", title: "Why This Matters More for AI Infrastructure" }
+      ] },
+      { id: "session-8-3", num: "8.3", title: "GitOps Principles", path: "chapters/session-8-3-gitops-principles/lesson.html", subtopics: [
+        { id: "what-is-gitops", title: "What GitOps Actually Is" },
+        { id: "push-vs-pull", title: "Push-Based vs. Pull-Based Deployment" },
+        { id: "four-principles", title: "The Four GitOps Principles" },
+        { id: "why-matters-ai", title: "Why This Matters More for AI Infrastructure" }
+      ] },
+      { id: "session-8-4", num: "8.4", title: "ArgoCD / Flux in Practice", path: "chapters/session-8-4-argocd-flux-in-practice/lesson.html", subtopics: [
+        { id: "application-resource", title: "The Application Resource — ArgoCD's Core Abstraction" },
+        { id: "sync-policies", title: "Sync Policies — Manual, Automated, selfHeal, and Prune" },
+        { id: "health-vs-sync", title: "Health Checks and Sync Status — Two Different Signals" },
+        { id: "app-of-apps-ai", title: "App-of-Apps, and Why Health and Promotion Mean More for AI Infrastructure" }
+      ] },
+      { id: "session-8-5", num: "8.5", title: "Progressive Delivery for Models", path: "chapters/session-8-5-progressive-delivery-for-models/lesson.html", subtopics: [
+        { id: "shadow-testing", title: "Shadow Testing — Real Traffic, Zero Risk, and What That Costs You" },
+        { id: "canary-eval-gates", title: "Canary Rollout with Evaluation Gates — Real Risk, Real Outcomes" },
+        { id: "rollback-triggers", title: "Automated Rollback Triggers — Why \"5xx Spiked\" Isn't Enough" },
+        { id: "gitops-convergence", title: "Why This Converges Everything from the Week" }
+      ] },
+      { id: "session-8-6", num: "8.6", title: "Week 8 Lab — Mini Build Day", path: "chapters/session-8-6-week-8-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Actually Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

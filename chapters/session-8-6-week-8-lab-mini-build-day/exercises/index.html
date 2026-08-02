@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Guided build for Session 8.6 — a GitOps-managed canary controller deciding advance, hold, rollback, or promote for a two-version toy service, with 3 TODO functions to implement.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.6 Exercises</span>
+    <span class="reading-time">45&ndash;60 min, hands-on</span>
+  </div>
+  <h1>Exercises: A GitOps-Managed Canary Controller</h1>
+  <p>
+    There's no <code>project/</code> folder for this session &mdash; this controller
+    <em>is</em> the week's capstone. You'll implement 3 TODO functions in
+    <code>gitops_canary_controller.py</code>, reconciling a declared desired state against
+    simulated observed metrics into one of four decisions &mdash; <code>ADVANCE</code>,
+    <code>HOLD</code>, <code>ROLLBACK</code>, or <code>PROMOTE</code> &mdash; the same synthesis
+    Session 7.6 built one week ago for a Terraform module set, now applied to a live GitOps
+    rollout decision.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this build is the synthesis of the whole week</span>
+    Every prior exercise this week tested one Continuous Delivery / GitOps concern in isolation
+    &mdash; a release-readiness gate (8.1), a deployment-strategy simulator (8.2), a reconciliation
+    loop diffing declared against observed cluster state (8.3), and a canary ramp-up decider gated
+    on sample size (8.5). This one wires all four (plus 8.4's ArgoCD/Flux reconciliation shape)
+    into one coherent controller: a declared desired state, a simulated observed-metrics feed, a
+    sample-size-gated health check, a promote/hold/rollback/advance decision, and &mdash;
+    critically &mdash; a real updated desired-state file written back out, exactly the artifact a
+    real GitOps reconciliation loop actually produces.
+  </div>
+
+  <div class="download-links">
+    <a href="gitops_canary_controller.py">gitops_canary_controller.py</a>
+    <a href="desired_state.json">desired_state.json</a>
+    <a href="observed_metrics.json">observed_metrics.json</a>
+    <a href="observed_metrics_low_sample.json">observed_metrics_low_sample.json</a>
+    <a href="observed_metrics_regression.json">observed_metrics_regression.json</a>
+    <a href="desired_state_at_25pct.json">desired_state_at_25pct.json</a>
+    <a href="observed_metrics_healthy_25pct.json">observed_metrics_healthy_25pct.json</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read both input files before writing any code</h3>
+    <p>Open <code>desired_state.json</code> and <code>observed_metrics.json</code> side by side.
+    Identify: what percent of traffic is the canary declared to be at right now? What's the
+    minimum sample size before its metrics can be trusted? Is the sample in
+    <code>observed_metrics.json</code> above or below that minimum? Know what the files actually
+    say before writing a check against them.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>evaluate_health_signal</code></h3>
+    <p>Follow the docstring's ordering exactly: check sample size first, and return immediately
+    (with <code>healthy=False</code>) if it's too small &mdash; don't fall through to checking
+    <code>error_rate</code> or <code>eval_score</code> at all. This mirrors Session 8.5's
+    <code>ramp_decider.py</code> almost exactly; that session's exercise
+    (<code>codebase/exercises/week-08/session-8.5/</code>) is the closest sibling to look at if
+    you get stuck.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>decide_reconciliation_action</code></h3>
+    <p>The trickiest part is the <code>PROMOTE</code> branch: a canary that's healthy and trusted,
+    but already at its ramp's last step (or beyond), should <code>PROMOTE</code> &mdash; not try
+    to "advance" past 100%. Test this case specifically using
+    <code>desired_state_at_25pct.json</code> + <code>observed_metrics_healthy_25pct.json</code>
+    once your implementation is done.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>build_next_desired_state</code>, then run all four scenarios</h3>
+    <p>This is the function that makes the whole tool a <em>GitOps</em> controller instead of just
+    a report generator: it has to actually update <code>stable_version</code> and
+    <code>canary_version</code> on a <code>PROMOTE</code>, not just bump
+    <code>canary_traffic_pct</code> to 100. Then run all four provided scenario file pairs and
+    confirm your output matches <code>ADVANCE</code>, <code>HOLD</code>, <code>ROLLBACK</code>, and
+    <code>PROMOTE</code> in order &mdash; see the README for the exact commands.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p><code>observed_metrics_low_sample.json</code>'s numbers look <em>great</em> on their own
+    &mdash; a 0% error rate and a 0.97 eval score, both comfortably better than baseline. And yet
+    the correct decision for that file is <code>HOLD</code>, not <code>ADVANCE</code>. Using this
+    session's "done well vs. done technically" framing: what would a "done technically" version of
+    <code>evaluate_health_signal</code> do differently here, and why would it be wrong even though
+    it "passes" on every other test file? What's the actual risk of promoting a canary on 47
+    requests, even ones that all looked fine?</p>
+    <p><em>Hint:</em> think about what "trusted" actually means statistically &mdash; is a
+    good-looking small sample fundamentally different from a bad-looking small sample, or are they
+    the exact same problem pointed in opposite directions?</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a canary
+    reconciliation controller that decides whether to promote or roll back" without naming the
+    specific sample-size gate tends to produce a tool that checks error rate and eval score
+    directly, with no defense against acting on a tiny, statistically meaningless sample &mdash;
+    exactly the "done technically" trap this session's Debug box is built around. A good prompt has
+    to name the ordering explicitly (check trust before checking health, and make it a hard
+    short-circuit), not just describe the four possible outcomes.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python function evaluate_health_signal that checks sample_size against a minimum threshold FIRST and returns early if it's too small, before ever looking at error_rate or eval_score..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you use, and compare
+        what it builds against this exercise's own reference solution &mdash; does it actually
+        short-circuit on an inadequate sample before checking quality metrics, or does it check all
+        three conditions and just combine them with boolean logic (which happens to produce the
+        same answer on most inputs, but isn't the same guarantee)? Does its <code>PROMOTE</code>
+        branch actually update <code>stable_version</code> and <code>canary_version</code>, or does
+        it only bump the traffic percentage? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python CLI tool, gitops_canary_controller.py, that reconciles
+a GitOps-declared canary rollout. It reads two JSON files:
+
+1. desired_state.json -- the DECLARED state: service, stable_version,
+   canary_version, canary_traffic_pct (current declared traffic split),
+   ramp_steps (e.g. [5, 25, 100]), status.
+
+2. observed_metrics.json -- simulated OBSERVED reality: observed
+   (sample_size, error_rate, eval_score), baseline (the stable
+   version's own error_rate and eval_score), thresholds
+   (min_sample_size, max_error_rate, min_eval_score).
+
+Implement THREE functions:
+
+- evaluate_health_signal(observed_metrics) -> (trusted, healthy,
+  reasons). CRITICAL: check observed["sample_size"] against
+  thresholds["min_sample_size"] FIRST, and return immediately with
+  trusted=False if it's too small -- do NOT check error_rate or
+  eval_score at all in that case. Only if trusted, check whether
+  error_rate <= max_error_rate AND eval_score >= min_eval_score to
+  determine healthy.
+
+- decide_reconciliation_action(desired_state, trusted, healthy,
+  reasons) -> (action, target_pct, reasons). If not trusted: HOLD at
+  the current percentage. If trusted but not healthy: ROLLBACK to 0.
+  If trusted and healthy: find the next step in ramp_steps above the
+  current percentage -- if that next step is 100 (or there is no next
+  step because we're already at 100), the action is PROMOTE, not
+  ADVANCE; otherwise it's ADVANCE to that next step.
+
+- build_next_desired_state(desired_state, action, target_pct) -> a new
+  dict. For PROMOTE specifically: set canary_traffic_pct=100,
+  status="stable", stable_version = the OLD canary_version, and set
+  canary_version to None -- don't just bump the traffic number. For
+  ROLLBACK: set canary_traffic_pct=0, status="rolled_back", but leave
+  canary_version UNCHANGED (don't erase which version was rolled back).
+
+Then write the file to desired_state.next.json (never overwrite the
+original input), and print a clear report showing the declared state,
+observed metrics, the decision with reasons, and the resulting updated
+state.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your filled-in file against the worked reference in
+    <a href="../../../codebase/solutions/week-08/session-8.6/">codebase/solutions/week-08/session-8.6/</a>,
+    which includes the fully implemented <code>gitops_canary_controller.py</code> plus a README
+    documenting real, verified output for all four scenarios.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    Extend <code>gitops_canary_controller.py</code> with one additional, genuinely useful check of
+    your own design &mdash; for instance, a <code>latency_p99_ms</code> threshold alongside
+    <code>error_rate</code> and <code>eval_score</code>, or a rule that refuses to
+    <code>ADVANCE</code> more than once within some minimum observation window even if the metrics
+    look healthy. Then write a short paragraph, from a platform-team lead's seat, on which of this
+    tool's four actions you'd trust to run <em>fully automated</em> in a real GitOps pipeline versus
+    which should only ever produce a recommendation a human reviews before merging &mdash; the same
+    required-vs-advisory line Sessions 1.6 through 7.6 have each raised, now applied to a live
+    rollout decision.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+  <p class="page-toc" style="margin-top: -0.5rem;">
+    <a href="../../session-9-1-cloud-architecture-fundamentals/lesson.html">Continue to Week 9: Cloud Architecture Fundamentals &rarr;</a>
+  </p>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

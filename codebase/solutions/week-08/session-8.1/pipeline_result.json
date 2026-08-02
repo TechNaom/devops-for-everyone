@@ -1,0 +1,7 @@
+{
+  "artifact_version": "v2.4.1-abc123f",
+  "tests_passed": true,
+  "coverage_pct": 87,
+  "security_scan": "clean",
+  "built_at": "2026-08-07T20:52:00Z"
+}

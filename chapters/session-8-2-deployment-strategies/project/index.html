@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.2 Project: Choosing a Deployment Strategy Across a Real Service Fleet — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 8.2 — assign rolling, blue-green, or canary to six real services with different risk, cost, and consistency profiles, including a GPU-backed conversational model, an independent-request GPU model, and a shared-cache service.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.2 Project</span>
+    <span class="reading-time">35&ndash;45 min, written</span>
+  </div>
+  <h1>Choosing a Deployment Strategy Across a Real Service Fleet</h1>
+  <p>
+    The Pro-path build for this session: <strong>assign the right
+    deployment strategy to six real services with different risk, cost,
+    and consistency profiles</strong> &mdash; not new code, a written
+    assignment with justification for each one. The Core exercise's
+    simulator shows you what rolling, blue-green, and canary each look
+    like mechanically. This project hands you a fleet where "GPU-backed,
+    so canary" and "correctness-critical, so blue-green" both sound like
+    reasonable rules of thumb &mdash; and then gives you two services that
+    break the first rule's naive form and one that needs blue-green for a
+    reason that has nothing to do with GPUs at all.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement the step-generation logic for all three
+                strategies against an arbitrary fleet size and step count.
+This project:   given six real services with different statefulness,
+                cost, and cross-request-dependency profiles, choose which
+                strategy actually fits EACH one and justify it -- including
+                a pair that looks identical on the surface (both
+                GPU-backed, both high-stakes) but needs the same strategy
+                for two DIFFERENT underlying reasons, and a service that
+                needs blue-green for a reason that has nothing to do with
+                GPUs or models at all.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through all six services and their profiles. Open
+    <a href="policy-worksheet.md">policy-worksheet.md</a> and fill in
+    every placeholder, then compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A strategy for each of this scenario's 6 services</strong> &mdash; rolling, blue-green, or canary &mdash; with two or three sentences of justification per service, grounded in this session's actual trade-offs (blast radius, infrastructure cost, rollback speed, cross-request dependency), not a one-word reason.</li>
+    <li><strong>The hard pair, explained</strong> &mdash; <code>chat-assistant-svc</code> and <code>fraud-scoring-svc</code> are both GPU-backed and high-stakes, and (in the reference solution) land on the same strategy for two different underlying reasons. Work out what those two reasons actually are, and whether landing on the same answer is a coincidence.</li>
+    <li><strong>The non-GPU case that still needs blue-green</strong> &mdash; <code>session-cache-svc</code> isn't a model at all, but shared mutable state with an incompatible-format risk defeats both rolling and canary in a way only blue-green's instant cutover avoids. Explain why.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what would change about <code>fraud-scoring-svc</code>'s strategy assignment if its request volume were 100x higher and a canary's "watch metrics" step needed to happen in seconds instead of minutes to keep pace. Does canary still work at that scale, or does something else about the rollout need to change?</li>
+    <li>Consider whether <code>chat-assistant-svc</code>'s canary rollout needs session affinity (pinning a conversation to one model version for its duration) to be genuinely safe, or whether canary alone is enough. What specifically would go wrong without it?</li>
+    <li>Trace through what would happen if <code>nightly-batch-recommender</code> started writing directly to a database other live services read from in real time, instead of producing a file consumed later. Would that change which strategy fits it, and why?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest, safest policy across the whole
+      fleet is "always use blue-green, for everything &mdash; it has zero
+      mixed-version risk and instant rollback, so why would you ever
+      choose anything less safe?" Using this scenario's own six services
+      &mdash; specifically <code>internal-metrics-api</code> and
+      <code>chat-assistant-svc</code> &mdash; explain concretely why a
+      blue-green-everywhere policy would be a worse decision for this
+      fleet, not a strictly safer one, and what specific cost each of
+      those two services would pay for a strategy that isn't actually
+      built for their profile.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "the best deployment strategy for each service" and getting back a shallow mapping (stateless → rolling, stateful → blue-green, AI → canary) that happens to get most of the answers right without engaging with *why* &mdash; which falls apart exactly on the hard pair, where two services share a surface property (GPU-backed) but need different reasoning to justify landing on the same strategy. A useful prompt has to hand over each service's actual properties and ask explicitly for the underlying reasoning, not just a strategy name per row.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Assign a deployment strategy to each of these 6 services and justify each choice..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it justify each strategy using the
+        service's actual properties rather than a surface-level category, does
+        it correctly separate the two different reasons `chat-assistant-svc`
+        and `fraud-scoring-svc` both need canary, and does it recognize that
+        `session-cache-svc` needs blue-green for a reason unrelated to GPUs or
+        models? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run six services through the same CD pipeline and need to assign each
+one a deployment strategy -- rolling, blue-green, or canary:
+
+1. internal-metrics-api: stateless internal dashboard API, 20 replicas,
+   low stakes if briefly wrong, requests fully independent.
+2. checkout-payments-svc: correctness-critical payment processing, 8
+   replicas, needs rollback in seconds not minutes.
+3. chat-assistant-svc: GPU-backed conversational model, 10 GPU instances,
+   multi-turn conversations where later turns depend on earlier ones.
+4. fraud-scoring-svc: GPU-backed model scoring single transactions, 6 GPU
+   instances, high-stakes decisions but every request is independent --
+   no conversation, no shared state between requests.
+5. session-cache-svc: in-memory session store, 5 replicas, new versions
+   sometimes change the internal serialization format for cached entries,
+   and all instances read/write the SAME shared cache.
+6. nightly-batch-recommender: offline batch job, 3 workers, no live
+   traffic at all -- output is read by other services only after the job
+   finishes.
+
+For each service, assign rolling, blue-green, or canary and justify it
+using the actual trade-offs: blast radius, infrastructure cost, rollback
+speed, and whether requests carry cross-request state. Specifically
+address: services 3 and 4 are both GPU-backed and high-stakes -- if they
+land on the same strategy, explain the TWO different underlying reasons
+that justify it (don't just say "GPU means canary"). Also explain why
+service 5 needs a strategy that isn't primarily about GPUs or models at
+all, given its shared-cache serialization risk, and whether service 6's
+strategy choice is even meaningful given it has no live traffic.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Naming rolling, blue-green, and canary's trade-offs is Core-path
+      knowledge. Recognizing that two services sharing a surface property
+      &mdash; "GPU-backed and high-stakes" &mdash; can need the same
+      strategy for two genuinely different underlying reasons, and that a
+      completely different kind of service can need the same strategy as
+      a model for a reason that has nothing to do with GPUs at all, is the
+      transferable judgment this project is built to teach. A rule like
+      "GPU means canary" gets most of a real fleet right by luck. Actually
+      reasoning about statelessness, cross-request dependency, cost, and
+      how bad a brief bad release really is &mdash; per service, not per
+      category &mdash; is what keeps that judgment working on the service
+      nobody's written a rule for yet.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

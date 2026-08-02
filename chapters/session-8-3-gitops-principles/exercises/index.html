@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 8.3: GitOps Principles — build a reconciliation loop simulator that computes CREATE/UPDATE/DELETE/no-op actions from a desired_state.json and a drifted cluster_state.json.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-3" data-chapter-id="session-8-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.3 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Reconciliation Loop Simulator</h1>
+  <p>
+    This chapter's whole point is that a GitOps agent doesn't just detect
+    the gap between what Git declares and what's actually running &mdash;
+    it decides what to <em>do</em> about that gap, continuously, on its
+    own. You've been handed <code>desired_state.json</code> (the declared
+    state a GitOps agent would read out of Git &mdash; which deployments
+    should exist, which image, how many replicas) and
+    <code>cluster_state.json</code> (the observed state &mdash; a
+    snapshot of what's actually running, deliberately drifted). Your job
+    is to complete a small Python script that computes exactly what a real
+    GitOps agent would do about every difference: <code>CREATE</code>,
+    <code>UPDATE</code>, <code>DELETE</code>, or leave alone.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real cluster, ArgoCD, or Flux install is required for this exercise
+    &mdash; everything runs against two local JSON files with stdlib-only
+    Python, exactly like Session 7.1's drift-detector exercise. You'll
+    need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="desired_state.json">desired_state.json (given &mdash; don't edit)</a>
+    <a href="cluster_state.json">cluster_state.json (given &mdash; don't edit)</a>
+    <a href="reconcile.py">reconcile.py (the file you complete)</a>
+    <a href="solution/reconcile.py">solution/reconcile.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>reconcile.py</code>, open both files.
+      <code>desired_state.json</code> declares four deployments, each with
+      an <code>image</code> and a <code>replicas</code> count &mdash;
+      exactly what a GitOps agent would read out of a deploy repository.
+      <code>cluster_state.json</code> is a snapshot of what's actually
+      running right now. Predict, before running anything: which
+      deployment is missing entirely, which one shouldn't exist at all,
+      and which two have drifted fields?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>diff_deployment_names</code></h3>
+    <p>
+      Given the two full dicts of deployments, return three sets:
+      deployment names declared but not running (candidates to
+      <code>CREATE</code>), names running but not declared anywhere in Git
+      (candidates to <code>DELETE</code>), and names present in both
+      (candidates for an <code>UPDATE</code>, or a no-op if nothing
+      differs).
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>diff_fields</code> and <code>build_plan</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>diff_fields(desired_dep, observed_dep)
+  -> a list of (field, desired_value, observed_value) tuples for every
+     tracked field ("image", "replicas") that differs between the two
+  -> empty list if everything already matches
+
+build_plan(desired, observed)
+  -> a list of action dicts: {"name", "action", "reasons"}
+  -> CREATE for every name only in desired
+  -> DELETE for every name only in observed
+  -> UPDATE for every common name where diff_fields found a difference
+  -> names where nothing differs are skipped entirely (no-op --
+     not part of the plan at all)</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>reconcile.py</code>
+      against the given files prints a full CREATE / UPDATE / DELETE plan,
+      with a no-op count for whatever's already reconciled.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile reconcile.py
+python reconcile.py desired_state.json cluster_state.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full reconciliation plan (no stack traces)
+      once your three functions are implemented &mdash; one
+      <code>CREATE</code>, one <code>DELETE</code>, two
+      <code>UPDATE</code>s, and one no-op.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>build_plan</code> so that it
+      also emits a <code>DELETE</code> action for any deployment the agent
+      can't find a Git manifest for on a given reconciliation pass, even
+      if that manifest normally exists but the Git checkout momentarily
+      failed to load it (say, a transient network error fetching the
+      repo). Using this chapter's Sub-topic 1 and Sub-topic 2, explain
+      concretely why an agent that treats "I couldn't read the declared
+      state right now" the same as "the declared state says this
+      shouldn't exist" is dangerous &mdash; what could this cause in
+      production, and what should the agent do instead when it can't
+      confidently read Git's current state?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that syncs a cluster to a desired state" gets you something that treats every difference the same way, without distinguishing "this needs to be created" from "this needs to be deleted" from "this just needs an update" &mdash; three very different, very consequential actions a real GitOps agent has to tell apart precisely, especially the DELETE case, since deleting the wrong thing is the most dangerous mistake this kind of tool can make. A good prompt has to specify all three outcomes explicitly, plus the no-op case, rather than leaving "what counts as an action" as an implementation detail.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that computes CREATE/UPDATE/DELETE reconciliation actions between a desired_state.json and a cluster_state.json..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it treat CREATE, UPDATE, DELETE, and
+        no-op as four genuinely distinct outcomes, does it skip no-op
+        deployments from the plan entirely rather than listing them as a
+        vacuous "UPDATE with no changes," and does it name exactly which
+        field drifted rather than just saying "this deployment differs"?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that simulates one reconciliation pass
+of a GitOps agent. It takes a `desired_state.json` (the declared state a
+GitOps agent reads out of Git -- a "deployments" dict keyed by deployment
+name, each with an "image" and a "replicas" field) and a `cluster_state.json`
+(the observed state -- the same shape, describing what's actually running
+in the cluster right now, which may have drifted from what's declared).
+
+Compute a reconciliation plan as a list of actions, one per deployment
+that needs one:
+- CREATE for every deployment name declared in desired_state.json but not
+  present at all in cluster_state.json -- it doesn't exist yet and needs
+  to be created.
+- DELETE for every deployment name present in cluster_state.json but not
+  declared anywhere in desired_state.json -- it's running but shouldn't
+  exist, because nothing in Git says it should.
+- UPDATE for every deployment name present in BOTH files where the
+  "image" or "replicas" field differs between the two -- name exactly
+  which field(s) drifted and what the declared vs. observed values are.
+- Deployments present in both files where every tracked field already
+  matches should NOT appear in the plan at all -- they're no-ops, and
+  should only be counted, not listed as an action.
+
+Print a clear report grouping actions by kind (CREATE, then DELETE, then
+UPDATE), plus a no-op count and a summary line with totals per action
+type. Then explain: why is it specifically dangerous for a real GitOps
+agent to treat "I couldn't successfully read the current declared state
+from Git this pass" (e.g. a transient network failure fetching the repo)
+the same as "Git's declared state says this deployment shouldn't exist"?
+What should the agent do instead when it can't confidently read Git's
+current state on a given reconciliation pass?</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/reconcile.py">solution/reconcile.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every action.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

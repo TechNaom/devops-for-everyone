@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 8.5: Progressive Delivery for Models — strong-answer, red-flag, and follow-up breakdowns on shadow testing, canary evaluation gates, rollback triggers, sample size, and GitOps-managed ramps, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-5" data-chapter-id="session-8-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Progressive Delivery for Models</h1>
+  <p>
+    Interviewers reach for questions like these because "we canary our
+    model releases" and "I can tell you exactly what a canary catches that
+    shadow testing can't, why the rollback trigger needs a quality signal
+    and not just infrastructure health, and why sample size matters" are
+    very different claims, and the gap between them shows up fast under
+    follow-up. Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Explain shadow testing and canary rollout for a model release, and describe exactly what each one can and cannot measure.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Shadow testing sends a copy of real production traffic to a candidate model in parallel with whatever's currently serving, but the candidate's response is never actually shown to the user — only compared offline against the currently-serving model's response. That makes it zero-risk, but it can only ever measure output differences on real traffic, never real user outcomes, because there's no real user reaction to a response nobody saw. Canary rollout routes a small percentage of real traffic to the new version and actually serves its responses to those users, ramping up gradually if it looks healthy. That carries real risk — some users do see the new model's real answers — but it's exactly what lets you measure real outcomes: an eval score on real outputs, a thumbs-down or regeneration rate compared to baseline, actual user reaction. They trade risk for measurement in opposite directions, which is why they're not substitutes for each other.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing shadow testing as simply "a safer canary" — it isn't a weaker version of the same thing, it measures a fundamentally different category of signal (output differences, not outcomes). Also a red flag: claiming canary is strictly better because it measures real outcomes, without acknowledging it's the real-risk trade-off that makes that measurement possible in the first place.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you could only run one of the two before a model release, which would you pick, and what would you accept as the cost?" (Strong answer: there's no fully safe single choice — shadow-only means you never validate against real user behavior at all before full release; canary-only means real users are your first line of defense against an obvious regression a cheap shadow test would have caught for free. Most teams run both specifically to avoid picking between those two costs.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> A teammate says "we ran a clean shadow test, so we can skip the canary ramp and ship straight to 100%." What's wrong with that reasoning?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A clean shadow test only tells you the new model's outputs didn't differ meaningfully from the old one's on the traffic sample the shadow test happened to see — it says nothing about categories of query that sample under-represented, and it says nothing about real user reaction, because no real user ever saw a shadow response. Skipping the canary trades a bounded, quickly-detectable blast radius (a small traffic percentage, with room to catch and roll back a regression before it reaches everyone) for an unbounded one (100% of users exposed simultaneously, with no earlier signal to catch a problem before it's already happened to everyone). A clean shadow test is evidence the model probably isn't broken in an obvious way — it is not evidence that a gradual, real-traffic validation is unnecessary.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Agreeing that a clean shadow test is "good enough" without naming the specific mechanism — that shadow testing's coverage is only as good as its traffic sample, and it never measures real outcomes at all. Also a red flag: treating this as purely a speed-vs-safety trade rather than naming that the two techniques catch genuinely different classes of problems.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you design the shadow test itself to reduce this specific risk, short of still requiring a canary afterward?" (Strong answer: you can improve the shadow test's traffic sampling to better represent known subcategories — e.g., stratifying by language, or by query type — which reduces but doesn't eliminate the risk, since you can't stratify for a category you don't already know matters. That's exactly why it reduces the risk rather than replacing the need for a real canary afterward.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why can't a model canary's rollback trigger be the same infrastructure-health trigger a generic canary uses?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A generic canary's trigger — error rate, latency — catches a service that's breaking in an obvious, structural way. A model can pass every one of those checks — normal 200 responses, normal latency, no exceptions — while its actual answers are measurably worse than what it's replacing, because none of those signals has any visibility into output quality at all. A model canary needs its rollback trigger to include an eval-score threshold breach on the canary slice's real outputs, and a spike in negative user-feedback signals (thumbs-down rate, regeneration rate) compared to baseline — quality signals, not just health signals — because that's the failure mode infrastructure metrics structurally cannot see.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "you need more monitoring" without naming what kind — the gap isn't monitoring coverage in general, it's specifically the absence of any signal that measures output quality rather than service health. Also a red flag: proposing only an eval-score trigger without a user-facing signal, or vice versa — each catches something the other can miss.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your eval score and your negative-feedback rate disagree — eval score looks fine, feedback rate spiked. What do you do?" (Strong answer: treat the user-facing signal as at least as important as the automated eval score, possibly more so — an automated grader can miss exactly the kind of regression real users notice and react to, which is the whole reason to track both rather than relying on either alone. A disagreement is itself a signal worth investigating before promoting further, not a tie to be resolved in favor of whichever number looks better.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A canary step at 3% traffic has 25 requests and a bad-looking eval score. Should it roll back? Why or why not?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Not yet — 25 requests is nowhere near a statistically meaningful sample, and a bad-looking score on that few requests can't reliably be distinguished from ordinary noise. Rolling back on it risks a false-positive rollback, which has a real cost: it burns confidence in the automated trigger, wastes time investigating a regression that might not be real, and trains the team to distrust the trigger the next time it fires. The correct response is to hold at the current traffic percentage and wait for a large enough sample before acting in either direction — the same reasoning applies if the 25-request sample had looked good: it wouldn't be grounds to promote either, for the same statistical reason.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering "yes, roll back immediately, better safe than sorry" without engaging with the sample-size problem at all — treating every threshold breach as automatically actionable regardless of how much data it's based on is exactly the trap this session is built to name. Also a red flag: not recognizing that the same reasoning cuts both ways — a good-looking small sample shouldn't trigger a promotion either.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you decide what sample size counts as 'enough' for a given eval threshold?" (Strong answer: it depends on the effect size you need to detect reliably and the acceptable false-positive rate — a rule of thumb some teams use is a basic statistical power calculation against the eval metric's known variance, but even without formal statistics, the practical answer is: big enough that a handful of unlucky or lucky individual responses can't flip the aggregate score past the threshold on their own.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> How does GitOps's desired-state-in-Git idea apply to a canary ramp-up itself, not just to the final model version that's live?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>GitOps's core value is that a Git commit declares what's supposed to be running, giving you an audit trail for what changed, when, and who decided it, instead of trusting a live system's current state. A canary ramp's traffic percentage is itself part of that desired state, not just which model version is deployed — so 5% -&gt; 25% -&gt; 100% becomes a sequence of commits, each one an explicit, reviewable, timestamped decision to advance, ideally with the eval score and sample size that justified it captured in the commit or linked automation. Compare that to a live dashboard toggle an operator clicks: the traffic shifts the same way mechanically, but there's no audit trail — reconstructing why that step was judged safe depends entirely on someone having written it down separately, if at all.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as just "use Git for the YAML file" without naming what specifically the audit trail buys you — the reviewability and the historical record of *why* a step was judged safe, not just the mechanical fact that traffic moved. Also a red flag: implying GitOps for the model artifact alone (which version is deployed) already covers this — it doesn't, unless the traffic percentage is also part of the declared state.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you actually put in the commit message or linked metadata for a step that advances 25% -&gt; 100%?" (Strong answer: at minimum, the eval score and sample size the decision was based on, the negative-feedback delta versus baseline, and — if a human made the call rather than full automation — who approved it. That's exactly the information a live dashboard click doesn't preserve unless someone deliberately logs it somewhere else.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Shadow testing measures output differences on real traffic but can never measure real user <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="outcomes" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A model canary gates its ramp-up on model <code>____</code> metrics, not just infrastructure health.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="quality" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A model can return normal 200 responses at normal latency while its answers quietly get <code>____</code> &mdash; which is why the rollback trigger needs a quality signal, not just a health signal.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="worse" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A rollback trigger needs a statistically meaningful <code>____</code> before it fires, or a false-positive rollback on noise becomes a real cost.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="sample size,sample" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Expressing a canary ramp's traffic steps as a sequence of Git <code>____</code> gives the ramp-up the same audit trail GitOps gives the final deployed state.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="commits,commit" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through shadow testing, canary evaluation gates, rollback triggers, and GitOps-managed ramps in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (what shadow testing structurally can't measure, why the rollback trigger needs a quality signal and a sample-size floor, how GitOps extends to the ramp itself), not just "we canary our releases" &mdash; always be ready to trace a hypothetical canary step through to a concrete PROMOTE/HOLD/ROLLBACK decision, the way the Core exercise's decider does.</li>
+    <li>This closes out Week 8's CD/GitOps arc — pair it with a review of Sessions 8.1 through 8.4 before an interview, since this session's whole point is that progressive delivery for models is where all four converge, not a standalone technique.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-8-6-week-8-lab-mini-build-day/lesson.html">Session 8.6: Week 8 Lab &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

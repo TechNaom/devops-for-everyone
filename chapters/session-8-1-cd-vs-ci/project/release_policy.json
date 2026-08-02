@@ -1,0 +1,26 @@
+{
+  "environments": {
+    "dev": {
+      "min_coverage": 0,
+      "requires_manual_approval": false,
+      "block_security_scan_warnings": false,
+      "deploy_window": null
+    },
+    "staging": {
+      "min_coverage": 70,
+      "requires_manual_approval": false,
+      "block_security_scan_warnings": true,
+      "deploy_window": null
+    },
+    "prod": {
+      "min_coverage": 85,
+      "requires_manual_approval": true,
+      "block_security_scan_warnings": true,
+      "deploy_window": {
+        "blocked_weekdays": ["Friday", "Saturday", "Sunday"],
+        "blocked_before_hour_utc": 8,
+        "blocked_after_hour_utc": 20
+      }
+    }
+  }
+}

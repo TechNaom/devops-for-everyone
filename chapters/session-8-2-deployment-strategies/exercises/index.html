@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 8.2: Deployment Strategies — build a deployment strategy simulator that generates the step-by-step instance state or traffic split for rolling, blue-green, and canary rollouts.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-2" data-chapter-id="session-8-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.2 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Deployment Strategy Simulator</h1>
+  <p>
+    This chapter's whole point is that rolling, blue-green, and canary
+    aren't interchangeable defaults &mdash; they trade off blast radius,
+    infrastructure cost, and rollback speed differently. Your job is to
+    complete a small Python script that, given a strategy name, a fleet
+    size, and a step count, simulates and prints the instance-state or
+    traffic-split at every step of the rollout &mdash; so those trade-offs
+    show up as real numbers on your screen, not just as prose in the
+    lesson.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No cluster, cloud account, or load balancer is required for this
+    exercise &mdash; everything runs locally with stdlib-only Python,
+    exactly like Session 8.1's release-gate exercise. You'll need Python 3
+    installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="service_profiles.json">service_profiles.json (given &mdash; don't edit)</a>
+    <a href="deploy_strategy_sim.py">deploy_strategy_sim.py (the file you complete)</a>
+    <a href="solution/deploy_strategy_sim.py">solution/deploy_strategy_sim.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the report-printing code first, by eye</h3>
+    <p>
+      Before touching the three <code>TODO</code> functions, read
+      <code>print_rolling_report</code>, <code>print_blue_green_report</code>,
+      and <code>print_canary_report</code> at the bottom of
+      <code>deploy_strategy_sim.py</code>. They're already complete, and
+      reading them tells you exactly what shape of data each
+      <code>generate_*_steps</code> function needs to return &mdash; the
+      dict keys the report code expects to find.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>generate_rolling_steps</code></h3>
+    <p>
+      Split <code>total_instances</code> into <code>num_steps</code>
+      batches, as evenly as possible, then replace one more batch of
+      instances with <code>"NEW"</code> at each step &mdash; starting from
+      step 0 (all <code>"OLD"</code>). Return the full instance-state list
+      at every step, not just the counts, so the printed report can show
+      exactly which instances have flipped.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>generate_blue_green_steps</code> and <code>generate_canary_steps</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>generate_blue_green_steps(total_instances)
+  -> exactly 3 fixed phase dicts: provision, cutover, teardown
+     (infra_cost_multiplier is 2.0 for the first two, 1.0 for the last)
+
+generate_canary_steps(total_instances, num_steps)
+  -> num_steps step dicts, percentage ramping on a QUADRATIC curve:
+     pct_i = round(100 * i^2 / num_steps^2), clamped to [1, 99]
+     except the final step, which is always forced to exactly 100</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running
+      <code>deploy_strategy_sim.py</code> against any strategy prints a
+      full step-by-step report, ending with a short trade-off summary for
+      that strategy.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile deploy_strategy_sim.py
+python deploy_strategy_sim.py rolling 10 5
+python deploy_strategy_sim.py blue-green 6
+python deploy_strategy_sim.py canary 20 4
+python deploy_strategy_sim.py --profile model-serving-gpu</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      next four should each print a full step-by-step report (no stack
+      traces) once your three functions are implemented &mdash; and the
+      canary report should show a small first step (a few percent) that
+      grows faster in later steps, not an even split.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>generate_canary_steps</code>
+      to use a straight linear ramp instead &mdash; <code>pct_i = round(100
+      * i / num_steps)</code> &mdash; "it's simpler, and it still ends at
+      100% just the same." Using this chapter's Sub-topic 3, explain
+      concretely why a linear ramp is a worse default than the quadratic
+      one for a canary rollout specifically &mdash; what does the very
+      first step look like under each formula for, say,
+      <code>num_steps=4</code>, and why does that first-step size matter
+      more than any other step in the sequence?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that simulates deployment strategies" gets you three functions that technically run but don't actually encode any of the trade-offs this chapter cares about &mdash; a rolling simulator that doesn't show the mixed-version window, or a canary ramp that's evenly spaced and therefore exposes 25% of traffic to an unproven version on the very first step. A good prompt has to specify the exact data shape each function returns and the reasoning behind the canary ramp curve, not just "simulate the three strategies."</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that simulates rolling, blue-green, and canary deployments step by step..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does the rolling simulation show the
+        instance-by-instance OLD/NEW state at every step (not just counts),
+        does the canary ramp start small and grow faster later rather than
+        evenly, and does the blue-green simulation make the 2x infrastructure
+        cost an explicit, visible number rather than only a one-line comment?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that simulates three deployment
+strategies step by step, given a strategy name, a total instance count,
+and a step count:
+
+1. Rolling: split the fleet into `num_steps` batches as evenly as
+   possible, and at each step replace one more batch of instances with
+   "NEW" (starting from step 0, all "OLD"). Return the FULL instance-state
+   list at every step (not just counts), so the report can show exactly
+   which instances have flipped, and can flag any step where both "OLD"
+   and "NEW" instances are present as a mixed-version window.
+
+2. Blue-green: return exactly 3 fixed phases -- provision (blue and green
+   both fully running, 0% traffic on green, infra cost 2x), cutover (same
+   2x cost, but traffic instantly flips to 100% on green), and teardown
+   (blue released, infra cost back to 1x). Make the infra cost multiplier
+   an explicit field in the output, not just a comment.
+
+3. Canary: ramp the percentage of traffic sent to the new version on a
+   QUADRATIC curve -- pct_i = round(100 * i^2 / num_steps^2) for step i =
+   1..num_steps -- clamped to [1, 99] for every step except the last,
+   which is always forced to exactly 100%. Explain in a comment why a
+   quadratic ramp (small first step, faster growth later) is a better
+   default than a linear one for a canary specifically -- what's wrong
+   with exposing 25% of traffic to an unproven version on the very first
+   step of a 4-step linear ramp?
+
+Print a clear step-by-step report for whichever strategy is requested,
+ending with a short trade-off summary specific to that strategy (blast
+radius, infra cost, rollback speed).</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/deploy_strategy_sim.py">solution/deploy_strategy_sim.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every step.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

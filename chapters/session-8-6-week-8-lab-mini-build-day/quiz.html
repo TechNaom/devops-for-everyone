@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.6 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 8.6: Week 8 Lab — Mini Build Day. Covers GitOps-managed canary rollouts, declared-vs-observed state, sample-size gating, and promote/hold/rollback/advance decisions.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-6" data-chapter-id="session-8-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Session 8.6 Quiz</span>
+  <h1>Week 8 Lab — Mini Build Day</h1>
+  <p>
+    A short quiz &mdash; lighter than usual, since today was mostly building. Fill in each
+    blank, then press its <strong>Check</strong> button (or press Enter) to see instantly if
+    you're right. There's no penalty for guessing again &mdash; try until you get it.
+  </p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> <code>evaluate_health_signal</code> checks a
+      canary's sample <code>____</code> before it looks at error rate or eval score at all,
+      because a small sample can't be trusted to prove health any more reliably than it can prove
+      a regression.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="size,sample size" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> <code>desired_state.json</code> represents the
+      <code>____</code> state, as Git says it should be; <code>observed_metrics.json</code>
+      represents observed reality &mdash; Session 8.3's distinction, kept as two separate files on
+      purpose.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="declared" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> Reaching a canary's ramp final step healthily
+      triggers <code>____</code>, not "advance to 100%" &mdash; a distinct action because the
+      canary formally becomes the new stable version.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="PROMOTE,promote" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> On a <code>ROLLBACK</code>,
+      <code>canary_traffic_pct</code> is set to <code>0</code>, but <code>canary_version</code> is
+      deliberately left in the file rather than cleared &mdash; a rolled-back canary is still a
+      <code>____</code> worth keeping visible in Git history.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="fact" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> <code>gitops_canary_controller.py</code> writes
+      its decision to a new <code>desired_state.next.json</code> file rather than overwriting the
+      input, mirroring how a real reconciliation decision becomes a proposed next
+      <code>____</code>, not a silent in-place mutation.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="commit" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> A "done technically" version of this
+      controller might check thresholds without gating on sample size at all; a "done well"
+      version treats an untrustworthy sample with the same <code>____</code> whether it looks good
+      or bad.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="suspicion" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 Perfect score! Week 8 is well and truly in the bag &mdash; on to the exercises and the real build.
+    </div>
+
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

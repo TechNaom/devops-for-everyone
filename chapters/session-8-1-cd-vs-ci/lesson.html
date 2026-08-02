@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.1 CD vs. CI — DevOps for Everyone</title>
+<meta name="description" content="Where CI's job actually ends and CD's begins, Continuous Delivery vs. Continuous Deployment, why teams blur the line into one undifferentiated pipeline, and why a green CI result is a riskier release signal for a model than for typical application code.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>CD vs. CI</h1>
+  <p><em>Week 3 built the case for Continuous Integration. Everything since &mdash; containers, Kubernetes, Infrastructure as Code &mdash; assumed that once something is built and tested, it gets released somehow. Most teams say "CI/CD" as one word so often that the boundary blurs into a single undifferentiated pipeline, which is exactly how a Friday-afternoon deploy nobody reviewed ends up live in production. This chapter draws the line precisely, because the rest of Week 8 &mdash; deployment strategies, GitOps, progressive delivery for models &mdash; are all answers to problems that only make sense once CI's job and CD's job are separated.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#ci-job-ends">1. Where CI's Job Actually Ends</a>
+    <a href="#delivery-vs-deployment">2. Continuous Delivery vs. Continuous Deployment</a>
+    <a href="#blurring-the-line">3. Why Teams Blur the Line (and What It Costs Them)</a>
+    <a href="#why-matters-ai">4. Why This Distinction Matters More for AI/ML Delivery</a>
+  </nav>
+
+  <div class="hook">
+    A green CI pipeline and a safe production release feel like the same
+    thing &mdash; tests passed, so it must be fine to ship, right? CI
+    answers exactly one question, and it isn't that one. The gap between
+    "this code is good" and "this artifact should be running in front of
+    users right now" is CD's entire job, and the moment a team stops
+    treating that as a separate decision is the moment an unreviewed
+    change starts shipping itself.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="ci-job-ends">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Where CI's Job Actually Ends</h2>
+
+    <p>
+      Week 3 defined Continuous Integration as the practice of merging
+      code changes frequently and validating each one automatically
+      &mdash; compiling it, running its tests, maybe a security scan or a
+      lint pass. CI answers exactly one question: <strong>is this
+      specific change, combined with everything else on the branch,
+      good?</strong> Its output is a verdict (pass or fail) and, when it
+      passes, a versioned, reviewable <strong>artifact</strong> &mdash; a
+      built binary, a container image, a wheel file &mdash; that
+      represents "this is what the code looked like at commit
+      <code>abc123</code>, and it passed every check we ran against it."
+    </p>
+
+    <p>
+      That's where CI's job ends. CI does not know, and structurally
+      cannot know, whether that artifact should run in production right
+      now, this afternoon, for every user. It has no concept of a
+      deployment environment, a rollout strategy, or a rollback plan
+      &mdash; those aren't things CI was ever built to reason about. A
+      green CI pipeline is a claim about the <em>quality of the
+      code</em>, not a claim about the <em>safety of releasing it</em>.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... an artifact, precisely?</span>
+      An artifact is the durable, versioned <em>output</em> of a
+      successful CI run &mdash; a container image tagged with a commit
+      SHA, a compiled binary, a Python wheel, a serialized model file
+      &mdash; stored somewhere addressable so that anything downstream can
+      reference it by an exact, immutable identifier instead of
+      "whatever's on the main branch right now." CI's entire value
+      collapses without this: if "passed CI" doesn't produce something
+      concrete and immutable to point at, nobody downstream can be certain
+      the thing they're about to deploy is actually the thing that was
+      tested.
+    </div>
+
+    <p>
+      <strong>Continuous Delivery</strong> picks up exactly where CI
+      leaves off and answers a different question: <strong>is this
+      specific artifact running where it needs to be running,
+      safely?</strong> That covers everything CI structurally doesn't:
+      choosing a deployment strategy (Session 8.2), deciding which
+      environment gets the artifact first, deciding who &mdash; or what
+      &mdash; approves the release, watching the rollout for signs of
+      trouble, and rolling back cleanly if something goes wrong. CD is not
+      "the last stage of the CI pipeline." It's a genuinely separate
+      practice with its own concerns, its own failure modes, and &mdash;
+      as GitOps (Session 8.3) will argue &mdash; often its own separate
+      tooling entirely.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>CI answers "is this change good?" and its output is a verdict plus a versioned, immutable artifact.</li>
+        <li>An artifact matters because it's the concrete, addressable thing everything downstream can point at by exact identifier &mdash; without it, "passed CI" doesn't reliably mean anything by the time it's deployed.</li>
+        <li>CD answers a different question &mdash; "is this artifact running where it needs to be, safely?" &mdash; covering deployment strategy, approval, rollout monitoring, and rollback, none of which CI was ever built to reason about.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="delivery-vs-deployment">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Continuous Delivery vs. Continuous Deployment</h2>
+
+    <p>
+      "CD" itself hides a second, sharper distinction that matters even
+      more than the CI/CD line once you're actually running a pipeline.
+      <strong>Continuous Delivery</strong> means every change that passes
+      CI is <em>automatically prepared to be released</em> &mdash;
+      packaged, staged, verified against a staging environment &mdash; but
+      a human makes the explicit decision about <em>when</em> it actually
+      goes to production. <strong>Continuous Deployment</strong> goes one
+      step further: every change that passes CI (and whatever automated
+      gates the pipeline defines) is released to production automatically,
+      with no human approval step at all.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">delivery-vs-deployment.txt</span>
+      </div>
+      <pre><code>CONTINUOUS DELIVERY:
+  commit -&gt; CI (build, test) -&gt; package artifact -&gt; stage -&gt; [HUMAN APPROVES] -&gt; production
+                                                          ^
+                                            the pipeline stops here and waits
+
+CONTINUOUS DEPLOYMENT:
+  commit -&gt; CI (build, test) -&gt; package artifact -&gt; stage -&gt; production
+                                                          (no human gate -- passing IS the release decision)</code></pre>
+    </div>
+
+    <p>
+      Neither is "more mature" than the other in the abstract &mdash; they
+      trade off differently. Continuous Deployment gives you the fastest
+      possible feedback loop and removes the bottleneck of a human being
+      available to click approve, but it requires enough automated test
+      and gate coverage that "passed the pipeline" is genuinely
+      trustworthy as a release decision on its own &mdash; a team that
+      isn't there yet and deploys continuously anyway is just moving the
+      same risk from "reviewed by a human" to "reviewed by nobody,
+      faster." Continuous Delivery keeps a human in the loop for the final
+      call, which costs deploy latency and requires someone to actually be
+      available and paying attention, but it's the safer default for
+      anything where a bad release is expensive, hard to detect quickly,
+      or hard to reverse.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Which one is a model rollout?</span>
+      Almost nobody runs true Continuous Deployment for a new model
+      version &mdash; Session 8.5 covers exactly why. A new model can
+      regress in ways CI-style automated tests don't reliably catch
+      (subtler output-quality drops, new failure modes on inputs the eval
+      set didn't cover), so most serious ML platforms use Continuous
+      Delivery with an extra kind of gate CI can't provide at all: an
+      <strong>evaluation gate</strong>, where the new model's outputs are
+      scored against a benchmark, and a human or an automated quality
+      threshold &mdash; not just "the code compiled and unit tests passed"
+      &mdash; decides whether it's safe to promote. The pipeline still
+      builds and packages automatically; the release decision still needs
+      a check CI was never designed to perform.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Continuous Delivery: every passing change is automatically packaged and staged, ready to release &mdash; a human makes the explicit call on when.</li>
+        <li>Continuous Deployment: every passing change releases to production automatically, no human approval step at all.</li>
+        <li>Neither is unconditionally better &mdash; Deployment trades safety for speed and requires trustworthy automated gates; Delivery keeps a human in the loop at the cost of deploy latency. Model rollouts almost always need Delivery plus an evaluation gate CI structurally can't provide.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="blurring-the-line">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Why Teams Blur the Line (and What It Costs Them)</h2>
+
+    <p>
+      Saying "CI/CD pipeline" as one phrase so often that it stops feeling
+      like two things is how the line actually gets lost in practice, not
+      in theory. The most common real version of this: a single YAML file
+      where the last few steps after "run tests" are <code>docker
+      push</code> followed immediately by <code>kubectl apply</code>
+      against production, with no gate, no separate approval, and no
+      distinction in the pipeline's structure between "we validated this"
+      and "we released this." When someone asks "who reviewed this
+      deploy," the honest answer is often "nobody &mdash; it happened
+      because the tests passed," which is a CI verdict being used to make
+      a CD decision it was never designed to make.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Three things a blurred pipeline costs a team</span>
+      <ul>
+        <li><strong>No independent rollback.</strong> If the build step and the deploy step are the same pipeline run, rolling back a bad release often means re-running the entire pipeline from scratch &mdash; rebuilding, re-testing &mdash; rather than simply re-pointing the deployment at the last-known-good artifact, which is what a properly separated CD process (and GitOps, specifically) makes trivial.</li>
+        <li><strong>No place to insert a gate that isn't a test.</strong> An evaluation score, a manual sign-off from a specific approver, a deployment-window restriction ("no Friday-afternoon prod deploys") &mdash; none of these are things CI's pass/fail test-runner concept was built to express. A blurred pipeline either skips these gates entirely or bolts them on as a fragile extra step nobody fully trusts.</li>
+        <li><strong>No clear place to answer "what's actually running in production right now."</strong> When build and deploy are the same undifferentiated process, "what's live" is answered by "whichever pipeline run happened to be the most recent one that didn't fail" &mdash; a much weaker, more accidental answer than a CD process that explicitly declares what's supposed to be running (a theme Session 8.3's GitOps directly builds on).</li>
+      </ul>
+    </div>
+
+    <div class="real-world">
+      <span class="label">The Friday Deploy Nobody Reviewed</span>
+      A team's single pipeline file runs unit tests, then immediately runs
+      <code>kubectl apply</code> against production the moment tests pass
+      &mdash; no staging step, no approval gate, no distinction anywhere in
+      the file between "validated" and "released." A dependency-bump
+      commit merges at 4:50 PM on a Friday, sails through CI (the tests
+      that exist are all unit tests; nothing exercises the database
+      migration the bump quietly triggers), and is live in production by
+      4:52. The on-call engineer discovers the outage at 6 PM, and the
+      honest answer to "who approved this deploy" is nobody &mdash; a
+      green checkmark on a test suite made the release decision by
+      default, because the pipeline never distinguished "this passed CI"
+      from "this should go to production this instant." Nothing here
+      required malice or incompetence &mdash; it's exactly what an
+      undifferentiated CI/CD pipeline does by construction, every single
+      time it runs.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Saying "CI/CD" as one undifferentiated pipeline is how the boundary gets lost &mdash; often literally a <code>docker push</code> immediately followed by a production deploy, no gate in between.</li>
+        <li>Blurring the line costs a team independent rollback, a place to insert non-test gates, and a clear, intentional answer to "what's actually running right now."</li>
+        <li>A green CI pipeline making a release decision by default &mdash; because nothing in the pipeline ever distinguished "validated" from "released" &mdash; is how a change nobody reviewed ends up live in production.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="why-matters-ai">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Why This Distinction Matters More for AI/ML Delivery</h2>
+
+    <p>
+      Everything above applies to any software delivery pipeline, but
+      three things about shipping models and AI-serving infrastructure
+      specifically raise the cost of treating CI's verdict as a release
+      decision.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Three reasons the stakes are higher for model delivery</span>
+      <ul>
+        <li><strong>"Tests passed" and "this model is safe to serve" are much further apart than for typical application code.</strong> A unit-test suite can verify a model-serving container starts up and returns a response in the right shape; it generally cannot tell you the new model's <em>answers got worse</em> on the kinds of inputs real users actually send. That gap is exactly why model delivery needs its own gate &mdash; an evaluation pipeline (previewed here, built properly in Session 12.4) &mdash; that CI's pass/fail concept was never designed to express.</li>
+        <li><strong>Rollback is heavier.</strong> Rolling back a typical stateless web service means re-pointing traffic at the previous container image &mdash; fast, cheap, low-risk. Rolling back a model deployment can mean re-loading multi-gigabyte weights onto GPU nodes, re-warming caches, and re-establishing whatever serving infrastructure the new version required &mdash; which means the <em>decision</em> to release in the first place needs to be more deliberate, not less, precisely because undoing it is expensive.</li>
+        <li><strong>The blast radius of an unreviewed release is often invisible until much later.</strong> A broken web page fails loudly and immediately. A model that got quietly worse at a specific category of query can serve wrong answers for days before anyone notices a pattern &mdash; which is exactly why "CI passed, so we shipped it" is a materially riskier default for a model release than for most application code.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: does this mean AI teams should never use Continuous Deployment?</summary>
+      <p>
+        Not automatically &mdash; it depends on what's actually being
+        deployed. A model-serving <em>application layer</em> (the API
+        wrapper, the request-routing logic, the caching layer around a
+        model that itself isn't changing) can reasonably run true
+        Continuous Deployment, the same as any other well-tested service,
+        because ordinary CI tests genuinely do cover its correctness. It's
+        specifically the <em>model artifact itself</em> &mdash; new
+        weights, a fine-tuned checkpoint, a changed prompt-and-model
+        combination that materially changes output behavior &mdash; where
+        an evaluation gate belongs before automatic release, because
+        that's the part ordinary tests structurally can't validate. The
+        practical rule: draw the CD boundary around whatever CI genuinely
+        can verify, and require a distinct promotion gate for whatever it
+        can't.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>"Tests passed" and "this model is safe to serve" are further apart than for typical code &mdash; model quality regressions need an evaluation gate CI's pass/fail concept can't express.</li>
+        <li>Rolling back a model deployment is heavier than rolling back a stateless service (weights, GPU warm-up, serving infra) &mdash; which argues for a more deliberate release decision, not a faster automatic one.</li>
+        <li>A model that quietly got worse can go unnoticed far longer than a broken web page &mdash; raising the cost of treating a green CI pipeline as a release decision.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>CI answers "is this change good?" and produces a versioned, immutable artifact</strong> &mdash; a claim about code quality, not about release safety.</li>
+      <li><strong>CD answers "is this artifact running where it needs to be, safely?"</strong> &mdash; deployment strategy, approval, rollout monitoring, and rollback, none of which CI was built to reason about.</li>
+      <li><strong>Continuous Delivery keeps a human decision before production release; Continuous Deployment removes that gate entirely</strong> &mdash; neither is unconditionally better; it's a real trade between deploy speed and how much you trust your automated gates.</li>
+      <li><strong>Bundling CI and CD into one undifferentiated pipeline costs a team independent rollback, a place to insert non-test gates, and a clear intentional answer to "what's running right now."</strong></li>
+      <li><strong>A green CI pipeline making a release decision by default</strong> &mdash; with no explicit gate between "validated" and "released" &mdash; is how unreviewed changes end up in production, without anyone deciding that should happen.</li>
+      <li><strong>Model delivery needs its own gate CI structurally cannot provide: an evaluation check</strong>, because "tests passed" and "this model didn't get worse" are much further apart than for typical application code.</li>
+      <li><strong>Rollback for a model deployment is heavier than for a stateless service</strong>, which argues for a more deliberate release decision precisely because undoing it costs more.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts a real release-gate decision in your hands, no CI
+    system or cloud account required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

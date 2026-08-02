@@ -1,0 +1,6 @@
+{
+  "deployments": {
+    "answer-svc": {"image": "answer-svc:v2.5.0", "replicas": 4},
+    "reranker-svc": {"image": "reranker-svc:v1.0.0", "replicas": 2}
+  }
+}

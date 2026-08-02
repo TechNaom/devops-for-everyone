@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 8.1: CD vs. CI — strong-answer, red-flag, and follow-up breakdowns on artifacts, Continuous Delivery vs. Continuous Deployment, blurred pipelines, and why model releases need their own gate, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-1" data-chapter-id="session-8-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: CD vs. CI</h1>
+  <p>
+    Interviewers reach for questions like these because "we have a CI/CD
+    pipeline" and "I can tell you exactly where CI's job ends and CD's
+    begins, and why blurring that line is how unreviewed changes ship" are
+    very different claims, and the gap between them shows up fast under
+    follow-up. Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Where exactly does CI's job end and CD's job begin? What can CD tell you that CI structurally cannot?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>CI answers one question: is this change, combined with everything else on the branch, good? Its output is a verdict plus a versioned, immutable artifact. CI has no concept of a deployment environment, a rollout strategy, or a rollback plan — it was never built to reason about any of that. CD picks up exactly where CI leaves off and answers a different question: is this specific artifact running where it needs to be, safely? That covers deployment strategy, which environment gets it first, who or what approves the release, watching the rollout, and rolling back cleanly if something goes wrong. The line isn't stylistic — CD reasons about things CI's build-and-test process structurally has no visibility into at all.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing CI and CD as just "two halves of the same pipeline" without naming what CD specifically knows that CI doesn't. Also a red flag: saying "CD is just automated deployment" without acknowledging that CD includes the *decision* of whether and when to deploy, not only the mechanical act of pushing bits.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If CI produces a passing artifact, is that artifact automatically safe to deploy to every environment?" (Strong answer: no — CI's verdict doesn't change between environments, but CD's decision can, because different environments carry different risk and different policy. The same artifact can be ALLOW in dev, and BLOCK or NEEDS_APPROVAL in production, purely based on CD-level policy CI never evaluated at all.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain the difference between Continuous Delivery and Continuous Deployment, and describe a situation where each is the right default.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Continuous Delivery automatically prepares every passing change for release — packaged, staged, verified — but a human makes the explicit call on when it actually goes to production. Continuous Deployment removes that gate entirely: every passing change releases to production automatically. Continuous Deployment is the right default when the team has enough automated test and gate coverage that "passed the pipeline" is genuinely trustworthy on its own, and deploy speed matters a lot — a well-tested internal tool or a feature-flagged web service are common fits. Continuous Delivery is the right default when a bad release is expensive, hard to detect quickly, or hard to reverse — which is why almost no serious team runs true Continuous Deployment for a new model version specifically.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating Continuous Deployment as strictly "more advanced" or "the goal every team should reach." It's a trade-off, not a maturity ladder — a team that runs Continuous Deployment without trustworthy automated gates isn't more mature, it's just moving risk from "reviewed by a human" to "reviewed by nobody, faster."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your team currently does Continuous Delivery. What would have to be true before you'd feel safe moving to Continuous Deployment?" (Strong answer: the automated gate coverage would need to reliably catch the categories of bad release a human reviewer currently catches — which for most teams means much deeper automated testing, and for a model specifically means an automated evaluation gate that can substitute for a human eyeballing the output quality, not just unit tests passing.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What does it cost a team, concretely, to run CI and CD as one undifferentiated pipeline instead of two distinct stages?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Three concrete costs. First, no independent rollback — if build and deploy are the same run, rolling back a bad release often means re-running the whole pipeline from scratch instead of simply re-pointing the deployment at the last-known-good artifact. Second, no place to insert a gate that isn't a test — an evaluation score, a manual approval, a deploy-window restriction aren't things CI's pass/fail test-runner was built to express, so a blurred pipeline either skips them or bolts them on fragile and untrusted. Third, no clear, intentional answer to "what's actually running in production right now" — it's answered by "whichever run most recently didn't fail," which is much weaker than a CD process that explicitly declares what's supposed to be live.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering only "it's harder to maintain" without naming a specific, structural cost. Also a red flag: claiming a single pipeline file is inherently unsafe — the file format isn't the problem; the absence of an explicit gate between "validated" and "released" is.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A teammate says 'we can just add an `if` statement before the deploy step to fix this.' Is that actually equivalent to separating CI and CD?" (Strong answer: it can help, but a conditional deploy step bolted onto the same pipeline run still shares failure modes with a truly separated CD process it doesn't fully solve — e.g., rollback often still means re-running the same combined pipeline rather than re-pointing at a stored artifact, unless the artifact itself is stored and addressable independently of the run that produced it.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why is "CI passed, so we deployed it automatically" a riskier default for a model release than for a typical web service release?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Three compounding reasons. First, "tests passed" and "this model is safe to serve" are much further apart than for typical code — a unit test can verify a model-serving container starts and returns the right response shape, but it generally cannot tell you the model's actual answers got worse on real user inputs; that gap needs an evaluation gate CI's pass/fail concept was never built to express. Second, rollback is heavier — re-pointing traffic at a previous container image is fast and cheap, but rolling back a model deployment can mean re-loading multi-gigabyte weights and re-warming caches, so the release decision needs to be more deliberate up front precisely because undoing it is expensive. Third, the blast radius is often invisible until much later — a broken web page fails loudly and immediately, while a model that got quietly worse at a category of query can serve wrong answers for days before anyone notices a pattern.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Giving a generic "models are riskier" answer without naming the specific mechanism — the evaluation gap, the rollback cost, or the delayed-detection problem. Also a red flag: implying no part of a model-serving system can ever use Continuous Deployment — the application layer around a model that isn't itself changing can, since ordinary CI tests genuinely do cover its correctness; it's specifically the model artifact that needs the extra gate.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would an evaluation gate actually check that a unit test can't?" (Strong answer: it scores the new model's outputs against a benchmark or a held-out set representative of real usage, comparing quality — accuracy, relevance, safety — against the currently-serving version, rather than just checking that the code runs without throwing an exception. It's a quality comparison, not a correctness check, which is why it needs its own pipeline stage entirely — this is exactly what Session 12.4 builds properly.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A teammate says "we already do Continuous Deployment, our pipeline auto-deploys on every green build." What follow-up question would you ask to find out if that's actually safe?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The key question is what "green build" actually covers: does the automated gate coverage include everything a human reviewer would otherwise catch, or does "green" just mean "unit tests passed and the container built successfully"? A team auto-deploying on a thin gate isn't really doing safe Continuous Deployment — it's doing undifferentiated CI/CD with an unusually fast, unreviewed release path. I'd ask specifically: is there any staging step or canary period before full production traffic, what happens on a failed rollout (automatic rollback, or does someone have to notice and intervene manually), and — if this is a model-serving pipeline — is there an evaluation gate distinct from the unit tests, or does "green" mean only that the code compiled and ran.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Accepting "we auto-deploy on green" at face value as automatically safe, without probing what "green" actually verifies. The term "Continuous Deployment" describes the absence of a human gate, not the presence of adequate automated gates — those are two separate claims, and only one of them is actually reassuring.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Suppose the answer is 'no evaluation gate, no canary, straight to 100% of traffic.' What's the single highest-leverage change you'd recommend first?" (Strong answer: introduce a canary or staged rollout before anything else — it doesn't require slowing down the release decision itself, but it bounds the blast radius of a bad release to a small fraction of traffic before it reaches everyone, which is exactly the deployment-strategy problem Session 8.2 covers next.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> CI's output, when it passes, is a verdict plus a versioned, immutable <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="artifact" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Continuous __________ keeps a human decision before production release; Continuous __________ removes it entirely.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="Delivery,delivery,Deployment,deployment" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Bundling CI and CD into one pipeline loses independent <code>____</code> &mdash; re-pointing at a known-good artifact instead of re-running everything from scratch.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="rollback" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Model delivery needs an <code>____</code> gate that scores output quality, because CI's pass/fail tests can't catch a model that got quietly worse.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="evaluation" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Rolling back a model deployment is <code>____</code> than a stateless web service, because it can mean re-loading multi-gigabyte weights.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="heavier,slower,more expensive,harder" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through CI vs. CD, Delivery vs. Deployment, and model-release risk in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (what CD knows that CI structurally doesn't, why the Delivery/Deployment choice is a real trade-off, why a model needs its own gate), not just "we have a CI/CD pipeline" &mdash; always be ready to trace a hypothetical release scenario through to a concrete ALLOW/BLOCK/NEEDS_APPROVAL decision, the way the Pro-path project's policy work does.</li>
+    <li>Pair this set with Session 8.2's deployment-strategy questions next, since this session's CI/CD boundary is exactly what a blue-green or canary rollout strategy has to operate on top of.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-8-2-deployment-strategies/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

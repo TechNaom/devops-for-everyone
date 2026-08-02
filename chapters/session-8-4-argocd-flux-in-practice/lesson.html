@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.4 ArgoCD / Flux in Practice — DevOps for Everyone</title>
+<meta name="description" content="A worked GitOps deployment: the ArgoCD Application resource field by field, manual vs. automated sync with selfHeal and prune, sync status vs. health status, the app-of-apps pattern, and why model-serving Applications need a custom health check and a directory-per-environment promotion pipeline.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.4</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>ArgoCD / Flux in Practice</h1>
+  <p><em>Session 8.3 made the case for GitOps in the abstract &mdash; desired state lives in Git, an agent pulls and reconciles instead of a pipeline pushing, the cluster is continuously kept in sync with Git, not just synced once at deploy time. Principles alone don't tell you what to actually type into a repository. This chapter is where that case turns into a tool: ArgoCD's Application resource, field by field, with Flux covered briefly as the alternative &mdash; a worked GitOps deployment, no real cluster required.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#application-resource">1. The Application Resource</a>
+    <a href="#sync-policies">2. Sync Policies</a>
+    <a href="#health-vs-sync">3. Health Checks and Sync Status</a>
+    <a href="#app-of-apps-ai">4. App-of-Apps and AI Infrastructure</a>
+  </nav>
+
+  <div class="hook">
+    "Declarative, versioned, pulled automatically, continuously reconciled"
+    is a great sentence and a useless config file. Somewhere, a real object
+    has to say which Git repo, which path, which cluster, and exactly how
+    aggressively to enforce it &mdash; and the answers to those last few
+    words are the difference between GitOps as a background safety net and
+    GitOps as an actively enforced guarantee that changes how your team
+    handles an outage.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="application-resource">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. The Application Resource &mdash; ArgoCD's Core Abstraction</h2>
+
+    <h3>A Kubernetes object that describes a deployment, declaratively</h3>
+    <p>
+      Everything ArgoCD does is built around one custom resource: the
+      <strong>Application</strong>. It's a Kubernetes object &mdash; the
+      same way a Deployment or a Service is a Kubernetes object &mdash;
+      except instead of describing a running workload directly, it
+      describes <em>where the desired state for a workload lives</em> and
+      <em>where it should be applied</em>. Here's a real, complete example
+      for a small service:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">answer-svc-prod-application.yaml</span>
+      </div>
+      <pre><code>apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: answer-svc-prod
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/acme/answer-svc-deploy.git
+    targetRevision: main
+    path: environments/prod
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: answer-svc
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - CreateNamespace=true</code></pre>
+    </div>
+
+    <p>
+      Read every field literally, because each one answers a specific
+      question a deployment always has to answer somehow, and GitOps'
+      whole argument is that the answer should be written down instead of
+      living in someone's head or a runbook:
+    </p>
+
+    <ul>
+      <li><strong><code>spec.source</code></strong> answers "where does desired state actually live?" &mdash; a Git repository (<code>repoURL</code>), a specific ref to track (<code>targetRevision</code> &mdash; a branch, tag, or commit), and a <code>path</code> within that repo holding the manifests (plain YAML, a Helm chart, or a Kustomize overlay &mdash; ArgoCD understands all three). This is the single source of truth Session 8.3 argued for, made concrete: not "whatever's currently applied to the cluster," but this exact repo, this exact path.</li>
+      <li><strong><code>spec.destination</code></strong> answers "where should it be applied?" &mdash; which cluster (<code>server</code> &mdash; <code>https://kubernetes.default.svc</code> means "the same cluster ArgoCD itself runs in," but it can just as easily be a different cluster's API endpoint) and which namespace within it.</li>
+      <li><strong><code>spec.syncPolicy</code></strong> answers "how aggressively should ArgoCD enforce this?" &mdash; covered in full in Sub-topic 2, because this is the field that determines whether GitOps is a background safety net or an actively enforced guarantee.</li>
+      <li><strong><code>spec.project</code></strong> groups Applications for access control and policy (which repos, which destinations, which resource kinds an Application is even allowed to reference) &mdash; a real multi-team ArgoCD install uses this heavily; for a single-team setup, <code>default</code> is a reasonable starting point.</li>
+    </ul>
+
+    <div class="what-is">
+      <span class="label">What is... why is the Application resource itself a Kubernetes object?</span>
+      It sounds circular &mdash; a Kubernetes object that describes how to
+      deploy things to Kubernetes &mdash; but it's the mechanism that makes
+      ArgoCD's own operation GitOps-compatible. Because an Application is
+      just a Custom Resource, it can itself be stored in Git and applied
+      declaratively, which is exactly what Sub-topic 4's app-of-apps
+      pattern relies on: a "parent" Application whose entire job is to
+      declare a set of "child" Applications, all version-controlled the
+      same way as everything else. There's no special, un-versioned ArgoCD
+      configuration living outside the GitOps model &mdash; the tool eats
+      its own dog food.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An Application is a Kubernetes custom resource: it declares a Git repo + path (desired state), a cluster + namespace (destination), and a sync policy (enforcement).</li>
+        <li><code>spec.source</code> is the single source of truth Session 8.3 argued for &mdash; a specific repo, ref, and path, not "whatever's currently applied."</li>
+        <li>Because Application is itself a Kubernetes object, it can live in Git too &mdash; which is exactly what makes the app-of-apps pattern (Sub-topic 4) possible.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="sync-policies">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Sync Policies &mdash; Manual, Automated, selfHeal, and Prune</h2>
+
+    <h3>Manual sync: a human reviews the diff, then clicks</h3>
+    <p>
+      With no <code>syncPolicy.automated</code> block at all, an
+      Application defaults to <strong>manual sync</strong>: ArgoCD
+      continuously compares the live cluster state against Git and shows
+      the diff, but nothing gets applied until a human explicitly runs
+      <code>argocd app sync answer-svc-prod</code> (or clicks Sync in the
+      UI) after reviewing exactly what's about to change. This is the
+      GitOps equivalent of Session 8.1's Continuous Delivery &mdash; the
+      pipeline (ArgoCD, here) prepares everything and waits for an
+      explicit release decision.
+    </p>
+
+    <h3>Automated sync: reconciliation without waiting for a human</h3>
+    <p>
+      Adding <code>syncPolicy.automated</code> (as in Sub-topic 1's
+      example) removes that gate: the moment ArgoCD detects Git has
+      changed, it applies the new desired state automatically, no human
+      approval step in between. This is the GitOps equivalent of
+      Continuous Deployment &mdash; and it comes with two commonly-paired
+      options that change what "automated" actually enforces:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">sync-policy-options.txt</span>
+      </div>
+      <pre><code>syncPolicy:
+  automated:
+    selfHeal: true    # revert any out-of-band cluster change back to match Git,
+                       # automatically, the moment ArgoCD's next reconcile loop runs
+    prune: true        # delete any resource that's no longer declared in Git,
+                       # not just apply the ones that are</code></pre>
+    </div>
+
+    <p>
+      <strong>selfHeal</strong> is Session 8.3's "continuously reconciled"
+      principle made concrete and enforced. Without it, automated sync only
+      reacts to <em>Git</em> changing &mdash; if someone runs
+      <code>kubectl edit</code> against a live resource and manually
+      changes something, ArgoCD's next reconcile loop notices the drift
+      but does nothing about it beyond flagging the Application as
+      <code>OutOfSync</code>. With <code>selfHeal: true</code>, that same
+      manual edit gets silently and automatically reverted back to
+      whatever Git says, typically within seconds to a few minutes,
+      depending on the reconcile interval.
+    </p>
+
+    <p>
+      <strong>prune</strong> controls deletions specifically: if a resource
+      that Git used to declare is removed from the manifests,
+      <code>prune: true</code> means ArgoCD deletes the corresponding live
+      resource on the next sync. Without it, removing something from Git
+      only stops ArgoCD from <em>managing</em> it &mdash; the resource
+      stays running in the cluster, orphaned, until someone notices and
+      cleans it up by hand.
+    </p>
+
+    <h3>The real trade-off: automated sync + selfHeal changes the incident-response playbook</h3>
+    <p>
+      <code>automated</code> + <code>selfHeal</code> is powerful &mdash;
+      it's the closest thing to a guarantee that "what's running matches
+      Git" ever actually holds, continuously, not just at deploy time. But
+      it means a very specific, very common habit stops working: <strong>a
+      human can no longer "just quickly patch something in the cluster to
+      fix an emergency" without the patch snapping back.</strong> That's
+      not a bug in the feature &mdash; self-healing is doing exactly what
+      it's supposed to do &mdash; but it's a real behavior change that has
+      to be understood <em>before</em> an incident, not discovered during
+      one.
+    </p>
+
+    <div class="real-world">
+      <span class="label">The Secret That Kept Coming Back</span>
+      An on-call engineer gets paged: a service is failing to authenticate
+      against a downstream API because of an expired credential. Under
+      pressure, they do what years of pre-GitOps habit trained them to do
+      &mdash; <code>kubectl edit secret api-credentials</code>, paste in a
+      fresh token, save, watch the pods pick it up, confirm the alert
+      clears. Twelve minutes later, the exact same alert fires again. The
+      fresh token is gone, replaced by the old expired one. Nothing
+      "broke" &mdash; ArgoCD's <code>selfHeal</code> did precisely what it
+      was configured to do: it noticed the live Secret no longer matched
+      what Git declared (the old, expired value, because nobody had
+      touched the actual source-of-truth manifest) and reverted it. The
+      manual patch was never going to survive contact with a reconcile
+      loop that runs every few minutes by design. The fix that actually
+      holds is the same edit, committed to the Git path this Application's
+      <code>source</code> points at, so that the "true" desired state
+      <em>is</em> the fix &mdash; at which point <code>selfHeal</code>
+      stops being the enemy and goes back to being the thing that makes
+      sure the fix, once merged, actually takes effect and stays in effect
+      everywhere, automatically.
+    </div>
+
+    <p>
+      The practical consequence: under GitOps with <code>selfHeal</code>
+      enabled, the incident-response playbook has to change &mdash;
+      <strong>fix Git, not the cluster, even during an outage.</strong>
+      That's a real cost during a live incident (a PR and a merge take
+      longer than one <code>kubectl edit</code>), but it buys something the
+      old playbook never had: the emergency fix is automatically
+      reviewable, automatically the new source of truth, and automatically
+      applied everywhere the same Application definition is used &mdash;
+      not a one-off hand-edit someone has to remember to also make
+      permanent later, and often doesn't.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Manual sync: ArgoCD shows the diff, a human explicitly triggers apply &mdash; GitOps' version of Continuous Delivery.</li>
+        <li>Automated sync: ArgoCD applies the moment Git changes, no human gate &mdash; GitOps' version of Continuous Deployment.</li>
+        <li><code>selfHeal</code> reverts out-of-band cluster changes back to match Git automatically; <code>prune</code> deletes resources no longer declared in Git.</li>
+        <li>The real trade-off: automated sync + selfHeal means "quickly patch the cluster to fix an emergency" no longer works &mdash; the incident-response playbook has to change to "fix Git, not the cluster," even mid-outage.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="health-vs-sync">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Health Checks and Sync Status &mdash; Two Different Signals</h2>
+
+    <h3>"Applied without error" is not the same claim as "actually working"</h3>
+    <p>
+      ArgoCD tracks two independent signals for every Application, and
+      conflating them is one of the most common ways a team misreads its
+      own dashboard:
+    </p>
+
+    <ul>
+      <li><strong>Sync status</strong> (<code>Synced</code> / <code>OutOfSync</code>) answers: does the live cluster state match what Git declares? This is purely a diff comparison &mdash; it's <code>Synced</code> the moment every manifest has been successfully applied via the Kubernetes API, regardless of whether anything is actually working afterward.</li>
+      <li><strong>Health status</strong> (<code>Healthy</code> / <code>Progressing</code> / <code>Degraded</code> / <code>Missing</code> / <code>Unknown</code>) answers a completely different question: is the deployed thing actually functioning? For a standard Kubernetes Deployment, ArgoCD's built-in health check waits for the ReplicaSet to reach the desired replica count <em>and</em> for those pods to actually report Ready &mdash; not just "the API accepted the apply call."</li>
+    </ul>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">sync-vs-health.txt</span>
+      </div>
+      <pre><code>$ argocd app get answer-svc-prod
+
+Sync Status:   Synced      &lt;-- manifests match Git, apply succeeded
+Health Status: Degraded    &lt;-- but the pods are crash-looping
+
+These are TWO DIFFERENT SIGNALS. A dashboard that only shows one
+of them is answering only half the question "is this deployment okay?"</code></pre>
+    </div>
+
+    <p>
+      <code>Synced</code> + <code>Degraded</code> is a completely normal,
+      very informative combination: it means "the desired state was
+      applied exactly as declared, and the desired state itself doesn't
+      work" &mdash; a bad image tag, a missing environment variable, a
+      config value that crashes the container on startup.
+      <code>OutOfSync</code> + <code>Healthy</code> is also possible and
+      just as informative: everything currently running is fine, but it no
+      longer matches what Git says it should be (classic drift, or a
+      change waiting on a manual sync). A real dashboard, and a real
+      on-call runbook, has to treat these as two axes, not one &mdash;
+      "green" only means something once you know which of the two signals
+      it's describing.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a custom health check, and why would the default ever not be enough?</span>
+      ArgoCD ships built-in health checks for standard Kubernetes types
+      (Deployment, StatefulSet, Ingress, and others) based on generic
+      signals like replica readiness. For a custom resource &mdash; or for
+      a workload where "the pod is Running" genuinely doesn't mean "this is
+      working" &mdash; ArgoCD supports a custom health check written in
+      Lua, evaluated against the live resource's status fields, returning
+      one of the same Healthy/Progressing/Degraded states. Sub-topic 4
+      covers exactly why this matters more than it sounds like it should
+      for AI-serving infrastructure specifically.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Sync status and health status are independent signals &mdash; sync answers "does live state match Git," health answers "is it actually working."</li>
+        <li><code>Synced</code> + <code>Degraded</code> means the wrong thing got applied correctly; <code>OutOfSync</code> + <code>Healthy</code> means the right thing is running but doesn't match Git anymore.</li>
+        <li>Built-in health checks (readiness, replica count) are a generic proxy for "working" &mdash; not always an accurate one, which is exactly the gap a custom health check exists to close.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="app-of-apps-ai">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. App-of-Apps, and Why Health and Promotion Mean More for AI Infrastructure</h2>
+
+    <h3>App-of-apps: an Application that manages other Applications</h3>
+    <p>
+      A single team can hand-manage a handful of Application resources
+      directly. A platform running dozens of services across multiple
+      environments needs a way to declare <em>all</em> of them consistently
+      &mdash; which is what the <strong>app-of-apps pattern</strong> does:
+      one root Application whose <code>source.path</code> points at a
+      directory containing nothing but other Application manifests.
+      Applying the root Application causes ArgoCD to create every child
+      Application it declares, each of which then syncs its own actual
+      workload manifests independently. It's the same recursive idea as
+      Terraform modules (Session 7.3) or a Kubernetes Deployment managing
+      ReplicaSets managing Pods &mdash; one declarative layer managing the
+      next one down, so that onboarding a new service means adding one
+      file to a directory, not remembering a manual <code>kubectl
+      apply</code> step nobody wrote down anywhere.
+    </p>
+
+    <h3>Why "the pod is Running" isn't enough for a model-serving Application</h3>
+    <p>
+      Sub-topic 3's default health check &mdash; replica count and pod
+      readiness &mdash; was designed for stateless web services, where
+      "the process started and is accepting connections" is a genuinely
+      reasonable proxy for "this is working." A model-serving Application
+      breaks that assumption specifically: a container can start
+      successfully, pass its liveness probe, and report <code>Running</code>
+      while the actual model weights are still loading into memory, failed
+      to load at all, or loaded onto the wrong device &mdash; none of
+      which a generic Kubernetes readiness probe was ever built to detect.
+      <strong>"The pod is Running" and "the model actually loaded and is
+      responding correctly" are different claims</strong>, the exact same
+      gap Session 8.1 described between "tests passed" and "this model is
+      safe to serve." Closing it means a custom readiness probe (an
+      endpoint the serving container exposes that actually attempts a
+      small inference and reports failure if it can't) wired into ArgoCD
+      as a custom health check &mdash; not the Kubernetes default, because
+      the Kubernetes default structurally cannot see the difference
+      between "healthy" and "quietly broken but technically running."
+    </p>
+
+    <h3>Model promotion as a reviewable, auditable Git diff</h3>
+    <p>
+      Session 8.1 introduced dev &rarr; staging &rarr; prod as environments
+      with different risk tolerance. Under GitOps, that promotion path is
+      literally implemented as separate directories (or branches) per
+      environment in the same Git repository &mdash;
+      <code>environments/dev/</code>, <code>environments/staging/</code>,
+      <code>environments/prod/</code>, each with its own Application
+      pointing at its own path, exactly like Sub-topic 1's example pointed
+      at <code>environments/prod</code>. <strong>"Promoting" a model
+      version from staging to prod is a pull request that changes one
+      line</strong> &mdash; an image tag, a checkpoint reference, a config
+      value &mdash; in the prod directory, reviewed and merged like any
+      other code change, rather than a manual deployment action someone
+      has to remember to perform correctly and consistently every single
+      time.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">promote-checkpoint.diff</span>
+      </div>
+      <pre><code>diff --git a/environments/prod/deployment.yaml b/environments/prod/deployment.yaml
+--- a/environments/prod/deployment.yaml
++++ b/environments/prod/deployment.yaml
+@@ -12,7 +12,7 @@ spec:
+       containers:
+         - name: model-server
+-          image: registry.acme.com/answer-model:checkpoint-2026-07-14
++          image: registry.acme.com/answer-model:checkpoint-2026-07-29
+           resources:
+             limits:
+               nvidia.com/gpu: "1"</code></pre>
+    </div>
+
+    <p>
+      That's the entire promotion action &mdash; one reviewable line, in a
+      pull request, with a diff a reviewer can actually read and a Git
+      history that permanently records who approved promoting exactly this
+      checkpoint and when. Whether that PR needs a human sign-off before
+      merge, an automated eval-score gate, or both is a policy decision
+      &mdash; the same kind of policy decision Session 8.1's promotion-gate
+      project asked you to design &mdash; but the mechanism carrying it out
+      is just Git, doing exactly what Git already does for code.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>App-of-apps: one root Application declares a set of child Applications, so onboarding a new service means adding a file to Git, not a manual step.</li>
+        <li>A model-serving Application's default health check ("pod is Running") can't see the difference between "model loaded and responding" and "quietly broken but technically running" &mdash; closing that gap needs a custom readiness probe wired in as a custom health check.</li>
+        <li>Model promotion across dev/staging/prod is implemented as separate directories or branches in the same repo &mdash; "promoting" is a one-line, reviewable pull request, not a manual action anyone has to remember to perform correctly.</li>
+      </ul>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: what does Flux do differently from ArgoCD?</summary>
+      <p>
+        Flux is built around the same core GitOps principles as ArgoCD
+        &mdash; Git as source of truth, an in-cluster agent that pulls and
+        reconciles &mdash; but it's structured as a set of composable
+        Kubernetes controllers (source-controller watches Git/Helm/OCI
+        repositories, kustomize-controller and helm-controller apply the
+        manifests, image-automation-controller can even open a PR
+        automatically when a new container image is published) rather than
+        one unified Application resource with a UI and CLI built in. The
+        practical difference shows up mostly in ergonomics and integration
+        style: ArgoCD tends to be reached for when a visual dashboard and a
+        single, unified resource type matter to the team; Flux tends to be
+        reached for when a team wants GitOps to compose tightly with an
+        existing Kubernetes-controller-based toolchain, or wants automated
+        image updates (a new image tag opening its own PR) as a
+        first-class built-in feature rather than a separately bolted-on
+        pipeline step. Both fully implement Session 8.3's principles; this
+        chapter's selfHeal/prune/health-check concepts all have direct Flux
+        equivalents (<code>prune</code> is Flux's default behavior on a
+        Kustomization, for instance) &mdash; the underlying trade-offs
+        described here aren't ArgoCD-specific.
+      </p>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>The Application resource declares three things</strong>: where desired state lives (<code>source</code> &mdash; repo, ref, path), where it should be applied (<code>destination</code> &mdash; cluster, namespace), and how aggressively to enforce it (<code>syncPolicy</code>).</li>
+      <li><strong>Manual sync waits for a human to review the diff and trigger apply; automated sync reconciles the moment Git changes</strong> &mdash; the same Delivery-vs-Deployment trade-off Session 8.1 introduced, now expressed as a sync policy field.</li>
+      <li><strong>selfHeal reverts out-of-band cluster changes back to match Git automatically; prune deletes resources no longer declared in Git</strong> &mdash; both are commonly paired with automated sync to make "continuously reconciled" an enforced guarantee, not just a background suggestion.</li>
+      <li><strong>Automated sync + selfHeal changes the incident-response playbook</strong>: a manual <code>kubectl edit</code> fix no longer survives the next reconcile loop &mdash; the fix has to go into Git, even mid-incident, or it gets silently reverted.</li>
+      <li><strong>Sync status and health status are two different, independent signals</strong> &mdash; <code>Synced</code> means the live state matches Git; <code>Healthy</code> means what's running is actually working. A real dashboard needs both, not just one.</li>
+      <li><strong>The app-of-apps pattern lets one root Application declare a whole set of child Applications</strong>, so onboarding a new service is a Git commit, not a manual step nobody wrote down.</li>
+      <li><strong>A model-serving Application needs a custom health check, not the Kubernetes default</strong> &mdash; "the pod is Running" can't distinguish "the model loaded and is responding correctly" from "quietly broken but technically alive."</li>
+      <li><strong>Model promotion across dev/staging/prod is a one-line, reviewable pull request</strong> &mdash; a directory-per-environment (or branch-per-environment) layout in the same Git repo, not a manual deployment action someone has to remember to perform correctly every time.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then the
+    exercise puts a real sync-policy risk assessment in your hands, no
+    ArgoCD install or cluster required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

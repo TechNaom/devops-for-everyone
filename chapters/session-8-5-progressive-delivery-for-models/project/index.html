@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.5 Project: Progressive-Delivery Policy for a Customer-Support LLM — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 8.5 — design a full progressive-delivery policy (shadow-test duration, canary steps and thresholds, rollback triggers, minimum sample sizes) for rolling out a new customer-support LLM, including a false-positive-prone small sample and a subtle subcategory regression the aggregate metrics never surface.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.5 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Progressive-Delivery Policy for a Customer-Support LLM</h1>
+  <p>
+    The Pro-path build for this session: design a <strong>complete
+    progressive-delivery policy</strong> &mdash; shadow-test duration,
+    canary steps and their thresholds, rollback triggers, and minimum
+    sample sizes &mdash; for rolling out <code>support-llm-v3</code>, a new
+    fine-tuned checkpoint for a customer-support chat product. Not new
+    code, a written policy. The Core exercise's <code>ramp_decider.py</code>
+    only ever reads three numbers per step &mdash; sample size, a blended
+    eval score, a blended negative-feedback rate. This project hands you
+    two scenarios where that's not the whole story: a small sample whose
+    bad-looking numbers can't be trusted yet, and a canary step that
+    reads as perfectly healthy in aggregate while hiding a severe
+    regression inside a 3%-of-traffic subcategory the script never
+    segments on.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement a three-outcome (PROMOTE/HOLD/ROLLBACK) decider
+                against fixed thresholds, for a single blended metric per
+                step, on a single already-designed set of steps.
+This project:   given two scenarios where a single blended metric per step
+                isn't enough -- an indefinite HOLD with no escalation path,
+                and an aggregate PROMOTE hiding a segment-level regression
+                -- design policy for the phase before the canary even
+                starts (shadow testing), for how long to wait at a step
+                that won't gather data fast enough, and for whether a
+                policy needs segmented metrics before a checker like
+                ramp_decider.py can be trusted at all.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through the <code>support-llm-v3</code> rollout and both example
+    situations, including the segment breakdown hidden inside one of the
+    JSON files. Run <a href="ramp_decider.py">ramp_decider.py</a> yourself
+    against <a href="scenario-a-small-sample.json">scenario-a-small-sample.json</a>
+    and <a href="scenario-b-subcategory-regression.json">scenario-b-subcategory-regression.json</a>
+    to see exactly what the unmodified decider does and doesn't catch, then
+    open <a href="policy-worksheet.md">policy-worksheet.md</a> and fill in
+    every placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="scenario-a-small-sample.json">scenario-a-small-sample.json (given &mdash; don't edit)</a>
+    <a href="scenario-b-subcategory-regression.json">scenario-b-subcategory-regression.json (given &mdash; don't edit)</a>
+    <a href="ramp_decider.py">ramp_decider.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A shadow-testing phase with an explicit end condition</strong> &mdash; how long it runs, what specifically it checks beyond "outputs look similar overall," and whether it should require a minimum sample per known traffic subcategory before it's considered done.</li>
+    <li><strong>Canary steps and thresholds that scale sensibly</strong> &mdash; which traffic percentages to use, whether every step needs the same minimum sample size, and a concrete answer for Scenario A: what happens when a step sits at <code>HOLD</code> for days because its traffic volume is too low to ever clear the sample-size floor on its own.</li>
+    <li><strong>Rollback triggers, including a segmented one</strong> &mdash; an additional quality signal specific to a support product, and, using Scenario B as the hard case, whether promotion should require segmented metrics per known subcategory rather than trusting one blended number per step.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what it would actually take, at the metrics-pipeline level, to feed <code>ramp_decider.py</code> (or a policy engine built around it) a per-segment breakdown instead of one blended number per step. What would need to change upstream, before any segmented rollback trigger could even run?</li>
+    <li>Consider whether your Scenario A escalation path (traffic increase to gather data faster vs. an explicitly logged longer timeline) would survive a team under real pressure to ship &mdash; what would keep "let's just bump the traffic to get more data" from becoming a way to quietly skip the sample-size check it was supposed to satisfy?</li>
+    <li>Trace through what your Part 4 general rule would actually do for a completely different kind of subcategory &mdash; not language, but account tier (free vs. enterprise) or device type. Does your segmented-metrics rule already generalize, or does it quietly assume "subcategory" means "language" somewhere?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that Scenario B isn't actually a real problem
+      &mdash; "the aggregate eval score is 0.92, well above our 0.85
+      floor, and 3% of traffic is a rounding error; we shouldn't slow down
+      a healthy rollout chasing edge cases." Using this scenario's own
+      numbers &mdash; specifically that the non-English segment's eval
+      score is 0.61, not just "somewhat lower" &mdash; explain concretely
+      why treating a severely regressed 3% subcategory as a rounding error
+      is a mistake, and what it would take for that argument to actually
+      be reasonable instead (hint: it isn't about the percentage alone).
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a progressive delivery policy for a model rollout" and getting back a generic checklist that never engages with this scenario's actual hard cases &mdash; an indefinite hold with no escalation path, and a healthy-looking aggregate number hiding a real regression in a small segment. A useful prompt has to hand over both concrete scenarios and ask explicitly for how the policy handles them, not just a list of best practices restated in the abstract.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a progressive-delivery policy for rolling out a new customer-support LLM, given these two scenarios..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it propose a time-boxed escalation
+        for a stuck HOLD rather than either an indefinite wait or a silent
+        bypass, does it require segmented metrics before trusting an
+        aggregate PROMOTE, and does its general rule (Part 4) actually
+        generalize past "language" as the example subcategory? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I'm rolling out `support-llm-v3`, a new fine-tuned checkpoint for a
+customer-support chat product, replacing the currently-serving model. I
+have a canary decider that reads a step's sample size, a blended eval
+score, and a blended negative-feedback rate versus baseline, and decides
+PROMOTE / HOLD / ROLLBACK against fixed thresholds (min sample size 500,
+eval score floor 0.85, max negative-feedback delta 2 percentage points).
+
+Two scenarios I need policy for, not just code:
+
+Scenario A: a 10%-traffic canary step has been stuck at HOLD for several
+days because absolute traffic volume to that step is too low to reach
+500 requests quickly -- eval score is 0.80 and negative feedback is 9.0%
+on the 55 requests collected so far, both look bad, but the sample is too
+small to act on either way.
+
+Scenario B: a 25%-traffic canary step has 4,000 requests, an aggregate
+eval score of 0.92, and a negative-feedback rate only half a point above
+baseline -- it reads as healthy and would PROMOTE. But within that sample,
+non-English queries were only 3% of traffic, and on just those requests
+the eval score was 0.61 -- a severe regression completely invisible in
+the blended aggregate number.
+
+Design a full progressive-delivery policy covering: (1) shadow-testing
+phase duration and what it should explicitly check for, including whether
+it needs per-subcategory sample requirements given Scenario B; (2) canary
+traffic steps and whether every step should use the same minimum sample
+size; (3) what to do about Scenario A's stuck HOLD -- propose a concrete
+time-boxed escalation path, not an indefinite wait or a silent bypass of
+the sample-size check; (4) whether promotion should require segmented
+metrics per known traffic subcategory, using Scenario B as the test case,
+and what minimum per-segment sample size that would need; (5) a general
+rule for how this policy generalizes to a completely different kind of
+subcategory in a future rollout (e.g. account tier or device type, not
+language) -- does your Scenario B answer already generalize, or does it
+implicitly assume the subcategory is language?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A canary decider that only ever reads one blended number per step is
+      exactly the setup where a model that's badly regressed for a real
+      slice of users still reads as a clean, healthy PROMOTE, because the
+      slice was small enough to disappear into the aggregate. Implementing
+      PROMOTE/HOLD/ROLLBACK against fixed thresholds is Core-path
+      knowledge; recognizing that "the aggregate number passed" is not the
+      same claim as "every meaningful slice of users is being served well,"
+      designing an escalation path for a stalled canary that doesn't quietly
+      become either an indefinite wait or a shortcut around the sample-size
+      check it was supposed to respect, and writing a segmentation rule
+      general enough to survive the next rollout's completely different
+      subcategories &mdash; that's the architect-level judgment this
+      project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

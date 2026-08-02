@@ -1,0 +1,19 @@
+{
+  "web-api": {
+    "description": "Stateless internal web API, 12 replicas -- ordinary rolling deployment is a safe default.",
+    "strategy": "rolling",
+    "total_instances": 12,
+    "steps": 6
+  },
+  "checkout-service": {
+    "description": "Payment checkout service, 6 instances -- correctness-critical and needs instant rollback, so blue-green.",
+    "strategy": "blue-green",
+    "total_instances": 6
+  },
+  "model-serving-gpu": {
+    "description": "GPU-backed model-serving fleet, 8 instances -- canary is the natural fit: small blast radius without doubling scarce GPU quota.",
+    "strategy": "canary",
+    "total_instances": 8,
+    "steps": 4
+  }
+}

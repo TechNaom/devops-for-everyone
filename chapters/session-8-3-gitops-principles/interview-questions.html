@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 8.3: GitOps Principles — strong-answer, red-flag, and follow-up breakdowns on declared vs. observed state, push vs. pull deployment, the four OpenGitOps principles, and why the audit trail matters more for AI systems, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-3" data-chapter-id="session-8-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.3 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: GitOps Principles</h1>
+  <p>
+    Interviewers reach for questions like these because "we use ArgoCD" and
+    "I can tell you exactly why pull-based deployment is a security
+    architecture decision, not just a style preference" are very different
+    claims, and the gap between them shows up fast under follow-up. Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What is GitOps, precisely, and how does it relate to the declared-state/observed-state/drift framework from Infrastructure as Code?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>GitOps is the practice of storing the declared desired state of what should be deployed — which manifests, which image versions, how many replicas — in a Git repository, and running an agent inside the cluster that continuously compares that declared state against the cluster's observed state and reconciles any difference automatically. It's the exact same declared-vs-observed-vs-drift framework Infrastructure as Code uses, applied one layer up: IaC asks whether the infrastructure that exists matches what was specified; GitOps asks whether the deployments that are actually running match what's specified. The key difference in practice is that IaC's drift check is typically periodic and often manual, while a GitOps agent's reconciliation loop runs continuously — seconds to minutes apart — for as long as the cluster exists.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing GitOps as just "storing YAML in Git" without mentioning the agent or the continuous reconciliation loop — that's necessary but not sufficient; a repo full of manifests that a human still applies by hand isn't GitOps by the OpenGitOps definition. Also a red flag: treating GitOps and IaC as unrelated concepts rather than the same underlying idea applied to different layers.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team stores its Kubernetes manifests in Git but a CI pipeline still runs `kubectl apply` against the cluster whenever they change, is that GitOps?" (Strong answer: no — the state is versioned, but it's pushed rather than pulled, and there's no in-cluster agent continuously reconciling. That setup gets you code review and an audit trail on the manifests, which is real value, but it's missing two of the four OpenGitOps principles and keeps the exact standing-credential attack surface GitOps is designed to eliminate.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain push-based vs. pull-based deployment. Why is the difference in credential exposure the strongest practical argument for GitOps, beyond "it's declarative"?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Push-based deployment means a pipeline outside the cluster holds standing, broad, cluster-write credentials and runs `kubectl apply` against the cluster itself — the credential has to be valid at all times since the pipeline can't predict exactly when the next deploy happens. Pull-based deployment inverts that: an agent inside the cluster holds only read-only credentials to a Git repository and applies changes itself, from the inside — the cluster's actual write credentials never leave the cluster at all. The security argument dominates because it's not about style — a compromised push-based credential lets an attacker deploy anything to production immediately, with zero trace anywhere in Git, since the change never touched a repository. A compromised pull-side credential is limited, at worst, to Git repository access — reviewable before merge, attributable to a specific commit and author, and revertable with one command. Declarative configuration is valuable on its own, but it doesn't shrink the attack surface the way inverting who initiates the change does.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Explaining push vs. pull purely in terms of "who runs the command" without connecting it to credential exposure and blast radius. Also a red flag: claiming push-based deployment is simply "wrong" — it's the default nearly every CI/CD pipeline uses, and the point isn't that it's incompetent, it's that it carries a structurally larger attack surface that GitOps specifically eliminates.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does pull-based deployment eliminate the risk of a bad deploy reaching production, or does it just change what a compromised credential can do?" (Strong answer: the latter — GitOps doesn't prevent a legitimate, reviewed, malicious-looking-in-hindsight commit from being deployed; it changes what an attacker who doesn't have legitimate access can accomplish. A bad actor with genuine merge access to the deploy repo can still cause harm — GitOps's value is specifically that the credential surface that could bypass review entirely shrinks to almost nothing.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Name and explain the four OpenGitOps principles. Why does dropping any one of them undermine the value of the other three?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Declarative — desired state is expressed as a specification of what should exist, not a script of steps. Versioned and Immutable — that state lives in Git, giving a full audit trail and instant rollback via `git revert`. Pulled Automatically — agents retrieve the desired state themselves; nothing external pushes changes in. Continuously Reconciled — agents continuously compare actual state against desired state and correct drift automatically, on an ongoing loop rather than a schedule. They depend on each other: declarative state that isn't versioned has no audit trail at all. Versioned state that's pushed rather than pulled reintroduces the standing-credential attack surface GitOps exists to remove. Automatically pulled state that isn't continuously reconciled just degrades back into a periodic manual drift check, drifting silently between passes. All four together are what make "what's running matches Git, continuously, provably" actually true instead of aspirational.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Listing the four principles from memory without being able to explain what breaks if one is missing — that's the actual test of understanding versus memorization. Also a red flag: conflating "peer review required on the deploy repo" with one of the four principles — code review is a common and valuable practice layered on top of a GitOps setup, but it isn't part of the formal OpenGitOps definition itself.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A team's ArgoCD instance is configured to only sync when someone manually clicks 'Sync' in the UI, rather than automatically. Does that setup still satisfy all four principles?" (Strong answer: no — it's declarative, versioned, and the agent does pull from Git rather than being pushed to, but it isn't continuously reconciled if a human has to trigger every sync. That's a legitimate, common configuration for teams that want a human gate before production changes, but it trades away principle 4, and it's worth being explicit that the trade was made on purpose rather than assuming "we use ArgoCD" automatically means all four principles are satisfied.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A CI/CD pipeline's deploy credential leaks. Walk through what an attacker can actually do under a push-based setup versus a pull-based GitOps setup.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Under push-based deployment, the leaked credential is a live kubeconfig or service-account token with standing write access to the production cluster. An attacker uses it to run `kubectl apply` directly against the cluster, deploying a malicious image or altering running workloads. Nothing about this touches Git at all — there's no commit, no diff, no reviewer, no record — the only way anyone finds out is by noticing the cluster behaving unexpectedly, after the fact. Under pull-based GitOps, the pipeline was never handed cluster credentials in the first place, because it never needed them — the in-cluster agent holds those, and they never leave the cluster. If the leaked credential happens to include write access to the deploy repository, the attacker's only path to changing the cluster is a Git commit, which is reviewable before merge under branch protection, and even once merged is a specific, attributable, revertable commit sitting permanently in `git log`. Same leak, two very different outcomes — one is an untraceable production compromise, the other is a visible, reversible incident.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying GitOps makes credential leaks "not a problem" — it doesn't eliminate risk, it changes what a leaked credential can accomplish and how visible any resulting change is. Also a red flag: not addressing what happens if the leaked credential does include Git write access — a strong answer engages with that case rather than assuming GitOps credentials are always read-only in every real setup.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would make this scenario worse under a pull-based setup — is there any version of a leaked credential that's just as bad as the push-based case?" (Strong answer: yes — if the deploy repo's branch protection is weak or absent, so a leaked write-capable credential can push directly to the branch the agent syncs from with no required review, the visible-and-revertable advantage shrinks a lot; it's still logged in Git and revertable, but the "reviewed before merge" protection depends on branch rules actually being enforced, not just on the architecture being pull-based.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why does GitOps's audit trail matter more for a model deployment than for a typical stateless web service?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Three compounding reasons. First, "what was serving production at a specific moment" is a harder question to reconstruct for a model than for typical code — a customer complaint about a bad answer needs an exact checkpoint, prompt template, and serving configuration to investigate against, and under GitOps that's a direct `git log`/`git blame` question on the deployment manifest rather than an inference from logs or memory. Second, model deployments increasingly need to satisfy a standing compliance or safety requirement — who approved deploying which model version, and when — and under GitOps that audit trail is a structural side effect of Git's own history (a required-reviewer rule means the approval *is* the merged pull request) rather than a separate record someone has to remember to maintain. Third, continuous drift correction matters more when what's drifting is which model is actually answering real users — a model silently continuing to serve an old, regressed checkpoint because a manual rollback never got written back into Git is a more consequential form of drift than most infrastructure misconfigurations.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Giving a generic "audit trails are good" answer without naming the specific mechanism — the git-log-as-investigation-tool point, the audit-trail-as-structural-side-effect point, or the drift-consequence point. Also a red flag: implying GitOps itself decides whether a model version is safe to deploy — it doesn't; that's the evaluation gate's job (Session 8.1). GitOps guarantees that whatever was decided is what's actually running.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does this mean GitOps replaces the need for an evaluation gate before promoting a new model version?" (Strong answer: no — they solve different problems and a mature pipeline needs both. The evaluation gate decides whether a version should be promoted at all, made once, before the change reaches Git. GitOps guarantees that once a version is declared in Git, the cluster actually matches that declaration, continuously, for as long as it's declared — it says nothing about whether the declared version was a good choice in the first place.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A GitOps agent runs <code>____</code> the cluster and continuously reconciles Git's declared state against the cluster's observed state.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="inside" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> __________-based deployment means an external pipeline holds standing cluster-write credentials; __________-based deployment means an in-cluster agent holds only read-only Git credentials.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="Push,push,Pull,pull" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The four OpenGitOps principles: Declarative, Versioned and Immutable, Pulled Automatically, and Continuously <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="Reconciled,reconciled" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A compromised pull-side credential is limited, at worst, to a reviewable and <code>____</code> Git commit &mdash; not a live cluster-admin credential.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="revertable,reversible" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> GitOps doesn't replace Session 8.1's <code>____</code> gate &mdash; that decides whether a version should be promoted; GitOps guarantees the cluster matches whatever was decided.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="evaluation" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through declared vs. observed state, push vs. pull, and the four OpenGitOps principles in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why pull-based shrinks attack surface, what breaks if one of the four principles is dropped, why the audit trail matters more for a model release), not just "we use ArgoCD" &mdash; always be ready to trace a hypothetical credential leak through to a concrete answer of what an attacker can and can't do, the way the Pro-path project's RBAC design work does.</li>
+    <li>Pair this set with Session 8.4's ArgoCD/Flux questions next, since this session's four principles are exactly what those tools are built to implement in practice.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-8-4-argocd-flux-in-practice/lesson.html">Session 8.4: ArgoCD &amp; Flux &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

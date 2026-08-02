@@ -1,0 +1,10 @@
+{
+  "pr_id": "PR-4821",
+  "target_environment": "prod",
+  "change_type": "app",
+  "description": "Fix a timeout bug in the request-routing layer in front of the model server",
+  "files_changed": ["environments/prod/deployment.yaml (env var TIMEOUT_MS: 3000 -> 8000)"],
+  "eval_score_delta": null,
+  "canary_tested": null,
+  "reviewers_required": 1
+}

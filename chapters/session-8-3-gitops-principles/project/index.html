@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.3 Project: RBAC and Repo-Structure Policy for a Multi-Team GitOps Setup — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 8.3 — design who can merge to which paths in a shared deploy repo, what requires a second approver, and how a model-version promotion to prod should be gated in the Git workflow itself, since merging IS the deploy under GitOps.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-8-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 8.3 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>RBAC and Repo-Structure Policy for a Multi-Team GitOps Setup</h1>
+  <p>
+    The Pro-path build for this session: design the <strong>RBAC and
+    repo-structure policy for a multi-team GitOps setup sharing one
+    cluster</strong> &mdash; not new code, a written policy that decides
+    who can merge to which paths in the deploy repository, what requires a
+    second approver, and specifically how a model-version promotion to
+    production should be gated in the Git workflow itself. The Core
+    exercise's <code>reconcile.py</code> only ever asks "what action does
+    the agent take given these two states." This project hands you the
+    question that comes before that: under GitOps, merging a pull request
+    <em>is</em> the deploy &mdash; there's no separate approval step after
+    the merge button is clicked &mdash; so who's allowed to click it, and
+    under what conditions, is the entire safety model.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given a declared state and an observed state, compute what
+                a GitOps agent would DO about the difference -- CREATE,
+                UPDATE, DELETE, or no-op.
+This project:   given a shared repo across three teams and six proposed
+                pull requests, decide who should be ALLOWED to make each
+                change reach that declared state in the first place --
+                reasoning about path ownership, why a model-version
+                promotion to prod needs a fundamentally different gate
+                than a routine change from the same team, why bundling
+                two teams' changes into one PR is dangerous even when
+                each change is individually fine, and why a change to
+                the GitOps agent's OWN trust configuration deserves more
+                scrutiny than any ordinary deployment change.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="repo-layout.txt">repo-layout.txt</a> first to see how
+    the repo is structured across teams and environments, then
+    <a href="scenario.md">scenario.md</a> in full &mdash; it walks through
+    all six pull requests, including the model-promotion PR the whole
+    project centers on. Run
+    <a href="reconcile.py">reconcile.py</a> yourself against
+    <a href="pr3-model-promotion-desired-state.json">pr3-model-promotion-desired-state.json</a>
+    and <a href="prod-cluster-state.json">prod-cluster-state.json</a> to
+    see exactly what happens the instant that PR merges, then open
+    <a href="policy-worksheet.md">policy-worksheet.md</a> and fill in
+    every placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="repo-layout.txt">repo-layout.txt</a>
+    <a href="scenario.md">scenario.md</a>
+    <a href="pr3-model-promotion-desired-state.json">pr3-model-promotion-desired-state.json (given &mdash; don't edit)</a>
+    <a href="prod-cluster-state.json">prod-cluster-state.json (given &mdash; don't edit)</a>
+    <a href="reconcile.py">reconcile.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A decision for each of this scenario's 6 pull requests</strong> &mdash; AUTO-MERGEABLE, REQUIRES SECOND APPROVER, BLOCKED&mdash;WRONG PATH, or BLOCKED&mdash;MUST SPLIT &mdash; with a one- or two-sentence justification for each, including the hard case: a model-version promotion straight to prod, from the team that legitimately owns the service.</li>
+    <li><strong>General rules that generalize past this scenario's specific PRs</strong> &mdash; a policy that only covers today's 6 PRs is useless the moment a different one shows up next month. State a rule per category: path ownership enforcement, environment-based approval tiers, model-artifact prod promotions specifically, cross-team bundled PRs, and changes to the GitOps agent's own trust configuration.</li>
+    <li><strong>An honest accounting of what repo structure and CODEOWNERS alone can and can't express</strong> &mdash; plain path-based ownership can enforce <em>who</em> may approve a change to a given path, but has no concept of <em>what kind</em> of change is being made within a path a team already owns. Decide what has to layer on top to close that gap for a case like the model-promotion PR.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out exactly what evidence a model-promotion PR should be required to carry before merge &mdash; an eval-gate result reference from Session 8.1, a specific reviewer role distinct from "any second engineer on the team," or both. Where would that evidence actually live in the PR itself, so the audit trail this session's Sub-topic 4 describes is genuinely present, not assumed?</li>
+    <li>Consider whether your policy would survive a `data`-team engineer's GitHub account being compromised &mdash; walk through exactly what a compromised account is limited to under your rules, across all six PR types, and whether any path in your policy still lets a compromised low-privilege account cause `ml-platform`-level or repo-trust-level damage.</li>
+    <li>Trace through what would happen if a fourth team joined the cluster next quarter with its own model-serving deployment. Does your policy's general rules (Part 2 of the worksheet) already cover that team, or do they only work because you were implicitly thinking about `ml-platform`, `web`, and `data` specifically?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest, safest policy is "every single
+      PR touching <code>environments/prod/*</code>, regardless of team or
+      content, requires two approvals from anyone on the platform team,
+      no exceptions." Using this scenario's own six pull requests &mdash;
+      specifically PR 4's routine staging change and PR 3's model-version
+      promotion &mdash; explain concretely why a single environment-wide
+      rule like this is both too strict in one direction and too loose in
+      another, and what a better-designed policy needs to condition on
+      instead of the environment alone.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "an RBAC policy for a GitOps repo" and getting back a generic environment-tiered approval table that doesn't actually engage with this scenario's hardest case &mdash; a PR that's a completely legitimate, in-team, own-path change that still needs a fundamentally different kind of review because of what it changes (a model's image version), not because of who's making the change or which environment it targets. A useful prompt has to hand over the specific PRs, including the ones where a purely environment-based or purely team-based rule gets the wrong answer, and ask explicitly for how the review requirement should be conditioned on the kind of change, not just where it targets.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design an RBAC and repo-structure policy for a shared GitOps deploy repo across 3 teams, given these 6 pull requests..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it treat path ownership as
+        mechanical rather than trust-based, does it condition the model-
+        promotion gate on the KIND of change rather than just the
+        environment, does it block PR 5's bundled-path case outright rather
+        than waving it through as "probably fine," and does it single out
+        changes to the agent's own trust configuration (PR 6) for review
+        above and beyond a normal prod change? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run a GitOps deploy repo shared by 3 teams on one cluster: ml-platform
+(owns answer-svc and reranker-svc, both model-serving deployments),
+web (owns web-frontend), and data (owns batch-worker). The repo is
+structured as environments/{dev,staging,prod}/{team}/{service}.yaml, plus
+a repo-level argocd/application.yaml that tells the in-cluster GitOps
+agent which repo/branch/path to sync from. A single ArgoCD agent watches
+this whole repo -- merging a PR to the synced branch IS the deploy, with
+no separate approval step afterward.
+
+Here are 6 pull requests: (1) web team, own path, dev, routine image bump;
+(2) web team engineer editing ml-platform's prod answer-svc.yaml directly,
+bumping replicas to fix a cross-team issue they diagnosed; (3) ml-platform,
+own path, prod, promoting answer-svc's image from v2.4.1 to v2.5.0 (a
+model-version promotion); (4) ml-platform, own path, staging, a routine
+replica-count scale-up for reranker-svc; (5) data team PR that bundles a
+routine batch-worker change with an edit to ml-platform's prod
+answer-svc.yaml "as a quick related fix"; (6) ml-platform engineer opening
+a PR to change argocd/application.yaml itself.
+
+Design an RBAC and repo-structure policy that decides, for each PR:
+AUTO-MERGEABLE, REQUIRES SECOND APPROVER (and from what role,
+specifically), BLOCKED-WRONG PATH, or BLOCKED-MUST SPLIT. Then give
+general rules that would generalize to PRs not on this list, covering:
+path ownership enforcement (mechanical CODEOWNERS vs. review discipline),
+whether the approval bar should track environment alone or the kind of
+change too, what a model-artifact image-version promotion to prod
+specifically needs to carry in the PR before merge given that merging IS
+the deploy, whether cross-team bundled PRs should ever be allowed, and
+why a change to argocd/application.yaml deserves review from outside any
+single product team. Also explain what plain directory-based CODEOWNERS
+enforcement structurally CANNOT express on its own, and what has to layer
+on top to close that gap.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A GitOps setup that treats "who can merge to the deploy repo" as an
+      afterthought is exactly the setup where a well-intentioned
+      cross-team edit, a routine-looking bundled PR, or a change to the
+      agent's own trust configuration quietly becomes a production
+      incident &mdash; not because anyone acted maliciously, but because
+      nothing in the review process was designed to catch it before the
+      merge button did the deploying. Writing a reconciliation simulator
+      is Core-path knowledge; recognizing that under GitOps, code review
+      <em>is</em> the release gate, designing path ownership that's
+      mechanical rather than trust-based, and building a distinct,
+      evidence-carrying review path for the one category of change that
+      most needs it &mdash; a model-version promotion straight to
+      production &mdash; is the architect-level judgment this project is
+      built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

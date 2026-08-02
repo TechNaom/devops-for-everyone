@@ -1,0 +1,50 @@
+[
+  {
+    "name": "web-frontend-dev",
+    "target_environment": "dev",
+    "automated_sync": true,
+    "self_heal": true,
+    "prune": true,
+    "health_check_configured": true
+  },
+  {
+    "name": "web-frontend-prod",
+    "target_environment": "prod",
+    "automated_sync": true,
+    "self_heal": false,
+    "prune": true,
+    "health_check_configured": true
+  },
+  {
+    "name": "model-server-prod",
+    "target_environment": "prod",
+    "automated_sync": true,
+    "self_heal": true,
+    "prune": false,
+    "health_check_configured": false
+  },
+  {
+    "name": "batch-job-staging",
+    "target_environment": "staging",
+    "automated_sync": false,
+    "self_heal": false,
+    "prune": true,
+    "health_check_configured": false
+  },
+  {
+    "name": "internal-tool-dev",
+    "target_environment": "dev",
+    "automated_sync": false,
+    "self_heal": false,
+    "prune": false,
+    "health_check_configured": false
+  },
+  {
+    "name": "payments-api-prod",
+    "target_environment": "prod",
+    "automated_sync": true,
+    "self_heal": true,
+    "prune": true,
+    "health_check_configured": true
+  }
+]
