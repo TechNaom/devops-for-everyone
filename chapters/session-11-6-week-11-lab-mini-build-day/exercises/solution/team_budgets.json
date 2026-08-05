@@ -1,0 +1,9 @@
+{
+  "period_label": "August 2026 (partial, days 1-5)",
+  "unattributed_warn_threshold_pct": 5.0,
+  "teams": {
+    "search-relevance": {"monthly_budget_usd": 50.0},
+    "recommendations": {"monthly_budget_usd": 150.0},
+    "platform-ml": {"monthly_budget_usd": 40.0}
+  }
+}

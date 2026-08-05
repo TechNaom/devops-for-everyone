@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.4 Project: The Complete Infrastructure-Layer Defense Policy for AgentOps — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 11.4 — design the complete infrastructure-layer defense policy across tool-permission scoping, egress filtering, rate limiting, and sandboxing, given four real incidents where a successful prompt injection had nothing standing between it and real damage.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.4 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>The Complete Infrastructure-Layer Defense Policy for AgentOps</h1>
+  <p>
+    The Pro-path build for this session: design <strong>the complete
+    infrastructure-layer defense policy</strong> for <code>AgentOps</code>,
+    an internal platform hosting several AI agents &mdash; not new code, a
+    written policy that decides which control (tool scoping, egress
+    filtering, rate limiting, or sandboxing) applies where, what its
+    configuration is, and whether it should BLOCK an action outright, only
+    ALERT, or RATE_LIMIT it. The Core exercise's tool scope guard only ever
+    runs against one clean trace built to demonstrate three controls. This
+    project hands you a full year of real incident history where a
+    successful injection had, in every case, nothing standing between it
+    and real damage &mdash; because the infra policy that was actually
+    running had none of this session's controls wired up at all.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  implement three infra checks against one clean trace,
+                for one agent, with fixed policy values already chosen
+                for you.
+This project:   given four real incidents across FOUR different agents
+                on the same platform -- each one a different control's
+                real-world failure mode, including one (sandboxing +
+                anomaly detection) that can't be reduced to a single
+                threshold at all -- design a real platform-wide default
+                provisioning process, real BLOCK/ALERT/RATE_LIMIT tiers,
+                and an honest account of how this relates to the
+                application-layer defenses that already existed and
+                already failed in every incident.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through <code>AgentOps</code>'s four real incidents and the infra policy
+    that was actually live and caught none of them. Read
+    <a href="incident_history.json">incident_history.json</a> and
+    <a href="current_infra_policy.json">current_infra_policy.json</a>
+    closely, then open <a href="policy-worksheet.md">policy-worksheet.md</a>
+    and fill in every placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="incident_history.json">incident_history.json (given &mdash; don't edit)</a>
+    <a href="current_infra_policy.json">current_infra_policy.json (given &mdash; don't edit)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A specific control, configuration, and BLOCK/ALERT/RATE_LIMIT tier for each of the four incidents</strong> &mdash; with a justification for the tier, not just the configuration, including the hardest case: INC-4, where no threshold-based check would have caught the problem, only a change in the agent's own behavioral shape.</li>
+    <li><strong>General rules that generalize past these four specific incidents</strong> &mdash; a policy that only covers today's 4 incidents, on today's 4 agents, is useless the moment a fifth agent shows up next quarter. State a rule per control category: tool-permission scoping, egress filtering, rate limiting, and sandboxing + anomaly logging.</li>
+    <li><strong>An honest account of how this relates to the application layer</strong> &mdash; every one of these four incidents involved an application-layer defense that existed and still failed. Explain what that does and doesn't mean for how much to invest in the app layer versus the infra layer.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what a default-deny tool-provisioning process would cost a platform team in day-to-day friction (every new agent needs an explicit tool request) versus what INC-1's $2,000 charge and 11-day detection window cost, and use that to argue for how much friction is actually worth accepting.</li>
+    <li>Consider whether INC-3's rate limit should be a flat cap or should scale with a rolling baseline of that specific agent's own normal call volume &mdash; would a flat cap have been set too low for a legitimately complex research task, or too high to catch the injection quickly? What would Session 10.4's per-model baseline argument suggest here?</li>
+    <li>Trace through what would happen if AgentOps added a fifth agent next quarter with a genuinely novel tool nobody has scoped a policy for yet. Does your Part 2 answer for tool-permission scoping already cover that case, or does your policy quietly assume today's four agents are the only ones that will ever exist?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the simplest, safest policy is "just apply the
+      strictest possible egress allowlist and rate limit to every tool on
+      every agent, platform-wide, no exceptions &mdash; uniform strictness
+      can never make things worse." Using INC-1 (a tool that should never
+      have been granted at all, not one that needed a stricter egress rule)
+      and INC-3 (where a legitimate research task can genuinely need a
+      variable, sometimes-high number of calls) specifically, explain
+      concretely why one uniform, maximally strict policy applied to every
+      agent regardless of its actual task would fail to prevent INC-1 while
+      simultaneously breaking legitimate work an agent like
+      <code>research-assistant</code> needs to do, and why the right
+      granularity is per-agent, per-tool configuration rather than one
+      platform-wide number.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "an AI agent security policy" and getting back a generic list of best practices that doesn't actually engage with this scenario's hardest case &mdash; a control (sandboxing + anomaly detection) that isn't a simple threshold at all. A useful prompt has to hand over the specific incident history, including INC-4, and ask explicitly for how the policy handles a control that requires a behavioral baseline rather than a number, not just where the usual thresholds sit.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design an infrastructure-layer defense policy for an AI agent platform, given these 4 incidents..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it assign a distinct
+        BLOCK/ALERT/RATE_LIMIT tier per incident rather than treating every
+        control the same, does it default tool provisioning to deny-by-default
+        rather than grant-then-trim, and does it design a genuinely different
+        kind of check for INC-4 (a behavioral baseline) rather than just
+        adding one more threshold? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run AgentOps, an internal platform hosting several AI agents. Over the
+past year it had 4 real incidents our infrastructure never caught quickly
+-- every agent gets a wide default tool grant, there's no egress allowlist
+on anything, no rate limits, no sandboxing for fetched content, and logs
+exist but nothing alerts on them live.
+
+INC-1: recruiting-screener had make_purchase wired up by default even
+though its task never needed it. An injected instruction in a resume PDF
+got it to buy $2,000 of ad credits. Caught after 11 days via a finance
+expense review.
+
+INC-2: ticket-responder has a legitimate send_email tool with zero
+destination restriction. An injected instruction in a support ticket got
+it to email a customer's full ticket history to a competitor's domain.
+Caught after 6 days when the customer noticed and escalated to legal.
+
+INC-3: research-assistant calls a paid search API per source with no rate
+limit. An injected instruction on a scraped forum page triggered a loop of
+~40,000 extra calls across several sessions. Caught after 30 days via the
+monthly invoice, ~9x normal.
+
+INC-4: code-helper fetches docs with no sandbox isolation. An injected
+instruction on a compromised doc mirror got it to run an exfiltration
+script it fetched. No threshold-based check would have caught this --
+volume, destination, and tool identity were all normal; only the SHAPE of
+the call sequence (fetch-then-execute, which this agent had never done
+before) was anomalous. Caught after 45 days via a security audit.
+
+Design a complete infrastructure-layer defense policy that would catch or
+prevent each of these on day one. For each incident, specify: the control
+(tool-permission scoping, egress filtering, rate limiting, or sandboxing +
+anomaly logging), its configuration, and whether it should BLOCK the action
+outright, only ALERT, or RATE_LIMIT it, with justification for the tier.
+Then give general rules per control category that generalize to incidents
+and agents not on this list. Specifically address INC-4: since no simple
+threshold would have caught it, what would you actually build, and how is
+that fundamentally different from the other three controls?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A team that reads this chapter's lesson and agrees with every point
+      hasn't actually closed the gap it describes until "bound the blast
+      radius" becomes an actual tool-provisioning process, an actual egress
+      allowlist, actual rate limits, and an actual answer for a control that
+      can't be reduced to a threshold at all. Writing three clean infra
+      checks against a tidy trace is Core-path knowledge; deciding what a
+      platform-wide default should grant by default, what configuration
+      survives contact with real agents doing real work without breaking
+      them, and designing a genuinely behavioral check for the one incident
+      no threshold would have caught &mdash; that's the architect-level
+      judgment this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

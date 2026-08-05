@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.5 FinOps for AI — DevOps for Everyone</title>
+<meta name="description" content="Why AI infrastructure cost is structurally different from typical cloud cost — the idle-GPU problem and variable token-metered pricing — GPU cost optimization (spot instances, right-sizing, batching, autoscale-to-zero), token-cost attribution, and the real showback-vs-chargeback trade-off.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.5</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>FinOps for AI</h1>
+  <p><em>Sessions 11.1&ndash;11.4 secured AI infrastructure. This chapter covers a different kind of risk that gets far less attention until it's already expensive: cost. AI infrastructure cost isn't just cloud cost with a bigger number attached &mdash; a GPU sitting at 15% utilization costs almost exactly what it costs at 95%, and a token-metered API call's cost genuinely varies request to request in a way flat compute cost never did. This chapter covers why that structure is different, how to optimize GPU spend given it, and how to turn one opaque bill into something a specific team can actually own.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#structurally-different">1. Why AI Infrastructure Cost Is Structurally Different</a>
+    <a href="#gpu-cost-optimization">2. GPU Cost Optimization</a>
+    <a href="#token-cost-attribution">3. Token-Cost Attribution</a>
+    <a href="#showback-chargeback">4. Showback vs. Chargeback</a>
+  </nav>
+
+  <div class="hook">
+    A GPU running at 15% utilization costs almost exactly what it costs at
+    95% &mdash; there's no cheap idle mode the way there is for a CPU
+    fleet that autoscales itself down overnight. An LLM API call's cost
+    varies request to request based on actual token counts, so "cost per
+    request" isn't a number you can estimate once and reuse. This chapter
+    is about optimizing GPU spend given that structure, and turning one
+    opaque monthly bill into a set of numbers specific teams can actually
+    be held accountable for.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="structurally-different">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Why AI Infrastructure Cost Is Structurally Different</h2>
+
+    <h3>The idle-GPU problem</h3>
+    <p>
+      A typical CPU-based web service scales cheaply with load: traffic
+      drops overnight, an autoscaler shrinks the fleet from 20 replicas to
+      2, and the bill shrinks with it &mdash; the infrastructure's cost
+      roughly tracks its usage. A GPU-backed model-serving pod does not
+      behave this way by default. An on-demand A100 instance costs the
+      same <strong>whether it's serving 95% of its compute capacity or 15%
+      of it</strong> &mdash; the meter runs on wall-clock time the instance
+      is allocated, not on how much of the chip is actually doing useful
+      work. A GPU node running at $3.60/hr costs $86.40/day and roughly
+      $2,592/month regardless of whether it's constantly saturated or
+      mostly idle waiting for the next request. This is the single most
+      important structural fact in AI FinOps: <strong>idle GPU capacity is
+      not cheap idle capacity &mdash; it's full-price idle capacity</strong>,
+      and a team that manages GPU spend with CPU-era intuitions ("traffic's
+      low right now, we're probably fine") is quietly paying full price for
+      capacity nobody is using.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... GPU utilization, precisely, in a cost context?</span>
+      GPU utilization here means the percentage of the GPU's compute (and
+      often, separately, its memory bandwidth) actually doing useful
+      inference work at a given moment, versus sitting idle waiting for the
+      next request or the next batch to fill. A GPU allocated to a service
+      but running at 15% utilization is not "15% as expensive" as one
+      running at 95% &mdash; the instance's hourly cost is fixed the moment
+      it's provisioned, so utilization is really a measure of how much of
+      that fixed cost is buying real work versus buying nothing. Every
+      optimization technique in Sub-topic 2 &mdash; right-sizing, batching,
+      autoscaling to zero &mdash; is, underneath, a different strategy for
+      closing the gap between allocated capacity and utilized capacity.
+    </div>
+
+    <h3>Token-metered cost is variable in a way flat compute cost never was</h3>
+    <p>
+      The second structural difference sits on the API-consumption side. A
+      traditional service's cost per request is roughly fixed &mdash; the
+      same endpoint doing roughly the same work costs roughly the same
+      amount of compute-seconds every time it's called. An LLM API call's
+      cost is <strong>genuinely variable per request</strong>, because it's
+      billed by token count, and token count depends on what's actually in
+      that specific request: a short factual question costs a fraction of a
+      cent, while a request carrying thousands of tokens of retrieved
+      context and generating a long structured response can cost 50-100x
+      more, on the same endpoint, same model, same team. "Cost per request"
+      stops being a number you can estimate once from a load test and
+      reuse &mdash; it's a distribution, and a wide one, which means
+      monitoring "average cost per request" alone can hide a small number
+      of extremely expensive outlier requests driving a disproportionate
+      share of the bill.
+    </p>
+
+    <div class="real-world">
+      <span class="label">A concrete token-cost calculation</span>
+      A model API prices input tokens at $0.50 per million and output
+      tokens at $1.50 per million &mdash; a realistic order of magnitude
+      for a mid-tier hosted model. A single request with a 3,000-token
+      prompt (system instructions plus retrieved context) and an 800-token
+      response costs: (3,000 / 1,000,000) &times; $0.50 = $0.0015 for
+      input, plus (800 / 1,000,000) &times; $1.50 = $0.0012 for output, for
+      a total of <strong>$0.0027 per request</strong> &mdash; well under a
+      third of a cent. That looks negligible until it's multiplied by
+      volume: 50,000 of these requests in a day is $135/day, or roughly
+      $4,050/month, from what still reads, at the single-request level,
+      like an inconsequential number. Compare a second, much
+      shorter-context feature on the same API &mdash; a 500-token prompt
+      and 150-token response, costing $0.000475/request &mdash; run
+      200,000 times a day: $95/day. Both features roll up into the same
+      aggregate "LLM API bill" line item unless something breaks it apart,
+      and the aggregate number alone can't tell you that the
+      <em>first</em> feature, despite 4x fewer requests, is actually the
+      more expensive one to operate.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A GPU costs roughly the same whether it's 15% or 95% utilized &mdash; idle GPU capacity is full-price idle capacity, unlike a CPU fleet that autoscales its cost down with its load.</li>
+        <li>Token-metered API cost is genuinely variable per request, driven by how many tokens that specific request actually used &mdash; "cost per request" is a wide distribution, not a roughly-fixed number the way a traditional endpoint's compute cost is.</li>
+        <li>A worked example: a request costing $0.0027 looks negligible alone, but at 50,000 requests/day that's $4,050/month &mdash; and a second feature with 4x more requests can still cost less overall, a fact the aggregate bill alone can't show.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="gpu-cost-optimization">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. GPU Cost Optimization</h2>
+
+    <p>
+      Given Sub-topic 1's structural problem &mdash; allocated GPU capacity
+      costs full price whether or not it's being used &mdash; GPU cost
+      optimization is really four different strategies for closing the gap
+      between what's allocated and what's actually used.
+    </p>
+
+    <h3>Spot / preemptible instances</h3>
+    <p>
+      Cloud providers sell spare GPU capacity at a steep discount &mdash;
+      often 60-70% off on-demand pricing &mdash; with the catch that it can
+      be reclaimed on short notice (commonly around two minutes) if the
+      provider needs the capacity back. An A100 at $3.60/hr on-demand might
+      be available as spot capacity around $1.25/hr. This is close to free
+      money for <strong>stateless, checkpointable batch workloads</strong>
+      &mdash; nightly fine-tuning jobs, offline evaluation runs, bulk
+      embedding generation &mdash; where a reclaimed instance just means
+      resuming from the last checkpoint on a new node. It's a much riskier
+      default for latency-sensitive, real-time serving, where an instance
+      disappearing mid-request without a warm fallback pool turns a cost
+      optimization into an availability incident.
+    </p>
+
+    <h3>Right-sizing instance type to model size</h3>
+    <p>
+      Provisioning an 80GB A100 to serve a 7B-parameter model that needs
+      roughly 16GB of VRAM wastes the other 64GB of capacity that a smaller
+      instance type, or a second and third model replica packed onto the
+      same card, could otherwise be using. Right-sizing means matching the
+      GPU's memory and compute profile to what the model actually needs
+      &mdash; serving that same 7B model on a 24GB A10G instance at roughly
+      a third of the A100's hourly cost, or packing multiple lighter models
+      onto shared A100 capacity instead of giving each one its own full
+      card. The failure mode this corrects is the same instinct that
+      over-provisions CPU instances "to be safe" &mdash; except the cost of
+      over-provisioning a GPU is much larger in absolute dollar terms per
+      unit of waste.
+    </p>
+
+    <h3>Batching to raise utilization</h3>
+    <p>
+      Serving inference requests one at a time &mdash; as they arrive, no
+      grouping &mdash; leaves a GPU doing a lot of waiting relative to
+      computing, because a single request rarely saturates the chip's
+      parallel compute capacity. Batching groups multiple requests together
+      into a single forward pass, dramatically raising the amount of useful
+      work happening per unit of allocated GPU time.
+    </p>
+
+    <div class="real-world">
+      <span class="label">A concrete before/after batching calculation</span>
+      An A100 at $3.60/hr, serving requests unbatched, handles roughly 500
+      requests/hour at around 20% GPU utilization &mdash; most of the
+      chip's capacity sits idle between individual requests. Cost per
+      request: $3.60 / 500 = <strong>$0.0072/request</strong>. The same
+      GPU, same model, with requests grouped into batches of 16 before each
+      forward pass, handles roughly 2,000 requests/hour at around 78%
+      utilization. Cost per request: $3.60 / 2,000 =
+      <strong>$0.0018/request</strong> &mdash; a 4x reduction, tracking
+      almost exactly the roughly 4x increase in utilization, because the
+      GPU's fixed hourly cost is now buying four times as much completed
+      work. The trade-off batching introduces is latency: a request now
+      waits, at most, for its batch to fill (or a timeout to trigger)
+      before processing starts, so batching is a genuine throughput/latency
+      trade a team has to make deliberately, tuned to how latency-sensitive
+      the specific endpoint actually is &mdash; not applied uniformly
+      everywhere by default.
+    </div>
+
+    <h3>Autoscaling GPU pools down to zero when idle</h3>
+    <p>
+      The most direct fix to the idle-GPU problem is not letting a GPU sit
+      idle at all: scaling the pool down to zero instances when there's no
+      traffic to serve, rather than keeping a minimum warm fleet around the
+      clock "just in case." A GPU pool backing a nightly batch job that
+      only actually runs for 4 hours out of 24, kept warm the full 24
+      hours, costs roughly $2,592/month; scaled to zero for the idle 20
+      hours, it costs closer to $2,592 &times; (4/24) &asymp;
+      <strong>$432/month</strong> &mdash; an 83% reduction. The catch, and
+      it's a real one, is cold-start cost: unlike a stateless CPU
+      container, spinning a GPU replica back up from zero can mean loading
+      multi-gigabyte model weights onto the card before it can serve a
+      single request, the same reload cost Session 10.5's "12-minute
+      rollback" story describes for a model-version revert. Scaling to
+      zero is the right call for predictable, latency-tolerant batch
+      workloads; scaling a <em>real-time</em> serving pool to literal zero,
+      with no warm standby at all, can turn the first request after an idle
+      period into a multi-minute wait &mdash; which is a decision that has
+      to be made deliberately against the service's actual SLO (Session
+      10.3), not applied blindly because it looks good on a cost dashboard.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Spot/preemptible instances offer roughly 60-70% off on-demand GPU pricing in exchange for reclaim risk &mdash; a strong fit for checkpointable batch work, a risky default for real-time serving without a fallback.</li>
+        <li>Right-sizing matches GPU memory/compute capacity to what the model actually needs, instead of over-provisioning "to be safe" the way teams often do with CPU instances, at a much higher dollar cost per unit of waste.</li>
+        <li>Batching raised a worked example from 20% to 78% utilization and cut cost-per-request from $0.0072 to $0.0018 &mdash; a 4x reduction that tracks the utilization gain &mdash; at the cost of added per-request latency.</li>
+        <li>Autoscaling to zero cut a worked example's monthly cost by 83% for a predictable batch workload, but real-time serving pools need a deliberate SLO-driven decision, not a blind default, because scaling from zero can mean a multi-minute cold-start reload.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="token-cost-attribution">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Token-Cost Attribution</h2>
+
+    <h3>Why one aggregate number isn't actionable</h3>
+    <p>
+      Watching "the LLM API bill" as a single monthly number tells a team
+      it went up or down, but not <em>why</em>, and not <em>what to do
+      about it</em>. A bill that jumped 40% month over month could mean one
+      team shipped a popular new feature that's genuinely worth the cost,
+      or it could mean one runaway job is quietly burning money nobody's
+      watching &mdash; and an aggregate number cannot tell those two
+      situations apart. <strong>Token-cost attribution</strong> means
+      breaking that one number down by dimension &mdash; per team, per
+      feature, per customer &mdash; so the bill becomes a set of specific,
+      actionable line items instead of one opaque total. This requires the
+      same discipline as attributing cloud cost by tag in a traditional
+      FinOps practice, applied to LLM usage specifically: every request
+      needs enough metadata attached (which team's service made the call,
+      which feature triggered it, which customer or tenant it was serving)
+      for the billing data to be sliced along those lines after the fact.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... cost attribution, precisely, versus just cost monitoring?</span>
+      Cost monitoring answers "how much did we spend, and is it going up."
+      Cost attribution answers "which specific team, feature, or customer
+      is responsible for that spend, and is <em>their</em> number going
+      up." The difference matters because only attribution produces an
+      action anyone can actually take &mdash; you can't ask a team to
+      optimize a number you can't show belongs to them, and you can't
+      credibly bill a customer's usage-based tier without being able to
+      prove which requests were theirs. Attribution is a prerequisite for
+      both showback and chargeback (Sub-topic 4); without it, neither model
+      is possible, only aspirational.
+    </div>
+
+    <div class="real-world">
+      <span class="label">The unattributed shared cluster spike</span>
+      Six teams share an 8-node GPU cluster for model inference and
+      fine-tuning jobs, provisioned as one shared pool with no per-team
+      resource tagging and no per-job cost attribution &mdash; every team
+      submits jobs to the same scheduler, and the cluster's monthly bill
+      lands as a single line item with no breakdown. One Saturday, the
+      cluster's spend spikes $18,000 above its typical weekend baseline.
+      There's no job-level tagging, no per-team quota, and no attribution
+      dashboard &mdash; so when the finance team asks which team's
+      workload caused it, the honest answer is nobody can say. Every team
+      is asked to check their own job logs; two teams report nothing
+      unusual; the rest don't have clean-enough logging to answer
+      confidently either way. The spike is never conclusively traced to a
+      cause, the $18,000 is absorbed as an unexplained anomaly, and &mdash;
+      because nothing about the underlying gap actually got fixed, only the
+      specific incident got closed out &mdash; a similar spike recurs the
+      following month, equally untraceable. The technical fix (a runaway or
+      misconfigured job on shared infrastructure) and the FinOps fix
+      (per-team or per-job cost tagging, so the <em>next</em> spike is
+      attributable within minutes instead of unexplainable indefinitely)
+      are two different fixes, and this cluster had done neither.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A single aggregate LLM bill number can't distinguish "a popular feature that's genuinely worth its cost" from "a runaway job nobody's watching" &mdash; both look like the same rising number.</li>
+        <li>Token-cost attribution breaks the bill down per team, feature, or customer by attaching enough metadata to each request that spend can be sliced after the fact &mdash; the same discipline as cloud cost tagging, applied to LLM usage.</li>
+        <li>Attribution is a prerequisite for both showback and chargeback &mdash; without it, you can't credibly ask a team to own a number, or bill a customer for usage you can't prove was theirs.</li>
+        <li>An unattributed shared GPU cluster's $18,000 weekend spike was never traced to a cause and recurred the following month &mdash; the underlying attribution gap, not just that one incident, was the real unresolved problem.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="showback-chargeback">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Showback vs. Chargeback</h2>
+
+    <p>
+      Once attribution (Sub-topic 3) exists, an organization has to decide
+      what to <em>do</em> with a per-team cost number, and there are two
+      established models, with a real trade-off between them.
+    </p>
+    <p>
+      <strong>Showback</strong> means teams can see their own cost &mdash;
+      a per-team, per-feature dashboard broken out from the aggregate bill
+      &mdash; but nobody's budget is actually debited for it. It's
+      visibility without financial consequence. <strong>Chargeback</strong>
+      means a team's cost is actually billed against their budget &mdash;
+      the number isn't just visible, it's real money moving against a real
+      cost center, the same way a traditional department gets charged for
+      its own cloud spend.
+    </p>
+
+    <h3>The real trade-off</h3>
+    <p>
+      Chargeback drives behavior change in a way showback alone usually
+      doesn't &mdash; a team watching a dashboard they're not accountable
+      for tends to deprioritize optimizing it against every other roadmap
+      item competing for attention, while a team whose actual budget
+      shrinks because of unoptimized token usage has a direct incentive to
+      fix it. But chargeback only works if the underlying attribution is
+      <strong>accurate and trusted</strong> &mdash; the moment a team can
+      point to a plausible case where the numbers being billed to them
+      don't reflect their actual usage (a shared-cluster job misattributed,
+      a batching change that shifted cost between features in a way the
+      tagging didn't catch), chargeback stops being a behavior-change
+      mechanism and starts being a recurring dispute, consuming exactly the
+      kind of cross-team trust and time that showback, with nothing
+      financially at stake, never has to spend. Showback is the safer
+      default when attribution is new or still being validated &mdash; it
+      gets teams looking at their own numbers and building the habit of
+      caring about them, without the cost of a wrong number turning into a
+      budget fight. Chargeback is worth the operational overhead once
+      attribution has a track record of being right, and the organization
+      is prepared to invest in resolving the disputes that will still
+      occasionally happen even with good data.
+    </p>
+
+    <div class="real-world">
+      <span class="label">A runaway retry loop is a FinOps incident, not just a security one</span>
+      Session 11.4 covers defending against prompt injection at the
+      infrastructure layer. Consider what happens when that defense has a
+      gap: an agent with tool-calling access gets prompt-injected into a
+      self-referential loop &mdash; each tool call's result gets fed back
+      into the next LLM request, and the conversation history keeps growing
+      with every iteration instead of terminating. Nobody notices for
+      roughly 14 hours, because there's no cost-anomaly alert wired to this
+      specific agent's usage &mdash; only a generic "the API bill is up
+      this month" view that nobody checks in real time. By the time it's
+      caught, the loop has made around 40,000 additional API requests, with
+      per-request token cost climbing steadily as the accumulating
+      conversation history got resent, in full, on every iteration. Total
+      added cost for the weekend: roughly $22,000. This is worth naming
+      explicitly: the failure that caused the incident is a security gap
+      (Session 11.4's territory &mdash; an injected instruction that should
+      have been sandboxed or bounded and wasn't), but the actual damage
+      showed up as a FinOps incident, and the thing that would have caught
+      it faster than a monthly bill review is exactly this chapter's
+      territory &mdash; per-agent or per-feature cost attribution with an
+      anomaly threshold, the same kind of automated, fast signal Session
+      10.2/10.3's golden-signals and burn-rate machinery argues for,
+      applied to cost instead of latency or error rate. A security control
+      and a cost control are, here, the same missing piece of
+      infrastructure.
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: does chargeback ever make sense without perfect attribution?</summary>
+      <p>
+        Yes &mdash; most real chargeback systems don't wait for perfect
+        attribution, because perfect attribution across every shared
+        resource is often not achievable at reasonable cost. A workable
+        middle ground is charging teams accurately for what's cleanly
+        attributable (their own dedicated model endpoints, their own tagged
+        API usage) while allocating genuinely shared costs (a shared GPU
+        cluster's baseline capacity, shared tooling) by a simpler,
+        disclosed formula &mdash; evenly split, or proportional to each
+        team's cleanly-attributed usage as a proxy. The key requirement
+        isn't perfection, it's that the <em>methodology</em> is disclosed
+        and consistent, so a team disputing a number is disputing a known,
+        explainable formula rather than an opaque black box &mdash; which
+        is most of what keeps chargeback from becoming a recurring trust
+        problem even when attribution is imperfect.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Showback gives teams visibility into their own cost with no budget impact; chargeback actually debits a team's budget for their usage.</li>
+        <li>Chargeback drives real behavior change but only works if attribution is accurate and trusted &mdash; an inaccurate chargeback number turns into a recurring dispute instead of a cost fix.</li>
+        <li>Showback is the safer default while attribution is new or unvalidated; chargeback is worth the overhead once attribution has a track record of being right.</li>
+        <li>A prompt-injection-triggered runaway retry loop (Session 11.4's territory) is also a FinOps incident &mdash; the fix that catches it fastest is per-agent cost attribution with an anomaly threshold, the same automated-signal discipline Week 10 argues for applied to cost.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>GPU cost is structurally different from CPU cost</strong> &mdash; an idle GPU costs almost exactly what a saturated one costs, unlike a CPU fleet that autoscales its cost down with its load.</li>
+      <li><strong>Token-metered API cost is genuinely variable per request</strong> &mdash; "cost per request" is a wide distribution driven by actual token counts, not a roughly-fixed number the way traditional compute cost was.</li>
+      <li><strong>GPU cost optimization is four strategies for closing the allocated-vs-utilized gap</strong>: spot/preemptible instances for checkpointable batch work, right-sizing instance type to model size, batching to raise utilization (a worked example cut cost-per-request 4x), and autoscaling to zero for idle-tolerant workloads (a worked example cut monthly cost 83%).</li>
+      <li><strong>Autoscaling a real-time GPU pool to zero needs an SLO-driven decision, not a blind default</strong> &mdash; cold-starting a GPU replica can mean a multi-minute weight reload, the same cost Session 10.5's rollback story describes.</li>
+      <li><strong>Token-cost attribution breaks one aggregate bill into per-team, per-feature, or per-customer line items</strong> &mdash; an aggregate number can't distinguish a popular, worthwhile feature from a runaway job, and attribution is the prerequisite for both showback and chargeback.</li>
+      <li><strong>An unattributed shared GPU cluster can absorb an unexplained five-figure spike and repeat it the next month</strong> &mdash; the real unresolved problem is the missing attribution, not just the one incident.</li>
+      <li><strong>Showback gives visibility with no financial consequence; chargeback actually bills a team's budget</strong> &mdash; chargeback drives more behavior change but requires accurate, trusted attribution or it becomes a recurring dispute instead of a fix.</li>
+      <li><strong>A prompt-injection-triggered runaway loop is a FinOps incident as much as a security one</strong> &mdash; the fastest catch is per-agent cost attribution with an anomaly threshold, not a monthly bill review.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then the
+    exercise puts a real token-cost attribution report in your hands, no
+    live billing API required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

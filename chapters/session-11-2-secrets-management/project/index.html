@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.2 Project: Vault Migration for infer-svc — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 11.2 — given a real incident postmortem where a shared, unscoped, never-rotated LLM API key caused a 40-minute SEV-1 across five services, design the vault migration priority order and scoping/rotation policy infer-svc needs.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.2 Project</span>
+    <span class="reading-time">35&ndash;45 min, written</span>
+  </div>
+  <h1>Vault Migration &amp; Incident-Response Plan for infer-svc</h1>
+  <p>
+    The Pro-path build for this session: given a real (simulated) incident
+    postmortem where a single, shared, never-rotated LLM API key across
+    five services turned into a 40-minute SEV-1, design the <strong>vault
+    migration plan and scoping/rotation policy</strong> those five services
+    actually need &mdash; not code, a written design that decides
+    migration priority order, exactly how aggressively each type of secret
+    should be rotated, and, just as important, what you're deliberately
+    choosing <strong>not</strong> to rush given real migration and rotation
+    overhead. The Core exercise's <code>audit_secrets.py</code> already has
+    a clean, structured inventory handed to it. This project starts from
+    the mess a real five-service incident actually leaves behind.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given a fixture that's already structured (location, scope,
+                rotation age all present as fields), implement the
+                mechanics -- flag sprawl, compute blast radius, report
+                rotation risk.
+This project:   given a REAL incident postmortem and five services with
+                different traffic patterns and different user-facing
+                exposure, design the migration priority order, the
+                scoping and rotation policy, and the sequencing from
+                scratch -- AND decide what's deliberately left for later,
+                with the real operational-overhead trade-off as your
+                actual justification, not an afterthought.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="incident-postmortem.md">incident-postmortem.md</a> in
+    full first &mdash; it's the real incident this design work exists to
+    fix. Then read <a href="leaked-secret-inventory.txt">leaked-secret-inventory.txt</a>
+    and notice how much of the 40 minutes was spent manually verifying
+    assumptions a real inventory system would have answered directly. Read
+    <a href="scenario.md">scenario.md</a> for the task itself, then open
+    <a href="migration-worksheet.md">migration-worksheet.md</a> and fill in
+    every placeholder. Compare against
+    <a href="migration-solution.md">migration-solution.md</a> once you've
+    made a genuine attempt &mdash; it includes the full reasoning, not just
+    a finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="incident-postmortem.md">incident-postmortem.md</a>
+    <a href="leaked-secret-inventory.txt">leaked-secret-inventory.txt (given &mdash; don't edit)</a>
+    <a href="scenario.md">scenario.md</a>
+    <a href="migration-worksheet.md">migration-worksheet.md (the file you complete)</a>
+    <a href="migration-solution.md">migration-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A vault migration priority order</strong> &mdash; which secrets across the five affected services move first, and specifically why the shared LLM key is (or isn't) the single change that would have most directly shortened this incident's 40 minutes.</li>
+    <li><strong>A scoping and rotation policy, specific enough to implement</strong> &mdash; not "rotate keys regularly," but exactly which secret types get their own per-service key, what cadence each type rotates on, and what triggers an emergency out-of-cycle rotation.</li>
+    <li><strong>An honest, justified list of what NOT to rush</strong> &mdash; at least three things you're deliberately migrating later or rotating on a longer cycle, each with a real overhead-based justification, not just an oversight.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>The postmortem's 40 minutes broke down into roughly four phases (identify affected services, check spend, revoke and reissue, redeploy). Work out, phase by phase, which of your specific policy changes would have shortened or eliminated each one.</li>
+    <li>Consider whether every one of the five services actually needs its own dynamic, short-lived credential immediately, or whether a simpler "one static key per service, rotated on a fixed cadence" is a reasonable first migration step with dynamic credentials as a later improvement — and justify which order gets more incident-reduction value per unit of engineering effort.</li>
+    <li>Trace through what would happen if a sixth service, `chat-widget-service`, started making LLM calls next quarter. Does your scoping and rotation policy already generalize to a new consumer, or does it only work because you happened to design it around exactly five?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the fastest fix is simplest: "just rotate the
+      shared key immediately and set a calendar reminder to rotate it every
+      30 days from now on — keep everything else exactly as it is, one key
+      for all five services." Using the postmortem and this chapter's
+      argument about scoping, explain concretely why rotation alone
+      &mdash; without also splitting the key per service &mdash; would
+      still leave a real chunk of a future incident's response time
+      unsolved. What specifically would still require the same manual
+      investigation this postmortem describes, even with a rotation
+      calendar in place?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a secrets rotation policy" and getting back a generic list of cadences that doesn't actually engage with this incident's specific failure mode &mdash; a shared key whose blast radius spanned five services with very different risk profiles. A useful prompt has to hand over the actual postmortem and ask explicitly for a plan that would have caught THIS incident faster, not a textbook policy in the abstract.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a vault migration and rotation policy for five services, given this incident postmortem..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `migration-solution.md` &mdash; does it call out per-service key
+        scoping as the single biggest fix, does it size rotation cadence to
+        each secret type's actual risk instead of one blanket number, does
+        it sequence the five services by exposure and how forgiving each
+        one is of a migration mistake rather than by severity alone, and
+        does it justify a real "what not to rush" list instead of proposing
+        maximum rotation everywhere? That comparison is the real test, not
+        a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Five services -- infer-svc, recommendation-service, support-bot-service
+(customer-facing), and two internal batch jobs, nightly-summarizer and
+dataset-labeler (no user-facing impact if briefly unavailable) -- share a
+single, org-wide LLM API key, stored in a .env file template, never
+rotated in fourteen months.
+
+Here's a real incident postmortem: [paste incident-postmortem.md content
+here], and here's the raw investigation notes from that incident: [paste
+leaked-secret-inventory.txt content here].
+
+Design:
+1. A vault migration priority order across all five services' secrets
+   (not just the LLM key) -- what moves this week, this quarter, or later,
+   and why, specific to what actually made this incident take 40 minutes.
+2. A scoping and rotation policy: which secret types get their own
+   per-service credential, what rotation cadence fits each type (justify
+   the specific number, don't just pick "30 days" by default), and what
+   should trigger an emergency out-of-cycle rotation.
+3. An explicit list of at least three things you are deliberately NOT
+   rushing to migrate or rotate aggressively, each justified by real
+   operational overhead (migration effort, or the risk that frequent
+   rotation itself causes an outage), not left out by oversight.
+4. A sequencing plan for migrating the five services -- not "highest
+   severity first" as an unexamined default, but reasoned from each
+   service's actual traffic pattern, user-facing exposure, and how
+   forgiving it is of a migration mistake.
+
+Explain your reasoning for each choice, not just the final policy.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Implementing sprawl detection and blast-radius computation against
+      data that's already clean is Core-path knowledge. Recognizing which
+      specific policy change would have actually shortened a real
+      40-minute incident, sizing a rotation cadence to a secret's actual
+      risk instead of applying one number everywhere, and sequencing a
+      migration across services with genuinely different exposure and
+      genuinely different tolerance for a mistake &mdash; that's the
+      architect-level judgment this project is built to teach. Every real
+      production org you'll help secure later starts out looking exactly
+      like this scenario does at the top of this project: one shared
+      credential nobody quite remembers rotating, until an incident proves
+      that mattered.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

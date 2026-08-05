@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.3 Project: Supply Chain Security Policy for a Multi-Service, Multi-Model Fleet — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 11.3 — combine an SBOM audit across five shipped artifacts with a model-provenance review across three hub-sourced models into one written supply-chain security policy, and decide what to do this week about an unverified, unpinned, pickle-format model with a lookalike repo circling it.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.3 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>Supply Chain Security Policy for a Multi-Service, Multi-Model Fleet</h1>
+  <p>
+    The Pro-path build for this session: design a <strong>combined supply
+    chain security policy for `north-star-ai`</strong> &mdash; not new code,
+    a written policy that covers both an SBOM audit across five shipped
+    services and a provenance review across three models pulled from a
+    public hub, one of which is a real, current risk. The Core exercise's
+    <code>sbom_audit.py</code> only ever sees CVEs against ordinary code
+    dependencies. This project hands you a scenario where that's not the
+    whole picture &mdash; `north-star-ai` also depends on models with no
+    CVE database entry possible for the risk they actually carry, and
+    nothing in the existing tool has any way to see it.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  run sbom_audit.py against ONE fleet and ONE set of CVE
+                disclosures, and read off which artifacts are affected
+                and whether each exposure was catchable at build time.
+This project:   the same audit, PLUS a second, structurally different
+                supply chain -- three models pulled from a public hub --
+                where the real risk (unverified uploader, unpinned
+                mutable reference, legacy pickle format, an active
+                lookalike repository) has no CVE and could never show up
+                in sbom_audit.py's report no matter how well it's
+                written. Design the policy that covers both, and decide
+                what to actually do about the one model that's a live
+                risk right now.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through `north-star-ai`'s five artifacts, three CVE disclosures, and
+    three hub-sourced models. Run <a href="sbom_audit.py">sbom_audit.py</a>
+    yourself against <a href="fleet_sbom.json">fleet_sbom.json</a> /
+    <a href="cve_disclosures.json">cve_disclosures.json</a> to see the
+    code-dependency audit, then read
+    <a href="model_inventory.json">model_inventory.json</a>'s three entries
+    by eye &mdash; there's no script for this part, deliberately, since
+    that's exactly the point. Open <a href="policy-worksheet.md">policy-worksheet.md</a>
+    and fill in every placeholder. Compare against
+    <a href="policy-solution.md">policy-solution.md</a> once you've made a
+    genuine attempt &mdash; it includes the full reasoning, not just a
+    finished table.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="fleet_sbom.json">fleet_sbom.json (given &mdash; don't edit)</a>
+    <a href="cve_disclosures.json">cve_disclosures.json (given &mdash; don't edit)</a>
+    <a href="model_inventory.json">model_inventory.json (given &mdash; don't edit)</a>
+    <a href="sbom_audit.py">sbom_audit.py (reference script &mdash; run it, don't need to edit it)</a>
+    <a href="policy-worksheet.md">policy-worksheet.md (the file you complete)</a>
+    <a href="policy-solution.md">policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>What each SBOM-audit outcome should trigger</strong> &mdash; a build-time-catchable match versus an only-discoverable-now match are both real problems, but they mean different things about what went wrong and what to fix.</li>
+    <li><strong>A minimum model provenance policy</strong> &mdash; the specific, concrete checks that should be required before any model from a public hub gets pulled into a build, using `docs-embedder` as what "done right" looks like.</li>
+    <li><strong>A concrete, ranked decision about `legacy-summarizer`</strong> &mdash; an unverified, unpinned, pickle-format model with a lookalike repository that appeared last week, currently running in production.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out whether your policy would have caught `legacy-summarizer` if it had been written and enforced six months ago, when it was first pulled in &mdash; if not, what's missing from the policy itself, not just from this one team's follow-through?</li>
+    <li>Consider `docs-embedder-base`'s missing signature (Part 2, worksheet) &mdash; is "the upstream ecosystem hasn't caught up yet" a satisfying enough answer to put in a real policy document, or does it need an explicit revisit trigger (a date, or a condition) rather than being left open-ended?</li>
+    <li>Trace through what changes if `north-star-ai` starts fine-tuning its own models on customer data next quarter &mdash; does your policy's model-provenance checks (uploader identity, file format, pinning, signature) still cover the new risk of the *training data itself* being poisoned, or does that need a genuinely different kind of check entirely?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that since `legacy-summarizer` has "zero CVEs" and
+      the log4j-core disclosure is rated CRITICAL, the log4j-core fix
+      should obviously be prioritized first, and `legacy-summarizer` can
+      wait for the normal quarterly cleanup cycle. Using this session's
+      Sub-topic 3 and this scenario's actual facts (unverified uploader,
+      unpinned mutable reference, pickle format, a lookalike repo that
+      appeared last week), explain concretely why "no CVE" doesn't mean
+      "lower risk" here, and what's actually different about a risk that
+      can't be expressed as a CVE at all.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a supply chain security policy" and getting back a generic checklist that treats code dependencies and model provenance as the same problem with the same fix (usually "just scan everything"), when the entire point of this scenario is that they need genuinely different checks and `sbom_audit.py`-style scanning cannot see the model risk at all. A useful prompt has to hand over the actual, specific facts about `legacy-summarizer` and ask the assistant to justify a concrete, ranked decision, not just produce another generic checklist.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a combined supply-chain security policy covering both dependency CVEs and model provenance, given these specific facts about our fleet and our models..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `policy-solution.md` &mdash; does it propose concrete, checkable
+        requirements (pinned hash, format preference, verified uploader) rather
+        than vague principles, does it correctly rank the unpinned/unverified
+        model risk against the CRITICAL CVE rather than defaulting to "CVE
+        severity always wins," and does it explain specifically why a
+        CVE-matching tool could never have caught the model risk in the first
+        place? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>My company, north-star-ai, ships five backend services and depends on three
+ML models pulled from a public model hub. This week, an SBOM audit tool
+found three CVE disclosures against our shipped services: a CRITICAL
+remote-code-execution CVE against log4j-core, affecting two artifacts built
+BEFORE the CVE was disclosed (nothing could have caught this at build
+time); a MEDIUM CVE against urllib3, affecting three artifacts built AFTER
+the CVE was already disclosed (a build-time scanner should have caught
+this); and a LOW CVE against Flask that affects none of our artifacts.
+
+Separately, one of our three models is a real concern: `legacy-summarizer`
+was pulled six months ago from an UNVERIFIED uploader account, is saved in
+the legacy PICKLE format (which can execute arbitrary code on load, not
+just on import or execution), is pulled by an UNPINNED reference (our build
+fetches whatever the repo's default branch currently points to, every
+redeploy), and a near-identical lookalike repository from a DIFFERENT,
+also-unverified account appeared on the hub last week with an almost
+identical model card. It's currently running in production.
+
+Design: (1) what each CVE-audit outcome (catchable-at-build-time vs.
+only-discoverable-now) should actually trigger, and why they're different
+problems; (2) a concrete, checkable minimum model-provenance policy
+(pinning, format, uploader verification, signature) that would have flagged
+legacy-summarizer's risk before it was ever pulled in; (3) a ranked,
+justified decision about which risk -- the CRITICAL log4j-core CVE or the
+unverified/unpinned legacy-summarizer model -- deserves faster action this
+week, and why "no CVE exists" for the model risk doesn't mean it's lower
+priority.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A team that runs a dependency scanner, keeps SBOMs, and calls its
+      supply chain "covered" has built exactly the blind spot this
+      session's Sub-topic 3 warns about &mdash; a fleet of services can
+      look completely clean on every CVE audit while a model pulled from an
+      unverified account, in a legacy format, with an unpinned reference,
+      sits in production completely invisible to that same audit. Running
+      an SBOM audit correctly is Core-path knowledge; recognizing that
+      model provenance is a structurally different problem that no amount
+      of better CVE-matching will ever solve, designing concrete checks
+      for it, and correctly ranking a no-CVE provenance risk against a
+      CRITICAL-rated known vulnerability instead of defaulting to whichever
+      one has a scarier severity label &mdash; that's the architect-level
+      judgment this project is built to teach.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

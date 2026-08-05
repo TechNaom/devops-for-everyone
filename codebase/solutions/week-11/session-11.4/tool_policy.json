@@ -1,0 +1,10 @@
+{
+  "agent": "inbox-assistant",
+  "note": "Least-privilege infra policy for inbox-assistant. Notice make_purchase is not in allowed_tools at all -- it was never wired up for this agent, regardless of what any instruction (legitimate or injected) asks for.",
+  "allowed_tools": ["read_email", "summarize", "send_email"],
+  "always_allowed_domains": ["company.com"],
+  "rate_limits": {
+    "send_email": {"max_calls_per_hour": 3},
+    "read_email": {"max_calls_per_hour": 50}
+  }
+}

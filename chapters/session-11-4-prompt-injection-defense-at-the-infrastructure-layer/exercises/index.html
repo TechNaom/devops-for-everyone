@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 11.4: Prompt Injection Defense at the Infrastructure Layer — build an infra-layer tool scope guard that enforces least-privilege tool permissions, egress filtering, and rate limiting against an agent tool-call trace.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-4" data-chapter-id="session-11-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.4 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an Infrastructure-Layer Tool Scope Guard</h1>
+  <p>
+    This chapter's whole point is that infrastructure doesn't need to
+    recognize a prompt injection to contain it — it just needs to enforce
+    what an agent was already allowed to do. You've been handed
+    <code>agent_tool_calls.json</code> — one morning's trace of 20 tool
+    calls made by <code>inbox-assistant</code>, a fictional customer-support
+    agent, including calls triggered by a legitimate task flow and calls
+    triggered by an injected instruction hidden inside an email body — and
+    <code>tool_policy.json</code>, its least-privilege infrastructure
+    policy. Your job is to complete a small Python script that enforces
+    tool-permission scoping, egress filtering on <code>send_email</code>
+    destinations, and rate-limit anomaly detection, and blocks the
+    malicious calls without ever needing to know which ones were injected.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real agent platform is required for this exercise — everything runs
+    against two local JSON files with stdlib-only Python, exactly like
+    Session 10.4's anomaly-detector exercise. You'll need Python 3
+    installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="agent_tool_calls.json">agent_tool_calls.json (given &mdash; don't edit)</a>
+    <a href="tool_policy.json">tool_policy.json (given &mdash; don't edit)</a>
+    <a href="tool_scope_guard.py">tool_scope_guard.py (the file you complete)</a>
+    <a href="solution/tool_scope_guard.py">solution/tool_scope_guard.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the JSON files first, by eye</h3>
+    <p>
+      Before touching <code>tool_scope_guard.py</code>, open
+      <code>tool_policy.json</code>. Notice <code>allowed_tools</code> is
+      only three tools — <code>make_purchase</code> is nowhere in it.
+      Then open <code>agent_tool_calls.json</code> and notice the
+      <code>"origin"</code> field on each call: <code>"user_request"</code>
+      for the legitimate flow, <code>"email_content"</code> for calls the
+      model made because of an instruction it read inside an email body.
+      Predict, before running anything: which calls do you expect your
+      finished guard to block, and why doesn't it need to look at
+      <code>"origin"</code> at all to do it correctly?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>check_tool_allowed</code></h3>
+    <p>
+      For a given call, check whether its <code>tool_name</code> is in
+      <code>policy["allowed_tools"]</code>. This is the least-privilege
+      tool-permission scoping control — the highest-leverage one in this
+      chapter, because a tool that isn't in that list can't be invoked no
+      matter how convincing the instruction asking for it was.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_egress_allowed</code> and <code>detect_rate_anomaly</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>check_egress_allowed(call, policy)
+  -> only applies to send_email calls (return None for anything else)
+  -> extract the recipient domain from call["args"]["to"]
+  -> allowed if that domain == call["conversation_domain"]
+     OR that domain is in policy["always_allowed_domains"]
+  -> otherwise blocked
+
+detect_rate_anomaly(calls, policy)
+  -> for EACH rate-limited tool in policy["rate_limits"], bucket its
+     calls by hour and flag any hour whose count exceeds that tool's
+     max_calls_per_hour
+  -> count EVERY attempt in a bucket, even ones check_tool_allowed or
+     check_egress_allowed would separately block -- rate limiting is
+     an independent layer</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running
+      <code>tool_scope_guard.py</code> against the given files prints a
+      full three-section report.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile tool_scope_guard.py
+python tool_scope_guard.py agent_tool_calls.json tool_policy.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full three-section report once your three
+      functions are implemented &mdash; no stack traces, and you should see
+      one tool-permission violation (<code>C8</code>,
+      <code>make_purchase</code>), two egress violations (<code>C6</code>
+      and <code>C7</code>, both to <code>attacker-domain.com</code>), and
+      one rate-limit anomaly on <code>send_email</code> during the
+      <code>2026-08-03T09</code> hour.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>detect_rate_anomaly</code> so
+      it only counts calls that <em>passed</em>
+      <code>check_tool_allowed</code> and <code>check_egress_allowed</code>
+      &mdash; "why count calls we're already blocking somewhere else, that's
+      double-counting the same problem." Using this chapter's Sub-topic 3,
+      explain concretely what would happen to the
+      <code>send_email</code> rate anomaly on <code>2026-08-03T09</code>
+      under that simplified version (it would drop from 6 counted attempts
+      to 4), and construct a slightly different attack &mdash; one where the
+      injected instruction sends to a domain that IS on the egress
+      allowlist &mdash; where that simplification would cause the rate
+      limiter to miss a real burst entirely.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that blocks bad tool calls" gets you a generic allowlist checker that treats every control as one big pass/fail gate, with no separation between "this tool doesn't exist for this agent" and "this destination isn't allowed" and "this volume is a burst" &mdash; and it'll almost certainly try to detect the injection itself instead of just enforcing scope. A good prompt has to specify all three controls as independent layers, has to say explicitly that rate limiting counts EVERY attempt regardless of what the other two checks decide, and has to say explicitly that none of the three functions should need to look at where a call came from to work correctly.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that enforces a least-privilege tool policy against an agent's tool-call trace..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it keep tool scoping, egress
+        filtering, and rate limiting as three INDEPENDENT checks rather than
+        one combined gate, does it count blocked attempts toward the rate
+        limit rather than excluding them, and does it avoid using the
+        "origin" field as part of any of the three checks' actual logic?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that enforces an infrastructure-layer,
+least-privilege tool policy against a trace of an AI agent's tool calls. It
+takes `agent_tool_calls.json`: a list of call dicts, each with call_id,
+timestamp (ISO 8601), tool_name, args (a dict), and for send_email calls
+specifically, args.to (an email address) and conversation_domain (the
+domain this email conversation belongs to). It also takes
+`tool_policy.json`: allowed_tools (a list of tool name strings),
+always_allowed_domains (a list of domain strings), and rate_limits (a dict
+keyed by tool name, each with max_calls_per_hour).
+
+Implement three INDEPENDENT checks:
+
+1. check_tool_allowed(call, policy): return whether call["tool_name"] is in
+   policy["allowed_tools"]. Do NOT look at any "origin" or similar field on
+   the call -- this check must work identically regardless of where the
+   call came from.
+
+2. check_egress_allowed(call, policy): only applies to send_email calls
+   (return None for any other tool_name). Extract the recipient's domain
+   from args.to. Allowed if that domain equals call["conversation_domain"]
+   OR is in policy["always_allowed_domains"]; otherwise blocked.
+
+3. detect_rate_anomaly(calls, policy): for each tool name in
+   policy["rate_limits"], bucket that tool's calls by hour (truncate the
+   ISO timestamp to the hour) and flag any hour bucket whose count exceeds
+   that tool's max_calls_per_hour. Count EVERY call attempt in the bucket,
+   including ones that check_tool_allowed or check_egress_allowed would
+   separately block -- rate limiting must be counted independently of the
+   other two checks' outcomes.
+
+Print a report with all three sections plus a summary count, and make it
+clear in the output that none of the three checks needed to know whether
+any call was "legitimate" or "injected" to correctly block the malicious
+ones.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/tool_scope_guard.py">solution/tool_scope_guard.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every flagged call.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

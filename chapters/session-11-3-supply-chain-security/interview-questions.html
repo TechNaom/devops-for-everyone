@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 11.3: Supply Chain Security — strong-answer, red-flag, and follow-up breakdowns on SBOMs vs dependency scanning, typosquatting and transitive dependencies, and model supply-chain security, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-3" data-chapter-id="session-11-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.3 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Supply Chain Security</h1>
+  <p>
+    Interviewers reach for questions like these because "we scan our
+    dependencies" and "I can explain exactly what a scan can't see, and why
+    an SBOM answers a different question" are very different claims, and the
+    gap between them shows up fast under follow-up. Each question below
+    includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What's the actual difference between a dependency scan and an SBOM? Aren't they both just "list of what's in the build"?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An SBOM is a record — a machine-readable inventory of exactly which components, at which versions, are in a specific build, generated at build time and kept. A dependency scan is a check — it takes a component list and compares it against a vulnerability database at the moment the scan runs. The SBOM answers "what's actually in this build," a fact that doesn't change. The scan answers "is anything in this build known-vulnerable as of right now," a fact that's only true until the next CVE disclosure. A build can have a perfectly clean scan result and still contain a component that becomes known-vulnerable the following month — the scan result from build day says nothing about that, but the SBOM, generated once and retained, is exactly what lets you find every affected build later without re-scanning source code from scratch.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "we scan our dependencies" as equivalent to "we have SBOMs" — they solve genuinely different problems and a mature program needs both, not one instead of the other. Also a red flag: describing an SBOM as something you check against a database, rather than a static record you generate and keep.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a new critical CVE is disclosed today against a library your company has used for two years, walk through how you'd find every affected artifact, with and without SBOMs already in place." (Strong answer: with SBOMs, it's a query against records you already have — minutes to an hour. Without them, it's a reconstruction project against old build logs, lockfiles, and memory — often days, during which the vulnerability may already be under active exploitation.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Give a concrete example of a real supply-chain risk that a dependency scanner would completely miss, and explain why.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Typosquatting — a package published under a name deliberately close to a popular one, with a clean version history and zero reported CVEs, because it's a different package entirely, not a vulnerable version of a real one. A scanner matches known component names and versions against a database of already-reported problems; it has no concept of "does this package's name look suspiciously close to a real one." Someone who mistypes an install command gets a package that installs and imports cleanly and can do real damage, with a scan result of zero known vulnerabilities, because by the scanner's own logic nothing is wrong. The event-stream/flatmap-stream incident in 2018 is a real historical example of a related failure mode — a legitimate, clean-scanning package's publishing access changed hands, and a malicious transitive dependency was added underneath it that no scanner's database had reason to flag for weeks.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Only naming "unpatched CVEs" as a supply-chain risk — that's precisely the category scanners already handle well. A strong answer for this question specifically names something scanners structurally cannot see.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What about a dependency several layers down that nobody on the team chose directly — how would a team even know it exists?" (Strong answer: an SBOM, generated from the actual resolved build, not from what a human remembers choosing — that's exactly why it needs to be generated from the real lockfile/manifest resolution, not hand-maintained, since transitive depth routinely goes several levels beyond what anyone reviewed.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> How does the risk of pulling a pretrained model from a public hub differ from pulling an ordinary package from PyPI or npm?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>It's the same basic trust problem — you're incorporating code (or, for a model, weights) you didn't produce and can't fully audit — but with two extra dimensions that don't exist for ordinary packages. First, provenance is harder to verify: a model's weights are the output of a training run, and there's no way to independently reproduce or fully audit that a hash check alone can confirm; verifying a package's source code is comparatively tractable, verifying that a training corpus wasn't poisoned generally isn't. Second, the file format itself can be an attack vector — a pickle-based checkpoint can execute arbitrary code the moment it's loaded, which has no real equivalent in how a Python package gets imported; a malicious pip package needs to be installed, imported, and have some function called before it does damage, while a malicious pickle model does damage at the load step, which is the very first, most routine thing you do with a model.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "the outputs look correct in testing" as evidence a model is safe — a poisoned or backdoored model can behave completely normally except under a specific, attacker-chosen trigger condition that ordinary testing would never hit. Also a red flag: not distinguishing provenance risk (was the training process trustworthy) from file-format risk (does loading the file itself execute code) — they're different problems with different mitigations.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your team needs to pull a pretrained model into a production pipeline this week. What would you actually check before doing it?" (Strong answer: pin to a specific, previously reviewed commit hash rather than a mutable tag or "latest"; prefer a safetensors version of the weights if one exists; verify the uploader's identity and any available signature, not just the model card's stated origin; and don't treat "outputs look plausible" as a safety check — it isn't one.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Explain why loading a malicious pickle-format model file is a fundamentally different threat from installing a malicious pip package.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Pickle's deserialization process can invoke arbitrary Python code via an object's __reduce__ method — meaning the act of calling pickle.load() or torch.load() on a malicious file can execute attacker code immediately, with no further step required. A malicious pip package, by contrast, generally needs to be installed and then imported and then have some function actually called before it does anything harmful — there's a multi-step chain an attacker has to get a victim through. For a model file, "load it" is the very first and most routine action anyone takes when using it at all, which means the entire multi-step chain a malicious package normally needs collapses into a single, unavoidable step. This is exactly why the distinction matters operationally: a team can build in review gates between "install" and "actually use" a package, but there's no equivalent safe intermediate step for a pickle model file — loading it and being compromised by it happen at the same moment.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing pickle risk as "just like any other malicious file" without naming the specific mechanism (arbitrary code execution via deserialization, triggered by loading alone) — the mechanism is exactly what makes this distinct and exactly what an interviewer is listening for.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does switching to safetensors solve the whole model supply-chain problem?" (Strong answer: no — it closes the file-format code-execution hole specifically, but says nothing about provenance or training-data poisoning. A safetensors file from an untrustworthy or poisoned training run is still a supply-chain risk; it just can't execute code on load the way a malicious pickle file can. The two problems need different mitigations.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> How does a compromised secret or credential (Session 11.2) connect to supply-chain security specifically?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A compromised or carelessly handed-off publishing credential — a PyPI or npm token, a container registry credential, a model-hub account — is one of the most common real-world ways an attacker injects a malicious version into an already-trusted package or model name, rather than trying to get an entirely new, unknown package noticed and adopted from scratch. The event-stream incident is a documented real example: maintainer access to a legitimate, clean-scanning package changed hands, and a malicious dependency was added underneath it under the same trusted name. This is precisely why secrets management and supply-chain security aren't separate concerns in practice — a credential leak isn't just a data-exposure risk, it's frequently the actual mechanism by which a supply-chain attack gets written and shipped in the first place.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Discussing supply-chain security and secrets management as unrelated topics. A strong candidate should be able to name the specific mechanism connecting them — credential compromise as an injection point — not just gesture at "security is all connected."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you were designing a policy to reduce this specific risk, what would you actually require for anyone with publishing access to a package your company depends on, or that your company itself publishes?" (Strong answer: short-lived, scoped publishing credentials rather than long-lived static tokens; mandatory multi-factor authentication on publishing accounts; and, on the consuming side, pinning to specific reviewed versions or hashes rather than always pulling the newest release automatically, so a compromised upstream account can't push a malicious update straight into production without a human noticing the version actually changed.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A dependency scan answers "known-bad right now"; an SBOM answers "what's <code>____</code> in this build" &mdash; a durable fact.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="actually,inside" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A package name deliberately close to a popular one, with no known CVEs, is a <code>____</code> &mdash; invisible to a scanner by design.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="typosquat,typosquatting" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A compromised publishing <code>____</code> is a documented real-world way a trusted package name goes hostile from the inside.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="credential,token" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A malicious <code>____</code>-format model file can execute code the moment it's loaded, not just when it's run.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="pickle" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Training data <code>____</code> corrupts a model's learned behavior upstream of the weight file, invisible to a post-upload hash check.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="poisoning" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through SBOMs, dependency-scanning limits, and model supply-chain security in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why a scanner can't see a typosquat, why a pickle file executes code on load, not just on import) not just "we care about supply chain security" &mdash; always be ready to name a concrete tool (Syft, Grype, Trivy, Sigstore/cosign, safetensors) and what specific gap it closes.</li>
+    <li>Pair this set with Session 11.4's prompt-injection questions next, since this session covered build-time and model-provenance risk, and 11.4 covers the runtime, inference-time threat surface that opens up even when every dependency and model in the build is completely trustworthy.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-11-4-prompt-injection-defense-at-the-infrastructure-layer/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

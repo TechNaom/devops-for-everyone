@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.3 Supply Chain Security — DevOps for Everyone</title>
+<meta name="description" content="What an SBOM actually answers that dependency scanning alone can't; dependency-scanning tools and their real limits (typosquatting, transitive depth, unmaintained packages); and model supply-chain security specifically — weight provenance, training-data poisoning, and pickle deserialization as a distinct attack vector from a malicious pip package.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.3</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Supply Chain Security</h1>
+  <p><em>Session 11.2 covered what happens when a secret leaks or a credential gets stolen. This session covers a closely related but distinct threat: what happens when the code &mdash; or the model &mdash; you're building on top of was never trustworthy in the first place, whether because a maintainer's account was compromised, a package name was chosen to fool you, or a file format was designed decades ago without any attacker in mind. A dependency scanner catches a real slice of this. An SBOM catches a different slice &mdash; the slice that only exists after the fact. And an AI system adds an entirely new supply chain most teams have never had to think about: the model itself.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#sbom">1. SBOM — What It Actually Answers</a>
+    <a href="#dependency-scanning">2. Dependency Scanning — What It Catches, and Its Real Limits</a>
+    <a href="#model-supply-chain">3. Model Supply-Chain Security</a>
+    <a href="#closing-the-loop">4. Closing the Loop — Provenance, Not Just Inventory</a>
+  </nav>
+
+  <div class="hook">
+    On December 10, 2021, a vulnerability now known as Log4Shell was
+    disclosed in Log4j, a Java logging library embedded &mdash; often
+    several dependencies deep, invisibly &mdash; in an enormous share of
+    the world's server software. Every dependency scan run before that
+    date, against every one of those builds, had come back clean. The
+    scanners weren't broken. The vulnerability simply didn't exist as a
+    known fact yet. The only question that mattered on December 11 wasn't
+    "can we scan faster" &mdash; it was "which of the hundreds of builds
+    we've shipped this year actually contain this library, and at which
+    version," and for most companies on Earth that question took days or
+    weeks to answer, because nobody had kept a record of exactly what
+    shipped in each one.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="sbom">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. SBOM — What It Actually Answers</h2>
+
+    <p>
+      A <strong>Software Bill of Materials (SBOM)</strong> is a machine-readable
+      inventory of exactly which components, at which versions, went into
+      a specific build &mdash; every direct dependency, every transitive
+      dependency pulled in underneath it, often down to a cryptographic
+      hash identifying the exact artifact. Two standard formats dominate:
+      <strong>SPDX</strong> and <strong>CycloneDX</strong>. A build tool
+      like <strong>Syft</strong> generates one automatically from a
+      container image, a source tree, or a compiled binary &mdash; it
+      doesn't guess; it reads the actual lockfiles, package manifests, and
+      binary metadata that produced the artifact.
+    </p>
+
+    <p>
+      This sounds, at first glance, like the same job a dependency scanner
+      does. It isn't. A scanner (Syft's companion tool <strong>Grype</strong>,
+      or <strong>Trivy</strong>, or a hosted service) takes a component list
+      and checks it against a vulnerability database <em>at the moment you
+      run the scan</em>. An SBOM doesn't check anything &mdash; it just
+      records, permanently, exactly what was true about a build's contents
+      on the day it shipped. The difference matters enormously the moment
+      you ask what happens the day <em>after</em> a scan.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the specific question an SBOM answers?</span>
+      "Exactly which components, at which versions, are in this build" &mdash;
+      a fact about the past, frozen at build time, independent of anything
+      that's known or unknown about vulnerabilities on the day you ask. A
+      dependency scan answers a different question: "is anything in this
+      build currently known to be vulnerable, as of right now." Those are
+      not the same question, and a build can have a perfectly clean answer
+      to the second one while an SBOM is the only thing that can ever answer
+      the first one for that build again.
+    </div>
+
+    <h3>Why scanning at build time alone isn't enough</h3>
+    <p>
+      A scanner run on the day of your build tells you about vulnerabilities
+      that are already known <em>on that day</em>. It structurally cannot
+      warn you about a CVE that gets disclosed six weeks, six months, or two
+      years later &mdash; against a version of a library your build already
+      shipped, on servers that are still running right now. When that
+      disclosure happens, the question that matters isn't "let's re-run the
+      scanner" &mdash; the scanner would have to run against source code and
+      lockfiles for every build you've ever shipped, going back however far
+      matters, assuming you even kept them all in an easily re-buildable
+      state. The question that actually gets answered fast is "which of our
+      SBOMs, already sitting in a registry, mention this exact component at
+      this exact version" &mdash; a lookup against records you already have,
+      not a reconstruction project.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">sbom-entry.json</span>
+      </div>
+      <pre><code>{
+  "artifact_id": "checkout-api:1.14.2",
+  "build_date": "2026-02-10T00:00:00Z",
+  "components": [
+    { "name": "log4j-core", "version": "2.14.1", "ecosystem": "maven" },
+    { "name": "requests",   "version": "2.31.0", "ecosystem": "pypi"  }
+  ]
+}
+
+# Scanned clean on 2026-02-10. A CVE against log4j-core 2.14.1 is
+# disclosed on 2026-05-12 -- three months later. The scanner run on
+# build day has nothing more to say. This SBOM entry, unchanged since
+# the day it was written, is what lets you find this artifact today.</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Log4Shell, with and without an SBOM fleet</span>
+      A company with SBOMs generated for every build over the previous year
+      can, on the afternoon Log4Shell is disclosed, run one query: "find
+      every SBOM containing `log4j-core` at any version below 2.15.0."
+      Within an hour they have an exact, complete list of every shipped
+      artifact that needs a patch, ranked by exposure, with no guesswork.
+      A company without SBOMs has to reconstruct the same list from memory,
+      old build logs, and whatever lockfiles happen to still be checked
+      into version control for builds going back a year or more &mdash;
+      assuming build configurations weren't reused, dependencies weren't
+      resolved dynamically at build time in ways nobody wrote down, and
+      nobody has since deleted the branch. That reconstruction routinely
+      takes days, while the vulnerability is being actively, publicly
+      exploited the entire time. The SBOM doesn't prevent the CVE. It's the
+      difference between an hour and a week of knowing where you're exposed.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An SBOM is a machine-readable inventory of exactly which components, at which versions, are in a specific build &mdash; generated by tools like Syft, in SPDX or CycloneDX format.</li>
+        <li>A scanner answers "is anything known-bad right now"; an SBOM answers "what's actually in this build" &mdash; a durable fact, independent of what's known on any particular day.</li>
+        <li>A CVE disclosed after a build ships is invisible to that build's original scan forever &mdash; the SBOM, recorded once and kept, is what lets you find every affected artifact in minutes instead of days once the disclosure happens.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="dependency-scanning">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Dependency Scanning — What It Catches, and Its Real Limits</h2>
+
+    <p>
+      None of this makes dependency scanning worthless &mdash; it catches a
+      huge, genuinely important category of risk: known-vulnerable versions
+      of components you're already using. Tools like <strong>Trivy</strong>
+      and <strong>Grype</strong> scan a build (or an SBOM, if you've already
+      generated one) against public vulnerability feeds. <strong>Dependabot</strong>
+      and <strong>Renovate</strong> go further &mdash; they watch your
+      manifests continuously and open pull requests the moment a newer,
+      patched version exists. Run consistently, this closes off the single
+      largest, laziest attack surface: a known CVE in a version you simply
+      never got around to bumping.
+    </p>
+
+    <h3>What it structurally cannot catch</h3>
+    <p>
+      A scanner matches names and versions against a database of
+      <em>already-known</em> problems. Three categories of real risk fall
+      completely outside that match:
+    </p>
+    <ul>
+      <li><strong>Typosquatting.</strong> A package published under a name deliberately close to a popular one &mdash; <code>python-dateutil</code> versus a lookalike, or a single transposed letter in a common npm package name &mdash; isn't a known-vulnerable version of anything real. It's a different package entirely, with its own clean version history and, until someone notices and reports it, zero CVEs against it. A scanner has nothing to flag, because by its own database's logic, nothing is wrong.</li>
+      <li><strong>Transitive dependency depth.</strong> A direct dependency your team chose deliberately can pull in a dependency of a dependency of a dependency, several layers removed from anything a human ever reviewed or even saw the name of. Most real-world CVEs live in exactly this territory &mdash; not in the library you picked, but in something three levels underneath it that nobody on the team could name from memory.</li>
+      <li><strong>Unmaintained packages with no CVE yet.</strong> A package with zero open vulnerabilities isn't necessarily safe &mdash; it might just mean nobody with the skill and motive to find one has looked recently, especially for a low-traffic package with no active maintainer watching for reports. Silence in a scanner's database is evidence of "not yet found," not evidence of "not there."
+      </li>
+    </ul>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">typosquat-example.txt</span>
+      </div>
+      <pre><code>Legit, widely-used package:   requests
+Plausible typosquat names:    requessts, request, requests3, python-requests
+
+A scanner checks: "is `requests` at this version in a CVE database?"
+It has no concept of: "is this package NAME itself the attack?"
+
+Someone who fat-fingers `pip install requessts` gets a package that
+installs cleanly, imports cleanly, and can do literally anything --
+including exfiltrate environment variables on import -- with a scan
+result of "0 known vulnerabilities," because it isn't a vulnerable
+version of anything. It's a different, malicious package that has
+never been reported yet.</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Worked incident: a maintainer handoff turns a trusted package hostile</span>
+      In November 2018, the maintainer of a small but widely-depended-on
+      npm package, <code>event-stream</code>, handed off publishing access
+      to a new, unknown contributor who had offered to help maintain it
+      &mdash; a routine, common thing to do for a project one person no
+      longer had time for. The new maintainer added a dependency,
+      <code>flatmap-stream</code>, that contained obfuscated code targeting
+      one specific downstream application: a Bitcoin wallet, from which it
+      attempted to exfiltrate private keys. <code>event-stream</code> itself
+      had a clean, long-established version history and no CVEs against it
+      &mdash; every build that pulled it in continued to scan clean for
+      weeks, because the malicious code lived one level down, in a brand-new
+      transitive dependency that no scanner's database had any reason to
+      flag yet. It was found the way most attacks like this are found: a
+      developer noticed the obfuscated code by eye during an unrelated code
+      review, not by any automated tool.
+      <br><br>
+      <strong>The connection to Session 11.2:</strong> the mechanism here
+      &mdash; a legitimate package's publishing credential changing hands to
+      someone untrustworthy, after which a malicious version gets pushed
+      under the same trusted name &mdash; is exactly the failure mode Session
+      11.2 covers from the credential side. A compromised or carelessly
+      handed-off publishing token on PyPI, npm, or a container registry is
+      not a hypothetical; it is the actual injection point for a large share
+      of real supply-chain attacks, because it lets an attacker skip the
+      hard part (getting a malicious package noticed and adopted) and
+      inherit an already-trusted name's install base directly.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Dependency scanners (Trivy, Grype) and update bots (Dependabot, Renovate) close off known-vulnerable versions of real dependencies &mdash; a genuinely large and important category of risk.</li>
+        <li>They cannot catch typosquatting, cannot fully see several layers into transitive dependency trees, and cannot distinguish "genuinely safe" from "nobody's found a CVE yet" in an unmaintained package.</li>
+        <li>A compromised or carelessly transferred publishing credential (Session 11.2's territory) is a real, historically documented injection point for exactly this kind of attack &mdash; a trusted package name going hostile from the inside.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="model-supply-chain">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Model Supply-Chain Security</h2>
+
+    <p>
+      Everything above applies, unchanged, to an AI system's ordinary code
+      dependencies &mdash; the Python packages, the container base images,
+      the infrastructure-as-code modules. AI systems add a supply chain
+      most teams have never had to reason about before: <strong>the model
+      itself.</strong> Pulling a pretrained model from a public hub like
+      Hugging Face is a dependency, in the exact same sense that
+      <code>pip install</code> is a dependency &mdash; except the tooling
+      for verifying what you just pulled in is dramatically less mature.
+    </p>
+
+    <h3>Where did this model's weights actually come from?</h3>
+    <p>
+      A model's weight file is the output of a training run you almost
+      certainly didn't perform and can't fully audit. Pulling one from a
+      hub means trusting, implicitly, that the uploader is who their account
+      claims to be, that the weights actually came from the training process
+      the model card describes, and that nothing was altered between
+      training and upload. None of that is verified by the download working.
+      A file that loads successfully and produces plausible outputs on a
+      few test prompts tells you almost nothing about its provenance.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... training data poisoning, precisely?</span>
+      An attack that happens far upstream of the weight file you eventually
+      download &mdash; corrupting the training or fine-tuning corpus itself
+      so the resulting model learns a hidden, attacker-chosen behavior
+      (a backdoor triggered by a specific phrase, a subtle bias, a
+      consistent factual distortion on a narrow topic). It is fundamentally
+      different from tampering with the weights after training: there is no
+      "bad byte" to find by inspecting the final file, because the model
+      genuinely learned the behavior from data it was trained on, the same
+      way it genuinely learned everything else. This is why "we checked the
+      hash of the weights file against what the uploader published" verifies
+      that the file wasn't altered <em>after</em> upload &mdash; it says
+      nothing at all about whether the training process itself was
+      trustworthy in the first place.
+    </div>
+
+    <h3>The model file format is itself an attack surface</h3>
+    <p>
+      This is the part with no equivalent in ordinary package management. A
+      model saved with Python's <code>pickle</code> format &mdash; still
+      common for older <code>.pt</code> and <code>.bin</code> checkpoints
+      &mdash; isn't just data. Pickle's deserialization process can invoke
+      arbitrary Python code via an object's <code>__reduce__</code> method,
+      which means <em>loading</em> a malicious pickle file &mdash; not
+      running it, not importing it, just calling <code>torch.load()</code>
+      or <code>pickle.load()</code> on it &mdash; can execute arbitrary code
+      on the machine that loads it. A malicious model file is a supply-chain
+      attack vector distinct from a malicious pip package in one crucial
+      way: a bad pip package needs to be installed and then imported and
+      then have some function called before it does damage; a bad pickle
+      model file does damage the moment something loads it, which for a
+      model is usually the very first, most routine step in using it at all.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">pickle-vs-safetensors.txt</span>
+      </div>
+      <pre><code>pickle / .pt / .bin (legacy PyTorch format)
+  - Can embed arbitrary, executable Python objects.
+  - Loading the file can execute attacker code -- no need to run
+    anything, import anything, or call anything else.
+  - Trusting a pickle model file means trusting its ENTIRE origin
+    chain, because the format has no way to separate "just the
+    numbers" from "arbitrary code that runs on load."
+
+safetensors (Hugging Face's purpose-built format)
+  - Data-only by design -- stores tensors and nothing that can
+    execute. There is no code-execution surface to exploit, because
+    the format was built specifically to remove one.
+  - Doesn't make a poisoned-training-data model safe -- it only
+    closes the file-format attack vector, a different problem from
+    provenance.</code></pre>
+    </div>
+
+    <div class="real-world">
+      <span class="label">Worked scenario: a lookalike model repo</span>
+      A team searching a public model hub for a well-known embeddings model
+      finds two nearly identical repository names &mdash; one from the
+      well-known organization's verified account, and one from an
+      unverified account using a name one character different, uploaded a
+      week earlier with a model card copy-pasted almost verbatim from the
+      real one. The malicious repo ships an old-format <code>.bin</code>
+      checkpoint using pickle serialization. A team that pulls it directly
+      into a build script by name, without checking the account, without
+      pinning to a specific reviewed commit hash, and without verifying a
+      signature, loads the file during a routine CI run &mdash; and the
+      pickle payload executes with the CI runner's permissions, including
+      whatever cloud credentials that runner has access to. Nothing about
+      the download looked unusual: it was a small file, it loaded without
+      error, and the first few test outputs looked like a normal embeddings
+      model. The compromise happened at <code>load</code>, not at inference,
+      which is exactly why "the outputs looked fine in testing" is not
+      evidence of safety for a pickle-format model pulled from an
+      unverified source.
+      <br><br>
+      <strong>What would have stopped it:</strong> pinning to a specific,
+      previously reviewed commit hash rather than a mutable tag; preferring
+      safetensors-format models when a safetensors version of the same
+      weights exists (Hugging Face now scans and flags unsafe pickle
+      content automatically, and many popular models ship both formats);
+      and verifying the uploader's identity and a cryptographic signature
+      over the weights, not just skimming the model card for a name that
+      looks right.
+    </div>
+
+    <details>
+      <summary>Go Deeper: if safetensors removes the code-execution risk, why does pickle still exist in the wild at all?</summary>
+      <p>
+        Inertia, mostly. Pickle was PyTorch's default serialization format
+        for years, an enormous number of checkpoints already exist only in
+        that format, and converting an old checkpoint to safetensors is an
+        extra step someone has to remember to do and verify. This is a very
+        ordinary supply-chain pattern, not unique to AI: the safer format
+        existing doesn't retroactively secure every file already saved in
+        the older one, the same way a patched CVE doesn't retroactively fix
+        every build that shipped the vulnerable version before the patch
+        existed. The practical implication for a team pulling models from a
+        hub is the same discipline Sub-topic 1 and 2 already established for
+        ordinary dependencies: prefer the safer option when it's available,
+        don't assume "it's popular so it must be fine," and treat provenance
+        verification as a step in the pipeline, not an afterthought performed
+        only after something goes wrong.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Pulling a pretrained model from a public hub is a dependency exactly like a pip package, but with weaker provenance guarantees by default.</li>
+        <li>Training data poisoning corrupts the model's learned behavior upstream of the weight file, invisibly to any hash check performed after upload.</li>
+        <li>A malicious pickle-format model file can execute arbitrary code the moment it's <em>loaded</em> &mdash; a distinct attack vector from a malicious pip package, which needs to be imported and called before it does damage. Safetensors closes that specific file-format hole, but doesn't address provenance or poisoned training data on its own.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="closing-the-loop">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Closing the Loop — Provenance, Not Just Inventory</h2>
+
+    <p>
+      An SBOM by itself only answers "what's in this build" &mdash; it
+      doesn't prove that what's in the build is what was <em>supposed</em>
+      to be in it, or that it hasn't been tampered with between the moment
+      it was built and the moment it's deployed. Closing that gap is what
+      <strong>signing and attestation</strong> tools like <strong>Sigstore</strong>
+      and its command-line tool <strong>cosign</strong> are for: a
+      cryptographic signature over an artifact (a container image, a model
+      file, a package) that proves it came from a specific, verified build
+      process and hasn't changed since. An SBOM tells you what's inside;
+      a signature tells you the thing you're looking at is genuinely the
+      thing that SBOM describes, not a tampered substitute wearing the same
+      filename.
+    </p>
+
+    <p>
+      This is the same discipline, applied consistently, across every layer
+      this session covered: pin dependencies to reviewed versions rather
+      than trusting a name alone (Sub-topic 2), generate and retain an SBOM
+      for every build so a future disclosure is a lookup, not a
+      reconstruction project (Sub-topic 1), and extend that exact same
+      discipline &mdash; provenance verification, not just "did it download
+      successfully" &mdash; to model weights, which carry the added,
+      AI-specific risk of a code-execution vulnerability baked directly into
+      an old file format (Sub-topic 3).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the connection to the rest of Week 11?</span>
+      Session 11.2 covered secrets and credential compromise directly. This
+      session showed exactly why that matters for supply chain risk
+      specifically: a compromised or carelessly handed-off publishing
+      credential is one of the most common real-world ways a legitimate,
+      trusted package or model gets a malicious version pushed under its
+      existing, trusted name &mdash; the <code>event-stream</code> incident
+      in Sub-topic 2 is exactly this pattern. Session 11.4 picks up a
+      related but distinct AI-specific threat &mdash; prompt injection
+      &mdash; which targets a running system's behavior at inference time
+      rather than its build-time components, and asks what belongs in
+      infrastructure versus the application layer to defend against it.
+      Session 11.5 then turns to FinOps, where the "what's actually running,
+      where did it come from" discipline built in this session becomes the
+      basis for accurately attributing cost, not just risk.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An SBOM proves what's supposed to be inside a build; a signature (Sigstore/cosign) proves the artifact you're actually running is that same, untampered thing.</li>
+        <li>The same discipline &mdash; verify provenance, don't just trust a download that worked &mdash; applies consistently across ordinary dependencies and model weights alike.</li>
+        <li>A compromised publishing credential (Session 11.2) is a real, recurring injection point for supply-chain attacks against trusted names, in both the package and model-hub ecosystems.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>An SBOM records exactly which components, at which versions, are in a specific build</strong> &mdash; a durable fact, independent of what vulnerabilities are known on any given day.</li>
+      <li><strong>A dependency scanner answers "known-vulnerable, as of right now"; an SBOM answers "what's actually inside"</strong> &mdash; a CVE disclosed after a build ships is invisible to that build's original scan forever, and the SBOM is what makes the affected artifacts findable later, in minutes instead of days.</li>
+      <li><strong>Dependency scanners cannot catch typosquatting, can't fully see deep transitive dependency trees, and can't distinguish "genuinely safe" from "no CVE reported yet"</strong> in an unmaintained package.</li>
+      <li><strong>A compromised or carelessly transferred publishing credential is a real, historically documented supply-chain injection point</strong> &mdash; it lets an attacker push a malicious version under an already-trusted name, inheriting its install base directly.</li>
+      <li><strong>Pulling a pretrained model from a public hub is a dependency with weaker provenance guarantees than an ordinary package</strong> &mdash; verifying it means checking who uploaded it, whether the training process is trustworthy, and whether the weights have been altered since upload.</li>
+      <li><strong>A malicious pickle-format model file can execute arbitrary code the moment it's loaded</strong> &mdash; a distinct attack vector from a malicious pip package, closed specifically by safetensors, a data-only format with no code-execution surface.</li>
+      <li><strong>An SBOM plus a signature (Sigstore/cosign) together prove both what's inside an artifact and that it hasn't been tampered with</strong> &mdash; inventory and provenance are two different guarantees, and a real supply-chain security posture needs both.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts the actual SBOM-vs-CVE-disclosure timing logic in
+    your hands, no scanner or hub account required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

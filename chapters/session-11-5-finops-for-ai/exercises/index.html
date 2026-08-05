@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 11.5: FinOps for AI — build a token-cost attribution report that breaks an API usage log down by team and feature and flags cost anomalies against each team's own baseline.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-5" data-chapter-id="session-11-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.5 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Token-Cost Attribution Report</h1>
+  <p>
+    This chapter's whole point is that one aggregate "LLM API bill" number
+    can't distinguish a popular, worthwhile feature from a runaway job
+    quietly burning money — attribution is what makes the bill actionable.
+    You've been handed <code>model_pricing.json</code> (per-model price per
+    million input/output tokens) and <code>api_usage_log.json</code> (12
+    real requests across three teams, including a five-request escalating
+    burst that looks a lot like a conversation history growing with every
+    retry-loop iteration). Your job is to complete a small Python script
+    that turns raw usage into a per-team, per-feature cost breakdown, and
+    flags any request that's a clear outlier against its own team's normal
+    cost.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No live billing API or real LLM provider account is required for this
+    exercise &mdash; everything runs against two local JSON files with
+    stdlib-only Python (plus the <code>statistics</code> module), exactly
+    like Session 10.5's incident-response exercise. You'll need Python 3
+    installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="model_pricing.json">model_pricing.json (given &mdash; don't edit)</a>
+    <a href="api_usage_log.json">api_usage_log.json (given &mdash; don't edit)</a>
+    <a href="token_cost_report.py">token_cost_report.py (the file you complete)</a>
+    <a href="solution/token_cost_report.py">solution/token_cost_report.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>token_cost_report.py</code>, open both files.
+      Notice <code>agents-platform</code>'s five requests in
+      <code>api_usage_log.json</code>: the first two look like a normal
+      triage-agent baseline, and the input-token count on the next three
+      climbs sharply — 2,000, then 6,000, then 18,000 — the exact shape of
+      a conversation history that keeps growing instead of resetting.
+      Predict, before running anything: which single request do you expect
+      the anomaly check to flag, and why that one specifically rather than
+      the whole climbing sequence?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>request_cost</code></h3>
+    <p>
+      Given one request and the loaded pricing table, look up the
+      request's model in <code>pricing["models"]</code> and return
+      <code>(input_tokens / 1,000,000) &times; input_price_per_million_usd
+      + (output_tokens / 1,000,000) &times; output_price_per_million_usd</code>,
+      rounded to 6 decimal places. This is the same calculation as the
+      lesson's worked token-cost example, just parameterized over whatever
+      model and token counts a given request actually has.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>aggregate_by_team_and_feature</code> and <code>detect_anomalies</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>aggregate_by_team_and_feature(requests, pricing)
+  -> nested dict: team -> feature -> {request_count, total_cost}
+     (sums request_cost() per team/feature pair -- Part 3's attribution
+     step, made concrete)
+
+detect_anomalies(requests, pricing, multiplier=4.0)
+  -> list of flagged requests: cost > multiplier * that team's
+     MEDIAN request cost (median, not mean -- a mean gets dragged
+     upward by the very outlier you're trying to catch)</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>token_cost_report.py</code>
+      against the given files prints a full per-team, per-feature cost
+      breakdown, an aggregate total, and a "Cost anomalies flagged" section
+      naming exactly which request(s) stood out against their own team's
+      baseline.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile token_cost_report.py
+python token_cost_report.py model_pricing.json api_usage_log.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print the full report for all three teams (no stack
+      traces), ending in "Cost anomalies flagged: 1" once your three
+      functions are implemented correctly.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>detect_anomalies</code> to
+      compare each request's cost against the team's <em>mean</em> cost
+      instead of its median &mdash; "median just adds a dependency on the
+      <code>statistics</code> module for no real benefit." Using the
+      <code>agents-platform</code> data (five requests, one of them a
+      sharp outlier) and this chapter's Part 4, explain concretely what
+      happens to the anomaly threshold if you switch to the mean, and
+      whether <code>REQ-012</code> would still get flagged. What does that
+      tell you about why a robust statistic matters specifically for
+      anomaly detection?
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that reports on LLM API costs" gets you a report that adds everything up and stops there, which isn't the point &mdash; the whole argument of this chapter is that the aggregate number is exactly the thing that isn't actionable. A good prompt has to specify both the per-team/per-feature breakdown AND an anomaly check that's resistant to being skewed by the very spike it's supposed to catch.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that breaks down LLM API usage cost by team and feature, and flags cost outliers..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it break cost down by team AND
+        feature rather than just team, does it use a robust statistic
+        (median, not mean) for the anomaly baseline so the check isn't
+        skewed by its own target, and does the final report separate "here's
+        the aggregate number" from "here's what it's hiding" the way this
+        session argues it should? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only, statistics module allowed) script that
+attributes LLM API cost from a raw usage log. It takes a `model_pricing.json`
+(model name -> input_price_per_million_usd, output_price_per_million_usd)
+and an `api_usage_log.json` (a list of requests, each with an id, timestamp,
+team, feature, model, input_tokens, and output_tokens).
+
+For each request, compute its cost as:
+  (input_tokens / 1,000,000) * input_price_per_million_usd
+  + (output_tokens / 1,000,000) * output_price_per_million_usd
+
+Then produce:
+1. A nested breakdown of request count and total cost per (team, feature)
+   pair -- not just a per-team total, since two features on the same team
+   can have very different cost profiles.
+2. An anomaly check: for each team, compute the MEDIAN cost across all of
+   that team's requests (explicitly median, not mean -- a mean is skewed
+   upward by exactly the kind of single extreme outlier this check needs
+   to catch, while a median stays resistant to it). Flag any individual
+   request whose cost is more than 4x that team's median.
+
+Print the per-team/per-feature breakdown first, then an aggregate total
+across every team, then explicitly call out that the aggregate total is
+exactly what a monthly bill review would show and exactly what it can't
+tell you which team or feature is responsible for. Then print every
+flagged anomaly by request ID, team, feature, its cost, the team's median,
+and the threshold it exceeded -- explain why this per-team anomaly check
+would catch a single request that got prompt-injected into a runaway loop
+with a growing conversation history far faster than someone noticing the
+monthly aggregate number went up.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/token_cost_report.py">solution/token_cost_report.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every team's numbers.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

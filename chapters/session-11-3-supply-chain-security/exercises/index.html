@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 11.3: Supply Chain Security — build an SBOM audit tool that finds exactly which shipped artifacts are affected by a newly disclosed CVE, and tells you whether it was catchable at build time.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-3" data-chapter-id="session-11-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.3 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an SBOM Audit Tool</h1>
+  <p>
+    This chapter's whole point is that a dependency scan and an SBOM answer
+    two different questions. A scan tells you what's known-vulnerable
+    <em>today</em>. An SBOM &mdash; a durable record of exactly what shipped
+    in each build &mdash; is what lets you answer a much harder question
+    later: "a CVE just got disclosed against a library we use &mdash; which
+    of everything we've ever shipped actually contains it, and could we have
+    caught this at build time or not?" You've been handed
+    <code>sbom_fleet.json</code> (four real shipped artifacts and their exact
+    components, recorded at build time) and <code>cve_disclosures.json</code>
+    (two CVE disclosures, each with the package, affected versions, and the
+    date it was disclosed). Your job is to complete a small Python script
+    that finds every affected artifact and classifies whether a build-time
+    scanner could ever have caught it.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No scanner, registry, or hub account is required for this exercise
+    &mdash; everything runs against two local JSON files with stdlib-only
+    Python, exactly like Session 10.3's error-budget exercise. You'll need
+    Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="sbom_fleet.json">sbom_fleet.json (given &mdash; don't edit)</a>
+    <a href="cve_disclosures.json">cve_disclosures.json (given &mdash; don't edit)</a>
+    <a href="sbom_audit.py">sbom_audit.py (the file you complete)</a>
+    <a href="solution/sbom_audit.py">solution/sbom_audit.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the files first, by eye</h3>
+    <p>
+      Before touching <code>sbom_audit.py</code>, open
+      <code>sbom_fleet.json</code> and <code>cve_disclosures.json</code>.
+      Notice that each artifact's SBOM records a <code>build_date</code>
+      and a fixed list of components &mdash; nothing about vulnerabilities.
+      Each CVE disclosure records a <code>disclosed_date</code> and the
+      exact versions it affects &mdash; nothing about which artifacts exist.
+      The script's whole job is to combine the two. Predict, before running
+      anything: for the <code>log4j-core</code> disclosure, which of the
+      four artifacts do you expect to match, and for each match, was the CVE
+      disclosed before or after that artifact's build date?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_affected_artifacts</code></h3>
+    <p>
+      Given the loaded <code>sbom_fleet</code> and one <code>disclosure</code>
+      dict, loop every artifact and every component inside it, and collect
+      an entry for any artifact whose component name and version match the
+      disclosure's <code>package_name</code> and <code>affected_versions</code>.
+      An artifact with no matching component should not appear in the result
+      at all.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>classify_timing</code> and <code>build_audit_report</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>classify_timing(build_date_str, disclosed_date_str)
+  -> "CATCHABLE_AT_BUILD_TIME" if disclosed_date <= build_date
+     (a scanner running at build time genuinely could have caught it)
+  -> "ONLY_DISCOVERABLE_VIA_SBOM_NOW" if disclosed_date > build_date
+     (no scanner on Earth could have known about this yet)
+
+build_audit_report(sbom_fleet, disclosures)
+  -> for every disclosure: find its affected artifacts, classify each
+     match's timing, and attach the result as one report entry per
+     disclosure -- even a disclosure with zero matches still gets an
+     entry, with an empty affected_artifacts list</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running <code>sbom_audit.py</code>
+      against the given files prints a full audit report and a summary
+      count split by timing classification.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile sbom_audit.py
+python sbom_audit.py sbom_fleet.json cve_disclosures.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print a full report ending in a <code>Summary</code>
+      section (no stack traces) once your three <code>TODO</code>s are
+      implemented &mdash; two artifacts should land on
+      <code>ONLY_DISCOVERABLE_VIA_SBOM_NOW</code> for the log4j-core
+      disclosure, and two should land on
+      <code>CATCHABLE_AT_BUILD_TIME</code> for the urllib3 disclosure, purely
+      because of when each CVE was disclosed relative to each artifact's
+      build date.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the audit by deleting SBOMs for any
+      artifact whose service has since been redeployed with a newer version
+      &mdash; "if it's not the version running in production anymore, there's
+      no reason to keep its SBOM around." Using this chapter's Sub-topic 1,
+      explain concretely what real capability the team loses by doing this
+      &mdash; specifically, think about an old container image that's still
+      archived and occasionally re-run for a customer on a legacy contract,
+      or a build that shipped to an air-gapped environment and was never
+      formally "retired" even though a newer version exists elsewhere.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks my dependencies for vulnerabilities" gets you something that re-implements ordinary dependency scanning &mdash; exactly the thing this chapter draws a hard line against confusing with an SBOM audit. A good prompt has to specify the actual distinction explicitly: this tool isn't scanning live dependencies against a feed, it's matching a disclosure's affected versions against SBOMs already recorded at build time, and classifying whether the timing means the exposure was ever catchable in the first place.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that checks which of our shipped artifacts contain a newly disclosed CVE, using SBOMs recorded at build time..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it correctly distinguish "matching
+        against pre-recorded SBOMs" from "live-scanning a manifest," does it
+        report a disclosure with zero matches instead of silently omitting
+        it, and does it classify build-time-catchable versus
+        only-discoverable-now based on the actual disclosure and build
+        dates? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that audits a fleet of shipped software
+artifacts against newly disclosed CVEs, using SBOMs that were already
+recorded at build time -- this is NOT a live dependency scan against a
+vulnerability feed, it's matching pre-recorded build contents against
+disclosure data. `sbom_fleet.json` has an "artifacts" list; each artifact
+has "artifact_id", "build_date" (ISO 8601), and a "components" list of
+{"name", "version", "ecosystem"}. `cve_disclosures.json` has a
+"disclosures" list; each disclosure has "cve_id", "package_name",
+"affected_versions" (an exact list of affected version strings),
+"disclosed_date" (ISO 8601), "severity", and "description".
+
+For every disclosure, find every artifact whose SBOM contains a component
+matching the disclosure's package_name and an affected version. For every
+match, classify the timing: "CATCHABLE_AT_BUILD_TIME" if the CVE was
+disclosed on or before the artifact's build date (a build-time scanner
+genuinely could have caught it), or "ONLY_DISCOVERABLE_VIA_SBOM_NOW" if
+the CVE was disclosed after the build date (no scanner could have known
+about it that day -- the SBOM recorded at build time is the only reason
+this exposure is findable now).
+
+Print a clear report: per disclosure, its CVE ID, severity, and
+description, followed by every affected artifact with its build date,
+matched version, and timing classification -- and explicitly say "no
+shipped artifacts are affected" for a disclosure with zero matches, rather
+than omitting it. End with a summary: total matches that were catchable at
+build time versus total matches only discoverable now. Then explain, in a
+comment, why deleting SBOMs for artifacts that are no longer the "current"
+deployed version would break this entire audit for anything still running
+an older build somewhere.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/sbom_audit.py">solution/sbom_audit.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every match and every timing classification.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

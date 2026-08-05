@@ -446,12 +446,42 @@ window.GFE_MODULES = [
     title: "Week 11 — Security, Compliance, Cost & FinOps for AI",
     examPath: "assessments/written-exams/week-11-exam.md",
     chapters: [
-      { id: "session-11-1", num: "11.1", title: "DevSecOps Fundamentals", path: null, subtopics: [] },
-      { id: "session-11-2", num: "11.2", title: "Secrets Management", path: null, subtopics: [] },
-      { id: "session-11-3", num: "11.3", title: "Supply Chain Security", path: null, subtopics: [] },
-      { id: "session-11-4", num: "11.4", title: "Prompt Injection Defense at the Infrastructure Layer", path: null, subtopics: [] },
-      { id: "session-11-5", num: "11.5", title: "FinOps for AI", path: null, subtopics: [] },
-      { id: "session-11-6", num: "11.6", title: "Week 11 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-11-1", num: "11.1", title: "DevSecOps Fundamentals", path: "chapters/session-11-1-devsecops-fundamentals/lesson.html", subtopics: [
+        { id: "what-is-devsecops", title: "What DevSecOps Actually Means, Beyond the Buzzword" },
+        { id: "shifting-left", title: "Shifting Left — What Automated Gates Actually Catch" },
+        { id: "failure-mode", title: "The Failure Mode — When Shift-Left Just Shifts the Pain" },
+        { id: "balance", title: "Getting the Balance Right — Blocking vs. Advisory, and Security Champions" }
+      ] },
+      { id: "session-11-2", num: "11.2", title: "Secrets Management", path: "chapters/session-11-2-secrets-management/lesson.html", subtopics: [
+        { id: "sprawl", title: "Secrets Sprawl Is a Structural Problem, Not a Discipline Problem" },
+        { id: "what-a-vault-provides", title: "What a Vault Actually Provides Beyond \"Encrypted Storage\"" },
+        { id: "failure-modes", title: "The Real Failure Modes" },
+        { id: "ai-specific", title: "The AI-Specific Angle" }
+      ] },
+      { id: "session-11-3", num: "11.3", title: "Supply Chain Security", path: "chapters/session-11-3-supply-chain-security/lesson.html", subtopics: [
+        { id: "sbom", title: "SBOM — What It Actually Answers" },
+        { id: "dependency-scanning", title: "Dependency Scanning — What It Catches, and Its Real Limits" },
+        { id: "model-supply-chain", title: "Model Supply-Chain Security" },
+        { id: "closing-the-loop", title: "Closing the Loop — Provenance, Not Just Inventory" }
+      ] },
+      { id: "session-11-4", num: "11.4", title: "Prompt Injection Defense at the Infrastructure Layer", path: "chapters/session-11-4-prompt-injection-defense-at-the-infrastructure-layer/lesson.html", subtopics: [
+        { id: "not-sqli", title: "Why Prompt Injection Isn't \"SQL Injection for LLMs\"" },
+        { id: "application-layer", title: "The Line — What's the Application Team's Job" },
+        { id: "infrastructure-layer", title: "The Line — What Belongs at the Infrastructure Layer" },
+        { id: "worked-incident", title: "A Worked Incident — The Injection That Succeeded, and the Boundary That Held" }
+      ] },
+      { id: "session-11-5", num: "11.5", title: "FinOps for AI", path: "chapters/session-11-5-finops-for-ai/lesson.html", subtopics: [
+        { id: "structurally-different", title: "Why AI Infrastructure Cost Is Structurally Different" },
+        { id: "gpu-cost-optimization", title: "GPU Cost Optimization" },
+        { id: "token-cost-attribution", title: "Token-Cost Attribution" },
+        { id: "showback-chargeback", title: "Showback vs. Chargeback" }
+      ] },
+      { id: "session-11-6", num: "11.6", title: "Week 11 Lab — Mini Build Day", path: "chapters/session-11-6-week-11-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Actually Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

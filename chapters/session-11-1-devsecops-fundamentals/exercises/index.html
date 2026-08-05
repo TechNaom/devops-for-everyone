@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 11.1: DevSecOps Fundamentals — build a CI gate classifier that decides which SAST, SCA, and secret-scanning findings should block a merge and which should stay advisory.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-1" data-chapter-id="session-11-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.1 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a CI Gate Classifier</h1>
+  <p>
+    This chapter's whole point is that shift-left security only works if
+    something decides, deliberately, which findings deserve to block a
+    merge and which should stay advisory. You've been handed
+    <code>findings.json</code> &mdash; a real pull request's mixed batch of
+    12 SAST, SCA, and secret-scanning findings &mdash; and
+    <code>policy.json</code> &mdash; a curated blocking policy. Your job is
+    to complete a small Python script that classifies every finding as
+    <code>block</code> or <code>advisory</code> and reports whether the PR
+    as a whole should be blocked &mdash; which is <em>not</em> the same
+    question as "does this PR have any findings at all."
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real scanner or CI system is required for this exercise &mdash;
+    everything runs against two local JSON files with stdlib-only Python,
+    exactly like Session 10.1's trace-analyzer exercise. You'll need
+    Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="findings.json">findings.json (given &mdash; don't edit)</a>
+    <a href="policy.json">policy.json (given &mdash; don't edit)</a>
+    <a href="gate_check.py">gate_check.py (the file you complete)</a>
+    <a href="solution/gate_check.py">solution/gate_check.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the policy and the findings first, by eye</h3>
+    <p>
+      Before touching <code>gate_check.py</code>, open
+      <code>policy.json</code> and <code>findings.json</code> side by
+      side. There are 12 findings across three tools: <code>gitleaks</code>
+      (secrets), <code>semgrep</code> (SAST), and <code>trivy</code> (SCA).
+      By hand, predict which findings you think should block and which
+      should stay advisory &mdash; pay close attention to <code>F4</code>
+      and <code>F9</code>, which are both <code>is_net_new: false</code>
+      but, as you'll see, don't get treated the same way.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>severity_at_least</code></h3>
+    <p>
+      A small helper: given a finding's severity and a policy minimum,
+      return whether the finding's severity is at or above that minimum,
+      using the order <code>low &lt; medium &lt; high &lt; critical</code>.
+      This has to be a rank comparison, not a string comparison &mdash;
+      alphabetically, <code>"high"</code> sorts before
+      <code>"low"</code>, which would silently get every comparison
+      backwards.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>classify_finding</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the-three-rules-in-order.txt</span>
+      </div>
+      <pre><code>1. finding.category in policy.always_block_categories?
+     -> "block", regardless of severity or is_net_new (secrets)
+
+2. finding.tool == "trivy" (an SCA finding)?
+     -> "block" only if severity == policy.sca_block_severity
+        AND fix_available == policy.sca_requires_fix_available
+     -> else "advisory"
+
+3. otherwise (a SAST-style finding):
+     -> "block" only if rule_id is curated AND severity clears the bar
+        AND is_net_new is True
+     -> else "advisory"
+
+Check the rules IN ORDER -- the first one that applies wins.</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>evaluate_gate</code> and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile gate_check.py
+python gate_check.py findings.json policy.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print every finding sorted into a blocking list and an
+      advisory list, followed by a gate verdict of either
+      <code>BLOCKED</code> or <code>PASS</code> &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the policy: "just apply the net-new
+      rule to everything, secrets included &mdash; if <code>F9</code> is
+      <code>is_net_new: false</code>, treat it exactly like <code>F4</code>
+      and let it merge as advisory, since this PR didn't introduce it."
+      Using this chapter's Sub-topic 4, explain concretely why that
+      simplification is wrong specifically for a hardcoded secret in a way
+      it is <em>not</em> wrong for a SAST finding like <code>F4</code>
+      &mdash; and what "resolved" would even have to mean for
+      <code>F9</code> if it's not simply "wait for a PR that touches
+      <code>archive/old_script.py</code> again."
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks security findings against a policy" gets you exactly the wrong shortcut this exercise's debug task warns about &mdash; applying one uniform rule (like "block only net-new findings") to every finding, secrets included, which quietly lets an already-leaked credential merge as advisory forever. A good prompt has to specify that secret-category findings are a hard exception evaluated BEFORE the net-new/curated-rule logic, and state directly that the ordering of the rules matters &mdash; the first matching rule should win, not the most severe one.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that classifies CI security findings as block or advisory based on a policy, where secret findings are a hard exception..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it check the always-block category
+        FIRST, before any net-new or curated-rule logic runs, and does it
+        correctly leave a critical CVE with no available fix as advisory
+        rather than blocking on severity alone? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reads `findings.json` -- a flat
+list of CI security findings from a pull request, each with `tool`
+(e.g. "semgrep", "trivy", "gitleaks"), `category`, `rule_id`,
+`severity` ("low"/"medium"/"high"/"critical"), `is_net_new` (bool --
+whether the finding is in code this PR actually touched), and
+`fix_available` (bool, only meaningful for SCA/trivy findings) -- and
+`policy.json`, with keys `always_block_categories` (list),
+`curated_blocking_rules` (list of rule_ids), `min_blocking_severity`,
+`sca_block_severity`, and `sca_requires_fix_available` (bool).
+
+Implement `classify_finding(finding, policy)` returning "block" or
+"advisory", applying these rules IN ORDER -- the first one that
+matches wins, do not evaluate them independently or pick whichever is
+"most severe":
+
+1. If finding["category"] is in policy["always_block_categories"],
+   return "block" immediately -- this must NOT depend on is_net_new or
+   severity at all. This is the secret-scanning exception: a hardcoded
+   secret blocks whether or not this PR introduced it, because it's
+   exploitable the instant it exists in the repo, regardless of when
+   it was committed.
+
+2. Else if finding["tool"] == "trivy" (a dependency/SCA finding),
+   return "block" only if severity matches policy["sca_block_severity"]
+   exactly AND finding["fix_available"] matches
+   policy["sca_requires_fix_available"] -- a critical CVE with no
+   available fix should NOT block, since there's nothing actionable to
+   do about it yet.
+
+3. Otherwise (a SAST-style finding), return "block" only if ALL of:
+   rule_id is in curated_blocking_rules, severity is at or above
+   min_blocking_severity (use a rank comparison: low < medium < high <
+   critical, not alphabetical string comparison), AND is_net_new is
+   True.
+
+Then implement `evaluate_gate(findings, policy)` that classifies every
+finding, sorts them into "blocking" and "advisory" lists, and returns
+an overall status of "BLOCKED" if any blocking findings exist, else
+"PASS". Print a report showing both lists and the final verdict.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/gate_check.py">solution/gate_check.py</a> and
+    <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every classification.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

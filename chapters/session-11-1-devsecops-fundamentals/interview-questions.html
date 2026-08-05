@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 11.1: DevSecOps Fundamentals — strong-answer, red-flag, and follow-up breakdowns on shift-left security, SAST/SCA/secret scanning, blocking vs. advisory gates, and security champions, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-1" data-chapter-id="session-11-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: DevSecOps Fundamentals</h1>
+  <p>
+    Interviewers reach for questions like these because "we do DevSecOps"
+    and "I can tell you exactly what should block a merge, what shouldn't,
+    and why" are very different claims, and the gap between them shows up
+    fast under follow-up. Each question below includes what a strong
+    answer sounds like, common red flags, and a natural follow-up. Click
+    any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What's the difference between "we added a scanner to CI" and actually practicing DevSecOps?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Adding a scanner produces findings; DevSecOps is the practice of embedding security tooling into the pipeline so checks run continuously on every commit and PR, combined with a deliberate policy for what's actionable and who owns triaging it. A scanner with no curation, no blocking-vs-advisory split, and no assigned ownership can technically run on every PR and still fail to be DevSecOps in any meaningful sense — it just produces noise nobody is responsible for resolving. The tooling is the easy 20%; deciding what should block a merge, what should just inform a developer, and who triages the difference is the actual discipline.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing DevSecOps purely in terms of which tools are installed ("we use Semgrep, Trivy, and Gitleaks, so we do DevSecOps") without mentioning policy or ownership. Also a red flag: treating "we have 100% scanner coverage" as the finish line rather than the starting point.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your team just turned on a new SAST scanner in blocking mode against an existing 5-year-old codebase. What's your first move?" (Strong answer: don't leave it in full blocking mode against the whole repo — run it in shadow/advisory mode first, measure the findings' actual false-positive rate in your own code, curate a small high-confidence rule set from that data, and gate only net-new code before ever blocking a merge on it.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain the structurally different question each of SAST, SCA, and secret scanning answers.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>SAST scans your own source code for known-dangerous patterns — string-formatted SQL, unsafe eval, weak crypto — answering "does code I wrote match a pattern known to be exploitable?" SCA scans your dependencies against public CVE databases, answering "does anything I depend on have a publicly disclosed vulnerability?" — a different question, because your own code can be flawless while a transitive dependency ships a known CVE. Secret scanning looks for credentials accidentally committed to git history, answering "is there a live, exploitable credential sitting in this repo right now?" — closer to a fire alarm than a code-quality check. None substitutes for another: a clean SAST scan says nothing about your dependencies, and a clean SCA scan says nothing about a hardcoded API key three commits back.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating all three as interchangeable "security scanning" without being able to say what each one actually looks at. Also a red flag: claiming SAST would catch a leaked secret, or that SCA would catch an injection vulnerability in first-party code — these tools are scoped to different surfaces on purpose.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A critical CVE shows up in a transitive dependency three levels deep, with no upgrade path available yet. What do you do?" (Strong answer: don't block every PR indefinitely on an unfixable finding — track it as advisory, escalate for a mitigation like a WAF rule or feature flag if the exposure is real, and revisit blocking once a fix actually exists; blocking on something nobody can act on just stalls unrelated work.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Walk through why turning on a full default ruleset in blocking mode against an existing codebase predictably backfires — name the specific failure modes, not just "it caused friction."</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Three specific things go wrong. Alert fatigue: a default ruleset (often 2,000+ rules) at default sensitivity produces far more noise than signal in any codebase old enough to carry technical debt, and noise at that volume trains people to stop reading findings rather than triage them more carefully. Ownership dumped on developers: if the security team's only action was flipping every rule to blocking, developers get all the pain (blocked merges) with none of the support (curation, triage help, escalation path) — the pain shifted left, but the capability to handle it didn't. Blocking without actionable guidance: a finding that stops a merge but doesn't explain what to change or whether it's exploitable in context teaches developers that the fastest way through the gate is to suppress the finding, not fix the underlying issue. In the brightpay-checkout case this showed up as suppression comments rising from roughly 2/week to 47/week and a 190-item override backlog.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the outcome only as "developers got annoyed" without naming the specific mechanisms (alert fatigue, unowned pain, unactionable blocking) that caused it, or concluding the fix is simply "communicate better" rather than changing the actual policy.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your security team reports 94% of a scanner's findings turned out to be false positives or already-accepted risk. What does that number actually tell you, and what would you change?" (Strong answer: it means the ruleset's default sensitivity is miscalibrated for this specific codebase, not that scanning itself is a bad idea — curate a smaller rule set based on measured false-positive rate in your own repo, and stop blocking on findings outside that curated set.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Design a blocking-vs-advisory policy for a new scanner rollout, and justify why secret scanning should be treated differently from SAST and SCA.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Block only on a small, curated, high-confidence rule set (false-positive rate measured under roughly 5% in your own code) at high/critical severity, evaluated against net-new code — the diff, not the whole file — plus critical CVEs that have a known available fix. Everything else — the rest of the default ruleset, medium/low severity, pre-existing findings the PR didn't touch, unfixable CVEs — runs advisory: still visible as a PR comment, but non-blocking. Secret scanning is the deliberate exception: it blocks on any match, any severity, whether the credential is in new code or has been sitting in the repo's history for years, because a live credential is exploitable the moment it exists in a reachable repo — its risk doesn't depend on when or by whom it was committed, unlike a SAST pattern that only matters if the code path is actually reachable.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing to block on every finding "to be safe," or proposing to make secret scanning advisory-only "to reduce friction" — both ignore the specific reasoning that makes secrets structurally different from a code pattern or a dependency version.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Six months later, your curated blocking rule set still has a 12% false-positive rate in practice. What do you do?" (Strong answer: pull that specific rule out of the blocking set back into advisory until it can be re-tuned or replaced — a rule that doesn't hold up to its measured target undermines trust in the whole gate the same way the original uncurated rollout did.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> What problem does the security champions model solve that a small central security team, by itself, structurally cannot?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A small central security team personally triaging every finding across every team's PRs doesn't scale — that's exactly the bottleneck that produced a 190-item override backlog with 4-day triage times in the brightpay story. The security champions model designates one trained engineer per team (typically 10-20% of their time, not a full-time security role) as the first line of triage for advisory findings, escalating only genuine or high-impact cases upward. This distributes the actual capability to make good triage judgment calls out to where the findings happen, instead of routing everything through a small team that becomes a queue. The central team's role shifts to curating the blocking ruleset, handling real escalations, and periodically reviewing the advisory backlog — work that scales with policy quality, not headcount per PR.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing security champions as just "another meeting" or a titular role with no actual training or triage authority — the model only works if champions are genuinely equipped to make first-line judgment calls, not just a name on a list.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you know if your security champions program was actually working, six months in?" (Strong answer: falling escalation volume to the central team for issues a trained champion should be able to resolve, a stable or declining advisory backlog instead of a growing one, and override/suppression rates staying low — the same signals that revealed brightpay's rollout was broken should trend in the opposite direction once champions and a curated policy are in place.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> DevSecOps is a
+      <code>____</code>, not a product you buy or a scanner you install.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="practice" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> SAST answers whether
+      code you wrote matches a known-dangerous <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="pattern" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A blocking rule set
+      should be curated so its measured false-positive rate is under
+      roughly <code>____</code>% in your own codebase.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="5" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Blocking on a CVE with
+      no available <code>____</code> just stalls work indefinitely with
+      no way to resolve it.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="fix" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Security champions
+      typically spend around <code>____</code>&ndash;20% of their time on
+      the role, not a full-time position.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="10" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through DevSecOps, shift-left tooling, and gate policy design in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why net-new-only, why secrets are the exception, why a small curated rule set beats a big default one), not just "we shift left," so always be ready to defend a specific blocking-vs-advisory policy with numbers, the way brightpay-checkout's story does.</li>
+    <li>Pair this set with Session 11.2's secrets questions next, since this session's one deliberate exception (secrets always block) is exactly what that session builds out in full.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-11-2-secrets-management/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

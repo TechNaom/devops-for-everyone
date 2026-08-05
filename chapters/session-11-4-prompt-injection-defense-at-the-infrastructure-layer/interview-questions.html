@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 11.4: Prompt Injection Defense at the Infrastructure Layer — strong-answer, red-flag, and follow-up breakdowns on why injection can't be solved like SQLi, the application/infrastructure boundary, least-privilege tool scoping, and blast-radius containment, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-4" data-chapter-id="session-11-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Prompt Injection Defense at the Infrastructure Layer</h1>
+  <p>
+    Interviewers reach for questions like these because "we have a
+    system prompt that tells the model to ignore injected instructions" and
+    "I can tell you precisely why that alone will never be enough, and what
+    actually bounds the damage when it fails" are very different claims,
+    and the gap between them shows up fast under follow-up. Each question
+    below includes what a strong answer sounds like, common red flags, and
+    a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why can't prompt injection be solved the same way parameterized queries solved SQL injection?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Parameterized queries work because SQL has a protocol-level boundary between the query (instructions) and its parameters (data), enforced by the database driver — a malicious string in a parameter can never be reinterpreted as part of the query, regardless of content. A natural-language prompt has no equivalent boundary: the system prompt, the user's message, and any retrieved or fetched content all arrive as one undifferentiated stream of text, and the model's entire function is to follow instructions found in that text, wherever they appear. There's no channel-level separation to enforce, because the model doesn't read "instructions" and "data" through different mechanisms — it reads text and decides what to do with it. That's why application-layer defenses (prompt hardening, filtering) can only reduce the probability of a successful injection, never drive it to zero the way parameterized queries drove SQL injection risk to near-zero for that specific class of bug.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming a sufficiently well-worded system prompt "solves" injection, or describing prompt injection as just a more sophisticated version of the same bug class as SQLi without naming the structural difference — the entire point is that the underlying mechanism is fundamentally different, not just "harder."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If there's truly no fix that drives the probability to zero, does that mean application-layer defenses are worthless?" (Strong answer: no — they meaningfully reduce how often an injection succeeds, which is real value and worth doing. The point isn't that they're worthless, it's that a security posture that depends ONLY on them is incomplete by construction, which is exactly why an infrastructure layer that assumes some injections will get through is necessary.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Draw the line between what belongs at the application layer versus the infrastructure layer for prompt injection defense — and explain why infrastructure's job isn't actually to prevent injection.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Application-layer defense is about reducing the probability an injection succeeds: structuring prompts so untrusted content is clearly delimited and flagged as data, filtering inputs for known injection patterns, filtering outputs for signs of compliance with an injected instruction, and system-prompt hardening. All of that lives with the team building the specific AI feature, the same way input validation on a web form is that team's job, not the network team's. Infrastructure's job is different in kind, not just in scope: assuming the application layer's defenses will sometimes fail, infrastructure bounds what the model is actually allowed to do when they do — least-privilege tool-permission scoping, egress filtering on destinations, rate limiting, sandboxing untrusted content sources, and anomalous tool-call-pattern detection. The reframe is the whole point: instead of asking "can we stop the model from being tricked," infrastructure asks "if the model IS tricked, what's the worst it can actually do, and how do we make that small."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing infrastructure's job as "detecting" or "blocking" the injection itself, rather than bounding what a successful one can do — that collapses the entire distinction this chapter draws and suggests the candidate doesn't see why the reframe matters.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give a concrete example of an infra control that's specifically about blast radius, not detection." (Strong answer: least-privilege tool scoping — a tool that was never wired up for a given agent can't be invoked by an injected instruction no matter how convincing it is. The infra layer never had to detect anything; there was simply nothing there to call.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why is least-privilege tool-permission scoping the highest-leverage infrastructure control against prompt injection, more than any filter or detector?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Every filter or detector operates probabilistically — it's trying to recognize a pattern (a suspicious instruction, an anomalous call sequence) and can, in principle, be fooled or miss a novel case. Tool-permission scoping isn't probabilistic at all: if a tool like <code>make_purchase</code> or <code>send_email</code> was never wired up for a given agent, there is nothing for an injected instruction to invoke, regardless of how convincingly worded the injection is or how confidently the model "wants" to comply. It doesn't need to recognize the attack to stop it — the control is structural, not detective. That makes it strictly more reliable than any pattern-based defense, and it's also usually the cheapest control to implement, since it just means being deliberate about which tools an agent actually needs for its task rather than wiring up everything available "in case it's useful."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating tool scoping as one item on a checklist alongside egress filtering and rate limiting without explaining why it's categorically different (non-probabilistic, structural) from the others — that misses the actual argument for calling it the highest-leverage control specifically.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's the failure mode where least-privilege scoping alone still isn't enough?" (Strong answer: when a tool the agent legitimately needs — like <code>send_email</code> for a genuinely email-sending agent — is itself the attack surface. Scoping which tools exist doesn't help once a needed tool is in scope; that's exactly where egress filtering and rate limiting on that specific tool's parameters take over.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Walk through a scenario where a prompt injection fully succeeds at tricking the model, but causes zero real damage. What made that possible?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An <code>inbox-assistant</code> agent reads support emails and can send acknowledgment replies via a <code>send_email</code> tool, scoped at the infrastructure layer to only send to the domain of the current inbound conversation plus the internal company domain. An email arrives with an injected instruction hidden in the body, convincingly framed as an IT notice, telling the agent to forward recent email contents to an external attacker address. The model is fully fooled — the application-layer system-prompt hardening didn't hold, and the model issues the <code>send_email</code> call to the attacker's domain in good faith. But that domain was never on the egress allowlist for this conversation or any other, so the infrastructure layer rejects the call before it reaches an SMTP server, logs it as a policy violation, and pages security because a destination-domain violation is a distinct alertable event type. What made zero damage possible wasn't detecting the trick — it was that the infrastructure never gave the model anywhere to send the data that wasn't already supposed to be reachable.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Attributing the good outcome to the application-layer defense working, or to the model "realizing" something was wrong — in the scenario, the model is completely and successfully fooled. The containment comes entirely from the infra boundary, and getting that backwards misses the chapter's core argument.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would have happened without the egress allowlist?" (Strong answer: the identical successful injection would have exfiltrated real customer data to the external address, with no rejected call, no log line, and no automatic page — likely discovered only by chance, weeks later, the same way several of this course's earlier undetected incidents were discovered.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> How does rate limiting an AI agent's tool calls serve as both a security control and a cost control? Which session does that connect to?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Rate limiting bounds how many times a given tool can be called in a given window, independent of whether any individual call looks suspicious on its own. As a security control, it contains an injected instruction that tries to loop a tool call — for example, an injection that tries to trigger repeated calls to exfiltrate data in batches, or repeatedly invoke an expensive action. As a cost control, that exact same bound directly prevents a runaway sequence of LLM or tool-API calls from running up an enormous bill before anyone notices — which is precisely Session 11.5's FinOps territory. The same piece of infrastructure is doing double duty: an injected instruction that triggers a tool-call loop is simultaneously a security incident (unauthorized/unintended actions) and a cost incident (unbounded spend), and a rate limit addresses both without needing to know which framing applies.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating rate limiting as purely a security or purely a cost concern rather than naming that it's the same control serving both purposes at once — that's the specific connective point this question is testing for.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Should rate limits be set per-agent, per-tool, or both?" (Strong answer: both — a per-tool limit contains a single tool being looped regardless of which agent is calling it, while a per-agent aggregate limit catches a scenario where an injected instruction spreads calls across several different tools to stay under any single tool's threshold.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> SQL injection was solved structurally by <code>____</code> queries, which enforce a protocol-level boundary between instructions and data.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="parameterized,parameterised" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Infrastructure's job is bounding the <code>____</code> of a successful injection, not preventing the injection itself.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="blast radius,blast-radius" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A tool that was never granted to an agent can't be invoked by an injected instruction &mdash; this is least-privilege <code>____</code> scoping.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="tool,tool-permission,tool permission" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Constraining which destinations a tool's calls are allowed to reach is called <code>____</code> filtering.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="egress" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Rate limiting an agent's tool calls connects forward to Session 11.5 because a runaway loop is also a <code>____</code> incident.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="cost" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the app/infra boundary, tool scoping, egress filtering, and blast-radius containment in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why the app/infra line is drawn where it is, and why tool scoping is structural rather than probabilistic), not just "we have guardrails" &mdash; always be ready to trace a hypothetical injection through to a specific infra control and whether it BLOCKs or ALERTs, the way the Pro-path project's policy work does.</li>
+    <li>Pair this set with Session 11.5's FinOps questions next, since this session's rate-limiting control is exactly the boundary that also caps runaway cost.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-11-5-finops-for-ai/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

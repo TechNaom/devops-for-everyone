@@ -1,0 +1,112 @@
+{
+  "requests": [
+    {
+      "id": "REQ-001",
+      "timestamp": "2026-08-03T09:02:00Z",
+      "team": "support-eng",
+      "feature": "chat-widget",
+      "model": "gpt-mini",
+      "input_tokens": 3000,
+      "output_tokens": 800
+    },
+    {
+      "id": "REQ-002",
+      "timestamp": "2026-08-03T10:15:00Z",
+      "team": "support-eng",
+      "feature": "chat-widget",
+      "model": "gpt-mini",
+      "input_tokens": 2900,
+      "output_tokens": 820
+    },
+    {
+      "id": "REQ-003",
+      "timestamp": "2026-08-03T13:40:00Z",
+      "team": "support-eng",
+      "feature": "chat-widget",
+      "model": "gpt-mini",
+      "input_tokens": 3100,
+      "output_tokens": 780
+    },
+    {
+      "id": "REQ-004",
+      "timestamp": "2026-08-03T09:10:00Z",
+      "team": "search-team",
+      "feature": "doc-search",
+      "model": "gpt-mini",
+      "input_tokens": 500,
+      "output_tokens": 150
+    },
+    {
+      "id": "REQ-005",
+      "timestamp": "2026-08-03T11:00:00Z",
+      "team": "search-team",
+      "feature": "doc-search",
+      "model": "gpt-mini",
+      "input_tokens": 480,
+      "output_tokens": 140
+    },
+    {
+      "id": "REQ-006",
+      "timestamp": "2026-08-03T14:20:00Z",
+      "team": "search-team",
+      "feature": "doc-search",
+      "model": "gpt-mini",
+      "input_tokens": 520,
+      "output_tokens": 160
+    },
+    {
+      "id": "REQ-007",
+      "timestamp": "2026-08-03T16:05:00Z",
+      "team": "search-team",
+      "feature": "doc-search",
+      "model": "gpt-mini",
+      "input_tokens": 510,
+      "output_tokens": 145
+    },
+    {
+      "id": "REQ-008",
+      "timestamp": "2026-08-03T08:00:00Z",
+      "team": "agents-platform",
+      "feature": "ticket-triage-agent",
+      "model": "gpt-standard",
+      "input_tokens": 800,
+      "output_tokens": 300
+    },
+    {
+      "id": "REQ-009",
+      "timestamp": "2026-08-03T08:05:00Z",
+      "team": "agents-platform",
+      "feature": "ticket-triage-agent",
+      "model": "gpt-standard",
+      "input_tokens": 900,
+      "output_tokens": 320
+    },
+    {
+      "id": "REQ-010",
+      "timestamp": "2026-08-03T08:11:00Z",
+      "team": "agents-platform",
+      "feature": "ticket-triage-agent",
+      "model": "gpt-standard",
+      "input_tokens": 2000,
+      "output_tokens": 400
+    },
+    {
+      "id": "REQ-011",
+      "timestamp": "2026-08-03T08:16:00Z",
+      "team": "agents-platform",
+      "feature": "ticket-triage-agent",
+      "model": "gpt-standard",
+      "input_tokens": 6000,
+      "output_tokens": 550
+    },
+    {
+      "id": "REQ-012",
+      "timestamp": "2026-08-03T08:22:00Z",
+      "team": "agents-platform",
+      "feature": "ticket-triage-agent",
+      "model": "gpt-standard",
+      "input_tokens": 18000,
+      "output_tokens": 800
+    }
+  ]
+}

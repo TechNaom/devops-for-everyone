@@ -1,0 +1,23 @@
+{
+  "platform": "AgentOps (internal AI-agent hosting platform)",
+  "note": "This is the infrastructure policy that was actually live during all four incidents in incident_history.json. Every agent gets tool access provisioned from a shared template, application-layer prompt hardening exists on every agent, and that's it -- no AI-specific infrastructure boundary of any kind.",
+  "agent_provisioning": {
+    "default_template": "grants read_*, summarize, send_email, make_purchase, and web_fetch to every new agent by default, regardless of what that agent's actual task requires",
+    "note": "teams are 'encouraged' to remove tools they don't need, but nothing enforces it, and no agent in incident_history.json had ever had its default tool grant trimmed"
+  },
+  "egress_policy": "none -- any tool that sends data externally (send_email, web requests) may target any destination; no allowlist of any kind exists",
+  "rate_limits": "none -- no tool has any configured cap on calls per hour, per day, or per session",
+  "sandboxing": "none -- fetched/untrusted content is processed in the same execution context as the rest of the agent's task, with the same tool access",
+  "logging_and_detection": [
+    "standard application logs exist for every tool call (timestamp, tool name, arguments) and are retained for 90 days",
+    "no baseline of normal call patterns per agent exists",
+    "no alerting is wired to any of these logs -- they are queried manually, after the fact, only during an investigation"
+  ],
+  "known_gaps": [
+    "No least-privilege tool scoping -- every agent gets the full default template's tool set regardless of task.",
+    "No egress allowlist of any kind on send_email or any outbound web call.",
+    "No rate limiting on any tool.",
+    "No sandbox isolation for untrusted-content-fetch steps.",
+    "No anomalous tool-call-pattern detection or alerting -- logs exist but nothing is watching them live."
+  ]
+}

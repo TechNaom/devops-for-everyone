@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.6 Week 11 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 11's lab day: build a cost-attribution dashboard for a multi-team shared GPU cluster — a per-team, per-service cost breakdown, a real budget check, and a first-class flag for spend that can't be attributed to any team.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 11 · Session 11.6</span>
+    <span class="badge-difficulty">Security, Compliance, Cost &amp; FinOps for AI</span>
+    <span class="reading-time">~15 min (mostly building)</span>
+  </div>
+  <h1>Week 11 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of security, secrets, supply chain, injection defense, and FinOps theory, one small, connected cost-attribution dashboard for a multi-team shared GPU cluster.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#system-design">1. System design: what the finished build looks like</a>
+    <a href="#the-build">2. The build, step by step</a>
+    <a href="#done-well">3. "Done well" vs. "done technically"</a>
+    <a href="#reflection">4. Reflection: what clicked, what's fuzzy</a>
+  </nav>
+
+  <div class="hook">
+    Five sessions in, Week 11 built the whole discipline of taking an AI system that's already
+    instrumented and already has a real SLO and making it secure, compliant, and cost-accountable:
+    what DevSecOps actually means beyond "we added a scanner," and how shift-left security backfires
+    without a curated blocking-vs-advisory policy (Session 11.1); why secrets sprawl is structural,
+    and what a real vault buys beyond encryption &mdash; dynamic short-lived credentials, an audit
+    trail, centralized rotation (Session 11.2); the software supply chain, SBOMs, and verifying
+    what's actually running versus what's merely declared (Session 11.3); why prompt injection can't
+    be "solved," only bounded &mdash; the reframe from preventing a trick to limiting what a tricked
+    model is actually allowed to do (Session 11.4); and why AI infrastructure cost is structurally
+    different &mdash; idle GPU capacity is full-price idle capacity, token-metered spend is a wide
+    per-request distribution, and one aggregate bill can't tell a popular feature from a runaway job
+    (Session 11.5). Today, <strong>none of that is new information</strong> &mdash; today is about
+    proving to yourself that it connects, by building a cost-attribution dashboard for a multi-team
+    shared GPU cluster, the exact tool Session 11.5 left as unfinished business.
+  </div>
+
+  <div class="subtopic" id="system-design">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. System design: what the finished build actually looks like</h2>
+    <p>
+      Today's build is one small, complete simulation of cost governance for a shared GPU cluster: a
+      structured usage log standing in for real per-request metering data, a per-team-per-service
+      cost breakdown computed from it, a budget check against each team's monthly allocation, and
+      &mdash; the session's central point &mdash; an explicit flag for every dollar of spend that
+      can't be attributed to any team at all.
+    </p>
+
+    <div class="diagram-card">
+      <span class="diagram-label">System shape</span>
+      <p class="diagram-note">Two input files &mdash; a simulated structured usage log and a team-budget config &mdash; reconciled by one tool into a per-team, per-service cost breakdown, a budget check, and a sized, flagged unattributed-spend report, written back as a full report.</p>
+      <pre><code>cluster_usage_log.json (11.5)              team_budgets.json (11.5)
+  [{usage_id, team (or null),                {unattributed_warn_threshold_pct,
+    service, gpu_type, gpu_hours,              teams: {team: {monthly_budget_usd}}}
+    gpu_cost_usd, input_tokens,
+    output_tokens, token_cost_usd,
+    cost_usd, timestamp}, ...]
+              \                                              /
+               \                                            /
+                v                                          v
+                        cost_attribution_dashboard.py
+                        1. compute_team_totals        -- per-team, per-SERVICE cost breakdown
+                        2. compute_budget_status        -- showback math: consumed % vs. budget
+                        3. flag_unattributed_usage      -- "who spent this?" as a sized, flagged number
+                                  |
+                                  v
+                  cost_attribution_report.json
+                  (the durable artifact a real FinOps dashboard would actually read)</code></pre>
+    </div>
+
+    <p>
+      <strong><code>cluster_usage_log.json</code> &mdash; a simulated structured log of GPU usage
+      records from a shared cluster serving multiple teams' AI workloads.</strong> Each entry has a
+      <code>usage_id</code>, a <code>team</code> field (a string, or <code>null</code> if the job was
+      never tagged with an owning team &mdash; 11.5's "who spent this?" problem, made a first-class
+      field instead of a footnote), a <code>service</code>, <code>gpu_type</code>,
+      <code>gpu_hours</code>, <code>gpu_cost_usd</code>, token counts and <code>token_cost_usd</code>,
+      a full <code>cost_usd</code> (captured at the moment the usage happened, not reconstructed from
+      a monthly bill), and a <code>timestamp</code>.
+    </p>
+
+    <p>
+      <strong><code>team_budgets.json</code> &mdash; each known team's monthly GPU budget</strong>,
+      plus an <code>unattributed_warn_threshold_pct</code> &mdash; the percentage of total cluster
+      spend that's allowed to go unattributed before it gets flagged as a real problem, not just
+      noted in passing.
+    </p>
+
+    <p>
+      <strong>One tool, <code>cost_attribution_dashboard.py</code>, that reconciles both files into
+      a full cost-attribution report.</strong> It computes a per-team, per-service cost breakdown
+      (11.5's attribution argument, made concrete), a budget-consumed check per team (showback math
+      turned into a real, spendable number), and &mdash; the piece a "done technically" version
+      skips &mdash; a sized, flagged report of every usage record that arrived with no team tag at
+      all.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What this deliberately is, and isn't</span>
+      It isn't a real cost-management platform &mdash; there's no real cloud billing API, no real
+      GPU scheduler, no real usage-metering agent anywhere, and <code>cluster_usage_log.json</code>'s
+      entries are simulated, not real captured billing data. It <em>is</em> a real, structurally
+      complete simulation of the full metering-to-accountability chain this week's other five
+      sessions built the argument for: structured, per-usage-record data with a team tag as the
+      attributable field (11.5), a per-service breakdown within each team so one runaway service's
+      spend can never launder into an acceptable-looking team average (Week 10's
+      aggregation-hides-detail point, reused), a real budget check (11.5's showback groundwork), and
+      unattributed spend treated as a first-class, sized, flaggable finding. Whether it actually
+      embodies the week's judgment calls is exactly what Part 3 walks through.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Two input files: a simulated structured usage log (some records tagged by team, some not) and a team-budget config (each team's monthly budget plus an unattributed-spend warning threshold).</li>
+        <li>One tool computes a per-team, per-service cost breakdown, a budget check per team, and a sized, flagged unattributed-spend report &mdash; then writes a full report, not just a printed verdict.</li>
+        <li>No real billing API, GPU scheduler, or metering agent anywhere &mdash; a stdlib-only simulation, consistent with every other exercise in this course.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="the-build">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The build, step by step</h2>
+    <p>
+      Five steps take you from a bare usage-log shape to a fully wired attribution + budget +
+      unattributed-spend tool.
+    </p>
+
+    <ol>
+      <li><strong>Design the usage log's shape before writing any aggregation logic.</strong>
+        <code>cluster_usage_log.json</code> needs <code>team</code> to be genuinely nullable, not
+        just usually populated &mdash; "usage happened" and "usage is attributable to a team" are
+        different claims, and the data model has to represent a real GPU-hour that cost real money
+        and still has nobody's name on it.</li>
+      <li><strong>Never blend one team's usage into a single number without a service
+        breakdown.</strong> A team's total spend being "within budget" can still hide one specific
+        service inside that team quietly driving nearly all of it &mdash; Week 10's
+        aggregation-hides-detail argument, applied to cost.</li>
+      <li><strong>Compute the budget check for every known team, not just the ones with usage this
+        period.</strong> A team with a budget and zero usage this period is a valid, reportable
+        state &mdash; silently dropping it is a bug, not a shortcut.</li>
+      <li><strong>Never let an untagged usage record silently disappear from the report.</strong> A
+        "done technically" version filters the log down to only tagged records before computing
+        anything, which makes untagged usage vanish instead of getting surfaced as a real, sized
+        problem.</li>
+      <li><strong>Write the full computed report back out.</strong>
+        <code>cost_attribution_report.json</code> is the tool's real output, the same principle
+        Session 9.6's <code>routing_log.json</code> and Session 10.6's
+        <code>observability_report.json</code> established in the two prior weeks.</li>
+    </ol>
+
+    <p>Never blending a team's cost across services, the check this whole session is built around:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">cost_attribution_dashboard.py (excerpt)</span>
+      </div>
+      <pre><code>def compute_team_totals(records):
+    attributed = [r for r in records if r.get("team")]
+    # group by team, THEN by service WITHIN each team -- never blend across services first
+    ...</code></pre>
+    </div>
+
+    <p>And the detail that's easy to skip &mdash; treating unattributed usage as a real, sized signal, not a silently dropped subset:</p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">cost_attribution_dashboard.py (excerpt)</span>
+      </div>
+      <pre><code>def flag_unattributed_usage(records, team_budgets):
+    unattributed = [r for r in records if not r.get("team")]
+    # sum their cost, size it against total cluster spend, and FLAG it -- don't just count it</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why flag unattributed usage as its own signal instead of just excluding it from the report</summary>
+      <p>
+        It would be simpler to just filter unattributed records out before computing anything
+        &mdash; the report would still "balance," every number would still add up cleanly, and
+        nothing would technically break. That's exactly the trap: a clean-looking report that
+        silently excludes real cluster spend isn't a more honest report, it's a report that's wrong
+        about the cluster's actual state in the specific way that matters most. Session 11.5's own
+        worked example is the proof: an $18,000 weekend spike with no per-job tagging was never
+        traced to a cause, got absorbed as an unexplained anomaly, and recurred the following month
+        precisely because nothing about the underlying attribution gap ever got fixed. Treating
+        unattributed spend as a first-class, percentage-sized, threshold-flagged finding is what
+        turns "some cost we can't explain" from a footnote into a number a platform team is actually
+        accountable for driving down &mdash; the same way Session 10.6 refused to let a quality SLI
+        collapse into an informal aside on top of an availability number.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Five steps: design the log's shape with a genuinely nullable <code>team</code> field &rarr; never blend a team's spend without a per-service breakdown &rarr; compute budget status for every known team &rarr; never let untagged usage silently disappear &rarr; write the full report back out.</li>
+        <li>Usage happening and usage being attributable to a team are different claims &mdash; a real cost-attribution report has to check both.</li>
+        <li>The tool's real output is a full computed report, not a printed verdict.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="done-well">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. "Done well" vs. "done technically"</h2>
+    <p>
+      It's entirely possible to write a tool that reads both files, prints a plausible-looking
+      report, and technically "runs" &mdash; while still missing the actual judgment calls this week
+      spent five sessions building.
+    </p>
+
+    <div class="what-is">
+      <span class="label">Done technically (passes, but misses the point)</span>
+      A version of this build that filters the usage log down to only records with a
+      <code>team</code> tag before computing anything &mdash; on the reasoning that "we can't
+      attribute cost to nobody, so just skip those rows" &mdash; will run cleanly against this
+      session's own data and report three teams, each with a clean, defensible-looking budget
+      number. That report silently drops <code>12.22%</code> of the cluster's actual spend &mdash;
+      four real usage records, real GPU-hours, real dollars &mdash; with no trace they ever existed.
+      Separately, a version of <code>compute_team_totals</code> that reports one blended cost number
+      per team without a per-service breakdown "looks" done &mdash; the <code>recommendations</code>
+      team's total (<code>$234.67</code>, well over its <code>$150</code> budget) is correct &mdash;
+      while silently hiding that a single service, <code>candidate-generation-batch</code>, is
+      responsible for <code>96.8%</code> of that team's spend.
+    </div>
+
+    <div class="what-is">
+      <span class="label">Done well (the actual goal)</span>
+      Unattributed usage gets the exact same first-class treatment as attributed usage &mdash;
+      sized, summed, and checked against a real warning threshold, because cost nobody can attribute
+      is cost nobody is accountable for, not a rounding error safe to drop from the report. Every
+      aggregate metric is computed <em>within</em> the right grouping before anything gets blended,
+      so a report never accidentally launders one runaway service's spend into an acceptable-looking
+      team average. And the tool's real output is a written report an actual FinOps dashboard or a
+      chargeback process could consume, not a transcript that only exists in whoever happened to be
+      watching the terminal. Attribution, the budget check, and the unattributed-spend flag are
+      treated as one connected system with a consistent standard applied everywhere &mdash; not two
+      careful checks and one silently skipped one.
+    </div>
+
+    <p>
+      The distinction that matters isn't more fields, or a fancier dashboard &mdash; it's whether
+      unattributed spend is actually treated as first-class, flaggable evidence the same way a
+      budget overrun is, and whether an aggregate number is actually computed at the right
+      granularity to be useful, instead of blended down to something that merely looks tidy. That's
+      the same lesson Session 10.6 taught for a quality SLI a "done technically" build would have
+      skipped entirely, now one layer up the stack, on cost instead of reliability.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Filtering out untagged records before computing anything produces a report that's not just incomplete but actively misleading &mdash; this session's own data has real, sizable spend that would silently vanish.</li>
+        <li>A "done technically" team-total blends every service's cost into one number; a "done well" one breaks it down per service, so the specific cost driver is visible.</li>
+        <li>Attribution, budget status, and the unattributed-spend flag are one connected system applying a consistent standard everywhere &mdash; not two careful checks and one silently skipped one.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="subtopic" id="reflection">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Reflection: what clicked, what's fuzzy</h2>
+    <p>
+      Before Week 11's written exam, take five honest minutes to answer these for yourself:
+    </p>
+    <ul>
+      <li>Could you explain, without looking back at any chapter, why a shared GPU cluster that's
+        "within budget on average" can still have a real accountability problem &mdash; not "it
+        depends," but the actual reason unattributed usage has to be tracked as its own sized,
+        flagged signal? If that's fuzzy, Session 11.5's Part 3 is worth a second pass.</li>
+      <li>When you filled in <code>compute_team_totals</code>, did it occur to you immediately that
+        the per-service breakdown needed to happen within each team before anything else, or did you
+        first write a version that reported one number per team and only noticed the problem when
+        <code>candidate-generation-batch</code> turned out to be the actual story?</li>
+      <li>If someone handed you this exact tool and its two input files right now and asked "would
+        you trust this report to actually catch the next unexplained spend spike," could you give a
+        real answer &mdash; naming what you'd want alerted immediately versus what's fine to review
+        at the next regular budget check-in?</li>
+    </ul>
+    <p>
+      This isn't busywork. Week 12 builds directly on top of the assumption that a system like this
+      one is already secured, already cost-accountable, and already has the infrastructure-layer
+      discipline this week built &mdash; because MLOps/LLMOps Deep Dive raises the next layer of this
+      same question: once a model is running securely, observably, and with its cost honestly
+      attributed, what does it actually take to run its whole lifecycle as real infrastructure.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Shaky on why unattributed spend deserves its own flagged signal &rarr; Session 11.5. Shaky on the blocking-vs-advisory judgment behind the whole week &rarr; Session 11.1. Shaky on how a rate limit or tool scope doubles as a security AND a cost control &rarr; Session 11.4.</li>
+        <li>Being able to say which failure mode deserves a loud alert versus a quiet review-later note is the specific skill this build builds.</li>
+        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="real-world">
+    <span class="label">In the Real World</span>
+    <ul>
+      <li>Real platform teams running shared GPU infrastructure increasingly require a team or
+      cost-center tag on every scheduled job as a hard scheduling precondition &mdash; not an
+      optional field &mdash; specifically because an unattributed job is, in practice, a job nobody
+      will ever be asked to optimize or justify.</li>
+      <li>Per-service cost breakdowns within a team are standard practice at any organization running
+      more than one AI workload per team (a real-time serving path alongside a batch retraining job,
+      say) &mdash; a team-wide average almost always hides which specific workload is driving cost,
+      the same way a fleet-wide average hides which model is driving a latency or quality problem.</li>
+      <li>Capturing cost at the moment of usage, tagged by team and service, rather than reconciling
+      against a monthly cloud invoice afterward, is the real mechanism that makes showback and
+      chargeback possible at all &mdash; without it, neither model is anything more than
+      aspirational.</li>
+    </ul>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Usage happening and usage being attributable to a team are different claims.</strong> <code>team</code> is a genuinely nullable field, and a real cost-attribution report has to represent &mdash; not silently drop &mdash; a usage record that cost real money and has nobody's name on it.</li>
+      <li><strong>Every aggregate cost number is computed at the right granularity before it's ever blended up.</strong> <code>compute_team_totals</code> groups by team, then by service within that team &mdash; a single blended team total can hide that one service is the actual cost driver.</li>
+      <li><strong>The budget check runs for every known team, not just the ones with usage this period.</strong> A team with a budget and zero spend is a valid, reportable state.</li>
+      <li><strong>Unattributed spend is a first-class, sized, threshold-flagged signal &mdash; never a silently dropped subset of the data.</strong> <code>flag_unattributed_usage</code> treats "who spent this?" as a real, attribution-consuming finding, not an informal aside.</li>
+      <li><strong>This build reuses every earlier session's rules as one connected system, not five separate facts.</strong> Shift-left's blocking-vs-advisory judgment explains what deserves urgent attention (11.1); vault discipline explains why scoping and audit trails matter for the credentials that gate this data (11.2); supply-chain provenance explains why "declared" and "actually running" have to be checked separately (11.3); infrastructure-layer blast-radius thinking explains why a rate limit is a cost control too (11.4); and GPU cost structure plus attribution explains why this report checks both a budget and an unattributed-spend threshold (11.5).</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
+    was mostly building.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.2 Secrets Management — DevOps for Everyone</title>
+<meta name="description" content="Why secrets sprawl is a structural problem not a discipline problem, what a vault actually provides beyond encrypted storage, the real failure modes of leaked secrets and single-point-of-failure vaults, and why unscoped LLM API keys and model-weights credentials are secrets too.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Secrets Management</h1>
+  <p><em>Session 11.1 established the shift-left principle: security is a build-time gate, not a post-incident audit. Secrets management is shift-left security applied to exactly one risk &mdash; and it's the single most common way a real security incident actually starts: a credential that shouldn't be readable ends up readable. Almost every engineer already "knows" not to commit an API key. Almost every team does it anyway, because the mistake isn't a discipline failure &mdash; it's the predictable result of a system where the fastest way to get a service running is an env var in a `.env` file, and nothing about that shortcut naturally produces rotation, scoping, or an audit trail.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#sprawl">1. Secrets Sprawl Is a Structural Problem, Not a Discipline Problem</a>
+    <a href="#what-a-vault-provides">2. What a Vault Actually Provides Beyond "Encrypted Storage"</a>
+    <a href="#failure-modes">3. The Real Failure Modes</a>
+    <a href="#ai-specific">4. The AI-Specific Angle</a>
+  </nav>
+
+  <div class="hook">
+    Every team already knows not to commit an API key. Almost every team
+    does it anyway, at least once &mdash; not because the engineer involved
+    was careless, but because nothing about the fast path to a working
+    credential was ever designed to produce rotation, scoping, or a record
+    of who used it. Vaults, rotation, and the specific failure modes that
+    turn a leak into either a two-minute non-event or a days-long incident
+    &mdash; that's this session.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="sprawl">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Secrets Sprawl Is a Structural Problem, Not a Discipline Problem</h2>
+
+    <p>
+      Almost every service's first credential looks like this:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">.env</span>
+      </div>
+      <pre><code>OPENAI_API_KEY=sk-proj-...
+DATABASE_URL=postgres://admin:hunter2@prod-db:5432/app</code></pre>
+    </div>
+
+    <p>
+      ...sitting in a <code>.env</code> file, loaded with a couple of lines
+      of boilerplate, working immediately. It's the correct first move for
+      a prototype. The problem is that nothing about "it works" changes as
+      the service goes from prototype to production &mdash; the
+      <code>.env</code> file doesn't relocate itself into a managed store
+      the moment real traffic and real money start flowing through it. It
+      stays exactly where it was created, and a <code>.env</code> file
+      that's easy to create is, by the same property, easy to
+      <code>git add</code> by accident the one time <code>.gitignore</code>
+      was set up a commit too late.
+    </p>
+
+    <p>
+      It's tempting to treat every leaked-secret incident as a training
+      failure &mdash; the engineer who committed the <code>.env</code> file
+      should have known better. That framing doesn't survive contact with
+      how often it happens across teams that already have the reminder. The
+      actual cause is structural: a new service needs a working credential
+      <em>immediately</em> to do anything at all, and the lowest-friction
+      way to get one &mdash; copy a key from a teammate's Slack message,
+      paste it into an environment variable, hardcode it "just for now"
+      &mdash; is also the one with zero built-in rotation, zero scoping to
+      just the service that needs it, and zero record of who has since had
+      access to it. A vault requires setup: a client library, a network
+      call, an auth flow of its own. Every one of those is real friction,
+      and a deadline routes around friction unless the shortcut path has
+      been made <em>harder</em> than the correct one &mdash; which almost
+      never happens by accident.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... shift-left applied to secrets, specifically?</span>
+      Session 11.1 defined shift-left as catching a security problem at
+      build time instead of after deployment. For secrets, the build-time
+      version of that is a pre-commit or CI-stage scan &mdash; tools like
+      <strong>Gitleaks</strong> or <strong>TruffleHog</strong>
+      pattern-match likely credential strings before a commit ever reaches
+      a shared branch, the same way a linter catches a syntax error before
+      a human has to. That catches the accidental commit. It does not, on
+      its own, fix scoping, rotation, or the audit trail a real vault
+      provides &mdash; scanning is one layer of shift-left, not the whole
+      solution.
+    </div>
+
+    <div class="real-world">
+      <span class="label">The .gitignore that arrived one commit too late</span>
+      A team started a new internal tool the same way most internal tools
+      start: clone a template, drop a <code>.env</code> file in the project
+      root with a database password and an LLM API key, run
+      <code>git init</code>, make the first commit. The template's
+      <code>.gitignore</code> already excluded <code>.env</code> files
+      &mdash; but the very first commit, the one that initialized the repo
+      and added the template files, happened before anyone thought to check
+      whether <code>.gitignore</code> itself had made it in yet, and in
+      this case it hadn't; it was added in the <em>second</em> commit. The
+      <code>.env</code> file was in the first commit's history from that
+      point forward, permanently, even after a later commit correctly
+      ignored it going forward and even after the file was deleted from the
+      working tree &mdash; because deleting a file doesn't remove it from
+      git history, only from the current checkout. The repo was private for
+      about six weeks before being made public for an open-source spinoff
+      of the tool, at which point the full commit history &mdash; first
+      commit included &mdash; became visible to anyone. Nobody had been
+      careless in any single step; each individual decision was reasonable
+      in isolation. The sprawl was structural: nothing in the process ever
+      asked "is this credential going somewhere that gets rotated, scoped,
+      and audited," so the answer was quietly "no" from the very first
+      commit.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Secrets sprawl &mdash; env vars in <code>.env</code> files, hardcoded keys, shared team credentials &mdash; isn't a discipline failure; it's the predictable result of a system where the fastest path to a working credential has zero built-in rotation, scoping, or audit trail.</li>
+        <li>Shift-left scanning (Gitleaks, TruffleHog) catches the accidental commit before it merges, which is valuable, but it's one layer &mdash; it doesn't fix scoping or rotation on its own.</li>
+        <li>Once a secret is in git history, deleting the file doesn't remove it &mdash; the exposure persists in every commit that ever contained it, which is exactly why prevention matters more than cleanup after the fact.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="what-a-vault-provides">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. What a Vault Actually Provides Beyond "Encrypted Storage"</h2>
+
+    <p>
+      It's easy to assume the entire value of a tool like
+      <strong>HashiCorp Vault</strong> or <strong>AWS Secrets Manager</strong>
+      is "the values are encrypted instead of sitting in plaintext."
+      Encryption at rest is table stakes &mdash; genuinely necessary, but
+      it's not what actually changes an incident's outcome. A
+      <code>.env</code> file's contents, once leaked, are exactly as useful
+      to an attacker whether they were sitting in plaintext on disk or
+      briefly decrypted from an encrypted store and then leaked in
+      decrypted form &mdash; the leak itself doesn't care how the secret
+      was stored a moment before. What a real vault provides that a plain
+      encrypted store doesn't is three specific, operational capabilities.
+    </p>
+
+    <p>
+      <strong>Dynamic, short-lived credentials.</strong> A
+      <strong>static</strong> secret &mdash; an API key, a database
+      password &mdash; is valid until someone explicitly revokes it, which
+      in practice often means "indefinitely," because revoking it requires
+      someone to notice it needs revoking. A vault that issues
+      <strong>dynamic credentials</strong> flips that default: instead of
+      handing out one long-lived password, it generates a unique,
+      narrowly-scoped credential on demand, with a short time-to-live built
+      in &mdash; minutes to hours, not months to never. A database
+      credential that expires automatically in 15 minutes limits the value
+      of a leak by construction: even if it's captured, most of its useful
+      lifetime has already elapsed by the time an attacker could act on it.
+      This doesn't depend on anyone remembering to act &mdash; expiration is
+      the default, not an exception someone has to trigger.
+    </p>
+
+    <p>
+      <strong>An audit trail of who accessed what, and when.</strong> A
+      <code>.env</code> file answers "what's the value of this secret" and
+      nothing else. A vault answers a different, more useful question after
+      an incident: <strong>who requested this specific secret, from what
+      service, at what time.</strong> That audit trail is what turns "we
+      think this key might have been compromised, we're not sure by whom
+      or when" into "this specific service pulled this specific credential
+      at this specific timestamp, and no other service ever has."
+    </p>
+
+    <p>
+      <strong>Centralized rotation.</strong> Rotating a credential that's
+      copy-pasted into six different services' <code>.env</code> files
+      means finding all six places it lives, updating each one, and
+      redeploying each service &mdash; a coordination problem that grows
+      with every additional place the secret was copied into. A vault that's
+      the single source of truth removes the coordination problem
+      structurally: rotate the secret once, at the vault, and every service
+      that fetches it dynamically picks up the new value on its next fetch,
+      with no separate hunt for every place a copy might be hiding.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Encryption at rest is necessary but isn't the real value of a vault &mdash; a leaked secret is equally useful to an attacker whether it sat encrypted or in plaintext a moment before the leak.</li>
+        <li>Dynamic, short-lived credentials limit blast radius by construction &mdash; expiration is the default, not something someone has to remember to trigger.</li>
+        <li>A vault's audit trail turns incident response from manual reconstruction into a direct lookup &mdash; and centralized rotation removes the "find every copy" coordination problem a copy-pasted secret creates.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="failure-modes">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Real Failure Modes</h2>
+
+    <p>
+      A secret being leaked and a secret being <em>actively harmful</em>
+      are two different events, separated by however long it stays valid
+      after the leak. If there's no rotation plan &mdash; no clear,
+      rehearsed process for "revoke this specific credential and issue a
+      replacement right now" &mdash; the gap between those two events is
+      however long it takes someone to improvise that process under
+      pressure, for the first time, during an actual incident. That's the
+      real cost of skipping rotation planning: not that leaks happen (they
+      will, eventually), but that a leak's damage is bounded only by how
+      fast it can be shut off.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Same leaked key, two different response times</span>
+      Consider the same event happening to two different teams: a shared,
+      unscoped LLM API key gets accidentally logged in a CI pipeline's
+      build output, and that build log is briefly public before anyone
+      notices.
+      <br><br>
+      <strong>Team A</strong> stored the key in a <code>.env</code> file,
+      shared across every service that called the LLM provider, with no
+      vault and no rotation runbook. The on-call engineer's first task
+      isn't revoking the key &mdash; it's figuring out where it even lives,
+      because nobody's certain which of the four services that use LLM
+      calls are all pointed at the <em>same</em> key versus separate ones.
+      That takes checking each service's deployment config by hand. Once
+      the key is found, revoking it at the provider dashboard is quick, but
+      then each of the four services needs its <code>.env</code> updated
+      and a fresh deploy, because the key was baked in at build time, not
+      fetched live. Total time from "we know it leaked" to "every service
+      is running on a new key and the old one is fully dead": <strong>40
+      minutes</strong>, during which the leaked key remained valid and
+      usable by anyone who saw the build log.
+      <br><br>
+      <strong>Team B</strong> stored the same kind of key in a vault,
+      scoped per service, with each service pulling a short-lived
+      credential on a schedule rather than having a static key baked in.
+      The on-call engineer revokes the one compromised credential at the
+      vault directly &mdash; a single action, because the vault's audit log
+      already shows exactly which service and which credential ID were tied
+      to that CI job. The other three services were never affected, because
+      their credentials were separately scoped from the start. Each
+      affected service's next scheduled credential fetch picks up a fresh
+      value automatically, no manual redeploy required. Total time from "we
+      know it leaked" to "the compromised credential is fully dead and
+      nothing else was ever at risk": <strong>under 2 minutes</strong>.
+      <br><br>
+      Nothing about Team B's incident was luck &mdash; every minute Team A
+      spent was spent on a problem Team B's system had already made
+      structurally impossible: not knowing what shared a key, and not
+      having a way to kill one credential without touching the others.
+    </div>
+
+    <p>
+      It's a natural instinct, once a team adopts a vault, to treat it as
+      the solved problem &mdash; every secret now lives in one place,
+      behind one lock. That instinct misses that "one lock" can just
+      relocate the single point of failure rather than eliminate it. A
+      vault typically has an unseal mechanism (a seal key, sometimes split
+      into multiple shares) and often a root token with unrestricted access
+      to everything the vault holds. If that seal key or root token is
+      itself stored casually &mdash; a single copy in one engineer's
+      password manager, or worse, hardcoded somewhere &mdash; then the
+      vault hasn't removed the single-point-of-failure problem, it's
+      concentrated it: compromising that one key now exposes
+      <em>everything</em> the vault protects, all at once. The standard
+      mitigation is <strong>splitting the unseal key across multiple
+      holders</strong> (Vault's built-in Shamir secret-sharing is one
+      common mechanism) so no single stored copy can unseal the vault
+      alone, and treating the root token as something used briefly for
+      emergency operations and re-generated afterward, never as a
+      day-to-day credential.
+    </p>
+
+    <p>
+      A secret injected into a container image at build time &mdash;
+      <code>ENV OPENAI_API_KEY=sk-...</code> in a Dockerfile, or a
+      <code>.env</code> file <code>COPY</code>'d into the image &mdash;
+      becomes part of that image's layers permanently. Anyone who can pull
+      the image, including from a registry that's more open than intended,
+      can extract the secret, and because it's baked into a layer, deleting
+      it in a later layer doesn't remove it any more than deleting a file
+      removes it from git history. CI logs are a related, easy-to-miss
+      version of the same failure: a build step that echoes an environment
+      variable for debugging can put a secret in plaintext into log output
+      that's retained, searchable, and often has much looser access
+      controls than the secret store itself.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A leaked secret with no rotation plan means the blast radius is bounded only by how long it takes to improvise a response under pressure &mdash; a rehearsed plan is the difference between minutes and under 2.</li>
+        <li>A vault with a casually-stored seal key or root token doesn't remove the single-point-of-failure problem, it concentrates it &mdash; splitting the unseal key across multiple holders and treating the root token as emergency-only are the standard mitigations.</li>
+        <li>Secrets baked into container image layers or echoed into CI logs both share the same root cause as a committed <code>.env</code> file: the secret ended up somewhere more durable and more widely readable than intended.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="ai-specific">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. The AI-Specific Angle</h2>
+
+    <p>
+      Everything in Sub-topic 3 applies to any secret. An LLM API key
+      breaks an assumption that held for most infrastructure credentials
+      before AI workloads became common: a leaked database password lets an
+      attacker read or write data, which is bad, but it doesn't directly
+      cost money per action taken. A leaked LLM API key does &mdash; every
+      call made with it is billed, in real time, at whatever rate the
+      provider charges, with no natural ceiling beyond whatever spend limit
+      was configured (if any was). Combine that with the scoping failure
+      from Sub-topic 1 &mdash; one API key shared across every service in
+      an org instead of a separate, narrowly-scoped key per team or per
+      service &mdash; and a single compromised key doesn't just expose one
+      service's functionality, it exposes the <em>entire org's</em> LLM
+      budget to whoever has the key.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why does per-service scoping matter even before anything leaks?</summary>
+      <p>
+        Per-service, per-team API key scoping isn't purely an
+        incident-response mitigation &mdash; it changes what's
+        <em>knowable</em> day to day, not just what's contained after a
+        leak. With one shared key across every service, a sudden spike in
+        LLM spend can't be attributed to a specific service or team without
+        separately correlating request logs, timestamps, and deploy history
+        after the fact &mdash; the same "who did what" reconstruction
+        problem Sub-topic 2 described for vault audit trails, except now
+        it's about cost instead of security. With a scoped key per service,
+        a spend spike is immediately attributable &mdash; the billing
+        dashboard already shows which key it was, and that key maps to
+        exactly one service. Scoping turns "which team's usage spiked our
+        bill this month" from a forensic exercise into a direct read of
+        data you already have, the same way per-operation golden signals
+        turned "why was this request slow" from a guess into a direct read
+        in Week 10.
+      </p>
+    </details>
+
+    <p>
+      It's tempting to think of "secrets" as exclusively API keys and
+      database passwords, and to treat model artifacts as ordinary build
+      output. That framing misses two things specific to AI infrastructure.
+      First, the <strong>credentials that grant access to a model weights
+      bucket or a fine-tuning dataset store</strong> are secrets in exactly
+      the same sense as a database password &mdash; a cloud storage IAM key
+      that can read a proprietary fine-tuned model's weights deserves the
+      same vault-backed, scoped, rotated treatment as any other credential,
+      not casual storage in a <code>.env</code> file because "it's just for
+      the training pipeline." Second, in some cases the artifact itself
+      &mdash; the trained weights, or a dataset containing sensitive or
+      licensed training data &mdash; is the sensitive thing the credential
+      exists to protect, meaning the access-control failure mode isn't
+      limited to "someone read a password," it extends to "someone
+      exfiltrated a model that took real money and real proprietary data to
+      produce."
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A leaked LLM API key has a cost dimension ordinary infrastructure secrets don't &mdash; every call made with it is billed in real time, with no natural ceiling beyond a configured spend limit.</li>
+        <li>An unscoped key shared across every service means one compromise exposes the entire org's LLM budget, not just one service's functionality &mdash; the same scoping argument from Sub-topic 3, applied to spend instead of just access.</li>
+        <li>Credentials that gate access to model weights and fine-tuning data are secrets too, and deserve the same vault-backed treatment &mdash; because in some cases the artifact they protect, not just the credential itself, is what a leak would actually cost.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Secrets sprawl is structural, not a discipline problem</strong> &mdash; the fastest path to a working credential has zero built-in rotation, scoping, or audit trail, and a vault only wins if the correct path is made easier than the shortcut.</li>
+      <li><strong>A vault's real value is dynamic short-lived credentials, an audit trail, and centralized rotation</strong> &mdash; not encryption at rest, which is necessary but doesn't change what a leak actually costs.</li>
+      <li><strong>A leaked secret with no rotation plan means unbounded blast radius</strong> &mdash; the gap between "leaked" and "harmless" is however long it takes to improvise a response under pressure, and a rehearsed plan is the difference between roughly 40 minutes and under 2.</li>
+      <li><strong>A vault with a casually-stored seal key or root token concentrates the single-point-of-failure problem instead of removing it</strong> &mdash; split the unseal key across multiple holders, treat the root token as emergency-only.</li>
+      <li><strong>Secrets baked into container image layers or echoed into CI logs share the same root cause as a committed <code>.env</code> file</strong> &mdash; the secret ended up somewhere more durable and more widely readable than intended.</li>
+      <li><strong>An unscoped LLM API key means unbounded spend, not just unbounded access</strong> &mdash; every call is billed in real time, and per-service scoping makes spend attribution a direct read instead of a forensic reconstruction.</li>
+      <li><strong>Model weights and fine-tuning data credentials are secrets too</strong> &mdash; they deserve the same vault-backed, scoped, rotated treatment as any database password.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts a real (simulated) org's secrets inventory in your
+    hands and asks you to build the sprawl audit, the blast-radius
+    calculation, and the rotation-risk report yourself.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

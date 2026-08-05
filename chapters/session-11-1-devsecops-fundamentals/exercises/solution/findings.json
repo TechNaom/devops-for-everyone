@@ -1,0 +1,17 @@
+{
+  "pull_request": "PR-4821: add bulk order export to checkout-api",
+  "findings": [
+    {"id": "F1",  "tool": "gitleaks", "category": "hardcoded-secret",        "rule_id": "generic-api-key",           "severity": "critical", "is_net_new": true,  "fix_available": false, "file": "src/config/test_fixtures.py"},
+    {"id": "F2",  "tool": "semgrep",  "category": "sql-injection",           "rule_id": "sql-injection-fstring",     "severity": "high",     "is_net_new": true,  "fix_available": false, "file": "src/orders/repository.py"},
+    {"id": "F3",  "tool": "semgrep",  "category": "command-injection",       "rule_id": "command-injection-shell-true", "severity": "medium", "is_net_new": true,  "fix_available": false, "file": "scripts/deploy.py"},
+    {"id": "F4",  "tool": "semgrep",  "category": "insecure-deserialization","rule_id": "insecure-deserialization",  "severity": "high",     "is_net_new": false, "fix_available": false, "file": "src/legacy/cache.py"},
+    {"id": "F5",  "tool": "trivy",    "category": "known-cve",               "rule_id": "CVE-2023-1234-requests",    "severity": "critical", "is_net_new": true,  "fix_available": true,  "file": "requirements.txt"},
+    {"id": "F6",  "tool": "trivy",    "category": "known-cve",               "rule_id": "CVE-2022-9999-numpy",       "severity": "high",     "is_net_new": false, "fix_available": false, "file": "requirements.txt"},
+    {"id": "F7",  "tool": "semgrep",  "category": "code-style",              "rule_id": "unused-import",             "severity": "low",      "is_net_new": true,  "fix_available": false, "file": "src/utils/helpers.py"},
+    {"id": "F8",  "tool": "semgrep",  "category": "weak-crypto",             "rule_id": "md5-hash-usage",            "severity": "medium",   "is_net_new": true,  "fix_available": false, "file": "src/auth/tokens.py"},
+    {"id": "F9",  "tool": "gitleaks", "category": "hardcoded-secret",        "rule_id": "aws-access-key",            "severity": "critical", "is_net_new": false, "fix_available": false, "file": "archive/old_script.py"},
+    {"id": "F10", "tool": "trivy",    "category": "known-cve",               "rule_id": "CVE-2021-4444-pyyaml",      "severity": "critical", "is_net_new": true,  "fix_available": false, "file": "requirements.txt"},
+    {"id": "F11", "tool": "semgrep",  "category": "eval-user-input",         "rule_id": "eval-user-input",           "severity": "critical", "is_net_new": true,  "fix_available": false, "file": "src/reports/builder.py"},
+    {"id": "F12", "tool": "semgrep",  "category": "xss",                     "rule_id": "jinja-autoescape-off",      "severity": "medium",   "is_net_new": true,  "fix_available": false, "file": "templates/render.py"}
+  ]
+}

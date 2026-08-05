@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 11.2: Secrets Management — strong-answer, red-flag, and follow-up breakdowns on secrets sprawl, what a vault provides, rotation and blast radius, vault single points of failure, and unscoped LLM API keys, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-2" data-chapter-id="session-11-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Secrets Management</h1>
+  <p>
+    Interviewers reach for questions like these because "we use a vault"
+    and "I can tell you exactly what a vault buys you over a `.env` file,
+    what turns a leak into a 2-minute non-event instead of a 40-minute
+    incident, and why an LLM key needs different treatment than a database
+    password" are very different claims, and the gap between them shows up
+    fast under follow-up. Each question below includes what a strong answer
+    sounds like, common red flags, and a natural follow-up. Click any
+    question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why is secrets sprawl a structural problem rather than something you fix by telling engineers to be more careful?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Every new service needs a working credential immediately to do anything at all, and the lowest-friction way to get one — copy a key from Slack, paste it into an env var, hardcode it "just for now" — is also the version with zero built-in rotation, zero scoping, and zero audit trail. A vault requires real setup: a client library, a network call, an auth flow. That friction means a deadline routes around it unless the correct path has deliberately been made easier than the shortcut, which doesn't happen by accident. Training reduces the frequency of the mistake; it doesn't remove the structural incentive that produces it in the first place.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Answering with "just add it to onboarding" or "code review should catch it" without acknowledging that these are mitigations for a structural incentive, not fixes for it. Also a red flag: treating a single leaked-secret incident as evidence of one careless engineer rather than a systemic gap.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's one concrete change that makes the correct path easier than the shortcut, instead of just telling people to choose it?" (Strong answer: something like a service-scaffolding template that pulls credentials from a vault client by default, so the shortcut of hardcoding a key is now *more* work than using the generated client, not less — changing the incentive structure rather than relying on remembering a rule.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What does a secrets vault actually provide beyond encrypting values at rest?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Three specific operational capabilities a plain encrypted key-value store doesn't have: dynamic, short-lived credentials generated on demand instead of one long-lived static secret, so a leak's useful window is bounded by construction rather than by someone remembering to revoke it; an audit trail answering "who requested this secret, from what service, at what time," which turns incident response from manual reconstruction into a direct lookup; and centralized rotation, so updating a credential means changing it once at the vault instead of hunting down every place a copy was pasted.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Stopping at "it's encrypted" as if that's the differentiator — a leaked secret is exactly as useful to an attacker whether it sat encrypted or plaintext a moment before the leak, so encryption at rest doesn't change incident outcomes the way the other three capabilities do.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team just moved their `.env` file contents into a vault's key-value store, with the same long-lived static keys and no dynamic credentials, how much did they actually gain?" (Strong answer: the audit trail and centralized rotation, which are real, non-trivial gains — but not the blast-radius reduction that dynamic short-lived credentials provide, since a static key sitting in a vault is still valid indefinitely once it leaks.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Walk through why a leaked secret with no rotation plan can turn a 2-minute non-event into a 40-minute incident.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A leak and actual harm are two separate events, and the gap between them is exactly however long the credential stays valid and usable. Without a rehearsed plan, the first thing an on-call engineer has to do isn't revoke the secret — it's figure out where else it's used, since a shared, unscoped key copy-pasted into multiple services means nobody's certain which services are affected without checking each deployment config by hand. Once found, if the credential was baked into each service at build time rather than fetched live, every affected service also needs a redeploy. Each of those steps, improvised under pressure for the first time, adds real minutes. A vault-backed, scoped setup collapses all of it into one action — revoke the one credential at the vault, and services fetching it dynamically pick up a fresh value automatically on their next scheduled fetch.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "we'll figure it out when it happens" as an acceptable plan — the entire point is that improvising under pressure is measurably slower than executing a rehearsed process, and the difference isn't marginal (minutes vs. tens of minutes).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's the single biggest lever in that story — scoping, dynamic fetching, or the audit trail — and why?" (Strong answer: scoping, arguably, because it's what removes the "which services are even affected" question entirely — without it, even a vault with fast rotation still requires figuring out the blast radius before acting; with per-service scoping, the blast radius is knowable immediately.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> How can a vault itself become a single point of failure, and what's the standard mitigation?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A vault typically has an unseal mechanism (a seal key, sometimes split into shares) and often a root token with unrestricted access to everything it holds. If that seal key or root token is itself stored casually — one copy in a single password manager, or hardcoded somewhere — the vault hasn't removed the single-point-of-failure problem, it's concentrated it: instead of one of many secrets being at risk, compromising that one key now exposes everything at once. The standard mitigation is splitting the unseal key across multiple holders (Shamir secret-sharing is the common mechanism in tools like Vault) so no single stored copy is sufficient on its own, and treating the root token as an emergency-only credential, regenerated after use, never a day-to-day one.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Assuming "we use a vault" is automatically a complete answer to secrets security without considering how the vault itself is protected — that's exactly the blind spot this question is probing for.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If your root token is used as a day-to-day credential by an automated deploy pipeline because it's convenient, what's wrong with that even if the pipeline itself is trusted?" (Strong answer: it means every place the pipeline runs, and everything with access to its configuration, now has unrestricted access to the entire vault — collapsing the whole point of scoped, narrowly-permissioned credentials back into "one key that can do everything," just one layer removed from where it started.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why does an unscoped LLM API key matter differently than an unscoped database credential?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A leaked database password lets an attacker read or write data — bad, but it doesn't directly cost money per action. A leaked LLM API key does: every call made with it is billed in real time, with no natural ceiling beyond whatever spend limit was configured. Combine that with no per-service scoping and one compromised key doesn't just expose one service's functionality, it exposes the entire org's LLM budget. Scoping also matters before anything leaks — a spend spike on a shared key can't be attributed to a specific team without correlating logs after the fact, while a scoped key per service makes a spend spike immediately attributable from the billing dashboard alone.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating an LLM API key as just another API credential with no cost dimension called out — missing the "this is billed per action, unlike most infrastructure secrets" point is the core miss here.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Model weights and fine-tuning datasets aren't API keys at all — why do they belong in this same conversation?" (Strong answer: the credentials that grant access to a model-weights bucket or dataset store are secrets in exactly the same sense as a database password and deserve the same vault-backed treatment; and in some cases the artifact itself — a proprietary fine-tuned model, or licensed training data — is the sensitive thing the credential protects, so the failure mode extends beyond "a password leaked" to "a costly asset was exfiltrated.")</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> Secrets sprawl is a <code>____</code> problem, not a discipline failure.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="structural" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A vault's real value beyond encryption is dynamic short-lived credentials, an audit trail, and centralized <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="rotation" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A vault's seal key or root token, stored casually, <code>____</code> the single-point-of-failure problem instead of removing it.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="concentrates" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> An unscoped LLM API key means unbounded <code>____</code>, not just unbounded access.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="spend,cost" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Model <code>____</code> and fine-tuning data credentials deserve the same vault-backed treatment as any other secret.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="weights" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through secrets sprawl, what a vault provides, rotation and blast radius, and the AI-specific angle in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why sprawl is structural, why a vault's audit trail matters more than encryption, why an LLM key's blast radius includes cost), not just "we use a vault" &mdash; always be ready to trace a hypothetical incident through to a specific fix, the way the Pro-path project's postmortem work does.</li>
+    <li>Pair this set with Session 11.3's supply-chain questions next, since a leaked publishing credential is exactly this session's failure mode with a different, farther-reaching blast radius.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-11-3-supply-chain-security/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

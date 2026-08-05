@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.5 Project: A Showback-to-Chargeback Rollout for a Shared GPU Cluster — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 11.5 — design a showback-to-chargeback rollout plan for a six-team shared GPU cluster, including fixing attribution gaps, showback dashboard design, and the disclosed criteria for moving to chargeback.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.5 Project</span>
+    <span class="reading-time">35&ndash;45 min, written</span>
+  </div>
+  <h1>A Showback-to-Chargeback Rollout for a Shared GPU Cluster</h1>
+  <p>
+    The Pro-path build for this session: design a <strong>showback-to-
+    chargeback rollout plan</strong> for a six-team shared GPU cluster
+    &mdash; not code, a written plan that decides what attribution has to
+    be fixed first, what a usable showback phase looks like, and the
+    specific, disclosed criteria that would justify moving to chargeback.
+    The Core exercise's <code>token_cost_report.py</code> assumes clean,
+    complete usage data. This project hands you a cluster where that data
+    isn't clean yet &mdash; 30% of jobs currently carry no team label at
+    all &mdash; and asks you to design the plan that gets from there to a
+    chargeback model teams actually trust.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given complete, correctly-labeled usage data, compute a
+                per-team/feature breakdown and flag a statistical outlier.
+This project:   design the rollout that gets from incomplete, partially
+                unattributable usage data to a chargeback model six
+                different teams -- with genuinely different usage
+                patterns and risk tolerances -- actually trust enough
+                to be billed against, including how disputes get
+                resolved without breaking that trust.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
+    through <code>ml-shared-gpu</code>'s current state (the missing
+    labels, the unattributable 30%, the six teams' very different usage
+    patterns) and the $18,000 unattributed spike that started this
+    project. Open <a href="rollout-worksheet.md">rollout-worksheet.md</a>
+    and fill in every placeholder, designing the attribution fix, the
+    showback phase, and the chargeback transition criteria. Compare
+    against <a href="rollout-solution.md">rollout-solution.md</a> once
+    you've made a genuine attempt &mdash; it includes the full reasoning,
+    not just a finished checklist.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="rollout-worksheet.md">rollout-worksheet.md (the file you complete)</a>
+    <a href="rollout-solution.md">rollout-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>Fixing attribution first</strong> &mdash; what has to change about how jobs are submitted before any dashboard or billing model can work at all, how the already-run 30% of unlabeled historical jobs get handled honestly rather than guessed at, and what accuracy bar has to be cleared for showback versus the stricter bar chargeback needs.</li>
+    <li><strong>The showback phase</strong> &mdash; what each team's dashboard actually shows, whether a single anomaly threshold makes sense across teams with very different usage patterns (a steady nightly batch job versus deliberately bursty experimentation), and how long the cluster stays in showback before chargeback is even considered.</li>
+    <li><strong>The chargeback transition</strong> &mdash; specific, disclosed criteria for moving from showback to chargeback, how genuinely shared/unattributable costs get allocated, and a real dispute-resolution process for when a team argues a charge is wrong.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what changes if a seventh team joins the cluster mid-rollout, after showback has already started for the original six — does onboarding a new team reset any of the accuracy-bar timeline, or can it join the existing showback cohort immediately?</li>
+    <li>Consider whether `agents-platform` and `growth-experiments` should ever move to strict dollar-for-dollar chargeback, or whether a capped/budgeted model is actually the permanent right fit for genuinely unpredictable experimental work, not just a temporary accommodation.</li>
+    <li>Trace through what changes about the dispute-resolution process once real money — not just a proposed showback number — is on the line. Does the adjudication SLA need to get faster, and does the "hold the disputed amount out of the cycle" approach from the solution scale if disputes become frequent?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues the team should skip showback entirely and go
+      straight to chargeback once the missing labels are added — "we
+      already know who ran what now, so why wait a whole billing cycle
+      just to watch a dashboard nobody's accountable for?" Using this
+      scenario and this session's showback-versus-chargeback trade-off,
+      explain concretely what specific risk that shortcut takes on, and
+      why label completeness alone isn't the same thing as attribution
+      being trustworthy enough to bill against.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a chargeback policy" and getting back a generic FinOps template that doesn't actually engage with this cluster's specific, already-known gaps — the 30% unlabeled jobs, the two bursty teams, the never-explained $18,000 spike. A useful prompt has to hand over those specific gaps and ask for a plan that's designed to close them in order, not a plan for a cluster with perfect data from day one.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a showback-to-chargeback rollout plan for a shared GPU cluster, given this scenario..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `rollout-solution.md` &mdash; does it fix attribution completeness
+        BEFORE proposing a billing model, does it set a stricter accuracy
+        bar for chargeback than for showback rather than one bar for both,
+        does it treat the two bursty teams differently from the steady one
+        rather than applying one uniform policy, and does it define a real
+        dispute-resolution process instead of just saying "disputes will be
+        handled fairly"? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run platform engineering for `ml-shared-gpu`, an 8-node GPU cluster
+shared by six teams (search-team, support-eng, agents-platform,
+recommendations, fraud-detection, growth-experiments) with one shared
+scheduler and one blended monthly bill. Two months ago we had an
+unexplained $18,000 weekend spend spike with no way to trace it to a
+team. Since then we added an optional `team` label to job submissions,
+but it's only present on about 70% of jobs -- there's still no
+`feature`/`job-purpose` label at all, and the cloud bill itself is one
+reserved-capacity line item, not billed per node or per job. Two of the
+six teams (agents-platform, growth-experiments) run deliberately bursty,
+experimental workloads and have said cost spikes are an expected part of
+that; fraud-detection runs one steady nightly batch job and nothing else.
+
+Design a full showback-to-chargeback rollout plan. Specify: what has to
+change about job submission before any dashboard can be trusted (and how
+you'd honestly handle the already-run unlabeled 30% rather than guessing
+at attribution after the fact), a measurable accuracy bar for trusting
+the data for showback versus a stricter bar required before trusting it
+for chargeback, what each team's showback dashboard should show beyond a
+raw total, whether a single anomaly threshold makes sense across teams
+with very different usage patterns or whether it needs to be per-team,
+how long the cluster should stay in showback-only before chargeback is
+even considered and what you'd watch for during that window, the specific
+disclosed criteria that would justify the move to chargeback, how
+genuinely shared/unattributable costs (cluster overhead, idle reserved
+capacity) get allocated by a disclosed formula, and a concrete dispute
+resolution process -- who adjudicates a disputed charge, what evidence
+settles it, and what happens to the disputed dollar amount while it's
+unresolved.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A team that writes a per-team cost report once the labels finally
+      exist, and calls the FinOps problem solved, is skipping the actual
+      hard part: real usage data is rarely clean or complete on day one,
+      and the gap between "we can technically compute a number" and "every
+      team trusts that number enough to be billed against it" is exactly
+      where chargeback rollouts succeed or fail in practice. Designing a
+      rollout that fixes attribution honestly, builds trust through a
+      genuine showback phase, and only moves to chargeback against
+      disclosed, met criteria — rather than on a schedule disconnected from
+      whether the data is actually ready — is the architect-level judgment
+      this project is built to teach, and it's exactly the groundwork
+      Session 11.6's cost-attribution dashboard build assumes is already
+      in place.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

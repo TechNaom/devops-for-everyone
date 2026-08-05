@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 11.5: FinOps for AI — strong-answer, red-flag, and follow-up breakdowns on the idle-GPU problem, GPU cost optimization, token-cost attribution, and showback vs. chargeback, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-5" data-chapter-id="session-11-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: FinOps for AI</h1>
+  <p>
+    Interviewers reach for questions like these because "our GPU bill is
+    high" and "I can tell you exactly why an idle GPU costs full price, why
+    batching cut our cost-per-request 4x, and why chargeback without
+    trusted attribution turns into a dispute instead of a fix" are very
+    different claims, and the gap between them shows up fast under
+    follow-up. Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why is GPU cost structurally different from typical cloud compute cost &mdash; walk through both the idle-GPU problem and the token-metering problem.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Two separate structural differences. First, a GPU instance's cost is fixed by wall-clock allocation time, not by how much of the chip is actually doing useful work — an A100 at 15% utilization costs the same as one at 95%, unlike a CPU fleet, where an autoscaler shrinks the fleet size (and the bill) when load drops. Idle GPU capacity is full-price idle capacity. Second, on the API-consumption side, an LLM call's cost is billed by token count, and token count varies request to request based on what's actually in that specific request — a short prompt might cost a fraction of a cent while a request carrying thousands of tokens of context can cost 50-100x more on the same endpoint. Cost per request is a wide distribution, not a roughly-fixed number the way a traditional endpoint's compute cost is, which means average cost per request can hide expensive outliers.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "AI is just more expensive" without naming the specific mechanism — fixed allocation cost regardless of utilization, and per-request token variability — that makes it structurally different, not just bigger. Also a red flag: treating "cost per request" as a single number you can estimate once from a load test, which is exactly the assumption this session argues against.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give a concrete example of two features with different token-cost profiles that would look identical on an aggregate bill." (Strong answer: a chatbot feature with long context and low volume can cost more in aggregate than a short-context feature run 4x as often — e.g. $135/day at 50,000 requests/day of ~$0.0027 each versus $95/day at 200,000 requests/day of ~$0.000475 each — and an aggregate "LLM bill" line item can't distinguish which is which without attribution.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Name the four GPU cost optimization strategies and explain which workloads each one is and isn't a good fit for.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Spot/preemptible instances (60-70% off on-demand, in exchange for reclaim risk with short notice) — a strong fit for checkpointable, stateless batch work like fine-tuning or offline eval, a risky default for real-time serving without a warm fallback pool. Right-sizing (matching GPU memory/compute to the model's actual footprint instead of over-provisioning) — always worth doing, since a 7B model on an 80GB card wastes most of the card's capacity. Batching (grouping requests into one forward pass to raise utilization) — a strong throughput win, but it trades away latency, so it needs to be tuned deliberately per endpoint based on how latency-sensitive that endpoint actually is. Autoscaling to zero when idle — a strong fit for predictable, latency-tolerant batch workloads, but risky for real-time serving pools without a warm standby, because cold-starting a GPU replica can mean a multi-minute weight reload, not an instant CPU-container-style scale-up.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Listing the techniques without naming the trade-off each one introduces — "just batch everything" or "just scale everything to zero" ignores that both introduce real costs (latency, cold-start time) that have to be weighed against the specific workload's requirements.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A team scales their real-time inference pool to zero overnight to save money, and the first request each morning takes four minutes. Is that a bug or a trade-off?" (Strong answer: it's a trade-off that was made without being deliberate about it — the SLO should have driven this decision. If the service has no SLA requiring sub-second response at 6 AM, four minutes once a day might be entirely acceptable; if it does, this is exactly the kind of decision that needed to reference the actual error budget from Session 10.3 instead of being applied blindly because scaling to zero looks good on a cost dashboard.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why isn't watching "the LLM API bill" as one aggregate number enough to actually manage AI cost?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An aggregate number tells you the bill went up or down, but not why or what to do about it — a 40% month-over-month increase could mean a popular new feature that's genuinely worth its cost, or a runaway job nobody's watching, and the single number can't distinguish those two very different situations. Token-cost attribution breaks that number down by team, feature, or customer by attaching enough metadata to each request (which team's service made the call, which feature triggered it) that spend can be sliced after the fact — the same discipline as cloud cost tagging, applied to LLM usage specifically. Without attribution, you can't credibly ask a specific team to optimize a number you can't show belongs to them.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing attribution as a nice-to-have reporting feature rather than the prerequisite it actually is for both showback and chargeback — without it, neither model is possible, only aspirational. Also a red flag: not connecting this to a concrete failure mode, like the unattributed shared-cluster spike that gets absorbed as an unexplained anomaly and then recurs.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A shared GPU cluster serving six teams has an unexplained $18,000 weekend spike, and nobody can trace it to a cause. What's the actual fix — investigating this one spike harder, or something else?" (Strong answer: investigating this one spike harder treats the symptom; the real fix is retroactively adding per-team or per-job cost tagging so the next spike is attributable within minutes instead of unexplainable indefinitely — the missing attribution is the systemic problem, not the one incident.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What's the real difference between showback and chargeback, and what does chargeback require to actually work?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Showback gives teams visibility into their own cost with no financial consequence — a dashboard, not a bill. Chargeback actually debits a team's budget for their usage, real money against a real cost center. Chargeback drives more behavior change, because a team whose actual budget shrinks has a direct incentive to optimize, while a team just watching a number they're not accountable for tends to deprioritize it. But chargeback only works if the underlying attribution is accurate and trusted — the moment a team can point to a plausible misattribution (a shared-cluster job charged to the wrong team, a batching change that shifted cost between features the tagging didn't catch), chargeback stops driving optimization and starts generating recurring disputes, which cost exactly the cross-team trust and time showback never has to spend.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating chargeback as strictly "more mature" or "the end goal" without naming the real cost of getting it wrong — an org that rushes to chargeback before attribution is trustworthy can do more organizational damage (recurring disputes, eroded trust in the whole system) than staying on showback longer would have.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Does chargeback require perfect attribution before it makes sense to roll out?" (Strong answer: no — most real systems charge accurately for what's cleanly attributable and allocate genuinely shared costs by a simpler, disclosed formula, e.g. an even split or proportional to each team's attributed usage. The requirement isn't perfection, it's that the methodology is disclosed and consistent, so a dispute is about a known formula, not an opaque black box.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Explain how a prompt-injection incident and a FinOps incident can be the same event, and what infrastructure would catch it fastest.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An agent with tool-calling access that gets prompt-injected into a self-referential retry loop — each tool call's result feeding back into the next LLM request, with the conversation history growing every iteration — is a Session 11.4-territory security failure (an injected instruction that should have been sandboxed or bounded and wasn't). But the damage it actually does shows up as a cost spike: tens of thousands of extra API requests, at climbing per-request token cost as the accumulating history gets resent every time, potentially tens of thousands of dollars in a single weekend. The fix that catches this fastest isn't a monthly bill review — it's per-agent or per-feature cost attribution with an automated anomaly threshold, the same fast, automated-signal discipline Week 10's golden-signals and burn-rate machinery argues for, just applied to cost instead of latency or error rate. A security control and a cost control are, in this case, the same missing piece of infrastructure.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this purely as a security problem with no cost angle, or purely as a cost problem with no security angle — the point of the question is recognizing that the same missing piece of infrastructure (fast, attributed, automated cost monitoring) would have caught a failure that originated as a security gap.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why wouldn't a generic 'the API bill is up this month' dashboard have caught this fast enough?" (Strong answer: a monthly aggregate view has the same problem as Sub-topic 3's aggregate bill — it can't isolate one agent's anomalous spike from normal month-to-month variation across every team and feature, and by the time a monthly review would even notice the increase, the loop could have run for weeks instead of 14 hours. Only per-agent attribution with a real-time anomaly threshold catches it on the timescale that actually limits the damage.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> An idle GPU is
+      __________-price idle capacity, unlike idle CPU capacity that an
+      autoscaler has already removed from the fleet.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="full" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> Batching trades added
+      per-request __________ for higher GPU utilization and lower
+      cost-per-request.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="latency" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> An aggregate LLM bill
+      can't tell a popular, worthwhile feature apart from a __________ job
+      quietly burning money.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="runaway" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Chargeback without
+      accurate, trusted attribution turns into a recurring __________
+      instead of a cost fix.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="dispute" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Per-agent cost
+      attribution with an anomaly __________ catches a runaway retry loop
+      far faster than a monthly bill review.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="threshold" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the idle-GPU problem, GPU cost optimization, token-cost attribution, and showback vs. chargeback in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why a GPU's cost is fixed by allocation rather than utilization, why batching's utilization gain tracks its cost-per-request drop, what specifically breaks when chargeback attribution is wrong), not just "we track our cloud spend" &mdash; always be ready to name a specific worked number, the way this session's batching and autoscale-to-zero calculations do.</li>
+    <li>Pair this set with Session 11.4's prompt-injection questions, since this session's runaway-retry-loop story is the same failure viewed from the cost side instead of the security side.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-11-6-week-11-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "models": [
+    {
+      "model_id": "docs-embedder",
+      "hub_repo": "huggingface.co/north-star-ai/docs-embedder",
+      "uploader_account_verified": true,
+      "file_format": "safetensors",
+      "revision_pinned": true,
+      "signature_verified": true,
+      "notes": "Internal fine-tune of an open base model, published under north-star-ai's own verified org account. Pinned to a specific, reviewed commit hash in every build that pulls it."
+    },
+    {
+      "model_id": "docs-embedder-base",
+      "hub_repo": "huggingface.co/oss-embeddings/multilingual-e5-base",
+      "uploader_account_verified": true,
+      "file_format": "safetensors",
+      "revision_pinned": true,
+      "signature_verified": false,
+      "notes": "The upstream open base model docs-embedder was fine-tuned from. Well-known, long-established, verified organization account. No cryptographic signature available from the upstream org yet, only file hashes published in the model card."
+    },
+    {
+      "model_id": "legacy-summarizer",
+      "hub_repo": "huggingface.co/summar-ai-tools/legacy-summarizer",
+      "uploader_account_verified": false,
+      "file_format": "pickle",
+      "revision_pinned": false,
+      "signature_verified": false,
+      "notes": "Pulled directly by name (no pinned revision) into the internal-tools service about six months ago, still running today. Uploader account is unverified. A near-identical repository name, 'summari-ai-tools/legacy-summarizer', surfaced on the hub last week from a different, also-unverified account, uploaded with a model card nearly identical to this one's."
+    }
+  ]
+}

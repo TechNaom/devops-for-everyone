@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 11.2: Secrets Management — build a secrets sprawl audit, a per-secret blast-radius calculation, and a rotation-risk report from a simulated org's secrets inventory.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-2" data-chapter-id="session-11-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.2 Exercises</span>
+    <span class="reading-time">25&ndash;30 min, hands-on</span>
+  </div>
+  <h1>Exercise: Secrets Sprawl Auditor</h1>
+  <p>
+    This chapter's whole point is that secrets sprawl is structural, not a
+    discipline failure — and that fixing it starts with actually being able
+    to see it. You've been handed <code>secrets_inventory.json</code>, a
+    fixture simulating 15 secrets across a mid-size org — a mix of LLM API
+    keys, database credentials, cloud IAM keys, a publishing token, and a
+    webhook secret, some properly vaulted and some scattered across
+    committed <code>.env</code> files, hardcoded strings, and echoed CI
+    logs. Your job is to complete a small Python script that turns that raw
+    inventory into a sprawl audit, a per-secret blast-radius calculation,
+    and a rotation-risk report.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real vault, cloud account, or API key is required for this exercise
+    &mdash; everything runs against one local JSON fixture with
+    stdlib-only Python, exactly like Session 10.2's log-analyzer exercise.
+    You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="secrets_inventory.json">secrets_inventory.json (given &mdash; don't edit)</a>
+    <a href="audit_secrets.py">audit_secrets.py (the file you complete)</a>
+    <a href="solution/audit_secrets.py">solution/audit_secrets.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the fixture first, by eye</h3>
+    <p>
+      Before touching <code>audit_secrets.py</code>, open
+      <code>secrets_inventory.json</code>. Notice each secret already has
+      the fields a real inventory would need: a <code>location</code> (is
+      it actually in the vault, or somewhere else), a <code>scope</code>
+      (which services can use it — or <code>["*"]</code>, meaning
+      unscoped), a <code>last_rotated_days_ago</code> (which can be
+      <code>null</code>, meaning never rotated at all), a
+      <code>leaked</code> flag, and a
+      <code>monthly_cost_usd_if_abused</code> figure for the AI-relevant
+      secrets. Predict, before running anything: how many of the 15 do you
+      expect live outside the vault, just from skimming the
+      <code>location</code> field?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_sprawl_violations</code></h3>
+    <p>
+      Filter the inventory down to every secret whose <code>location</code>
+      isn't <code>"vault"</code>, sorted by <code>secret_id</code>. This is
+      the concrete, countable version of Sub-topic 1's argument — sprawl
+      isn't hard to detect once every secret's location is a field, it's
+      that most orgs never build the inventory to query in the first place.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>compute_blast_radius</code> and <code>rotation_risk_report</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>compute_blast_radius(secrets, secret_id)
+  -> for one secret: is its scope unbounded ("*")?  which services
+     are at risk?  how much monthly spend is at risk if it's an
+     LLM key?  None if the secret_id doesn't exist.
+
+rotation_risk_report(secrets, max_days=90)
+  -> every secret that's leaked, never rotated, or rotated more
+     than max_days ago -- leaked first, then "never rotated" (null)
+     ranked worse than any finite number of days</code></pre>
+    </div>
+    <p>
+      Get all three functions right and running
+      <code>audit_secrets.py</code> against the given fixture prints a full
+      sprawl and rotation report, and &mdash; with
+      <code>--blast-radius</code> &mdash; the blast-radius breakdown for
+      one specific secret.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile audit_secrets.py
+python audit_secrets.py secrets_inventory.json
+python audit_secrets.py secrets_inventory.json --blast-radius sec-001
+python audit_secrets.py secrets_inventory.json --blast-radius sec-999</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      next two should each print a full report (and a blast-radius
+      breakdown) once your three functions are implemented &mdash; no
+      stack traces. The last one (a secret ID that doesn't exist) should
+      print a clean "no secret found" message instead of crashing.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the audit by only flagging secrets
+      that are currently marked <code>leaked: true</code>, and skipping
+      the rotation-risk check for secrets that haven't leaked yet — "why
+      flag something that hasn't caused a problem?" Using this chapter's
+      Sub-topic 3 (the "leaked secret with no rotation plan means unbounded
+      blast radius" argument) and the fixture's <code>sec-003</code>
+      (<code>shared-team-aws-iam-key</code>, not leaked, but 640 days since
+      its last rotation and scoped to every service), explain concretely
+      why waiting for <code>leaked: true</code> before acting is exactly
+      the wrong moment to start caring about a secret's rotation status.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks a list of secrets for problems" gets you something that only flags what's already leaked and treats every secret identically regardless of scope — exactly the mistake this chapter argues against. A good prompt has to specify the exact shape of "at risk" (leaked OR never rotated OR overdue), and has to specify explicitly that an unscoped secret's blast radius is a distinct, computable thing from a scoped one, not left as an implementation detail an assistant might quietly skip.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that audits a secrets inventory and flags risky ones..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it flag never-rotated and overdue
+        secrets even when they haven't leaked yet, does it correctly treat
+        an unscoped (<code>["*"]</code>) secret's blast radius as "every
+        service" rather than counting the literal string, and does it sort
+        leaked secrets ahead of merely-overdue ones? That comparison is the
+        real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reads a `secrets_inventory.json`
+file shaped like: {"secrets": [{"secret_id": str, "name": str,
+"secret_type": str, "location": str (one of "vault",
+"env_file_committed", "hardcoded_in_code", "ci_log_echoed"), "scope":
+list[str] (a list of service names, or ["*"] meaning every service),
+"last_rotated_days_ago": int or null, "leaked": bool,
+"monthly_cost_usd_if_abused": number}]}.
+
+Implement three functions:
+
+1. find_sprawl_violations(secrets) -- return every secret whose
+   "location" is not "vault", sorted by secret_id.
+
+2. compute_blast_radius(secrets, secret_id) -- look up one secret by ID
+   (return None if not found). Return a dict with secret_id, name,
+   secret_type, leaked, is_unbounded (True if scope == ["*"]),
+   services_at_risk ("ALL SERVICES (unscoped)" if unbounded, else the
+   scope list), num_services_at_risk (None if unbounded, else len(scope)),
+   and monthly_cost_usd_at_risk (from the secret's
+   monthly_cost_usd_if_abused field).
+
+3. rotation_risk_report(secrets, max_days=90) -- return every secret that
+   is EITHER leaked, OR has never been rotated (last_rotated_days_ago is
+   null), OR was last rotated more than max_days ago. Sort leaked secrets
+   first, then by days-since-rotation descending, treating "never
+   rotated" as worse than any specific number of days.
+
+Print a sprawl report and a rotation-risk report, and support an optional
+CLI flag to print one specific secret's blast radius. Then explain why a
+secret should be flagged as at-risk BEFORE it's known to be leaked, not
+only after.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all three
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/audit_secrets.py">solution/audit_secrets.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every number.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

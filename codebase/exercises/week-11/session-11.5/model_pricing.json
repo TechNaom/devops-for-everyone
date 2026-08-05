@@ -1,0 +1,12 @@
+{
+  "models": {
+    "gpt-mini": {
+      "input_price_per_million_usd": 0.50,
+      "output_price_per_million_usd": 1.50
+    },
+    "gpt-standard": {
+      "input_price_per_million_usd": 3.00,
+      "output_price_per_million_usd": 9.00
+    }
+  }
+}

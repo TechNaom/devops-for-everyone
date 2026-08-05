@@ -1,0 +1,28 @@
+{
+  "disclosures": [
+    {
+      "cve_id": "CVE-2026-31337",
+      "package_name": "log4j-core",
+      "affected_versions": ["2.13.0", "2.13.1", "2.13.2", "2.13.3", "2.14.0", "2.14.1"],
+      "disclosed_date": "2026-05-12T00:00:00Z",
+      "severity": "CRITICAL",
+      "description": "Remote code execution via unsafe message-lookup substitution in the logging pipeline -- modeled on the real-world Log4Shell (CVE-2021-44228) disclosure pattern."
+    },
+    {
+      "cve_id": "CVE-2026-40221",
+      "package_name": "urllib3",
+      "affected_versions": ["2.0.7"],
+      "disclosed_date": "2026-01-15T00:00:00Z",
+      "severity": "MEDIUM",
+      "description": "Improper certificate validation in redirect handling allows request smuggling under certain proxy configurations."
+    },
+    {
+      "cve_id": "CVE-2026-55010",
+      "package_name": "flask",
+      "affected_versions": ["2.0.0"],
+      "disclosed_date": "2026-06-01T00:00:00Z",
+      "severity": "LOW",
+      "description": "Session cookie signing weakness in a specific legacy configuration mode, affecting only Flask 2.0.0."
+    }
+  ]
+}

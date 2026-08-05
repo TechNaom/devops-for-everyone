@@ -1,0 +1,19 @@
+{
+  "company": "brightpay",
+  "note": "checkout-api already migrated to the curated blocking policy described in the lesson -- these are the 10 remaining services still running full-default-ruleset-or-nothing.",
+  "services": [
+    {"name": "api-gateway",               "loc": 8000,  "pr_volume_per_week": 12, "baseline_sast_findings": 14, "handles_payments_or_pii": false, "incidents_last_90_days": 1},
+    {"name": "auth-service",              "loc": 15000, "pr_volume_per_week": 8,  "baseline_sast_findings": 22, "handles_payments_or_pii": false, "incidents_last_90_days": 2},
+    {"name": "catalog-service",           "loc": 22000, "pr_volume_per_week": 10, "baseline_sast_findings": 40, "handles_payments_or_pii": false, "incidents_last_90_days": 1},
+    {"name": "pricing-service",           "loc": 9000,  "pr_volume_per_week": 5,  "baseline_sast_findings": 11, "handles_payments_or_pii": false, "incidents_last_90_days": 0},
+    {"name": "inventory-service",         "loc": 18000, "pr_volume_per_week": 9,  "baseline_sast_findings": 28, "handles_payments_or_pii": false, "incidents_last_90_days": 3},
+    {"name": "ledger-service",            "loc": 30000, "pr_volume_per_week": 14, "baseline_sast_findings": 65, "handles_payments_or_pii": true,  "incidents_last_90_days": 2},
+    {"name": "refunds-service",           "loc": 12000, "pr_volume_per_week": 6,  "baseline_sast_findings": 19, "handles_payments_or_pii": true,  "incidents_last_90_days": 4},
+    {"name": "fraud-detection-service",   "loc": 25000, "pr_volume_per_week": 7,  "baseline_sast_findings": 33, "handles_payments_or_pii": true,  "incidents_last_90_days": 1},
+    {"name": "admin-portal",              "loc": 20000, "pr_volume_per_week": 4,  "baseline_sast_findings": 58, "handles_payments_or_pii": false, "incidents_last_90_days": 0},
+    {"name": "partner-integrations-service","loc": 16000, "pr_volume_per_week": 6, "baseline_sast_findings": 24, "handles_payments_or_pii": true,  "incidents_last_90_days": 2}
+  ],
+  "central_security_team_size": 3,
+  "engineering_teams": 10,
+  "budget_this_quarter": "deep SAST/SCA curation (shadow-run + false-positive tuning + net-new-only blocking) for exactly 3 of the 10 remaining services; secret scanning in always-block mode can be rolled out to ALL 10 immediately, company-wide, because it requires no per-service tuning"
+}

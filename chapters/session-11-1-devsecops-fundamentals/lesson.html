@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.1 DevSecOps Fundamentals — DevOps for Everyone</title>
+<meta name="description" content="What DevSecOps actually means beyond the buzzword, what SAST, SCA, and secret scanning each catch, why shift-left security predictably backfires when done badly, and how to design a blocking-vs-advisory policy with security champions.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>DevSecOps Fundamentals</h1>
+  <p><em>Every week so far has treated security as something that happens somewhere else. "DevSecOps" is the umbrella term for folding security into the same pipeline that already builds, tests, and deploys your code &mdash; but it gets said so often as a buzzword that most people can't answer what it concretely changes about a pull request. This chapter draws the line precisely, including the specific, well-documented way teams get it wrong: shifting the pain left along with the checks.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#what-is-devsecops">1. What DevSecOps Actually Means, Beyond the Buzzword</a>
+    <a href="#shifting-left">2. Shifting Left &mdash; What Automated Gates Actually Catch</a>
+    <a href="#failure-mode">3. The Failure Mode &mdash; When Shift-Left Just Shifts the Pain</a>
+    <a href="#balance">4. Getting the Balance Right &mdash; Blocking vs. Advisory, and Security Champions</a>
+  </nav>
+
+  <div class="hook">
+    A payments company turns on a scanner's full default ruleset in
+    blocking mode against a five-year-old codebase, on a Monday morning.
+    By week six, PRs take six hours to merge, developers are silencing
+    the tool 47 times a week instead of fixing anything, and 94% of the
+    findings turn out to be noise. Nothing about this made the service
+    more secure. This chapter is about the policy that fixes it &mdash;
+    and why "add a scanner" was never the whole job.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="what-is-devsecops">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. What DevSecOps Actually Means, Beyond the Buzzword</h2>
+
+    <p>
+      <strong>DevSecOps</strong> means treating security checks as a
+      continuous, automated part of the software delivery lifecycle
+      &mdash; evaluated on every commit and every pull request, the same
+      way tests and linting already are &mdash; instead of a separate
+      review gate that happens once, late, right before a release. The
+      "shift left" in "shift-left security" refers to <em>when</em> in
+      the lifecycle a check happens: left means earlier &mdash; in the
+      editor, in CI, in code review &mdash; rather than right, meaning
+      after the code is already built, deployed, or in front of a
+      penetration tester weeks after the fact. A SQL injection caught by
+      a static analyzer in a pull request costs a few minutes to fix. The
+      same bug caught by a penetration test three weeks after release
+      costs a hotfix, an incident review, and possibly a disclosure
+      conversation with customers. The lifecycle position of a check is
+      not a stylistic detail &mdash; it's the entire economic argument for
+      DevSecOps.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... DevSecOps, precisely?</span>
+      DevSecOps is the practice of embedding security tooling and
+      security ownership directly into the existing CI/CD pipeline and
+      development workflow, so that security checks run automatically
+      alongside tests on every change, and security responsibility is
+      distributed across engineering teams rather than concentrated
+      entirely in a separate security team that reviews work after the
+      fact. It is not a product you buy or a scanner you install &mdash; a
+      scanner is one input to DevSecOps, not the practice itself, which
+      is exactly the distinction Sub-topic 3 turns on.
+    </div>
+
+    <p>
+      The buzzword version of DevSecOps collapses to "we added Semgrep to
+      CI" or "we turned on Dependabot" &mdash; and stops there. That's
+      necessary but nowhere near sufficient: a scanner produces findings,
+      and a finding is not automatically actionable, correctly triaged, or
+      owned by anyone. An organization can have every scanner category
+      running &mdash; static analysis, dependency scanning, secret
+      scanning &mdash; and still not be practicing DevSecOps in any
+      meaningful sense, if that scanner output is either ignored, or
+      blocks merges indiscriminately with no path to resolution. The
+      tooling is the easy 20%; deciding what should block a merge, what
+      should just inform a developer, and who owns triaging the
+      difference is the actual discipline, and it's the part most
+      "DevSecOps rollouts" skip.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>DevSecOps means running security checks continuously, on every commit and PR, instead of as a separate late-stage review &mdash; "shift left" refers to moving checks earlier in the lifecycle, where a fix is minutes of work instead of a hotfix and incident review.</li>
+        <li>DevSecOps is a practice &mdash; embedded tooling plus distributed ownership &mdash; not a product; installing a scanner is one input to it, not the practice itself.</li>
+        <li>Turning on scanners without deciding what should block, what should just inform, and who triages the difference is not yet DevSecOps &mdash; it's the easy first step, and skipping the rest is exactly how shift-left goes wrong.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="shifting-left">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Shifting Left &mdash; What Automated Gates Actually Catch</h2>
+
+    <p>
+      Just as Session 10.1 drew a precise line between metrics, logs, and
+      traces, shift-left security tooling breaks into three categories
+      that each catch a structurally different class of problem, and none
+      of them substitutes for another.
+    </p>
+
+    <p>
+      <strong>SAST (Static Application Security Testing)</strong> &mdash;
+      tools like Semgrep or Snyk Code &mdash; scan your <em>own source
+      code</em> for known-dangerous patterns: string-formatted SQL
+      queries, <code>eval()</code> on user-controlled input,
+      <code>subprocess</code> calls with <code>shell=True</code>, weak
+      hashing algorithms like MD5 used for anything security-sensitive.
+      SAST answers "does this code, as written, contain a pattern known
+      to be exploitable?" It runs against code you wrote, and it runs
+      fast enough to fit inside a PR check &mdash; seconds to low minutes
+      for most repos.
+    </p>
+
+    <p>
+      <strong>SCA (Software Composition Analysis) / dependency
+      scanning</strong> &mdash; tools like Trivy, Dependabot, Renovate, or
+      Snyk Open Source &mdash; scan your <em>dependencies</em>, not your
+      code, against databases of known vulnerabilities (CVEs). SCA
+      answers "does anything I depend on have a publicly known,
+      already-disclosed vulnerability?" This is a different question from
+      SAST's: your own code can be perfectly written and still ship a
+      critical vulnerability, because that vulnerability lives three
+      levels deep in a transitive dependency you never directly imported.
+    </p>
+
+    <p>
+      <strong>Secret scanning</strong> &mdash; tools like Gitleaks or
+      TruffleHog &mdash; scan for <em>credentials accidentally committed
+      to git</em>: API keys, database passwords, private keys, cloud
+      provider access tokens, matched against known key formats and
+      entropy heuristics. Secret scanning answers a third, structurally
+      different question: "is there a live credential sitting in this
+      repository's history right now?" This is not a code-quality
+      question or a dependency-freshness question &mdash; it's closer to a
+      fire alarm, and Session 11.2 is built entirely around why it needs
+      to be treated differently from the other two.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the difference between a "blocking" and an "advisory" check, precisely?</span>
+      A blocking check fails the CI pipeline and prevents the pull
+      request from merging until it's resolved &mdash; a hard gate. An
+      advisory check runs the same scanner but only posts a comment, an
+      annotation, or a non-blocking status; the PR can still merge with
+      the finding unresolved. Both are "shift-left security" &mdash; the
+      check still runs on every PR, still surfaces the finding early
+      &mdash; but they carry very different costs when the finding turns
+      out to be a false positive or genuinely low-priority: a blocking
+      false positive stops shipped work; an advisory false positive costs
+      a moment of a developer's attention. Sub-topic 4 is entirely about
+      deciding, deliberately, which findings deserve which treatment.
+    </div>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">three-checks-three-questions.txt</span>
+      </div>
+      <pre><code>SAST (Semgrep, Snyk Code)          -> "does MY code match a known-dangerous pattern?"
+SCA  (Trivy, Dependabot, Renovate) -> "does anything I DEPEND ON have a known CVE?"
+Secret scanning (Gitleaks, TruffleHog) -> "is a LIVE CREDENTIAL sitting in this repo right now?"
+
+Same shift-left principle (run on every PR, catch it before merge) --
+three structurally different questions, three different tools, and --
+as Sub-topic 4 covers -- three different answers to "should this block?"</code></pre>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>SAST scans your own source code for known-dangerous patterns (injection, unsafe eval, weak crypto) &mdash; it answers whether code you wrote matches something known to be exploitable.</li>
+        <li>SCA / dependency scanning checks your dependencies against public CVE databases &mdash; a different question, because your own code can be flawless while a transitive dependency ships a disclosed vulnerability.</li>
+        <li>Secret scanning finds credentials accidentally committed to git history &mdash; a third, more urgent question ("is something live and exploitable right now"), which is why Session 11.2 treats it as a distinct category, not a SAST variant.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="failure-mode">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Failure Mode &mdash; When Shift-Left Just Shifts the Pain</h2>
+
+    <p>
+      Everything in Sub-topic 2 is necessary. None of it is sufficient to
+      avoid the most common and best-documented way shift-left security
+      fails: turning every scanner on in full blocking mode, on day one,
+      against an existing codebase, with no curation and no ownership
+      plan. The predictable result isn't better security &mdash; it's
+      alert fatigue, merge friction with no actionable path through it,
+      and developers quietly routing around the tooling instead of fixing
+      anything, because the tooling gave them no way to tell a real
+      problem from noise.
+    </p>
+
+    <div class="real-world">
+      <span class="label">brightpay-checkout: from 340 blocking findings to a 6-hour merge queue</span>
+      A payments company, brightpay, enables Semgrep's full default
+      ruleset &mdash; over 2,000 rules &mdash; in blocking mode against
+      <code>checkout-api</code>, a 60,000-line, five-year-old service, on
+      a Monday morning. The scan surfaces 340 findings across the whole
+      repository, not just new code, and every one of them is configured
+      to block merge on any PR that touches the flagged file &mdash; even
+      if the PR never goes near the flagged line. Median time-to-merge
+      for <code>checkout-api</code> PRs, previously about 40 minutes
+      (build, test, review), balloons past 6 hours within the first week,
+      because nearly every PR touches at least one file somewhere in a
+      five-year-old codebase that already has a finding attached to
+      it.<br><br>
+      Developers do exactly what you'd predict: they don't fix 340
+      findings in a week, they route around the gate. Inline suppression
+      comments (<code>// nosemgrep</code>) go from a baseline of about 2
+      per week to 47 per week within a month &mdash; a strong, measurable
+      signal that people are silencing the tool, not engaging with it.
+      The three-person security team, meant to review override requests,
+      is buried: the backlog of open override requests hits 190 by week
+      six, with an average time-to-triage of 4 days. Manual review of a
+      sample of those 340 original findings finds that 94% are either
+      false positives (a hardcoded key in a test fixture with no
+      production credential value, a <code>subprocess</code> call flagged
+      for command injection in a script that takes no external input) or
+      pre-existing, already-accepted risk nobody had gotten around to
+      fixing &mdash; not genuinely new, actionable problems.<br><br>
+      Nothing about this made <code>checkout-api</code> more secure. It
+      made every PR slower, taught the team that the scanner's default
+      answer is "ignore it," and buried the security team in triage
+      volume instead of freeing them to look at the findings that
+      actually mattered.
+    </div>
+
+    <p>
+      Three distinct things went wrong in that story, and each has a
+      specific fix, which is exactly what Sub-topic 4 covers: <strong>alert
+      fatigue</strong> &mdash; 2,000 rules at default sensitivity produce
+      far more noise than signal in any codebase old enough to have
+      technical debt, and noise at that volume trains people to stop
+      reading, not to triage more carefully. <strong>Ownership dumped
+      entirely on developers</strong> &mdash; the security team wrote the
+      policy (turn everything on, block everything) but gave developers
+      zero support triaging what came out of it; a security team that
+      hands over a blocking gate with no curation and no escalation path
+      has shifted the <em>pain</em> left without shifting any of the
+      <em>capability</em> to handle it. <strong>Blocking without
+      actionable guidance</strong> &mdash; a finding that blocks a merge
+      but doesn't say what specifically to change, or whether it's even
+      exploitable in this context, teaches developers that the fastest
+      path through the gate is suppression, not remediation.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Turning on a full default ruleset in blocking mode against an existing codebase, with no curation, is the default and predictable way shift-left security fails &mdash; not a rare misconfiguration.</li>
+        <li>brightpay-checkout's numbers show the mechanism concretely: 340 blocking findings, median merge time up from 40 minutes to 6+ hours, suppression comments up from 2/week to 47/week, a 190-item override backlog with 4-day triage &mdash; and 94% of the original findings turned out to be noise, not real risk.</li>
+        <li>The specific failure modes are alert fatigue (too much noise at default sensitivity), ownership dumped on developers with no support, and blocking with no actionable guidance &mdash; each has a targeted fix, not just "turn the scanner off" or "tolerate the friction."</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="balance">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Getting the Balance Right &mdash; Blocking vs. Advisory, and Security Champions</h2>
+
+    <p>
+      The fix brightpay's security team eventually landed on generalizes
+      into a policy any team can apply: <strong>block on a small,
+      curated, high-confidence rule set</strong> &mdash; rules with a
+      measured false-positive rate under roughly 5% in <em>your own</em>
+      codebase, not a vendor's global average &mdash; evaluated only
+      against <strong>net-new code</strong> (the actual diff), not the
+      whole file, because gating a PR on a pre-existing finding it didn't
+      introduce punishes the wrong change and teaches people to dread
+      touching old files. <strong>Everything else runs as advisory</strong>:
+      the full, uncurated ruleset still runs and still posts findings as
+      PR comments, so nothing is silenced &mdash; it just doesn't stop
+      the merge. Dependency findings follow the same shape: block only on
+      critical-severity CVEs that have a known fix available, since
+      blocking on a CVE with no upgrade path does nothing but stall work
+      indefinitely with no way to resolve it. Secret scanning is the
+      deliberate exception to almost everything above &mdash; it blocks
+      on <em>any</em> match, at <em>any</em> severity, regardless of
+      whether the credential is in new code or was sitting in the repo's
+      history for years, because a live credential is exploitable the
+      instant it exists in a reachable repo, independent of whether this
+      particular PR is the one that introduced it. Session 11.2 builds an
+      entire session around exactly why that exception is correct and
+      what to actually do once a secret is found.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">blocking-vs-advisory-policy.txt</span>
+      </div>
+      <pre><code>BLOCK the merge:
+  - any secret-scanning match, any severity, net-new OR baseline (no exception)
+  - SAST findings: curated high-confidence rules only, high/critical severity,
+    net-new lines only (the diff, not the whole file)
+  - SCA findings: critical-severity CVEs WITH a known fix available
+
+ADVISORY (PR comment, does not block):
+  - everything else -- full ruleset findings outside the curated set,
+    medium/low severity, findings on pre-existing code the PR didn't touch,
+    CVEs with no fix available yet
+
+After brightpay's redesign: median time-to-merge back to 43 minutes,
+suppression comments down to 4/week, and the two genuinely serious
+net-new findings the curated set caught in the following month (a SQL
+injection via string formatting, an eval() of user-controlled input)
+were both fixed before merge, same working day.</code></pre>
+    </div>
+
+    <p>
+      The other half of the brightpay fix was organizational, not
+      technical: a small central security team cannot personally triage
+      every finding across every team without becoming exactly the
+      bottleneck the 190-item backlog describes. The <strong>security
+      champions model</strong> designates one engineer per team &mdash;
+      not a full-time security hire, typically 10&ndash;20% of their time
+      &mdash; trained by the central security team on threat modeling and
+      the team's own curated ruleset, who becomes the first line of
+      triage for advisory findings and escalates only genuine, ambiguous,
+      or high-impact cases upward. This is the mechanism that makes
+      "distribute security ownership" concrete instead of aspirational:
+      the central team stays small and focused on curating the blocking
+      ruleset, handling real escalations, and reviewing the advisory
+      backlog on a schedule (brightpay reviews theirs quarterly) &mdash;
+      rather than being copied on every PR comment across every
+      repository.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: if the blocking set only has ~35 rules, doesn't that mean most vulnerabilities go uncaught?</summary>
+      <p>
+        No &mdash; it means most vulnerability <em>categories</em> still
+        get scanned by the full ruleset, just not in blocking mode. The
+        curated set isn't "the only rules that run," it's "the only rules
+        allowed to stop a merge." A finding outside the curated set still
+        shows up as a PR comment the same day the code is written &mdash;
+        still shifted left, still visible immediately, still cheaper to
+        fix than a post-release discovery. The curation decision is
+        specifically about the cost of a false positive: a blocking false
+        positive stops real, shipped work company-wide, so that gate has
+        to be reserved for rules the team has actually measured as
+        reliable in their own code, not rules that sound serious in a
+        vendor's marketing copy. A rule with a 40% false-positive rate
+        teaches people to ignore the tool if it blocks merges; the exact
+        same rule, running in advisory mode, still catches the 60% of
+        real findings without training anyone to route around it.
+      </p>
+    </details>
+
+    <p>
+      This session's blocking-vs-advisory framework is the lens the next
+      three sessions apply to specific, concrete risks: <strong>Session
+      11.2</strong> goes deep on secrets &mdash; why they're the correct
+      exception to the net-new rule, and what actually needs to happen
+      once one is found (rotation, not just deletion from git history).
+      <strong>Session 11.3</strong> goes deep on supply chain &mdash;
+      SCA, SBOMs, and verifying what's actually running in a build versus
+      what's merely declared in a manifest. <strong>Session 11.4</strong>
+      applies this exact shift-left logic to prompt injection &mdash; an
+      AI-era risk that doesn't map cleanly onto SAST, SCA, or secret
+      scanning at all, and requires CI gates built for a category of
+      problem this session's three tools were never designed to catch.
+      Every one of those sessions assumes you already know the difference
+      between "shifted left" and "shifted left <em>well</em>" &mdash;
+      this chapter is that difference, made concrete.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A workable policy blocks only on a small, curated, high-confidence rule set evaluated against net-new code, plus critical CVEs with an available fix &mdash; everything else runs advisory, visible but non-blocking.</li>
+        <li>Secret scanning is the deliberate exception: it blocks on any match, any severity, net-new or baseline, because a live credential is exploitable regardless of when it was committed &mdash; the subject of Session 11.2.</li>
+        <li>The security champions model distributes triage ownership to one trained engineer per team instead of routing every finding through a small central team that becomes the bottleneck &mdash; the organizational half of the fix, not just a policy change.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>DevSecOps means continuous, automated security checks on every commit and PR, with distributed ownership</strong> &mdash; not a product, and not the same thing as "we turned a scanner on."</li>
+      <li><strong>SAST, SCA, and secret scanning each answer a structurally different question</strong>: does my own code match a dangerous pattern, does a dependency have a known CVE, and is a live credential sitting in this repo right now &mdash; none substitutes for another.</li>
+      <li><strong>Turning on a full default ruleset in blocking mode against an existing codebase is the default failure mode, not an edge case</strong> &mdash; brightpay-checkout's numbers (340 findings, 6-hour merge times, 47 suppressions/week, 94% noise) show exactly what it costs.</li>
+      <li><strong>The fix is a deliberate blocking-vs-advisory split</strong>: block only on a curated, high-confidence rule set against net-new code, plus fixable critical CVEs &mdash; everything else stays visible but non-blocking.</li>
+      <li><strong>Secret scanning is the correct exception to the net-new rule</strong> &mdash; it blocks on any match, any severity, regardless of when the credential was committed, because it's exploitable the instant it exists.</li>
+      <li><strong>The security champions model distributes triage</strong> &mdash; one trained engineer per team as first-line owner, escalating only real issues, so the central security team curates policy instead of personally triaging every finding.</li>
+      <li><strong>This session's framework is the lens Sessions 11.2&ndash;11.4 apply to secrets, supply chain, and prompt injection specifically</strong> &mdash; each is shift-left security applied to one concrete, high-stakes category of risk.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise hands you a real batch of scanner findings and asks you
+    to build the classifier that decides which ones actually block a
+    merge.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

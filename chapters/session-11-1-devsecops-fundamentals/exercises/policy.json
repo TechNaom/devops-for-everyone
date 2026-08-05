@@ -1,0 +1,12 @@
+{
+  "always_block_categories": ["hardcoded-secret"],
+  "curated_blocking_rules": [
+    "sql-injection-fstring",
+    "eval-user-input",
+    "insecure-deserialization",
+    "command-injection-shell-true"
+  ],
+  "min_blocking_severity": "high",
+  "sca_block_severity": "critical",
+  "sca_requires_fix_available": true
+}

@@ -1,0 +1,36 @@
+{
+  "artifacts": [
+    {
+      "artifact_id": "checkout-api:1.14.2",
+      "build_date": "2026-02-10T00:00:00Z",
+      "components": [
+        {"name": "log4j-core", "version": "2.14.1", "ecosystem": "maven"},
+        {"name": "requests", "version": "2.31.0", "ecosystem": "pypi"}
+      ]
+    },
+    {
+      "artifact_id": "checkout-api:1.15.0",
+      "build_date": "2026-04-05T00:00:00Z",
+      "components": [
+        {"name": "log4j-core", "version": "2.17.0", "ecosystem": "maven"},
+        {"name": "requests", "version": "2.31.0", "ecosystem": "pypi"}
+      ]
+    },
+    {
+      "artifact_id": "recs-engine:3.2.0",
+      "build_date": "2026-03-20T00:00:00Z",
+      "components": [
+        {"name": "log4j-core", "version": "2.14.1", "ecosystem": "maven"},
+        {"name": "urllib3", "version": "2.0.7", "ecosystem": "pypi"}
+      ]
+    },
+    {
+      "artifact_id": "docs-search:0.9.1",
+      "build_date": "2026-06-15T00:00:00Z",
+      "components": [
+        {"name": "requests", "version": "2.31.0", "ecosystem": "pypi"},
+        {"name": "urllib3", "version": "2.0.7", "ecosystem": "pypi"}
+      ]
+    }
+  ]
+}
