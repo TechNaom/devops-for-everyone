@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.5 Project: Designing a Real Deprecation Process for vertex-analytics — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 12.5 — rank 6 superseded models against a fixed retirement capacity of 3, design the notice-period and dependency-audit process, and write a verified-decommission and data-retention plan for vertex-analytics.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-5" data-chapter-id="session-12-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.5 Project</span>
+    <span class="reading-time">35&ndash;45 min, written</span>
+  </div>
+  <h1>Designing a Real Deprecation Process for vertex-analytics</h1>
+  <p>
+    The Pro-path build for this session: given a fixed capacity to retire
+    exactly <strong>3 of 6</strong> superseded models this year, rank all
+    6, pick the top 3, and write the notice-period, dependency-audit,
+    verified-decommission, and data-retention process each one needs
+    &mdash; not code, a written plan that applies this session's
+    post-incident discipline <em>prospectively</em>, before any shutdown
+    date is ever announced. The Core exercise's
+    <code>deprecation_tracker.py</code> assumes a deprecation schedule
+    already exists and checks who's still calling what against it. This
+    project is the step before that: deciding which models are actually
+    safe to put on a schedule at all.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given an existing deprecation schedule and a dependency
+                audit, distinguish "sunset date passed" from "decommission
+                actually verified," and flag genuine zombie traffic.
+This project:   given 12 production models across 6 lifecycle pairs and a
+                fixed capacity to retire only 3 of the 6 superseded ones
+                this year, decide WHICH three -- weighing criticality,
+                audit completeness, and migration soak time against each
+                other -- and design the audit, notice, decommission, and
+                retention process each one needs before any date is ever
+                announced.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> in full &mdash; it sets up
+    <code>vertex-analytics</code>'s post-incident state: 12 production
+    models across 6 lifecycle pairs, a budget to retire exactly 3 of the
+    6 superseded models this year, and the standing rule (dependency
+    audit before announcing, not after) the <code>pricing-model-v2</code>
+    incident made mandatory. Open
+    <a href="model-portfolio-baseline.json">model-portfolio-baseline.json</a>
+    and study all 12 models' data before you rank anything. Fill in every
+    placeholder in
+    <a href="deprecation-plan-worksheet.md">deprecation-plan-worksheet.md</a>
+    &mdash; the ranking, the disqualification reasoning, the audit and
+    notice process, verified decommission and retention, and the general
+    rules. Compare against
+    <a href="deprecation-plan-solution.md">deprecation-plan-solution.md</a>
+    once you've made a genuine attempt &mdash; it includes the full
+    reasoning, not just a finished ranking.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="model-portfolio-baseline.json">model-portfolio-baseline.json</a>
+    <a href="deprecation-plan-worksheet.md">deprecation-plan-worksheet.md (the file you complete)</a>
+    <a href="deprecation-plan-solution.md">deprecation-plan-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>Ranking under a fixed retirement capacity</strong> &mdash; rank all 6 superseded models on criticality, dependency-audit completeness, and migration soak time, pick the top 3 to retire this year, and name the specific blocker (not just "it's riskier") that disqualifies each of the other 3 from this year's batch.</li>
+    <li><strong>The notice-period and dependency-audit process</strong> &mdash; a minimum notice period and a required-to-watch announcement channel that isn't a repeat of <code>pricing-model-v2</code>'s Slack-only notice, and a firm answer on whether the audit runs before or after a date is announced.</li>
+    <li><strong>Verified decommission and data retention</strong> &mdash; what "decommission verified" has to check beyond "we stopped developing it," and how a model like <code>credit-risk-scoring-v1</code>, with an unresolved 7-year compliance retention requirement on its scoring logs, gets a retention plan tracked separately from its decommission date.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what changes about your ranking if leadership raises this year's retirement capacity from 3 models to 5 &mdash; does the same ordering hold, or does a model you disqualified for a specific blocker (an incomplete audit, an unresolved retention question) actually become retireable once there's room to resolve that blocker first?</li>
+    <li>Consider whether <code>sentiment-tagger-v1</code>'s audit result &mdash; 5 real consumers against 3 believed &mdash; should change how much weight "audit completed" carries in your ranking versus "audit completed <em>and came back clean</em>," since a completed audit that surfaced surprises is a different risk signal than one that didn't.</li>
+    <li>Trace through what a repeatable version of this process would look like next year, once this year's 3 are actually retired &mdash; does the ranking rule you wrote in Part 5 produce the same order if you re-ran it fresh, or does it depend on judgment calls that would need to be made again from scratch each time?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues <code>warehouse-routing-v1</code> should make this
+      year's top 3 anyway, ahead of a lower-criticality model with a
+      completed audit &mdash; "it's been superseded for 14 months with a
+      fully soaked replacement, that's plenty of evidence it's safe."
+      Using this scenario's data and this chapter's Sub-topic 2 and
+      Sub-topic 3, explain concretely why <code>months_since_superseded</code>
+      and <code>migration_target_soak_months</code> being high does not
+      substitute for a completed dependency audit, and what specific
+      failure mode retiring it anyway this year would be repeating.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a plan to retire 3 old models" and getting back a generic checklist that treats all 6 candidates as interchangeable, without ever engaging with which specific ones have an incomplete audit, an unresolved retention question, or a genuinely short soak. A useful prompt has to hand over the actual portfolio data and force the plan to reckon with those per-model differences, not average them away.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Rank these 6 superseded models for retirement given a capacity of 3 this year, and design the process each one needs..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `deprecation-plan-solution.md` &mdash; does it disqualify a model
+        outright for an incomplete dependency audit even when its
+        criticality and soak time look favorable, rather than averaging
+        the three signals into one score, does it require the audit to
+        run before any date gets announced for all 3 chosen models, does
+        it treat `credit-risk-scoring-v1`'s compliance retention
+        requirement as a separate, ongoing obligation rather than
+        something the decommission date resolves, and does it name a
+        specific, non-generic blocker for each disqualified model instead
+        of "it's riskier"? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run platform engineering for `vertex-analytics`. After a bad retirement
+of `pricing-model-v2` (a surprise dependency broke an executive dashboard,
+and a legacy batch job kept calling the "retired" endpoint for 11 days
+because decommission was never verified), we now run a real dependency
+audit before announcing any retirement. This year leadership has approved
+retiring exactly 3 of our 6 currently-superseded models -- properly
+retiring one takes real platform-team time, so we can't do all 6 at once.
+
+Here is the portfolio data for the 6 superseded models: [paste
+model-portfolio-baseline.json's 6 superseded model entries, including
+business_criticality, believed_consumer_count vs.
+audited_consumer_count, consumer_audit_completed, and
+migration_target_soak_months for each].
+
+Rank all 6 and pick the top 3 to retire this year. For each of the 3 NOT
+selected, name a specific, concrete blocker -- not "it's riskier" -- that
+has to be resolved before it can go on next year's list. Do not treat a
+long time since being superseded, or a long migration soak time, as a
+substitute for a completed dependency audit -- a model can be superseded
+for over a year and still have an unaudited, unknown consumer, which is
+exactly the gap that caused the pricing-model-v2 incident. For all 3
+selected models, specify: a minimum notice period and a required-to-watch
+announcement channel (not Slack alone), confirmation the dependency audit
+runs before any date is announced, what "decommission verified" requires
+checking beyond "we stopped developing it," and -- specifically for any
+model with an unresolved compliance/retention obligation on its logs or
+training data -- a retention plan tracked on its own separate timeline
+from the decommission date.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A team that writes a deprecation announcement the moment a model's
+      replacement looks stable, and calls the retirement process solved,
+      is skipping the actual hard part: real portfolios rarely have
+      unlimited retirement capacity or uniformly clean audit histories on
+      day one, and the gap between "this model has been superseded for
+      over a year" and "we've verified, with evidence, exactly who still
+      depends on it and that shutting it down won't quietly break
+      something" is exactly where retirements like
+      <code>pricing-model-v2</code>'s go wrong in practice. Ranking under
+      a real capacity constraint, refusing to let a long soak time
+      substitute for a completed audit, and tracking data retention on
+      its own separate, compliance-driven timeline &mdash; rather than
+      retiring in whatever order looks most obviously safe &mdash; is the
+      architect-level judgment this project is built to teach, and it's
+      the same discipline Session 12.6's end-to-end mini pipeline assumes
+      is already in place by the time a model reaches the end of its
+      life.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

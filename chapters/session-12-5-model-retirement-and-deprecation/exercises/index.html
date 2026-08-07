@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 12.5: Model Retirement & Deprecation — build a deprecation tracker that distinguishes a passed sunset date from a verified decommission, and flags real zombie traffic.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-5" data-chapter-id="session-12-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.5 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Deprecation Tracker</h1>
+  <p>
+    This chapter's whole point is that "the announced sunset date has
+    passed" and "the serving endpoint has actually been torn down" are two
+    different claims &mdash; and a check that only looks at the calendar
+    would have called <code>pricing-model-v2</code> fully retired the
+    moment its sunset date passed, exactly the assumption that let zombie
+    traffic run for 11 days undetected. You've been handed
+    <code>model_consumers.json</code> (a post-incident dependency audit,
+    listing every consumer that has actually called each model recently)
+    and <code>deprecation_schedule.json</code> (vertex-analytics's
+    deprecation schedule, each model with an announced date, a sunset
+    date, a migration target, and whether its decommission was actually
+    <strong>verified</strong>). Your job is to complete a small Python
+    script that separates "still being called past sunset" from "genuine
+    zombie traffic on an unverified decommission," and surfaces upcoming
+    sunsets while there's still time to run a real audit.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No live model registry or access-log system is required for this
+    exercise &mdash; everything runs against two local JSON files with
+    stdlib-only Python. You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="model_consumers.json">model_consumers.json (given &mdash; don't edit)</a>
+    <a href="deprecation_schedule.json">deprecation_schedule.json (given &mdash; don't edit)</a>
+    <a href="deprecation_tracker.py">deprecation_tracker.py (the file you complete)</a>
+    <a href="solution/deprecation_tracker.py">solution/deprecation_tracker.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>deprecation_tracker.py</code>, open both
+      files. Notice <code>deprecation_schedule.json</code> has three
+      models &mdash; <code>pricing-model-v2</code> (this session's
+      story, <code>decommission_verified: false</code>),
+      <code>legacy-scoring-v1</code> (<code>decommission_verified: true</code>),
+      and <code>fraud-scoring-v1</code>, whose sunset date is still in the
+      future. Then look at <code>model_consumers.json</code>'s six
+      consumer records. Predict, before running anything: which consumers
+      are still calling a model past its sunset date, and of those, which
+      ones are calling a model whose decommission was never actually
+      verified &mdash; the specific condition that makes a late call
+      genuine zombie traffic rather than a stale log entry?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_consumers_not_migrated</code> and <code>find_zombie_traffic</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>find_consumers_not_migrated(model_consumers, deprecation_schedule, as_of)
+  -> consumer/model pairs where the model's sunset_date has already
+     passed AND that consumer's last_called date is after it --
+     "still calling a model past sunset," nothing more
+
+find_zombie_traffic(model_consumers, deprecation_schedule, as_of)
+  -> the same pairs, filtered to ONLY models where decommission_verified
+     is False, plus an estimated_zombie_requests field -- the exact
+     vertex-analytics bug: a late call only proves a live endpoint when
+     the decommission was never verified</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>compute_days_until_sunset</code> and <code>run_deprecation_check</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>compute_days_until_sunset(deprecation_schedule, as_of)
+  -> models whose sunset_date is still in the future, with days
+     remaining -- the heads-up list a real dependency audit should
+     run against now, before anyone announces a shutdown date
+
+run_deprecation_check(model_consumers, deprecation_schedule, as_of)
+  -> combines all three checks into one report: not_migrated,
+     zombie_traffic, and upcoming_sunsets</code></pre>
+    </div>
+    <p>
+      Get all four functions right and running
+      <code>deprecation_tracker.py</code> against the given files prints a
+      full report naming exactly which consumers are calling past-sunset
+      models, which of those are genuine zombie traffic, and which models
+      are coming up for sunset soon.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile deprecation_tracker.py
+python deprecation_tracker.py model_consumers.json deprecation_schedule.json 2026-06-28</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print the full report (no stack traces), flagging
+      <code>revenue-forecast-dashboard</code> and
+      <code>legacy-batch-pricing-job</code> as zombie traffic on
+      <code>pricing-model-v2</code>, and <code>fraud-scoring-v1</code> as
+      an upcoming sunset, once your four functions are implemented
+      correctly.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the script so that
+      <code>find_zombie_traffic</code> just reuses
+      <code>find_consumers_not_migrated</code>'s output directly, with no
+      extra filtering &mdash; "if a model's sunset date has passed and
+      someone's still calling it, that's zombie traffic, full stop."
+      Using <code>legacy-scoring-v1</code>'s and
+      <code>pricing-model-v2</code>'s <code>decommission_verified</code>
+      values in this exercise's data, and this chapter's Sub-topic 3,
+      explain concretely what that simplification would misreport, and
+      why treating every late call the same way &mdash; regardless of
+      verification status &mdash; is exactly the assumption that let
+      zombie traffic run undetected at vertex-analytics.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks if models are still being called after they're deprecated" gets you a script that only checks the calendar, which is exactly the gap this chapter argues against — a passed sunset date proves nothing about whether the serving endpoint is actually gone. A good prompt has to specify the verification field explicitly, and that it changes what a late call means, not just whether it gets reported.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that flags consumers still calling a model after its sunset date, and separates that from confirmed zombie traffic..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it treat "sunset date passed" and
+        "decommission verified" as two genuinely separate fields rather
+        than collapsing them, does it only classify a late call as zombie
+        traffic when decommission_verified is False, and does it surface
+        upcoming sunsets as a separate heads-up list rather than only
+        reporting on models that have already passed their sunset date?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that tracks model deprecation health.
+It takes `model_consumers.json` (a list of consumer records, each with
+consumer_name, model_id, calls_per_day, and last_called as an ISO
+timestamp) and `deprecation_schedule.json` (a list of model records, each
+with model_id, deprecation_announced_date, sunset_date, migration_target,
+and decommission_verified as a boolean).
+
+Implement three separate checks:
+1. Consumers still calling a model past its sunset_date -- only for
+   models whose sunset_date has already passed relative to an `as_of`
+   date, find consumers whose last_called date is after that sunset_date.
+2. Zombie traffic -- the SAME pairs as check 1, but filtered to only
+   models where decommission_verified is False. Do NOT treat every late
+   call as zombie traffic regardless of verification status -- a late
+   call against a model whose decommission WAS verified means something
+   different (a stale log, a client retrying against infrastructure
+   that's actually gone), not proof of a live endpoint. Include an
+   estimated_zombie_requests field (calls_per_day * days_past_sunset).
+3. Upcoming sunsets -- models whose sunset_date is still in the future,
+   with days remaining, so a real dependency audit can run before anyone
+   announces or acts on a shutdown date.
+
+Combine all three into one report dict, then print a clear report naming
+every specific finding in each category, ending in a verdict: if zombie
+traffic exists, say the endpoint is very likely still live and needs
+verification and teardown; if there's past-sunset traffic but no zombie
+traffic, say it's likely stale logs or retrying clients, not a live
+endpoint; otherwise say the check is clean.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all four
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/deprecation_tracker.py">solution/deprecation_tracker.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every finding.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

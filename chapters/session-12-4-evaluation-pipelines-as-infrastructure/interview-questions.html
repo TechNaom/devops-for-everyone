@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 12.4: Evaluation Pipelines as Infrastructure — strong-answer, red-flag, and follow-up breakdowns on eval as infrastructure, golden-set staleness, the north-relay incident, and designing real eval infrastructure, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-4" data-chapter-id="session-12-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Evaluation Pipelines as Infrastructure</h1>
+  <p>
+    Interviewers reach for questions like these because "we run evals before
+    release" and "I can tell you exactly why an eval suite needs to be
+    automated, reproducible, and versioned, and why a golden set can go
+    stale in a way that produces a clean pass while missing an entire
+    product surface" are very different claims, and the gap between them
+    shows up fast under follow-up. Each question below includes what a
+    strong answer sounds like, common red flags, and a natural follow-up.
+    Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What does "eval as infrastructure" actually mean, concretely, versus "eval as a notebook someone runs by hand"?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Three properties, all of which a manual notebook process lacks by default. First, automated — the eval runs on every candidate release mechanically, as a blocking pipeline stage, not when an engineer remembers to trigger it. Second, reproducible — the same golden set, same scoring method, and same thresholds produce the same verdict every time, pinned and versioned the way Session 3.3 argues test infrastructure needs to be to avoid the flaky-test trust problem. Third, versioned — the golden set itself, its scoring rubric, and its pass/fail thresholds are tracked artifacts with a history, like application code, not a spreadsheet that quietly changes underneath the pipeline with no record of when or why. A person running a notebook by hand before each release has none of these properties reliably — it runs when they remember, scores however that day's process happened to score, and reflects whatever the golden set covered the day it was built.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing "eval as infrastructure" as just "we have an eval script" without naming automation, reproducibility, and versioning specifically — having a script that a person runs manually is exactly the notebook-eval pattern this session argues against, not an improvement on it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give a concrete way a non-reproducible eval scoring method can produce a false regression signal." (Strong answer: an LLM-as-judge scoring approach with an unpinned, unversioned judge prompt can score the same candidate differently on two different runs — two engineers evaluating the same model against the same golden set in the same week got scores 6 points apart purely from a slightly different judge prompt, enough to flip a borderline candidate from pass to fail for reasons that had nothing to do with the model itself.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain golden-set staleness as a risk that's separate from model regression — how can an eval suite be perfectly run and still be measuring the wrong thing?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A model regression is the candidate getting worse at a task the eval suite actually tests. Golden-set staleness is the eval suite no longer testing a task the product actually performs — the eval can run flawlessly, score everything it does test correctly, and still be structurally incapable of catching a real regression, because the regression happened on a surface the golden set never looks at. This has two shapes: age-based drift, where examples that were accurate once haven't kept up with a changing product, and coverage-based blindness, where a shipped feature has zero representative examples in the golden set at all. Coverage gaps are the more dangerous shape, because they produce a clean, confident pass on every category the golden set does test, with zero signal that an entire category is missing.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "the eval suite is passing" and "the product is healthy" as the same claim — a stable, high pass rate is not evidence of health by itself; it can just as easily be evidence the golden set stopped representing the product months ago, which is exactly what a strong answer needs to distinguish.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Which shape of staleness is easier to catch with a simple automated check, and which one actually caused the north-relay incident?" (Strong answer: age-based staleness is easy — check the golden set's last-updated date against a threshold. Coverage-based staleness is harder because it requires cross-referencing the golden set's coverage against a list of shipped product features, not just checking a date — and it's exactly this second, harder shape that caused north-relay's incident: the golden set's existing 80 examples weren't necessarily aged out, but an entire shipped feature had zero coverage.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Walk through the north-relay incident: how did a release with a clean, honest eval pass end up causing a real customer-facing regression?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>north-relay's golden set had 80 examples covering short-reply drafting, last updated 152 days before the incident. Eleven weeks (77 days) before the incident, the product shipped a major new feature — long-form outbound sales sequence drafting — with zero golden-set examples added to cover it, because updating the golden set wasn't anyone's defined job. A model update then shipped that measurably improved short-reply quality (the golden set correctly said so) while silently degrading long-form sequence quality — a regression the golden set was structurally incapable of catching, because it tested none of that surface. Nothing about the eval's scoring was wrong; every number it produced was honest. The regression surfaced two weeks later through customers: incoherence tickets on long-form drafts climbed from a 4/week baseline to 37/week before the pattern was noticed and the release was rolled back.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Framing this as someone's individual mistake — Priya's manual process wasn't reckless, the feature team's decision to ship was reasonable, and nobody looked at the golden set and shipped anyway despite a known gap. The actual failure was structural: no automated check ever forced anyone to notice the golden set no longer represented the product's current surface.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What single piece of automated infrastructure would have caught this eleven weeks earlier, before the regression ever shipped?" (Strong answer: a coverage check that automatically flags any shipped product feature with zero representative golden-set examples, past a short grace period — this would have flagged the long-form sequence feature as an uncovered gap the moment its grace period expired, weeks before the regressive model update ever shipped, independent of whether that specific model update existed yet.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What are the two triggers a golden-set freshness policy needs, and why does the coverage trigger need a grace period?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Age and coverage, checked automatically on every pipeline run, not reviewed manually on some ad hoc schedule. Age flags any golden set older than a defined threshold (e.g. 120 days), regardless of how well it currently scores. Coverage flags any product feature that shipped since the golden set's last update with zero representative examples added for it, independent of the golden set's overall age. Both are needed because they catch different failure shapes — a golden set can be recently updated in age terms while still missing coverage for something that shipped after that update, which is exactly what happened at north-relay. The coverage trigger needs a grace period (e.g. 30 days) because building genuinely representative examples for a brand-new feature takes real time and can't reasonably be demanded on day one — the grace period gives a reasonable window to build coverage without giving unlimited time, the way north-relay's eleven-week, still-uncovered gap effectively did.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing only an age check as sufficient — a golden set can pass an age check while still having a live, unrepresented coverage gap, which is the exact shape of north-relay's failure. Also a red flag: proposing a coverage check with no grace period at all, which would either be too aggressive to be practical or get silenced/ignored the way an over-alerting check often does.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What should happen when the coverage flag fires — does it block promotion the same way a failing pass-rate check does?" (Strong answer: yes, treated as an equally real blocker, not a softer warning — the whole argument of this chapter is that an uncovered shipped feature is exactly as dangerous as a failing suite, just invisible by default, so a combining gate should report BLOCKED if either condition is true rather than treating coverage gaps as lower-priority.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Where does human-in-the-loop sampling fit alongside automated eval scoring, and what specifically goes wrong if you drop either half?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Human sampling is a complement to automated scoring, not a replacement for it. Automated, golden-set-based scoring provides the mechanical backbone: a blocking, reproducible, always-on gate that runs on every candidate without depending on anyone's memory or attention that day. Human review adds judgment on qualities automated scoring is genuinely weak at — tone appropriateness, whether a long-form output actually reads as coherent and persuasive rather than just grammatically correct, subtle policy-adjacent calls — applied to a defined, bounded, sampled slice of outputs, not everything. Drop the automated half and you're back to north-relay's original failure: a process that depends entirely on a person remembering to run it and noticing what matters. Drop the human half entirely and you lose the ability to catch the specific class of quality problem automated metrics handle worst.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Arguing that a person reading outputs will always catch more than a metric, so human review should replace automation — this ignores that the entire point of automation is coverage and consistency at scale that a person manually reviewing every release fundamentally cannot sustain, which is precisely how north-relay's golden set went eleven weeks without anyone noticing a missing feature.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you decide what slice of outputs gets human sampling, if you can't review everything?" (Strong answer: target the sampling deliberately at what automated scoring is weakest on — new or recently-changed feature surfaces, borderline-scoring outputs near the automated threshold, and categories flagged as high-stakes/low-volume the way Session 12.3's critical-category concept names — rather than a uniform random sample across everything, which would under-sample exactly the areas most likely to need a human's judgment.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> An eval that isn't
+      automated, isn't run on every candidate, and isn't checked for its own
+      __________ isn't meaningfully different from having no eval at
+      all.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="staleness" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> north-relay's incident
+      was a pure __________ gap, not a scoring error — every number the
+      golden set produced was honest and accurate.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="coverage" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> A stable, high pass rate
+      is not evidence of product __________ by itself — it can just as
+      easily mean the golden set stopped representing the product months
+      ago.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="health" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Human-in-the-loop
+      sampling __________ automated scoring rather than replacing
+      it.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="complements" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Session 11.6's
+      unattributed-spend pattern and this session's golden-set-staleness
+      pattern share the same fix: treat the gap as a __________-class flag,
+      surfaced automatically.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="first" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through eval as infrastructure, golden-set staleness, the north-relay incident, and designing real eval infrastructure in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why a coverage gap is more dangerous than an age gap, why north-relay's regression was invisible without being anyone's mistake, what specifically a freshness policy's two triggers each catch), not just "we run evals before shipping" &mdash; always be ready to name a specific worked number, the way this session's 152-day and 77-day timeline does.</li>
+    <li>Pair this set with Session 12.3's fine-tune promotion gate questions, since this session's argument is the general infrastructure case underneath that session's specific, worked application.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-12-5-model-retirement-and-deprecation/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

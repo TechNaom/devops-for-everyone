@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.1 Project: DevSecOps Policy Rollout for brightpay — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 11.1 — design a phased shift-left security rollout for a payments company with 10 unmigrated services: which 3 get deep SAST/SCA curation first, and how to staff security champions across all of them.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.1 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
+  </div>
+  <h1>DevSecOps Policy Rollout for brightpay</h1>
+  <p>
+    The Pro-path build for this session: <code>checkout-api</code> &mdash;
+    the payments company from this session's lesson &mdash; already fixed
+    its scanner rollout after a 6-hour-merge-time incident. Now design the
+    <strong>rollout plan for the other 10 services</strong> that never got
+    the curated policy in the first place. This isn't new code, it's a
+    written plan: given budget for deep SAST/SCA curation on exactly 3
+    services this quarter, plus an immediate, universal secret-scanning
+    rollout, which 3 services go first, and how do you staff the
+    organization so the other 7 don't quietly become the next
+    <code>checkout-api</code>?
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given a policy that already exists, classify a batch of
+                findings from ONE service as block or advisory correctly.
+This project:   given NO tuned policy yet for 10 services, a real
+                baseline dataset, and a budget that only covers deep
+                curation for 3 of them, decide which 3 go first, what
+                the other 7 do in the meantime, and how a 3-person
+                central security team stays ahead of 10 teams' worth of
+                findings without becoming the next triage bottleneck --
+                defended against the specific data, not a generic
+                maturity checklist.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> first for the full rollout
+    constraints, then open
+    <a href="service-security-baseline.json">service-security-baseline.json</a>
+    to see the 10 remaining services and their data. Fill in every
+    placeholder in <a href="rollout-worksheet.md">rollout-worksheet.md</a>,
+    then compare against <a href="rollout-solution.md">rollout-solution.md</a>
+    once you've made a genuine attempt &mdash; it includes the full
+    reasoning, not just a ranked list.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="service-security-baseline.json">service-security-baseline.json (given &mdash; don't edit)</a>
+    <a href="rollout-worksheet.md">rollout-worksheet.md (the file you complete)</a>
+    <a href="rollout-solution.md">rollout-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>A priority ranking for all 10 remaining services</strong>, choosing the top 3 for deep SAST/SCA curation this quarter, justified using payments/PII exposure, incident history, and PR volume together &mdash; not any one signal alone.</li>
+    <li><strong>What happens to secret scanning and to the other 7 services</strong> &mdash; why secret scanning can go out to everyone immediately with no per-service tuning, and why advisory-only scanning for the 7 leftover services is a deliberate interim state, not a repeat of the <code>checkout-api</code> mistake, as long as one specific thing doesn't happen.</li>
+    <li><strong>A security champions staffing plan</strong> that covers all 10 teams starting this quarter, not just the 3 getting a tuned policy &mdash; and a rule for how that staffing model should scale if <code>brightpay</code> doubles in size next year.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what would go wrong if the security team skipped Part 3 entirely and only staffed champions for the 3 curated services this quarter &mdash; be specific about which control the other 7 teams would be facing unsupported, and why that's not a hypothetical risk given what's already rolling out to all 10 immediately.</li>
+    <li>Consider whether your top-3 ranking would survive a very different kind of incident next quarter &mdash; say, a credential leak in <code>admin-portal</code> instead of a payments-service outage. Does your ranking rule (Part 4) generalize, or does it happen to work only because this quarter's data emphasizes payments exposure?</li>
+    <li>Trace through what happens to your plan if the central security team shrinks from 3 people to 2 next quarter &mdash; does your staffing rule from Part 4 still hold, or does something in your plan implicitly assume 3 people's worth of curation bandwidth?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that the fastest way to protect all 10 services
+      this quarter is to skip the shadow-run/tuning process entirely and
+      just copy <code>refunds-service</code>'s eventual curated SAST rule
+      set straight onto all 10 services at once, in blocking mode, as
+      soon as it's ready &mdash; "why re-measure false-positive rates
+      per-service, the rules already work." Using this chapter's
+      Sub-topic 3 and 4 reasoning, explain concretely why a rule set
+      curated and measured against <code>refunds-service</code>'s
+      specific codebase is not guaranteed to have the same false-positive
+      rate on, say, <code>catalog-service</code> or
+      <code>admin-portal</code> &mdash; and what specifically that
+      teammate's shortcut risks recreating.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a DevSecOps rollout plan" and getting back a generic maturity roadmap (add SAST, then SCA, then secrets, then champions) that doesn't actually engage with this specific dataset's structure &mdash; which services handle payments, which have real incident history, and the fact that a curated policy is expensive per-service and can't just be copy-pasted everywhere at once. A useful prompt has to hand over the actual baseline data and force a ranking and staffing decision defended against it, not a generic best-practices list.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Given this service baseline data and a budget for curating 3 of 10 services, design a DevSecOps rollout plan..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `rollout-solution.md` &mdash; does it rank services using payments/PII
+        exposure AND incident history AND PR volume together rather than just
+        one, does it correctly roll secret scanning out to all 10 services
+        immediately (not just the top 3), and does it staff security
+        champions across all 10 teams rather than only the curated ones?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>My company, brightpay, has 10 services that still need a shift-left
+security policy (an 11th, checkout-api, already has one after a bad
+rollout taught us to curate a small blocking rule set against net-new
+code only, plus always-block secret scanning). Here's the baseline data
+for the remaining 10:
+
+api-gateway: no payments/PII, 1 incident/90d, 12 PRs/week
+auth-service: no payments/PII, 2 incidents/90d, 8 PRs/week
+catalog-service: no payments/PII, 1 incident/90d, 10 PRs/week
+pricing-service: no payments/PII, 0 incidents/90d, 5 PRs/week
+inventory-service: no payments/PII, 3 incidents/90d, 9 PRs/week
+ledger-service: HANDLES PAYMENTS, 2 incidents/90d, 14 PRs/week
+refunds-service: HANDLES PAYMENTS, 4 incidents/90d, 6 PRs/week
+fraud-detection-service: HANDLES PAYMENTS, 1 incident/90d, 7 PRs/week
+admin-portal: no payments/PII (but broad internal DB access), 0 incidents/90d, 4 PRs/week
+partner-integrations-service: HANDLES PAYMENTS (moves money to external
+  partners), 2 incidents/90d, 6 PRs/week
+
+We have budget to deeply curate a SAST/SCA blocking policy (shadow-run,
+measure false-positive rate, build a net-new-only blocking rule set) for
+EXACTLY 3 of these 10 services this quarter. Secret scanning in
+always-block mode can go out to all 10 immediately -- no per-service
+tuning needed. We have a 3-person central security team and 10
+engineering teams (one per service).
+
+Design the rollout: which 3 services get deep curation first and why
+(using payments/PII exposure, incident history, and PR volume together,
+not just one signal), what happens to the other 7 in the meantime (and
+what mistake we specifically need to avoid repeating from the
+checkout-api incident), and how we should staff a security champions
+program across all 10 teams -- not just the 3 getting a tuned policy --
+plus a staffing rule that would still make sense if we grew to 20
+services next year without growing the central security team.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Knowing how to classify a batch of findings against an existing
+      policy is Core-path knowledge. Deciding, with a real and limited
+      curation budget, which services get a tuned blocking policy first
+      &mdash; and building the staffing model that keeps the other seven
+      from drifting into an uncurated, unowned mess &mdash; is the
+      architect-level judgment this project is built to teach. A security
+      team that rolls out "more scanning" without this kind of
+      prioritization and staffing plan tends to end up exactly where
+      <code>checkout-api</code> started: full coverage, no curation, and a
+      central team buried in triage nobody designed them to handle.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

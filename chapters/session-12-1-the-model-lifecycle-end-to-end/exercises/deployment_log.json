@@ -1,0 +1,13 @@
+{
+  "company": "atlas-freight",
+  "deployments": [
+    {"deployment_id": "dep-001", "model_id": "eta-predictor",           "environment": "production", "serving_since": "2026-01-06"},
+    {"deployment_id": "dep-002", "model_id": "route-optimizer",         "environment": "production", "serving_since": "2026-06-21"},
+    {"deployment_id": "dep-003", "model_id": "fraud-risk-scorer",       "environment": "production", "serving_since": "2026-03-02"},
+    {"deployment_id": "dep-004", "model_id": "package-damage-detector", "environment": "production", "serving_since": "2026-05-11"},
+    {"deployment_id": "dep-005", "model_id": "customer-churn-model",    "environment": "production", "serving_since": "2026-04-16"},
+    {"deployment_id": "dep-006", "model_id": "delay-risk-alerting",     "environment": "production", "serving_since": "2026-07-02"},
+    {"deployment_id": "dep-007", "model_id": "legacy-pricing-model",    "environment": "production", "serving_since": "2025-11-02"},
+    {"deployment_id": "dep-008", "model_id": "ghost-model-v9",          "environment": "production", "serving_since": "2026-02-01"}
+  ]
+}

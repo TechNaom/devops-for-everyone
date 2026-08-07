@@ -1,0 +1,24 @@
+{
+  "features": [
+    {
+      "feature_name": "short-reply-drafting",
+      "shipped_date": "2025-01-10"
+    },
+    {
+      "feature_name": "ticket-triage",
+      "shipped_date": "2024-11-01"
+    },
+    {
+      "feature_name": "sentiment-escalation-routing",
+      "shipped_date": "2026-01-15"
+    },
+    {
+      "feature_name": "long-form-sequence-drafting",
+      "shipped_date": "2026-03-16"
+    },
+    {
+      "feature_name": "multi-language-drafting",
+      "shipped_date": "2026-05-20"
+    }
+  ]
+}

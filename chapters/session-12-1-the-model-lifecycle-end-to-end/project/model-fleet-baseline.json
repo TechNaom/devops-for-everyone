@@ -1,0 +1,17 @@
+{
+  "company": "atlas-freight",
+  "note": "The full 8-model fleet, as of this quarter's governance review. eta-predictor, fraud-risk-scorer, warehouse-slot-predictor, and legacy-pricing-model all predate the model registry and have no linked training run -- they were promoted to production before registry entries were mandatory.",
+  "as_of_date": "2026-08-05",
+  "models": [
+    {"name": "eta-predictor",           "business_criticality": "high",     "current_stage": "production", "days_since_last_validation": 214, "has_linked_training_run": false, "monthly_inference_volume": 4200000},
+    {"name": "route-optimizer",         "business_criticality": "high",     "current_stage": "production", "days_since_last_validation": 21,  "has_linked_training_run": true,  "monthly_inference_volume": 3800000},
+    {"name": "fraud-risk-scorer",       "business_criticality": "critical", "current_stage": "production", "days_since_last_validation": 157, "has_linked_training_run": false, "monthly_inference_volume": 900000},
+    {"name": "package-damage-detector", "business_criticality": "medium",   "current_stage": "production", "days_since_last_validation": 16,  "has_linked_training_run": true,  "monthly_inference_volume": 260000},
+    {"name": "customer-churn-model",    "business_criticality": "medium",   "current_stage": "production", "days_since_last_validation": 107, "has_linked_training_run": true,  "monthly_inference_volume": 150000},
+    {"name": "delay-risk-alerting",     "business_criticality": "high",     "current_stage": "production", "days_since_last_validation": 6,   "has_linked_training_run": true,  "monthly_inference_volume": 2100000},
+    {"name": "warehouse-slot-predictor","business_criticality": "low",      "current_stage": "production", "days_since_last_validation": 240, "has_linked_training_run": false, "monthly_inference_volume": 40000},
+    {"name": "legacy-pricing-model",    "business_criticality": "medium",   "current_stage": "production", "days_since_last_validation": 300, "has_linked_training_run": false, "monthly_inference_volume": 500000}
+  ],
+  "platform_team_size": 4,
+  "note_on_scale": "atlas-freight expects its model fleet to roughly double in the next 18 months as more logistics operations get model-driven predictions -- any policy designed here should hold up at 16 models, not just 8."
+}

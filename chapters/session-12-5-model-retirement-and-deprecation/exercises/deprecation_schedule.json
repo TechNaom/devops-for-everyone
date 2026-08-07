@@ -1,0 +1,26 @@
+{
+  "note": "vertex-analytics's deprecation schedule as of the cleanup review. pricing-model-v2 is the model from this session's lesson -- announced and sunset on schedule, but decommission_verified is false because the load balancer target group was never actually torn down.",
+  "models": [
+    {
+      "model_id": "pricing-model-v2",
+      "deprecation_announced_date": "2026-06-01",
+      "sunset_date": "2026-06-15",
+      "migration_target": "pricing-model-v3",
+      "decommission_verified": false
+    },
+    {
+      "model_id": "legacy-scoring-v1",
+      "deprecation_announced_date": "2026-03-01",
+      "sunset_date": "2026-03-15",
+      "migration_target": "scoring-v2",
+      "decommission_verified": true
+    },
+    {
+      "model_id": "fraud-scoring-v1",
+      "deprecation_announced_date": "2026-06-20",
+      "sunset_date": "2026-07-20",
+      "migration_target": "fraud-scoring-v2",
+      "decommission_verified": false
+    }
+  ]
+}

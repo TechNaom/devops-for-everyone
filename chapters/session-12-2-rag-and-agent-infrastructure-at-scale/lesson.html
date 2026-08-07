@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.2 RAG &amp; Agent Infrastructure at Scale — DevOps for Everyone</title>
+<meta name="description" content="What changes operationally once RAG and agents are running in production versus a stateless LLM call — the vector-index freshness problem, retrieval confidence thresholds, the lumen-support stale-index incident, and infra-layer bounding of agent tool-call depth, egress, and cost.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">25&ndash;30 min read</span>
+  </div>
+  <h1>RAG &amp; Agent Infrastructure at Scale</h1>
+  <p><em>Session 12.1 covered the model lifecycle end to end. RAG and agent systems are still models going through that same lifecycle &mdash; they just carry more operational surface area around them. A RAG system adds a retrieval index that can drift stale while the model keeps answering fluently and confidently. An agent with tool-calling access adds action loops a model has no inherent way to bound. This chapter covers both: index freshness as a real SLA, and infrastructure-layer bounding of what an agent is allowed to do, independent of the model's own judgment.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#structurally-different">1. What's Structurally Different About RAG and Agents in Production</a>
+    <a href="#rag-operational-discipline">2. RAG-Specific Operational Discipline</a>
+    <a href="#lumen-support-incident">3. The lumen-support Stale-Index Incident</a>
+    <a href="#agent-infrastructure">4. Agent Infrastructure — Bounding What the Model Is Allowed to Do</a>
+  </nav>
+
+  <div class="hook">
+    A RAG system can pass every model-quality eval Session 12.1 would run
+    against it and still answer confidently wrong, because the retrieved
+    context it was handed, not the model itself, was stale. An agent with
+    tool-calling access can be prompt-injected into a self-referential
+    loop that a smarter prompt can't reliably stop, because the model
+    that's looping is the same model being asked to notice it's looping.
+    This chapter is about the operational discipline &mdash; freshness
+    monitoring, confidence thresholds, and infra-layer bounding &mdash;
+    that catches both before they turn into a 23-day incident or a
+    five-figure runaway bill.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="structurally-different">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. What's Structurally Different About RAG and Agents in Production</h2>
+
+    <h3>A stateless call has one moving part; RAG and agents have more</h3>
+    <p>
+      A plain LLM API call &mdash; prompt in, completion out, no external
+      lookup, no side effects &mdash; has exactly one thing that determines
+      its behavior: the model weights, which are fixed between
+      deployments. Monitoring it is comparatively simple: latency, error
+      rate, output quality against an eval set (Session 12.1's territory).
+      A <strong>RAG system</strong> inserts a retrieval step before
+      generation &mdash; a vector-database lookup against an index built
+      from some external corpus &mdash; and that index is now a second,
+      independently-updated piece of state sitting between "the model is
+      healthy" and "the answer is correct." The model can be functioning
+      perfectly, passing every eval Session 12.1 would run against it, and
+      still generate a confidently wrong answer because the
+      <em>retrieved context it was handed</em> was stale, incomplete, or
+      simply wrong. An <strong>agent</strong> with tool-calling access adds
+      a third dimension: the system doesn't just read and generate anymore,
+      it can call external tools &mdash; search the web, hit an internal
+      API, write to a ticketing system &mdash; and each of those calls can
+      trigger another LLM call using the tool's result, which can trigger
+      another tool call, and so on. None of this exists in a stateless
+      call, and none of the monitoring built for a stateless call catches
+      it.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a vector index, in this context?</span>
+      A vector index is the searchable data structure a RAG system's
+      retrieval step queries: source documents get chunked, each chunk
+      gets converted to a numeric embedding, and the embeddings get stored
+      in a vector database (Session 9.4's "vector-DB infrastructure as a
+      platform building block") so a user's query can be embedded the same
+      way and matched against the nearest chunks by similarity. The index
+      is built once from a source corpus and then has to be kept in sync
+      with that corpus going forward &mdash; every time the underlying
+      documents change, the index either gets updated to reflect that
+      change (reindexing) or it doesn't, and if it doesn't, the index just
+      keeps confidently returning chunks from whatever the corpus looked
+      like the last time it was built.
+    </div>
+
+    <h3>Retrieval latency, freshness, and the context-window cost tie-back</h3>
+    <p>
+      Retrieval adds a real latency budget line that a stateless call
+      doesn't have: a vector-DB query, typically tens to a couple hundred
+      milliseconds for a well-tuned index, sits in the critical path
+      before generation can even start &mdash; and unlike generation
+      latency, which scales predictably with output length, retrieval
+      latency can spike unpredictably if the index is under load, poorly
+      sharded, or has grown far past its original sizing.
+      <strong>Index freshness</strong> is the second new dimension, and it
+      deserves to be treated as an actual SLA &mdash; a stated maximum
+      staleness window (e.g., "this index is reindexed at least once every
+      24 hours") &mdash; not an implicit assumption nobody wrote down. The
+      third dimension ties straight back to Session 11.5's token-cost math:
+      retrieved context gets injected directly into the prompt, so a RAG
+      request's token count, and therefore its cost, is a direct function
+      of how many chunks get retrieved and how large they are &mdash; a
+      request carrying 6,000 tokens of retrieved context costs meaningfully
+      more than the same question answered with no retrieval at all, and a
+      retrieval step that's over-fetching (pulling more or larger chunks
+      than the answer actually needs) is a cost problem hiding inside what
+      looks like a quality decision.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A stateless LLM call has one moving part (model weights); a RAG system adds a second (the retrieval index) and an agent adds a third (tool-call/action loops) &mdash; each is an independent new failure surface with no analog in the stateless case.</li>
+        <li>A RAG system can pass every model-quality eval from Session 12.1 and still answer confidently wrong, because the retrieved context handed to the model, not the model itself, is stale or wrong.</li>
+        <li>Retrieval adds a real latency budget line before generation even starts, index freshness deserves to be a stated SLA rather than an assumption, and retrieved-context size is a direct driver of token cost (Session 11.5) &mdash; over-fetching context is a cost problem disguised as a quality decision.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="rag-operational-discipline">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. RAG-Specific Operational Discipline</h2>
+
+    <h3>Reindexing pipelines and freshness monitoring</h3>
+    <p>
+      Given Sub-topic 1's framing &mdash; the index is state that can drift
+      independently of the model &mdash; the operational discipline a
+      production RAG system needs is the same shape as any other pipeline:
+      a scheduled or event-triggered <strong>reindexing job</strong> that
+      pulls the latest source documents, rebuilds or incrementally updates
+      the index, and, critically, <strong>records when it last
+      succeeded</strong>, per collection if the corpus is split into more
+      than one. That last part is the piece teams skip. A reindex job that
+      runs and silently fails leaves an index that looks, from the outside,
+      identical to a healthy one &mdash; the vector database still answers
+      queries, still returns results with confidence scores, still
+      responds in normal latency. The only way to tell the difference
+      between "this index was rebuilt six hours ago" and "this index was
+      rebuilt three weeks ago and the job has been failing silently since"
+      is to track a <code>last_reindexed</code> timestamp per collection
+      and alert when it exceeds the freshness SLA &mdash; the same
+      golden-signal discipline Week 10 argues for, applied to a
+      data-freshness signal instead of latency or error rate.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a retrieval confidence threshold, and the escalate-vs-answer decision it drives?</span>
+      Most vector-DB queries return a similarity or confidence score
+      alongside each retrieved chunk &mdash; a number indicating how
+      closely the chunk matched the query. A <strong>retrieval confidence
+      threshold</strong> is a policy decision: below some score, the
+      system doesn't trust the retrieved context enough to generate an
+      answer from it directly. The judgment call that decision drives is
+      explicit and has two options, not one &mdash; <strong>answer
+      anyway</strong> (generate a response from whatever was retrieved,
+      even though confidence is low) or <strong>escalate/refuse</strong>
+      (tell the user the system isn't confident enough, and either hand off
+      to a human or ask a clarifying question). Answering anyway with
+      low-confidence context is the single most dangerous default in a
+      production RAG system, because the model still generates fluent,
+      confident-sounding prose regardless of how weak the underlying
+      retrieval was &mdash; nothing about a low confidence score makes the
+      model's tone hedge accordingly unless the system is explicitly built
+      to make it hedge, or to refuse outright.
+    </div>
+
+    <h3>Why "answer anyway" is the default failure mode</h3>
+    <p>
+      The reason teams end up shipping "answer anyway" as the default,
+      even when nobody decided that deliberately, is that it's the path of
+      least resistance: a RAG pipeline with no explicit confidence-
+      threshold check just always generates a response, because generation
+      doesn't itself check anything about retrieval quality &mdash; it
+      takes whatever context it's handed and produces the most fluent
+      completion it can from it. Building the escalate/refuse path
+      requires someone to add an explicit branch: check the top retrieved
+      chunk's confidence score against a threshold, and if it's below that
+      threshold, don't call the generation step with that context at all
+      &mdash; return an "I don't have a confident answer for this"
+      response, or route to a human, instead. Skipping that branch doesn't
+      cause an obvious failure; it causes a <em>quiet</em> one, because a
+      confidently-worded low-confidence answer looks, to a user with no
+      visibility into retrieval internals, identical to a
+      confidently-worded high-confidence one.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A reindexing pipeline needs to record a per-collection <code>last_reindexed</code> timestamp and alert against a freshness SLA &mdash; a silently-failing reindex job leaves an index that looks healthy from every external signal except that one.</li>
+        <li>A retrieval confidence threshold drives an explicit answer-anyway-vs-escalate/refuse decision &mdash; this is a policy choice a team has to make deliberately, not an emergent property of the pipeline.</li>
+        <li>"Answer anyway" becomes the default failure mode specifically because it requires no extra code &mdash; generation happily produces a fluent, confident-sounding response from weak context unless something explicitly checks confidence first and routes low-confidence cases away from generation.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="lumen-support-incident">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The lumen-support Stale-Index Incident</h2>
+
+    <p>
+      <code>lumen-support</code> runs an AI support chatbot backed by RAG
+      over their help-center documentation, split into three collections:
+      <code>billing</code>, <code>product</code>, and <code>legal</code>.
+      The company migrates its help center to a new CMS. As part of the
+      migration pipeline, <code>product</code> and <code>legal</code> get
+      reindexed automatically against the new CMS's API without incident.
+      <code>billing</code>'s reindex job also runs &mdash; and fails,
+      silently, because of a permissions issue with the new CMS's API that
+      nobody catches: the job exits without an error loud enough to trip
+      any alert, because no alert was wired to a per-collection freshness
+      check in the first place, only a generic "did the reindex script
+      run" check that counts a failed-but-executed run as a success.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Twenty-three days of confidently wrong refund answers</span>
+      <code>lumen-support</code>'s stated freshness SLA is 24 hours &mdash;
+      no collection should go more than a day without a successful
+      reindex. The <code>billing</code> collection's reindex job has been
+      silently failing since the CMS migration, and nobody notices for
+      <strong>23 days</strong>. During that window, the chatbot answers
+      <strong>340 billing-related queries</strong>, every one of them
+      retrieving context from the stale, pre-migration index &mdash;
+      including a refund policy that changed as part of the migration. Of
+      those 340 queries, <strong>61 result in a customer being quoted an
+      incorrect refund amount</strong>, because the bot cited the old
+      policy with exactly the same fluent confidence it would have used
+      citing the current one &mdash; nothing about retrieval hitting a
+      23-day-stale index changed the tone or hedged the answer. The pattern
+      only surfaces when a customer support escalation traces a specific
+      wrong-refund complaint back to the chatbot, and someone finally
+      checks: pulling <code>billing</code>'s <code>last_reindexed</code>
+      timestamp against the other two collections' timestamps takes
+      <strong>under an hour</strong> to spot the gap once someone actually
+      looks. The information needed to catch this &mdash; a per-collection
+      freshness timestamp, compared against a 24-hour SLA &mdash; existed
+      the entire 23 days. Nobody was monitoring it.
+    </div>
+
+    <p>
+      Two separate things went wrong here, and it's worth naming both. The
+      first is the CMS permissions bug itself &mdash; a one-time technical
+      cause, specific to this migration, that would need its own fix
+      (correct the new CMS API credentials the reindex job uses). The
+      second, and the one this chapter cares about, is that nothing in
+      <code>lumen-support</code>'s operational setup would have caught this
+      regardless of what specifically caused the reindex to fail &mdash;
+      any silent reindex failure, for any reason, on any collection, would
+      have produced the identical 23-day blind spot, because freshness
+      wasn't a monitored signal at all. Fixing the permissions bug fixes
+      this specific incident. Adding a per-collection
+      <code>last_reindexed</code> alert against the 24-hour SLA fixes the
+      <em>class</em> of incident &mdash; the same "fix the incident vs. fix
+      the underlying gap" distinction Session 11.5's unattributed-cluster-
+      spike story makes about cost monitoring, here applied to data
+      freshness.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li><code>lumen-support</code>'s <code>billing</code> collection reindex job silently failed for 23 days against a 24-hour freshness SLA, while <code>product</code> and <code>legal</code> reindexed correctly &mdash; the chatbot kept answering billing questions fluently from stale, pre-migration context the entire time.</li>
+        <li>340 billing queries were answered against the stale index; 61 resulted in an incorrect refund amount being quoted, discovered only via a customer escalation.</li>
+        <li>Root cause was found in under an hour once someone finally checked per-collection <code>last_reindexed</code> timestamps &mdash; the signal needed to catch this existed the whole time; nothing was watching it.</li>
+        <li>The permissions bug that caused this specific failure is one fix; a per-collection freshness alert against the SLA is the fix that prevents the entire class of incident, regardless of what causes the next silent reindex failure.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="agent-infrastructure">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Agent Infrastructure — Bounding What the Model Is Allowed to Do</h2>
+
+    <h3>The same infra-layer principle, now applied to reliability and cost</h3>
+    <p>
+      Session 11.4 built the argument that a model can't be trusted to
+      defend itself against prompt injection &mdash; the fix has to live
+      at the infrastructure layer, bounding what the model and its tools
+      are <em>allowed</em> to do, independent of what the model itself
+      decides is appropriate in the moment. Agent infrastructure at scale
+      needs exactly the same principle applied one level further: an agent
+      with tool-calling access needs infra-layer bounds on
+      <strong>how much it's allowed to do</strong>, not just
+      <strong>what</strong> it's allowed to do &mdash; a maximum tool-call
+      depth per user turn, a per-session cost ceiling, and an egress
+      allowlist restricting which external endpoints a tool call can
+      actually reach (Session 9.5's LLM gateway/routing layer is where
+      these bounds actually get enforced in practice, since it's the layer
+      every request and tool call passes through regardless of which agent
+      or feature initiated it). None of these three bounds depend on the
+      model behaving correctly &mdash; they hold regardless of whether the
+      model's own judgment about when to stop is sound, which is the
+      entire point, because a model cannot be trusted to bound its own
+      runaway behavior any more than it can be trusted to recognize its
+      own injected instructions.
+    </p>
+
+    <div class="real-world">
+      <span class="label">A tool-call loop, bounded by infrastructure instead of hoped away</span>
+      An agent with tool-calling access &mdash; web browsing plus an
+      internal ticketing API &mdash; fetches a web page as part of
+      resolving a task, and that page contains an injected instruction
+      (Session 11.4's exact failure mode: untrusted retrieved content
+      treated as if it were a trusted instruction). The injected
+      instruction causes the agent to re-invoke the same browsing tool on a
+      related page, which contains a near-identical injected instruction,
+      which triggers another tool call, and the loop is now
+      self-referential &mdash; each iteration's tool result feeds the next
+      LLM call, the same growing-conversation-history pattern Session
+      11.5's runaway-retry-loop story describes, just triggered by an
+      injection instead of a plain retry bug. The fix that actually bounds
+      the damage isn't a smarter prompt telling the model to recognize
+      when it's looping &mdash; it's a hard, infra-layer limit: a maximum
+      of 12 tool calls per user turn, enforced by the orchestration layer
+      itself, and a per-session cost ceiling that halts the session
+      outright once crossed, regardless of what the model "wants" to do
+      next. Both bounds are checked and enforced completely outside the
+      model's own reasoning, the same way Session 11.4's tool-scope guard
+      doesn't ask the model to self-police which tools it's allowed to
+      call.
+    </div>
+
+    <h3>Tool-call bounding, egress allowlists, and cost ceilings, together</h3>
+    <p>
+      These three controls work together rather than as substitutes for
+      each other. A <strong>tool-call depth limit</strong> (e.g., max 12
+      tool calls per user turn) caps how many iterations a runaway loop
+      can execute before the orchestration layer forcibly stops the
+      session, bounding both the damage and the time-to-detection. An
+      <strong>egress allowlist</strong> restricts which external hosts or
+      APIs a tool call is even permitted to reach, so an injected
+      instruction trying to direct a browsing tool at an
+      attacker-controlled endpoint, or trying to exfiltrate data via an
+      unexpected outbound call, fails at the network layer regardless of
+      what the model asked for &mdash; this is Session 11.4's
+      infrastructure-layer defense applied specifically to the network
+      boundary an agent's tools operate inside. A <strong>per-session cost
+      ceiling</strong> enforced by the gateway (Session 9.5) is the
+      FinOps-side backstop: even a bounded 12-call loop, if each call
+      carries an accumulating, growing context window the way Session
+      11.5's incident described, can still get expensive fast, so a dollar
+      ceiling independent of call count catches the case where a small
+      number of calls is enough to do real damage. None of these three
+      requires the model to behave &mdash; they're the production-scale
+      version of the exact argument Session 11.4 made for a single
+      security incident, now built as standing infrastructure for every
+      agent session, all the time.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: does a tool-call depth limit break legitimate multi-step agent tasks?</summary>
+      <p>
+        It can, if the limit is set without reference to what real,
+        legitimate tasks actually need &mdash; a limit of 12 is a
+        reasonable production default for many support and research-style
+        agents, but a workflow that genuinely requires 20 sequential tool
+        calls to complete a complex multi-step task would hit the ceiling
+        and fail partway through, which is a real cost of this control,
+        not a hypothetical one. The right way to set the limit isn't to
+        pick a number that feels safe in the abstract; it's to profile
+        actual legitimate sessions (the same kind of baseline-building
+        Session 11.5's per-team anomaly thresholds rely on) and set the
+        limit meaningfully above the 95th- or 99th-percentile legitimate
+        depth, so it catches genuine runaway behavior without regularly
+        truncating normal, longer-than-average tasks. A limit with no
+        reference to real usage data is a guess; a limit tuned against a
+        measured baseline is a control.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Agent infrastructure needs the same infra-layer bounding principle Session 11.4 built for prompt-injection security, now applied to reliability and cost: bound what the model is <em>allowed</em> to do, don't try to make the model behave correctly.</li>
+        <li>A tool-call depth limit (e.g., max 12 calls/turn), an egress allowlist, and a per-session cost ceiling work together &mdash; depth limits bound iteration count, egress allowlists bound where tool calls can reach, and cost ceilings catch expensive damage even within a bounded call count.</li>
+        <li>Session 9.5's LLM gateway/routing layer is where these bounds actually get enforced in practice, since every request and tool call passes through it regardless of which agent or feature initiated it.</li>
+        <li>A tool-call depth limit set without reference to real usage data is a guess, not a control &mdash; it should be tuned against a measured baseline of legitimate session depth, the same discipline behind Session 11.5's per-team anomaly thresholds.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>RAG and agent systems add operational surface area on top of Session 12.1's model lifecycle, not instead of it</strong> &mdash; a RAG system adds retrieval-index state as a second independently-failing component; an agent adds tool-call/action loops as a third.</li>
+      <li><strong>A RAG system can pass every model-quality eval and still be confidently wrong</strong>, because the retrieved context handed to the model, not the model itself, was stale or wrong.</li>
+      <li><strong>Retrieval adds a real latency budget, freshness deserves to be a stated SLA, and retrieved-context size directly drives token cost</strong> (Session 11.5) &mdash; over-fetching context is a cost problem hiding inside a quality decision.</li>
+      <li><strong>A silently-failing reindex job leaves an index that looks healthy on every signal except a per-collection <code>last_reindexed</code> timestamp checked against the freshness SLA</strong> &mdash; that timestamp is the one signal that actually catches it.</li>
+      <li><strong>Low retrieval confidence should drive an explicit escalate-or-refuse branch, not silent "answer anyway"</strong> &mdash; "answer anyway" is the default failure mode because it requires no extra code; the model generates fluent, confident prose regardless of how weak the underlying retrieval was.</li>
+      <li><strong><code>lumen-support</code>'s <code>billing</code> collection went stale for 23 days against a 24-hour SLA</strong>, during which 340 queries were answered from outdated context and 61 resulted in an incorrect refund amount &mdash; root cause took under an hour to find once someone finally checked the freshness timestamps that had been available the whole time.</li>
+      <li><strong>Agent infrastructure needs Session 11.4's infra-layer-bounding principle applied to reliability and cost</strong>: a tool-call depth limit, an egress allowlist, and a per-session cost ceiling, all enforced independent of the model's own judgment, because a model can't be trusted to bound its own runaway behavior any more than it can be trusted to catch its own prompt injection.</li>
+      <li><strong>A depth limit tuned against a measured baseline of legitimate usage is a control; one picked without reference to real data is a guess</strong> &mdash; the same baseline discipline behind Session 11.5's per-team cost-anomaly thresholds.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise puts a real RAG pipeline health check in your hands, no
+    live vector database required.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

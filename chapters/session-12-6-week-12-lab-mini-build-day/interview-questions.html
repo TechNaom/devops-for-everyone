@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.6 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Synthesis interview prep for all of Week 11 — DevSecOps and shift-left security, secrets management, supply chain security, prompt injection defense at the infrastructure layer, and FinOps for AI.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-6" data-chapter-id="session-11-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.6 Interview Prep</span>
+    <span class="reading-time">10 min read</span>
+  </div>
+  <h1>Interview Questions: Synthesizing Week 11</h1>
+  <p>
+    These are scenario-based, "walk me through how you'd build this" questions that pull together
+    everything from Week 11 &mdash; shift-left security and the blocking-vs-advisory judgment call,
+    secrets management, supply chain security, prompt injection defense at the infrastructure layer,
+    and FinOps for AI &mdash; the kind an interviewer uses to check whether you can actually design
+    an AI platform's security and cost-accountability story as one connected system, not just define
+    each concept in isolation. Interviewers consistently say they're listening for trade-off
+    reasoning and concrete examples, not textbook recall. Each question includes what a strong answer
+    sounds like, common red flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through how you'd design a cost-attribution dashboard for a shared GPU cluster — what does the usage-metering layer actually need to capture, what does the report itself need to compute, and why would a per-team total alone not be enough?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer separates the design into two layers, the way this session's build does. The metering layer needs, at minimum, cost captured at the moment usage happens (GPU-hours and token cost, not reconstructed later from a monthly invoice), plus a team tag and a service tag on every record — and, critically, the team tag has to be allowed to be genuinely missing, because a real system will have untagged usage and pretending otherwise just hides the problem. The report itself needs at least three computed things: a per-team, per-service cost breakdown (not just a per-team total), a budget check per team against a real allocation, and a sized, flagged report of unattributed spend. A strong answer explicitly names why a per-team total alone isn't enough: a team can be within budget in aggregate while one specific service inside it is actually the runaway cost driver, and a blended number has no way to surface that — the same aggregation-hides-detail risk a per-model breakdown solves for latency and quality.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "the aggregate bill is within budget" as sufficient evidence the cluster is healthy. Describing the metering layer as "just tag things" with no mention of capturing cost at the moment of usage. Not mentioning that unattributed usage needs to be surfaced as its own signal rather than silently excluded.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If a team is at 60% of budget but one service inside that team is responsible for 95% of their spend, what does that actually tell you, and what would you check first?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> A shared cluster's monthly bill is within the aggregate budget, but a teammate says there's still a real accountability problem. What would you check, and how would you turn "we can't fully explain this spend" into something with the same rigor as a budget check — a real, sized, flaggable number, not just an informal aside?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer names the gap precisely: an aggregate bill being within budget says nothing about whether every dollar of that spend can actually be attributed to the team that generated it. The fix is to compute, explicitly, what fraction of total cluster spend has no team tag at all — a genuine unattributed-usage calculation, not a vague sense that "some jobs probably aren't tagged." Critically, a strong answer insists this gets the exact same rigor as a budget check: a real percentage, compared against an explicit warning threshold, with a boolean flag that's either true or false — not a footnote in a report that only gets read if someone happens to scroll to the bottom. Without that rigor, "some spend is unexplained" stays a vague worry instead of something that can actually trigger a review or an escalation.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing to just ask each team to manually check their own logs (this is exactly the failed response in Session 11.5's own worked example, where the spike was never conclusively traced). Treating unattributed spend as inherently unmeasurable rather than something that just needs its own explicit calculation.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Who should own fixing the tagging gap once it's flagged — the platform team running the cluster, or the teams submitting untagged jobs — and how would you actually get compliance?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Your dashboard reports the right total cost for a team, but nobody can tell which service is actually driving it. What's actually wrong with the implementation?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer identifies the core failure directly: the aggregation is happening at the wrong granularity — cost is being summed across the entire team before anything is grouped by service. A blended number can be arithmetically correct and still be operationally useless, because it erases exactly the information a FinOps reviewer needs to act on: which specific service is responsible for the spend. The fix isn't a better formula, it's grouping every metric by service *within* each team's own records before computing anything, so a report can say "candidate-generation-batch is 96.8% of this team's spend" instead of just "this team spent $234.67." A strong answer also notes this generalizes: the same aggregation-hides-detail risk applies to GPU-hours and request counts, not just cost — any team-wide average can hide a single runaway workload.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Suggesting the fix is a stricter budget or an alert tweak, without identifying that the actual bug is the wrong level of aggregation. Not connecting the fix back to a general principle (group before aggregating) that applies beyond just this one report.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Beyond per-service breakdowns, what's another dimension you might want to break this same report down by — and why?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Design the three things this session's cost-attribution report needs to compute — what are they, and what's the actual difference between a team going over budget and cluster spend going unattributed?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong answer names all three — a per-team, per-service cost breakdown; a budget check per team; and an unattributed-usage flag — and, critically, the genuinely different problem each of the latter two represents: a team going over budget means the spend is fully attributable and accountable, but higher than what was allocated — a known team, exceeding a known number, which is a conversation about scope or efficiency with a specific owner. Unattributed spend means the platform doesn't even know who to have that conversation with — it's not a "this team overspent" problem, it's a "we don't know whose problem this is" problem, which is structurally worse because there's no owner to hold accountable until the tagging gap itself gets fixed. A strong answer explains why conflating the two into one "total spend is high" alert would be actively unhelpful: the fix for a budget overrun (talk to the team) and the fix for unattributed spend (fix tagging or scheduling policy) are completely different actions.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing both as basically the same kind of "spend is too high" problem. Not naming that unattributed spend has no accountable owner until the underlying gap is fixed, which is what makes it structurally different from a normal budget overrun.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you had to design a scheduling-level fix rather than just a reporting-level flag, what would you change about how jobs get submitted to the cluster?"</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> If you had to pick exactly one signal — a team budget overrun, an unattributed-spend threshold breach, or a single-service cost spike within a team — to escalate immediately versus just log for the next review, which would you pick, and why not the others?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>There's no single universally "correct" pick here, and a strong answer says so while still reasoning concretely rather than refusing to choose. A common, well-reasoned answer is an unattributed-spend threshold breach — precisely because, unlike a budget overrun, there's no owner already positioned to notice and respond to it; if the platform team doesn't escalate it, nobody will, and Session 11.5's own worked example shows what happens when that signal goes unescalated: it recurs. An equally strong alternative argues for a sudden, sharp single-service cost spike specifically, on the grounds that it can indicate a genuinely broken system (a retry loop, a misconfigured batch job, or even an infrastructure-layer security gap the way Session 11.4's runaway-loop example connects cost to injection) that's actively getting worse by the minute, versus a budget overrun which is often a slower, cumulative trend. What separates a strong answer from a weak one isn't which one gets picked, it's the explicit reasoning for why the other two are safe to handle differently — and whichever wasn't picked gets a real justification, not just an omission.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "escalate all three" (defeats the purpose of triaging alert severity) or "log all three, escalate none" (ignores that unattributed spend specifically has no other mechanism that will ever catch it).</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you distinguish a genuine, sustained cost regression from a single unusual-but-legitimate batch job (a real retraining run, say) in your alerting logic — does that distinction change which one gets escalated?"</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check across the whole week &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A workable shift-left policy blocks only on a
+      small, curated, high-confidence rule set evaluated against <code>____</code> code &mdash; the
+      actual diff, not the whole file.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="net-new,netnew" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A secrets vault's real value beyond encryption is
+      dynamic short-lived credentials, an <code>____</code> trail, and centralized rotation.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="audit" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Infrastructure-layer prompt injection defense
+      focuses on bounding the <code>____</code> of a successful injection, not preventing the
+      injection itself.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="blast radius,blast-radius" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> An idle GPU costs almost exactly what a saturated
+      one costs &mdash; unlike a CPU fleet, which <code>____</code> its cost down with its load.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="autoscales" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> <code>____</code> gives teams visibility into
+      their own cost with no budget impact; chargeback actually debits their budget.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="Showback,showback" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you can talk about Week 11 as a connected whole, not five separate facts.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>For scenario questions, think out loud: naming the concrete mechanism (a blocking-vs-advisory split, a scoped credential, a tool-permission allowlist, a per-service cost breakdown) you'd reach for, and why, is what interviewers are actually listening for &mdash; not a definition recited from memory.</li>
+    <li>When asked to design an AI platform's security or cost story, the strongest move is naming which specific signal should escalate immediately versus which is fine to just log or review later, and defending that split concretely &mdash; not describing a process that depends on someone remembering to check a dashboard.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="exercises/index.html">&larr; Back to Exercises</a>
+    <a href="../session-12-1-the-model-lifecycle-end-to-end/lesson.html">Week 12: The Model Lifecycle, End to End &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

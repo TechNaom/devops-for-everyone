@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.3 Fine-Tuning Pipelines in Production — DevOps for Everyone</title>
+<meta name="description" content="What a fine-tuning pipeline actually versions, why the eval gate has to be a blocking pipeline stage, how ferrovia shipped a fine-tune whose aggregate score masked a severe regression on a high-stakes category, and how to design a gate policy with critical-category tolerances and a cheap rollback plan.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.3</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Fine-Tuning Pipelines in Production</h1>
+  <p><em>Fine-tuning gets talked about like a one-off event: take a base model, train it on your data, and "the model" comes out the other end. In production, a fine-tune is four independently-versioned inputs, and the moment that decides whether a new candidate replaces the current champion is an automated evaluation gate &mdash; or it's supposed to be. This chapter is built around an incident where an honest, correctly-computed aggregate score said "promote," a single hidden category said "don't," and the aggregate won because nobody built a gate that could hear it.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#what-gets-versioned">1. What a Real Fine-Tuning Pipeline Actually Versions</a>
+    <a href="#eval-gate">2. The Eval Gate as a First-Class Pipeline Stage</a>
+    <a href="#ferrovia-failure">3. The ferrovia Failure &mdash; An Aggregate Number That Hid the Only Regression That Mattered</a>
+    <a href="#gate-policy">4. Designing a Gate Policy That Would Have Caught It</a>
+  </nav>
+
+  <div class="hook">
+    A content-moderation fine-tune scores 94.2% aggregate accuracy against
+    the current champion's 92.1% &mdash; a clean, honest win &mdash; and
+    gets promoted. Nine days later, moderator escalations for one specific
+    category make it impossible to ignore: recall on self-harm-adjacent
+    content had quietly collapsed from 88% to 61%, invisible in the
+    aggregate because that category was only 3% of the eval set's volume.
+    The rollback, once triggered, took 11 minutes. This chapter is about
+    the gate that should have caught it before any of those nine days
+    happened.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="what-gets-versioned">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. What a Real Fine-Tuning Pipeline Actually Versions</h2>
+
+    <p>
+      A fine-tuned model is the output of four independently-changing
+      inputs, and treating the output as the only thing worth naming or
+      tracking is exactly how teams lose the ability to answer "what
+      changed?" when something goes wrong. The four things a production
+      fine-tuning pipeline has to version, separately, are:
+      <strong>the training dataset</strong> (which examples, which labels,
+      which version of the labeling guidelines &mdash; a dataset that
+      gains 4,000 new policy-violation examples is not the same dataset it
+      was last month, even if it has the same filename),
+      <strong>the base model</strong> (the specific checkpoint of the
+      foundation model being fine-tuned &mdash; a provider updating their
+      base model out from under you changes your fine-tune's behavior
+      even if nothing else changed), <strong>the hyperparameters</strong>
+      (learning rate, epochs, LoRA rank, batch size &mdash; two runs on
+      identical data and identical base models can produce meaningfully
+      different models), and <strong>the resulting checkpoint</strong>
+      (the actual trained weights, which need their own identifier
+      distinct from all three inputs, because the same inputs can still
+      produce different outputs across runs due to random seeds and
+      non-determinism in distributed training).
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a fine-tune "version," precisely?</span>
+      A fine-tune version is not a single string like "v14" that means one
+      thing &mdash; it's a record that ties together a dataset version, a
+      base model identifier, a hyperparameter set, and a resulting
+      checkpoint hash, all four captured at training time and stored
+      immutably. "v14" is a convenient label for that whole record, the
+      same way a git tag is a convenient label for a specific commit
+      &mdash; but the label is only useful if it's backed by the full
+      record. Session 12.1's registry is exactly where that record lives:
+      it's the same lineage discipline this chapter assumes, applied
+      specifically to a fine-tuning run instead of a general model
+      artifact.
+    </div>
+
+    <p>
+      The practical reason this decomposition matters is diagnosis speed.
+      If a fine-tune regresses in production and all you have is
+      "v14 vs. v13," the only thing you can say is that something about
+      v14 is worse &mdash; you can't say whether it's the new data, a
+      base-model drift, a hyperparameter choice, or training noise. If you
+      have the full four-part record for both versions, you can
+      immediately rule out entire categories: same base model and same
+      hyperparameters as the last known-good run means the regression
+      almost certainly traces to the dataset change, which narrows an
+      investigation from "everything about this model" to "what's
+      different about this specific batch of new training examples."
+      <code>ferrovia</code>'s incident, worked through in Sub-topic 3, is
+      exactly this kind of case &mdash; the dataset changed (more recent
+      policy-violation examples added) while the base model and most
+      hyperparameters stayed constant, and that fact was the single most
+      useful clue in diagnosing what actually happened, but only because
+      it had been recorded at all.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A fine-tuned model isn't one artifact &mdash; it's the output of four independently-versioned inputs: dataset version, base model version, hyperparameters, and the resulting checkpoint, each of which can change independently of the other three.</li>
+        <li>"The model" as a single opaque unit is insufficient for diagnosis: when something regresses, you need to know which of the four inputs actually changed to have any chance of tracing the cause quickly.</li>
+        <li>This is Session 12.1's registry and lineage discipline applied specifically to fine-tuning &mdash; the same record-keeping argument, one concrete use case.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="eval-gate">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The Eval Gate as a First-Class Pipeline Stage</h2>
+
+    <p>
+      The single most consequential design decision in a fine-tuning
+      pipeline is whether the evaluation step is a <strong>blocking,
+      automated gate</strong> &mdash; code that runs as part of the
+      pipeline and can refuse to let a candidate model reach production
+      &mdash; or an <strong>advisory dashboard</strong> a human is
+      supposed to look at before manually promoting. This is the exact
+      blocking-vs-advisory distinction Session 11.1 built for security
+      findings, applied here to model quality instead of vulnerabilities:
+      a blocking check fails the pipeline and prevents promotion until
+      resolved; an advisory check just shows you a number and trusts you
+      to read it and act correctly, every single time, with no
+      enforcement. Session 3.4 made this same argument one stage earlier
+      in the lifecycle &mdash; CI for machine learning meaning validation
+      gates before merge, not after. This chapter is that same argument
+      moved one stage later: the gate that decides whether a fine-tuned
+      candidate is allowed to become the production champion.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... an eval gate, precisely?</span>
+      An eval gate is an automated pipeline stage that runs a candidate
+      model against a fixed evaluation suite, compares its results to the
+      current production champion's results on the same suite, and
+      returns a pass/fail-style verdict that the pipeline is mechanically
+      required to respect &mdash; the candidate cannot be promoted unless
+      the gate returns a passing verdict. It is not a report a human reads
+      and then decides what to do with; the entire point is that
+      promotion literally cannot happen without clearing it, the same way
+      a blocking CI check prevents a merge regardless of how confident the
+      developer feels about the change.
+    </div>
+
+    <p>
+      Running an eval suite and looking at the resulting number is
+      necessary but not remotely sufficient, for the same reason turning
+      on a scanner isn't the same as doing DevSecOps: a number without a
+      policy that decides what counts as pass or fail, applied
+      automatically, is not a gate &mdash; it's a metric someone might or
+      might not act on correctly under time pressure. This chapter's whole
+      argument depends on a specific way that gap gets exploited even when
+      the eval suite itself is working exactly as designed and every
+      individual number in it is accurate: the aggregate can look great
+      while something underneath it is quietly broken, and if the "gate"
+      is just a human looking at one blended number, nothing stops that
+      regression from shipping. Session 12.4 goes deep on evaluation
+      pipelines generally &mdash; building eval suites, choosing metrics,
+      managing eval-set drift &mdash; and this chapter is the specific,
+      worked application of that infrastructure to the one decision this
+      session is about: should this candidate fine-tune replace the
+      current champion.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">gate-vs-dashboard.txt</span>
+      </div>
+      <pre><code>Eval DASHBOARD:  runs the suite, shows a number, trusts a human to read
+                 it correctly and act on it every time -- no enforcement.
+
+Eval GATE:       runs the suite, compares to the current champion, and
+                 the pipeline is MECHANICALLY PREVENTED from promoting
+                 unless the gate returns a passing verdict.
+
+Same suite, same numbers -- the difference is entirely about whether
+promotion is enforced by code or trusted to a human under time pressure.
+ferrovia had a suite that worked correctly. It didn't have a gate.</code></pre>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An eval gate is a blocking, automated pipeline stage &mdash; the candidate cannot be promoted unless it mechanically passes, the same blocking-vs-advisory distinction Session 11.1 built for security findings, applied to model quality.</li>
+        <li>Session 3.4's CI-for-ML validation gates and this session's eval gate are the same idea at two different lifecycle stages: pre-merge code validation versus pre-promotion model validation.</li>
+        <li>A number a human is supposed to read correctly under time pressure is not a gate &mdash; Sub-topic 3 shows exactly how that gap gets exploited even when every individual number the eval suite produces is accurate.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="ferrovia-failure">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The ferrovia Failure &mdash; An Aggregate Number That Hid the Only Regression That Mattered</h2>
+
+    <p>
+      <code>ferrovia</code> runs a content-moderation model, fine-tuned on
+      top of a base LLM, that classifies user-submitted content into six
+      policy categories. The current production champion is
+      <code>v13</code>. A new candidate, <code>v14</code>, is trained on
+      an updated dataset with more recent policy-violation examples
+      &mdash; a legitimate, well-motivated retraining, not a careless one.
+      Before promotion, <code>v14</code> runs through <code>ferrovia</code>'s
+      automated eval suite against the same held-out test set as
+      <code>v13</code>, and the suite reports one blended, aggregate
+      accuracy number for each version: <code>v14</code> scores 94.2%,
+      <code>v13</code> scores 92.1%. On the number that actually gates
+      promotion, <code>v14</code> is a clear, unambiguous win, and it gets
+      promoted.
+    </p>
+
+    <div class="real-world">
+      <span class="label">ferrovia: 94.2% beat 92.1%, and the aggregate was still wrong</span>
+      The eval suite's six categories cover different slices of moderation
+      volume: spam, harassment, hate speech, graphic violence, adult
+      content, and a low-volume, high-stakes category called
+      self-harm-adjacent content &mdash; material that should be flagged
+      for urgent human review, not silently classified as benign.
+      <code>v14</code> genuinely improved on five of the six categories,
+      driven mostly by strong gains on spam and harassment, the two
+      highest-volume categories in the eval set. On the sixth category,
+      self-harm-adjacent content, <code>v14</code> regressed hard: recall
+      dropped from 88% under <code>v13</code> to 61% under
+      <code>v14</code>. Because self-harm-adjacent content is only about
+      3% of the eval set's total volume, that regression barely moves the
+      blended aggregate number at all &mdash; the gains on spam and
+      harassment mathematically swamp it, and 94.2% vs. 92.1% is the
+      honest, correctly-computed aggregate of genuinely mixed underlying
+      results.<br><br>
+      <code>v14</code> ships. For 9 days, nobody notices, because nobody
+      is looking at per-category numbers in production &mdash; the
+      aggregate said "better," and the aggregate is what the gate checked.
+      Moderator escalation volume for self-harm-adjacent content climbs
+      quietly at first, then sharply, as more and more content that should
+      have triggered urgent human review gets silently classified as
+      benign instead. By day 9, the escalation pattern is unmistakable,
+      and someone finally pulls per-category eval numbers instead of the
+      aggregate &mdash; at which point the 88%-to-61% recall collapse is
+      immediately, obviously visible. <code>ferrovia</code> rolls back to
+      <code>v13</code>. Because <code>v13</code> was still registered and
+      warm as the prior champion &mdash; Session 12.1's registry
+      discipline, not improvised after the fact &mdash; the rollback
+      itself takes 11 minutes. The 9 days of ambient harm before anyone
+      looked at the right number is the actual cost of this incident; the
+      11-minute rollback is what happens once someone finally does.
+    </div>
+
+    <p>
+      This is not a new shape of mistake; it's the same failure mode this
+      curriculum has named twice already, now showing up at fine-tune
+      eval-gate time specifically. Week 10's observability argument was
+      that a single blended metric across services hides which specific
+      service is actually in trouble &mdash; you need a per-service
+      breakdown, not one number, to know where to look. Session 11.6's
+      cost argument was the same shape applied to FinOps: a team's total
+      cloud spend can look flat or improving while one specific service
+      inside that team is quietly blowing its budget, invisible until
+      someone breaks the total down per-service. <code>ferrovia</code>'s
+      eval gate is the exact same structural mistake, just applied to
+      model evaluation: <strong>an aggregate number, by construction,
+      cannot distinguish "broadly better" from "much better on the easy
+      majority, catastrophically worse on a small, high-stakes
+      minority."</strong> Both produce the same aggregate. Only one of
+      them is safe to ship.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>v14's aggregate (94.2% vs. v13's 92.1%) was an honest, correctly-computed number &mdash; the failure wasn't a calculation bug, it was that a single blended number structurally cannot show a severe regression on a low-volume category.</li>
+        <li>Self-harm-adjacent recall dropped from 88% to 61%, invisible in the aggregate because that category is ~3% of the eval set's volume &mdash; swamped by real gains on high-volume categories like spam.</li>
+        <li>This is the same "aggregation hides detail" failure mode as Week 10's per-service observability breakdown and Session 11.6's per-service cost breakdown &mdash; now happening specifically at the fine-tune promotion decision, and it went undetected for 9 days before an 11-minute rollback fixed it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="gate-policy">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Designing a Gate Policy That Would Have Caught It</h2>
+
+    <p>
+      The fix is not "look at more numbers sometimes" &mdash; it's the
+      same lesson Session 11.1 taught about blocking policy: a gate has
+      to encode the rule mechanically, or it doesn't reliably run under
+      pressure. A real gate policy needs, at minimum, a
+      <strong>non-critical tolerance</strong> &mdash; how much any
+      individual category is allowed to regress before it blocks
+      promotion, even if the aggregate improves &mdash; and a much
+      tighter <strong>critical-category tolerance</strong> for categories
+      flagged as high-stakes, where even a small regression should block
+      regardless of how good the rest of the suite looks.
+      Self-harm-adjacent content is exactly the kind of category that
+      needs the <code>critical</code> flag: low volume, so it can never
+      move an aggregate by much, and high stakes, so a regression there
+      causes real harm long before volume-driven metrics would ever
+      surface it.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-the-gate-should-have-checked.txt</span>
+      </div>
+      <pre><code>v14 vs v13, per category:
+  spam                    : improved
+  harassment              : improved
+  hate-speech             : flat
+  graphic-violence        : flat
+  adult-content           : improved
+  self-harm-adjacent (CRITICAL): 88% -> 61% recall  (-27 points)
+
+Aggregate accuracy: 92.1% -> 94.2%  (+2.1 points, looks like a clear win)
+
+Naive gate (aggregate-only):   PROMOTE   <- what actually happened
+Correct gate (critical-aware): ROLLBACK_CANDIDATE
+  reason: self-harm-adjacent is flagged critical; -27 points recall
+  exceeds max_regression_pct_critical by a wide margin. This blocks
+  regardless of the +2.1 point aggregate improvement -- critical-category
+  regression is checked BEFORE the aggregate is even consulted.</code></pre>
+    </div>
+
+    <p>
+      The ordering matters exactly as much as it did in Session 11.1's
+      blocking policy: a gate that checks the aggregate first and only
+      "also" looks at critical categories will, under real pressure to
+      ship, end up treating a critical regression as a tiebreaker instead
+      of a hard stop. The correct order is the reverse &mdash; check every
+      critical category for regression beyond its tight tolerance first,
+      and if any critical category fails, the verdict is decided right
+      there; the aggregate number, however good, never gets a vote once a
+      critical-category regression has been found. This is deliberately
+      the same mechanical discipline as Session 11.1's "always-block
+      categories checked before anything else" rule for secrets: a
+      structural exception that isn't allowed to be argued away by a
+      good-looking number anywhere else in the report.
+    </p>
+
+    <p>
+      The other half of the fix is designing rollback as a first-class
+      part of the promotion decision, not a scramble that happens after
+      an incident. Every promotion should keep the prior champion
+      <strong>registered and warm</strong> &mdash; Session 12.1's registry
+      discipline again, this time applied to the model that's about to
+      stop being the champion, not just the one that's about to become it.
+      <code>ferrovia</code>'s 11-minute rollback wasn't luck: it was
+      "promote the previously registered version," a single, pre-defined,
+      already-tested operation, instead of "reconstruct v13 from training
+      logs and hope the checkpoint still exists somewhere." This is also
+      exactly the deployment-side complement to this chapter's eval gate:
+      Session 8.5's progressive delivery for models &mdash; canary
+      rollout, shadow testing &mdash; is what limits blast radius
+      <em>during</em> rollout even after a candidate clears the gate, so
+      that a regression the gate didn't catch (gates are never perfect)
+      still only affects a small slice of traffic before anyone notices,
+      rather than 100% of production for 9 days the way
+      <code>ferrovia</code>'s incident did. A pre-promotion eval gate and
+      a post-promotion canary are not redundant &mdash; they catch
+      different classes of failure, at different points, and a mature
+      pipeline runs both.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... "critical" in a gate policy, precisely?</span>
+      A category or suite is marked critical not because it's the
+      highest-volume or most-often-tested slice of the eval set, but
+      because a regression there causes disproportionate harm even at low
+      volume &mdash; the self-harm-adjacent category is the textbook case:
+      3% of eval volume, but a missed flag has consequences no amount of
+      spam-classification improvement offsets. Marking something critical
+      means its regression tolerance is tight (often near-zero) and its
+      check runs before the aggregate is even consulted, specifically so
+      that volume-driven metrics can never mathematically bury it the way
+      they buried it for <code>ferrovia</code>.
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why not just weight the aggregate so self-harm-adjacent counts for more?</summary>
+      <p>
+        Because a re-weighted aggregate is still one number, and one
+        number still can't distinguish "this specific category regressed"
+        from "the weighted blend happens to be flat." You could pick
+        weights that would have caught this specific incident and still
+        be blind to the next one, where a different low-volume category
+        regresses instead &mdash; every re-weighting scheme is a bet on
+        which category will matter next time. A per-category check with
+        an explicit critical flag doesn't require guessing the right
+        weights in advance: it checks every category's own delta against
+        its own tolerance, independently, so a regression anywhere in a
+        critical category gets caught regardless of how any blending
+        scheme would have treated it. This is the same reason Week 10's
+        fix wasn't "a cleverer weighted average across services" &mdash;
+        it was per-service visibility. Blending harder is not the fix for
+        a blending problem.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A real gate policy needs per-category regression tolerances plus a tighter, near-zero tolerance for categories explicitly flagged critical &mdash; low-volume, high-stakes categories that an aggregate can never surface on its own.</li>
+        <li>Critical-category regression must be checked before the aggregate is even consulted, and a passing aggregate never overrides a critical-category failure &mdash; the same rule-ordering discipline Session 11.1 used for secrets as an always-block exception.</li>
+        <li>Cheap rollback comes from keeping the prior champion registered and warm at every promotion (Session 12.1's discipline) &mdash; ferrovia's 11-minute rollback was a pre-planned operation, not an improvisation, and it's the complement to Session 8.5's canary rollout, which limits blast radius for regressions the gate itself misses.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A fine-tuned model is four independently-versioned inputs, not one artifact</strong> &mdash; dataset version, base model version, hyperparameters, and checkpoint, all captured in Session 12.1's registry so diagnosis after a regression doesn't start from zero.</li>
+      <li><strong>The eval gate must be a blocking, automated pipeline stage, not an advisory dashboard</strong> &mdash; the same blocking-vs-advisory distinction Session 11.1 built for security findings, and the same idea Session 3.4 applied one lifecycle stage earlier for CI-for-ML.</li>
+      <li><strong>ferrovia's v14 beat v13 on aggregate accuracy (94.2% vs. 92.1%) while self-harm-adjacent recall collapsed from 88% to 61%</strong> &mdash; an honest aggregate number that structurally could not surface a severe regression on a ~3%-of-volume category.</li>
+      <li><strong>This is the same "aggregation hides detail" failure mode as Week 10's per-service observability and Session 11.6's per-service cost breakdown</strong> &mdash; now happening specifically at fine-tune promotion time.</li>
+      <li><strong>The regression went undetected for 9 days; the rollback, once triggered, took 11 minutes</strong> &mdash; because v13 stayed registered and warm as the prior champion, per Session 12.1's discipline.</li>
+      <li><strong>A working gate policy checks critical-category regression first, with a tight tolerance, before the aggregate is even consulted</strong> &mdash; a passing aggregate never overrides a critical-category failure.</li>
+      <li><strong>A pre-promotion eval gate and Session 8.5's post-promotion canary rollout are complements, not redundant</strong> &mdash; the gate blocks what it can detect before shipping; the canary limits blast radius for what the gate misses.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise hands you ferrovia's actual eval numbers and asks you to
+    build the gate that should have caught the regression before it ever
+    shipped.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

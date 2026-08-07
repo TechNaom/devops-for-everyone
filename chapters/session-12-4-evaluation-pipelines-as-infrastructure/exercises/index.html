@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 12.4: Evaluation Pipelines as Infrastructure — build an eval pipeline gate that flags failing suites, stale golden sets, and shipped product features with zero eval coverage at all.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-4" data-chapter-id="session-12-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.4 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an Eval Pipeline Gate</h1>
+  <p>
+    This chapter's whole point is that a pipeline reporting 100% green on
+    every suite that <em>exists</em> can still be completely blind to a
+    product surface that has no suite at all — a pass-rate check alone
+    would have called `north-relay`'s release clean. You've been handed
+    <code>eval_suite_results.json</code> (three golden-set suites, each
+    with a pass rate, a required threshold, a last-updated date, and the
+    product features it covers) and <code>shipped_features.json</code>
+    (the product's actual shipped features and ship dates, including one
+    feature no suite covers at all). Your job is to complete a small Python
+    script that flags three different kinds of problem — a failing suite,
+    a stale golden set, and an uncovered shipped feature — and treats all
+    three as equally real reasons to block a release.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No live LLM provider account or eval framework is required for this
+    exercise &mdash; everything runs against two local JSON files with
+    stdlib-only Python. You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="eval_suite_results.json">eval_suite_results.json (given &mdash; don't edit)</a>
+    <a href="shipped_features.json">shipped_features.json (given &mdash; don't edit)</a>
+    <a href="eval_pipeline_gate.py">eval_pipeline_gate.py (the file you complete)</a>
+    <a href="solution/eval_pipeline_gate.py">solution/eval_pipeline_gate.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>eval_pipeline_gate.py</code>, open both files.
+      Notice that <code>eval_suite_results.json</code> has three suites —
+      <code>short-reply-drafting</code>, <code>sentiment-escalation-routing</code>,
+      and <code>ticket-triage-classic</code> — and their combined
+      <code>product_features_covered</code> lists. Then look at
+      <code>shipped_features.json</code>'s five features. Predict, before
+      running anything: which shipped feature has no suite covering it at
+      all, and is it the same one whose <code>shipped_date</code> makes it
+      old enough to matter, or is there a second uncovered feature that's
+      too recently shipped to be flagged yet?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_failing_suites</code> and <code>find_stale_golden_sets</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>find_failing_suites(eval_suite_results)
+  -> suites where pass_rate < min_required_pass_rate
+     (the obvious kind of eval failure everyone already checks for)
+
+find_stale_golden_sets(eval_suite_results, as_of, max_age_days=120)
+  -> suites whose golden_set_last_updated is more than max_age_days
+     old, regardless of how well the suite currently scores --
+     Sub-topic 2's age-based staleness, made concrete</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>find_uncovered_shipped_features</code> and <code>run_eval_gate</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>find_uncovered_shipped_features(eval_suite_results, shipped_features,
+                                 as_of, min_days_before_flagging=30)
+  -> shipped features with NO suite covering them at all, once
+     they've been live past the grace period -- the exact
+     north-relay gap: absence of coverage, not staleness of what
+     exists
+
+run_eval_gate(eval_suite_results, shipped_features, as_of, ...)
+  -> combines all three checks into one report; status is BLOCKED
+     if ANY of the three lists is non-empty, PASS otherwise</code></pre>
+    </div>
+    <p>
+      Get all four functions right and running
+      <code>eval_pipeline_gate.py</code> against the given files prints a
+      full report naming exactly which suite is failing, which golden set
+      is stale, and which shipped feature has zero coverage — ending in a
+      <code>BLOCKED</code> verdict.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Validate and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile eval_pipeline_gate.py
+python eval_pipeline_gate.py eval_suite_results.json shipped_features.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print the full report (no stack traces), ending in
+      <code>Gate verdict: BLOCKED</code> once your four functions are
+      implemented correctly.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying <code>run_eval_gate</code> so the
+      status is only <code>BLOCKED</code> when <code>find_failing_suites</code>
+      returns something — "staleness and coverage gaps aren't really
+      failures, they're just things worth knowing about." Using
+      <code>ticket-triage-classic</code>'s and
+      <code>long-form-sequence-drafting</code>'s numbers in this exercise's
+      data, and this chapter's Sub-topic 3, explain concretely what a
+      pass-rate-only gate would have reported for this exact dataset, and
+      why that report would have been wrong in exactly the way that let
+      `north-relay`'s regression ship undetected.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks eval results and blocks bad releases" gets you a script that only checks pass rates, which is exactly the gap this chapter argues against — the whole point is that a pipeline can be 100% green on pass rate and still be blind to an entire product surface. A good prompt has to specify all three checks explicitly, and that all three block equally.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that gates a release based on eval suite pass rates, golden set freshness, and feature coverage..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it check pass rate, golden-set age,
+        AND feature coverage as three separate, equally-blocking checks
+        rather than just pass rate, does it apply a grace period to the
+        coverage check instead of flagging every uncovered feature
+        immediately, and does the final report separate "here's what's
+        failing" from "here's what's stale" from "here's what's never been
+        tested at all" the way this session argues it should? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that gates an AI product release based
+on eval pipeline health. It takes `eval_suite_results.json` (a list of
+golden-set suites, each with suite_name, example_count,
+golden_set_last_updated, pass_rate, min_required_pass_rate, and
+product_features_covered) and `shipped_features.json` (a list of shipped
+product features, each with feature_name and shipped_date).
+
+Implement three separate checks, each returning its own list of findings:
+1. Failing suites -- pass_rate below min_required_pass_rate.
+2. Stale golden sets -- golden_set_last_updated older than a max_age_days
+   threshold (default 120 days), regardless of current pass rate.
+3. Uncovered shipped features -- a shipped feature whose name doesn't
+   appear in ANY suite's product_features_covered list, and which has been
+   live for more than a min_days_before_flagging grace period (default 30
+   days) -- don't flag a feature that shipped too recently to reasonably
+   have coverage built for it yet.
+
+Combine all three into one gate report with an overall status: BLOCKED if
+ANY of the three lists is non-empty, PASS only if all three are empty.
+Explicitly do NOT treat pass-rate failures as the only thing that blocks --
+a stale golden set or an uncovered shipped feature is exactly as real a
+risk as a failing suite, because a pass-rate-only check can report 100%
+green while being structurally blind to an entire product surface that
+was never tested at all. Print a clear report naming every specific
+finding in each category, then the final BLOCKED/PASS verdict.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all four
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/eval_pipeline_gate.py">solution/eval_pipeline_gate.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every finding.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

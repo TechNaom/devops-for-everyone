@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 12.2: RAG & Agent Infrastructure at Scale — build a RAG pipeline health check that flags stale collections, latency budget breaches, and low-confidence queries answered anyway.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-2" data-chapter-id="session-12-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.2 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a RAG Pipeline Health Check</h1>
+  <p>
+    This chapter's whole point is that a stale index or a low-confidence
+    retrieval never changes how fluently or confidently the model writes
+    its answer &mdash; the only way to catch either is to check the
+    specific signal directly. You've been handed
+    <code>index_metadata.json</code> (three collections' <code>doc_count</code>,
+    <code>last_reindexed</code> timestamp, and <code>freshness_sla_hours</code>)
+    and <code>query_log.json</code> (13 real queries with retrieval
+    latency, confidence scores, and whether the system answered). Your job
+    is to complete a small Python script that flags stale collections,
+    latency budget breaches, and &mdash; the exact bug this exercise is
+    built to catch &mdash; queries the system answered anyway despite
+    confidence below the policy minimum.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No live vector database or LLM provider account is required for this
+    exercise &mdash; everything runs against two local JSON files with
+    stdlib-only Python, exactly like Session 11.5's token-cost-report
+    exercise. You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="index_metadata.json">index_metadata.json (given &mdash; don't edit)</a>
+    <a href="query_log.json">query_log.json (given &mdash; don't edit)</a>
+    <a href="rag_pipeline_healthcheck.py">rag_pipeline_healthcheck.py (the file you complete)</a>
+    <a href="solution/rag_pipeline_healthcheck.py">solution/rag_pipeline_healthcheck.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the two JSON files first, by eye</h3>
+    <p>
+      Before touching <code>rag_pipeline_healthcheck.py</code>, open both
+      files. Notice <code>index_metadata.json</code>'s <code>as_of</code>
+      field and each collection's <code>last_reindexed</code> timestamp
+      &mdash; by hand, work out roughly how many hours (or days) old each
+      collection's index is, and compare that against its
+      <code>freshness_sla_hours</code>. Then look at <code>query_log.json</code>'s
+      <code>policy</code> section (<code>latency_budget_ms</code>,
+      <code>min_confidence</code>) and scan the 13 queries: which ones do
+      you expect to get flagged, and on which collection do you expect the
+      report's worst finding &mdash; a low-confidence answer served from a
+      collection that's <em>also</em> stale &mdash; to land?
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_stale_collections</code></h3>
+    <p>
+      Given the list of collections and the <code>as_of</code> timestamp,
+      compute how many hours have passed since each collection's
+      <code>last_reindexed</code> timestamp (parse both with the provided
+      <code>parse_timestamp()</code> helper and subtract), and flag any
+      collection where that gap exceeds its own <code>freshness_sla_hours</code>.
+      This is the exact signal that would have caught
+      <code>lumen-support</code>'s 23-day-stale <code>billing</code>
+      collection in under an hour, instead of 23 days.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>find_latency_budget_breaches</code> and <code>find_low_confidence_answered</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">what-each-function-does.txt</span>
+      </div>
+      <pre><code>find_latency_budget_breaches(queries, latency_budget_ms)
+  -> queries where retrieval_latency_ms > latency_budget_ms
+
+find_low_confidence_answered(queries, min_confidence)
+  -> queries where answered is True AND confidence_score < min_confidence
+     (a low-confidence query that correctly escalated -- answered: false --
+     is NOT a bug and must NOT appear in this list)</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>run_healthcheck</code> and run it</h3>
+    <p>
+      Combine the three functions above into one report, plus a
+      <code>"compounding_risks"</code> list: the subset of
+      <code>find_low_confidence_answered</code>'s results whose
+      <code>collection</code> is also in the stale-collections set from
+      <code>find_stale_collections</code>. This cross-reference is the
+      real point of the exercise &mdash; a low-confidence answer on a
+      perfectly fresh collection and a low-confidence answer on a stale
+      one are different severities of the same bug.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile rag_pipeline_healthcheck.py
+python rag_pipeline_healthcheck.py index_metadata.json query_log.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print the full report &mdash; stale collections,
+      latency breaches, low-confidence-answered queries, and compounding
+      risks &mdash; ending in a verdict line, with no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the health check: "just run
+      <code>find_low_confidence_answered</code> and skip
+      <code>find_stale_collections</code> entirely &mdash; if a collection
+      is stale, the retrieval confidence would come back low anyway,
+      wouldn't it?" Using this session's Sub-topic 3 (the
+      <code>lumen-support</code> incident) and the actual numbers in
+      <code>query_log.json</code>, explain concretely why that assumption
+      is false, and what specifically a stale index's confidence scores
+      measure instead of "is this answer current."
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that checks a RAG pipeline's health" gets you a script that probably only checks one signal &mdash; usually confidence, since that's the most obviously "quality"-flavored number in the data &mdash; and misses that staleness and confidence are two independent risk signals that need to be cross-referenced, not substituted for each other. A good prompt has to specify both checks AND the compounding-risk cross-reference explicitly.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that checks a RAG pipeline's index freshness and flags low-confidence answers that were served anyway..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it check staleness AND confidence as
+        two INDEPENDENT signals rather than assuming one implies the other,
+        does it correctly exclude low-confidence queries that were NOT
+        answered (correctly escalated) from the "answered anyway" list, and
+        does it produce a specific cross-referenced "compounding risk" list
+        rather than just two separate flat lists? That comparison is the
+        real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only, datetime allowed) script that health-checks a
+RAG pipeline. It takes `index_metadata.json` -- {"as_of": ISO timestamp,
+"collections": [{"collection", "doc_count", "last_reindexed" (ISO
+timestamp), "source_hash", "freshness_sla_hours"}, ...]} -- and
+`query_log.json` -- {"policy": {"latency_budget_ms", "min_confidence"},
+"queries": [{"query_id", "collection", "retrieved_at", "retrieval_latency_ms",
+"confidence_score", "answered" (bool)}, ...]}.
+
+Implement four functions:
+
+1. find_stale_collections(collections, as_of) -- for each collection,
+   compute hours between last_reindexed and as_of; flag it if that exceeds
+   its own freshness_sla_hours. Return collection name, hours since
+   reindex, the SLA, and hours over SLA for each stale one.
+
+2. find_latency_budget_breaches(queries, latency_budget_ms) -- queries
+   where retrieval_latency_ms exceeds the budget.
+
+3. find_low_confidence_answered(queries, min_confidence) -- queries where
+   answered is True AND confidence_score is below min_confidence. Do NOT
+   include queries where answered is False -- those correctly escalated
+   or refused instead of answering with weak context, which is NOT a bug.
+
+4. run_healthcheck(collections, queries, as_of, latency_budget_ms,
+   min_confidence) -- call all three above, then build a "compounding_risks"
+   list: the low-confidence-answered queries whose collection is ALSO in
+   the stale-collections set. Do not assume every low-confidence-answered
+   query is on a stale collection -- filter explicitly, since a low
+   confidence score does NOT imply staleness and a stale index does NOT
+   imply low confidence (a stale index can return a high-confidence match
+   for outdated content, since the confidence score measures semantic
+   similarity to the query, not whether the content is current).
+
+Print a report with all four sections and a final verdict line that calls
+out explicitly if any compounding risk was found -- that's the worst-case
+combination, and the exact shape of the lumen-support incident this
+script is built to catch faster than a customer escalation would.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all four
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/rag_pipeline_healthcheck.py">solution/rag_pipeline_healthcheck.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every flag.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

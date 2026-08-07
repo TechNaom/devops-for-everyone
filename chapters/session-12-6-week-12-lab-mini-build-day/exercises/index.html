@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Guided build for Session 11.6 — a cost-attribution dashboard for a multi-team shared GPU cluster deciding who spent what, and who's over budget, with 3 TODO functions to implement.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-11-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 11.6 Exercises</span>
+    <span class="reading-time">45&ndash;60 min, hands-on</span>
+  </div>
+  <h1>Exercises: Usage Log &rarr; Attribution &rarr; Budget &rarr; Unattributed-Spend Flag</h1>
+  <p>
+    There's no <code>project/</code> folder for this session &mdash; this tool <em>is</em> the
+    week's capstone. You'll implement 3 TODO functions in
+    <code>cost_attribution_dashboard.py</code>, reconciling a simulated shared-GPU-cluster usage log
+    and a team-budget config into a full cost-attribution report &mdash; the same synthesis Session
+    10.6 built one week ago for an AI service's instrumentation and SLO, now applied to a shared
+    cluster's cost accountability.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this build is the synthesis of the whole week</span>
+    Every prior exercise this week tested one Security, Compliance, Cost &amp; FinOps for AI concern
+    in isolation &mdash; a CI-gate classifier for shift-left security (11.1), a secrets-sprawl
+    auditor (11.2), a supply-chain verification exercise (11.3), an infrastructure-layer tool-scope
+    guard against prompt injection (11.4), and a token-cost attribution report (11.5). This one wires
+    11.5's attribution and showback groundwork the rest of the way into a working tool: a per-team,
+    per-service cost breakdown that never blends one service's spend into another's, a real budget
+    check against each team's monthly allocation, and &mdash; critically &mdash; unattributed usage
+    treated as a first-class, sized, flagged signal instead of a silently dropped subset of the data,
+    exactly the artifact a real FinOps platform team would actually need to run showback or
+    chargeback on a shared cluster.
+  </div>
+
+  <div class="download-links">
+    <a href="cost_attribution_dashboard.py">cost_attribution_dashboard.py</a>
+    <a href="cluster_usage_log.json">cluster_usage_log.json</a>
+    <a href="team_budgets.json">team_budgets.json</a>
+    <a href="README.md">README.md (full instructions)</a>
+  </div>
+
+  <h2>The tasks</h2>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read both input files before writing any code</h3>
+    <p>Open <code>cluster_usage_log.json</code> and <code>team_budgets.json</code> side by side.
+    Which team has usage records with <code>"team": null</code>? Which team's total spend looks like
+    it might already be over its monthly budget? Within that team, does the spend look evenly spread
+    across its services, or does one service look like it's doing most of the damage? Know what the
+    data actually says before writing a check against it &mdash; the punchline of this exercise only
+    lands if you've noticed the pattern in the raw data first.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>compute_team_totals</code></h3>
+    <p>The trap here is the one Week 10 warned about, applied to cost: it's tempting to compute one
+    total cost per team and stop. Don't &mdash; group each team's records by <code>service</code>
+    <em>within</em> that team, and compute a <code>cost_share_pct</code> for each service. Also
+    remember: records with <code>"team": null</code> belong to nobody yet and must be excluded here
+    entirely &mdash; Task 4 is the only place they get handled.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>compute_budget_status</code></h3>
+    <p>Iterate over every team listed in <code>team_budgets.json["teams"]</code>, not just the teams
+    that show up in your <code>team_totals</code> result &mdash; a team with a budget and zero usage
+    this period is still a valid row in the report. Guard the division so a team with a
+    <code>0</code> budget doesn't crash the script.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>flag_unattributed_usage</code>, then run it</h3>
+    <p>Collect every record where <code>team</code> is falsy, sum their <code>cost_usd</code>, and
+    compare that sum &mdash; as a percentage of the <em>entire</em> cluster's total spend &mdash; against
+    <code>team_budgets.json["unattributed_warn_threshold_pct"]</code>. Then run the script and
+    confirm your output matches &mdash; see the README for the exact command and expected results.</p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>If you'd implemented <code>compute_team_totals</code> by filtering
+    <code>cluster_usage_log.json</code> down to only records with a <code>team</code> tag <em>before</em>
+    doing anything else in the script — reasoning "we can't attribute cost to nobody, so just drop
+    those rows early" — the script would still run, still print a report, and still look "done." It
+    would also silently report a cluster where every dollar of spend is accounted for. Using this
+    session's "done well vs. done technically" framing: what's actually missing from that version,
+    and why would a platform team relying on it get blindsided by exactly the problem Session 11.5's
+    own unattributed-cluster-spike story describes?</p>
+    <p><em>Hint:</em> think about what happens to those four <code>"team": null</code> records the
+    moment they're filtered out before <code>flag_unattributed_usage</code> ever gets a chance to see
+    them. Does the report even have a way to know they existed?</p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a script that
+    reports cost per team from a usage log" without naming the unattributed-usage requirement
+    explicitly tends to produce a tool that only ever processes tagged records &mdash; exactly the
+    "done technically" trap this session's Debug box is built around. A good prompt has to name the
+    per-service grouping requirement, the budget check for every known team (not just teams with
+    usage), and the unattributed-usage flag as a required, first-class output, not something the
+    model can reasonably assume is out of scope.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python function flag_unattributed_usage that finds every usage record with team=null or team missing, sums their cost_usd, and computes what percentage of TOTAL cluster spend (including attributed records) that represents..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you use, and compare
+        what it builds against this exercise's own reference solution &mdash; does it actually
+        surface unattributed spend as a real, sized, flaggable number, or does it silently drop those
+        records before computing anything? Does it group cost by service within each team, or does it
+        collapse everything into one team-wide number? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python CLI tool, cost_attribution_dashboard.py, that
+builds a cost-attribution dashboard for a multi-team shared GPU
+cluster. It reads two JSON files:
+
+1. cluster_usage_log.json -- a list of usage records, each
+   {usage_id, team, service, gpu_type, gpu_hours, gpu_cost_usd,
+   input_tokens, output_tokens, token_cost_usd, cost_usd,
+   timestamp}. `team` may be null -- that means the usage was
+   never tagged with an owning team. `cost_usd` is the record's
+   full cost (gpu_cost_usd + token_cost_usd).
+
+2. team_budgets.json -- {"period_label": ..., "teams": {team_name:
+   {"monthly_budget_usd": ...}, ...}, "unattributed_warn_threshold_pct": ...}
+
+Implement THREE functions:
+
+- compute_team_totals(records) -> a dict keyed by team, EXCLUDING
+  any record where team is null/falsy. Each value has
+  request_count, total_gpu_hours, total_gpu_cost_usd,
+  total_token_cost_usd, total_cost_usd, and service_breakdown --
+  a dict keyed by service, GROUPED WITHIN that team's own records,
+  each with request_count, gpu_hours, cost_usd, and cost_share_pct
+  (that service's cost as % of the team's total cost).
+
+- compute_budget_status(team_totals, team_budgets) -> a dict keyed
+  by EVERY team in team_budgets["teams"] (not just teams with
+  usage). Each value has budget_usd, actual_cost_usd (0.0 if no
+  usage), consumed_pct (guard against a 0 budget -- don't divide
+  by zero), and status ("OVER BUDGET" if actual > budget, else "OK").
+
+- flag_unattributed_usage(records, team_budgets) -> a dict with
+  usage_ids (every record where team is null/falsy),
+  total_unattributed_cost_usd, total_cluster_cost_usd (ALL
+  records, attributed and unattributed), pct_of_cluster_spend
+  (guard against zero total spend), warn_threshold_pct (from
+  team_budgets), and flagged (bool -- True if pct exceeds the
+  threshold).
+
+Then write the full computed report to
+cost_attribution_report.json (never just print it), and print a
+clear report showing each team's budget status with its service
+breakdown, and the unattributed-usage summary.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    Compare your filled-in file against the worked reference in
+    <a href="../../../codebase/solutions/week-11/session-11.6/">codebase/solutions/week-11/session-11.6/</a>,
+    which includes the fully implemented <code>cost_attribution_dashboard.py</code> plus a README
+    documenting real, verified output.
+  </div>
+
+  <h2>Pro path &mdash; extended challenge</h2>
+  <p>
+    Extend <code>cost_attribution_dashboard.py</code> with one additional, genuinely useful signal of
+    your own design &mdash; for instance, a per-service cost-per-GPU-hour average (useful for
+    comparing whether a more expensive GPU type is actually earning its cost), or a rolling
+    comparison against the previous period's per-team totals, so a sudden week-over-week jump is
+    visible even for a team that's still technically within its monthly budget. Then write a short
+    paragraph, from a platform FinOps reviewer's seat, on whether you'd escalate this dataset's
+    <code>candidate-generation-batch</code> cost spike immediately or let it wait for the next
+    scheduled budget review &mdash; the same required-vs-advisory line Sessions 1.6 through 10.6 have
+    each raised, now applied to a shared GPU cluster's cost report.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+  <p class="page-toc" style="margin-top: -0.5rem;">
+    <a href="../../session-12-1-the-model-lifecycle-end-to-end/lesson.html">Continue to Week 12: The Model Lifecycle, End to End &rarr;</a>
+  </p>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

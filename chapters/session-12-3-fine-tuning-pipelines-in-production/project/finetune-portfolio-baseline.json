@@ -1,0 +1,71 @@
+{
+  "company": "ferrovia",
+  "note": "content-moderation-model is the service from this session's incident -- it now has an aggregate-only gate mid-upgrade to a critical-aware one. These are ferrovia's full fine-tuned model portfolio, across 5 teams, that need a rollout policy designed post-incident.",
+  "central_ml_platform_team_size": 4,
+  "engineering_teams_owning_models": 5,
+  "models": [
+    {
+      "name": "content-moderation-model",
+      "owning_team": "trust-safety",
+      "critical_subcategories": ["self-harm-adjacent", "csam-adjacent"],
+      "release_cadence_per_month": 4,
+      "current_gate_maturity": "aggregate-only",
+      "incidents_last_90_days": 1,
+      "production_traffic_share": "high"
+    },
+    {
+      "name": "fraud-risk-scorer",
+      "owning_team": "payments-risk",
+      "critical_subcategories": ["high-value-fraud", "account-takeover"],
+      "release_cadence_per_month": 2,
+      "current_gate_maturity": "none",
+      "incidents_last_90_days": 0,
+      "production_traffic_share": "high"
+    },
+    {
+      "name": "support-ticket-router",
+      "owning_team": "support-eng",
+      "critical_subcategories": ["legal-compliance-escalation"],
+      "release_cadence_per_month": 3,
+      "current_gate_maturity": "aggregate-only",
+      "incidents_last_90_days": 0,
+      "production_traffic_share": "medium"
+    },
+    {
+      "name": "spam-filter-model",
+      "owning_team": "trust-safety",
+      "critical_subcategories": [],
+      "release_cadence_per_month": 6,
+      "current_gate_maturity": "aggregate-only",
+      "incidents_last_90_days": 0,
+      "production_traffic_share": "high"
+    },
+    {
+      "name": "recommendation-ranker",
+      "owning_team": "growth",
+      "critical_subcategories": [],
+      "release_cadence_per_month": 8,
+      "current_gate_maturity": "aggregate-only",
+      "incidents_last_90_days": 0,
+      "production_traffic_share": "high"
+    },
+    {
+      "name": "churn-prediction-model",
+      "owning_team": "growth",
+      "critical_subcategories": [],
+      "release_cadence_per_month": 2,
+      "current_gate_maturity": "none",
+      "incidents_last_90_days": 0,
+      "production_traffic_share": "medium"
+    },
+    {
+      "name": "internal-code-review-assistant",
+      "owning_team": "platform-eng",
+      "critical_subcategories": [],
+      "release_cadence_per_month": 2,
+      "current_gate_maturity": "none",
+      "incidents_last_90_days": 0,
+      "production_traffic_share": "low (internal-only, no external users)"
+    }
+  ]
+}

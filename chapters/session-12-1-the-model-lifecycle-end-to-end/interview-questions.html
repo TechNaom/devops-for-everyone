@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 12.1: The Model Lifecycle, End to End — strong-answer, red-flag, and follow-up breakdowns on lifecycle stages, model registries, lineage, and re-validation policy, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-1" data-chapter-id="session-12-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: The Model Lifecycle, End to End</h1>
+  <p>
+    Interviewers reach for questions like these because "we have a model
+    registry" and "I can tell you exactly what has to be true before a
+    model is allowed into production, and why" are very different claims,
+    and the gap between them shows up fast under follow-up. Each question
+    below includes what a strong answer sounds like, common red flags, and
+    a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk through the model lifecycle stages and explain what a "gate" between two of them is actually checking.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The six meaningful stages are experiment, candidate, staging, production (champion), deprecated, and retired. Experiment is informal, notebook-level work with no promise attached. Candidate means the experiment cleared a first bar and got a registry entry with a linked training run — a claim backed by evidence, not yet running anywhere. Staging means the candidate is serving real or replayed traffic (shadow or canary) without being the system of record, to test whether offline metrics hold up against live input. Production/champion means it's the model the business actually relies on, and getting there should require passing an explicit eval gate. Deprecated is a superseded model kept around deliberately, with a plan attached. Retired means no longer served and not expected to be again. What matters more than the stage names is that each transition requires clearing a specific, checkable condition — the gate — rather than someone's subjective sense that a model "seems fine."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Collapsing the lifecycle to just "deployed" vs. "not deployed," or describing stages without being able to say what actually has to be true to move a model from one to the next. Also a red flag: treating "in production" as a permanent, self-evident state of correctness rather than something that has to be actively re-validated.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's the difference between a model in the 'candidate' stage and one in 'staging'?" (Strong answer: a candidate has a registry entry and evidence it beat a baseline, but isn't running anywhere; staging means it's actually serving real or replayed traffic, testing live behavior a notebook metric can't predict.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What's the difference between a model that "works in a notebook" and a model that's ready to be treated as production infrastructure?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A model that beats a validation benchmark in a notebook has proven exactly one thing: that a specific set of weights, on a specific held-out slice of data, produced a specific number. It hasn't proven the number holds against live traffic, that the model is reproducible, that anyone besides the person who trained it can explain what data it saw, or that it can be safely replaced later. Turning a notebook result into infrastructure requires four things: versioning (an immutable, registry-assigned identifier, not a hand-typed filename), lineage (a link back to the exact training run, dataset version, and code commit), staged promotion through real gates instead of a one-step ship, and continuous production monitoring against the assumptions that got it promoted in the first place.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating a strong offline metric as sufficient justification to ship straight to production, or describing "versioning" as just naming a file descriptively (e.g. "v3_FINAL") rather than an immutable, registry-tied identifier.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your team names model files like `model_v3_FINAL_v2.pkl`. What's specifically wrong with that as a versioning strategy?" (Strong answer: the filename carries no guarantee — nobody can look at that string and know what data trained it, what its metrics were, or whether "FINAL" was actually final; it's a human narrating their own uncertainty, not an identifier tied to a training run.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A team can't roll back a bad production model during an incident. Walk through the specific, nameable reasons this happens, using a real example.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Three specific things go wrong, illustrated by atlas-freight's eta-predictor incident. No registry or versioning: the running model's file hash didn't match any registered training run, so there was no durable identity to roll back to — only something to reconstruct from scratch. No lineage: with no linked training run, nobody could say what data the model was actually trained on, so a "known-good" version couldn't be reproduced, only guessed at from git history and old CSV snapshots. Stale champion: the model had been serving traffic for 214 days with no re-validation, well past the company's own 90-day policy threshold, because there was no registry entry to attach that policy to and no automated flag when the threshold was blown through. Together, these turned a rollback that should have taken minutes into a 6-hour-40-minute reconstruction project.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the failure only as "poor documentation" without naming the three distinct, structural gaps (no registry, no lineage, no enforced re-validation cadence), or concluding the fix is "write better runbooks" rather than changing what's required before a model reaches production in the first place.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"After the fix, a similar regression happened again six weeks later. Why did that rollback only take 4 minutes?" (Strong answer: because the team promoted a known-good, registered version with a linked training run and a passing eval-gate result — "roll back" became "promote a known-good registered version" instead of "reconstruct an artifact from scratch and hope it's close enough.")</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Design the minimum set of requirements you'd enforce before any model can be promoted to production.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Four things, enforced by tooling rather than memory: a registry entry (stage, artifact hash, promotion date, last-validated date — the minimum bar for a durable identity), a linked training_run_id (the exact dataset version, code commit, and hyperparameters that produced the artifact, so it's reproducible and auditable), a passing eval gate (an explicit evaluation threshold cleared, not a subjective "looked fine in staging"), and a re-validation cadence enforced by policy (a last_validated_date with an automated flag when a champion drifts past its threshold, instead of relying on someone remembering to check). None of these are optional add-ons — skip any one of them and you're back to a model that looks deployed but can't actually be trusted, audited, or safely rolled back.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Listing only "good monitoring" or "good documentation" as the fix, without naming the specific structural requirements (registry entry, lineage link, eval gate, enforced cadence) that make promotion a checkable process rather than a judgment call.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Should the re-validation cadence be the same 90 days for every model in a fleet?" (Strong answer: no — a uniform default is a reasonable starting point, but criticality and how fast a model's input distribution actually drifts should inform tighter or looser cadences per model, not a single number applied blindly across an entire fleet.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Should every model in a fleet get the same re-validation cadence? What should that decision actually depend on?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Not necessarily. A uniform cadence (say, 90 days) is a reasonable starting default because it beats having no enforced cadence at all, but it treats a low-traffic internal model identically to a high-volume, customer-facing model, which isn't right. The two variables that should actually drive cadence are business criticality (how much damage a stale, drifting version does before anyone notices) and how quickly the model's input distribution actually moves in practice — a model consuming seasonal or rapidly shifting data needs tighter re-validation than one consuming something close to stationary. The right approach is to set a conservative default cadence for the whole fleet, then deliberately tighten it for models where criticality and drift speed justify closer attention, rather than either leaving everything on one number forever or trying to hand-tune cadence per model with no consistent rule behind it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Insisting a single fixed cadence is always correct "for consistency," or the opposite extreme — arguing every model needs a bespoke, ungoverned cadence with no default or fleet-wide policy at all.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you decide the cadence for a brand-new model with no drift history yet?" (Strong answer: start it on the fleet's conservative default cadence based on its declared criticality tier, then revisit once there's enough production history to measure how fast its actual input distribution moves — don't guess a custom number with no data behind it.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A model that has been
+      superseded but is kept around deliberately for a rollback window is
+      in the <code>____</code> stage, not simply forgotten.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="deprecated" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A model registry entry
+      that links to the exact training run, dataset, and code that
+      produced it is what gives a model its <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="lineage" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> atlas-freight has
+      <code>____</code> models total across its fleet, in various
+      lifecycle stages.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="8" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Production status
+      proves a model was <code>____</code> validated — not that it still
+      meets the bar today.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="once" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> A model without a
+      registered <code>____</code> cannot be reproduced or audited, even
+      if it's currently serving traffic.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="training run,lineage" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the model lifecycle, registries, lineage, and promotion gates in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why a filename isn't versioning, why secrets and lineage aren't optional, why re-validation cadence shouldn't be uniform), not just "we use a model registry," so always be ready to defend a specific promotion-gate policy with numbers, the way atlas-freight's incident story does.</li>
+    <li>Pair this set with Session 12.4's evaluation-pipeline questions next, since this session's promotion requirement of "a passing eval gate" is exactly what that session builds out in full.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-12-2-rag-and-agent-infrastructure-at-scale/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

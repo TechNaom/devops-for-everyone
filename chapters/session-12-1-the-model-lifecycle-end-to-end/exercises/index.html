@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.1 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 12.1: The Model Lifecycle, End to End — build a model registry auditor that flags orphaned deployments, stale champions, and missing lineage across atlas-freight's model fleet.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-1" data-chapter-id="session-12-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.1 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Model Registry Auditor</h1>
+  <p>
+    This chapter's whole point is that a model registry only protects you
+    if something actually audits it against reality. You've been handed
+    atlas-freight's <code>model_registry.json</code> &mdash; 12 models
+    across every lifecycle stage &mdash; and <code>deployment_log.json</code>
+    &mdash; 8 deployments currently claiming to serve traffic. Your job is
+    to complete a small Python script that flags three specific things
+    this chapter's eta-predictor incident was built entirely around:
+    deployments the registry doesn't recognize, production models that
+    haven't been re-validated in policy, and production models with no
+    linked training run.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real registry or CI system is required for this exercise &mdash;
+    everything runs against two local JSON files with stdlib-only Python,
+    exactly like Session 11.1's gate-classifier exercise. You'll need
+    Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="model_registry.json">model_registry.json (given &mdash; don't edit)</a>
+    <a href="deployment_log.json">deployment_log.json (given &mdash; don't edit)</a>
+    <a href="model_registry_audit.py">model_registry_audit.py (the file you complete)</a>
+    <a href="solution/model_registry_audit.py">solution/model_registry_audit.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the registry and the deployment log first, by eye</h3>
+    <p>
+      Before touching <code>model_registry_audit.py</code>, open
+      <code>model_registry.json</code> and <code>deployment_log.json</code>
+      side by side. There are 12 registry entries across every lifecycle
+      stage and 8 active deployments. By hand, predict which deployments
+      you think are orphaned and which registry entries you think are
+      stale or missing lineage &mdash; pay close attention to
+      <code>fraud-risk-scorer</code>, which gets flagged for two different
+      reasons at once, and to <code>legacy-pricing-model</code>'s
+      deployment entry, which is subtler than it looks.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_orphaned_deployments</code></h3>
+    <p>
+      A deployment is orphaned if its <code>model_id</code> either has no
+      matching registry entry at all, or has a matching entry whose
+      <code>stage</code> isn't <code>"production"</code>. Both mean the
+      same thing operationally: something is serving traffic the registry
+      doesn't recognize as a legitimate production model.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>find_stale_champions</code> and <code>find_missing_lineage</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two-independent-checks.txt</span>
+      </div>
+      <pre><code>find_stale_champions(registry, as_of_date, max_days_since_validation=90):
+  flag a PRODUCTION entry if last_validated_date is NOT null AND
+  (as_of_date - last_validated_date).days > max_days_since_validation
+
+find_missing_lineage(registry):
+  flag a PRODUCTION entry if training_run_id IS null
+
+These are INDEPENDENT checks -- a model can be stale, missing lineage,
+both, or neither. Don't short-circuit one based on the other.</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>audit_fleet</code> and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile model_registry_audit.py
+python model_registry_audit.py model_registry.json deployment_log.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print orphaned deployments, stale champions, and
+      missing-lineage entries, followed by a total issue count &mdash; no
+      stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the audit: "if a production model
+      has passed its 90-day re-validation window, that's basically the
+      same risk as a production model with no training_run_id at all
+      &mdash; just merge both into one 'at risk' list, why maintain two
+      separate checks?" Using this chapter's Sub-topic 3 and 4 reasoning,
+      explain concretely why a stale champion and a missing-lineage model
+      are <em>different</em> failure modes with different fixes &mdash;
+      and what specifically atlas-freight's platform team would do
+      differently for <code>customer-churn-model</code> (stale, but has a
+      linked training run) versus <code>fraud-risk-scorer</code> (stale
+      <em>and</em> missing lineage) if the audit collapsed them into one
+      undifferentiated list.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that audits a model registry" gets you exactly the wrong shortcut this exercise's debug task warns about &mdash; one undifferentiated "at risk" list that can't tell a re-validation reminder from a model that was never reproducible in the first place. A good prompt has to specify that orphaned deployments, stale champions, and missing lineage are three INDEPENDENT checks that get reported separately, and state directly that a model can trip more than one check at once &mdash; the checks shouldn't short-circuit each other.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that audits a model registry against a deployment log for orphaned deployments, stale champions, and missing lineage..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it keep the three checks fully
+        independent (so a model can appear in more than one flagged list),
+        does it correctly treat a null last_validated_date as something
+        other than "maximally stale," and does it flag a deployment as
+        orphaned when its registry entry exists but isn't in the
+        production stage, not just when the model_id is entirely absent?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reads `model_registry.json` --
+a list of model dicts, each with `model_id`, `name`, `stage` (one of
+"experiment"/"staging"/"production"/"deprecated"/"retired"),
+`training_run_id` (string or null), `promoted_date`, and
+`last_validated_date` (string or null) -- and `deployment_log.json`, a
+list of deployment dicts, each with `deployment_id`, `model_id`,
+`environment`, and `serving_since`.
+
+Implement three INDEPENDENT check functions -- a model can trip more
+than one, and none should short-circuit another:
+
+1. `find_orphaned_deployments(deployments, registry)`: return every
+   deployment whose model_id either has NO matching registry entry, OR
+   has a matching entry whose stage is anything other than
+   "production".
+
+2. `find_stale_champions(registry, as_of_date, max_days_since_validation=90)`:
+   return every registry entry where stage == "production" AND
+   last_validated_date is NOT null AND the number of days between
+   last_validated_date and as_of_date is strictly greater than
+   max_days_since_validation. Do NOT flag production entries with a
+   null last_validated_date here -- that's a different, more severe
+   problem (never validated at all), not "stale."
+
+3. `find_missing_lineage(registry)`: return every registry entry where
+   stage == "production" AND training_run_id is null.
+
+Then implement `audit_fleet(deployments, registry, as_of_date,
+max_days_since_validation=90)` that calls all three and returns
+{"orphaned_deployments": [...], "stale_champions": [...],
+"missing_lineage": [...]} -- it should be a thin combinator, not
+reimplement any of the three checks itself. Print a report showing all
+three lists plus a total flagged-issue count.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all four
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/model_registry_audit.py">solution/model_registry_audit.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every flagged case.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+{
+  "run_id": "ft-run-2026-08-041",
+  "candidate_model_id": "dispatch-assist-candidate-v12",
+  "champion_model_id": "dispatch-assist-v11",
+  "canary_started_at": "2026-08-04T10:00:00Z",
+  "canary_duration_hours": 30,
+  "segments": [
+    {
+      "segment": "us-west",
+      "request_count": 3200,
+      "error_rate_pct": 0.31,
+      "latency_p99_ms": 845,
+      "cost_per_request_usd": 0.0176,
+      "champion_baseline": {
+        "error_rate_pct": 0.28,
+        "latency_p99_ms": 830,
+        "cost_per_request_usd": 0.0171
+      }
+    },
+    {
+      "segment": "us-central",
+      "request_count": 2400,
+      "error_rate_pct": 0.42,
+      "latency_p99_ms": 870,
+      "cost_per_request_usd": 0.0182,
+      "champion_baseline": {
+        "error_rate_pct": 0.36,
+        "latency_p99_ms": 845,
+        "cost_per_request_usd": 0.0175
+      }
+    },
+    {
+      "segment": "us-east",
+      "request_count": 1900,
+      "error_rate_pct": 0.38,
+      "latency_p99_ms": 860,
+      "cost_per_request_usd": 0.0179,
+      "champion_baseline": {
+        "error_rate_pct": 0.33,
+        "latency_p99_ms": 838,
+        "cost_per_request_usd": 0.0173
+      }
+    },
+    {
+      "segment": "eu-enterprise",
+      "request_count": 1100,
+      "error_rate_pct": 0.95,
+      "latency_p99_ms": 1250,
+      "cost_per_request_usd": 0.0231,
+      "champion_baseline": {
+        "error_rate_pct": 0.34,
+        "latency_p99_ms": 842,
+        "cost_per_request_usd": 0.0179
+      }
+    }
+  ]
+}

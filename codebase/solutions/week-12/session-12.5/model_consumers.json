@@ -1,0 +1,11 @@
+{
+  "note": "Consumer records derived from an access-log dependency audit -- vertex-analytics, run AFTER the pricing-model-v2 incident. This is exactly the audit that should have run BEFORE the retirement was announced.",
+  "consumers": [
+    {"consumer_name": "checkout-service",           "model_id": "pricing-model-v2", "calls_per_day": 1200, "last_called": "2026-06-14T10:00:00"},
+    {"consumer_name": "inventory-sync",              "model_id": "pricing-model-v2", "calls_per_day": 300,  "last_called": "2026-06-13T09:00:00"},
+    {"consumer_name": "revenue-forecast-dashboard",  "model_id": "pricing-model-v2", "calls_per_day": 850,  "last_called": "2026-06-18T08:05:00"},
+    {"consumer_name": "legacy-batch-pricing-job",    "model_id": "pricing-model-v2", "calls_per_day": 400,  "last_called": "2026-06-26T03:00:00"},
+    {"consumer_name": "billing-reconciler",          "model_id": "legacy-scoring-v1", "calls_per_day": 50,  "last_called": "2026-03-10T12:00:00"},
+    {"consumer_name": "fraud-review-tool",           "model_id": "fraud-scoring-v1", "calls_per_day": 600,  "last_called": "2026-06-27T14:00:00"}
+  ]
+}

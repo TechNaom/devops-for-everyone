@@ -488,12 +488,42 @@ window.GFE_MODULES = [
     title: "Week 12 — MLOps/LLMOps Deep Dive",
     examPath: "assessments/written-exams/week-12-exam.md",
     chapters: [
-      { id: "session-12-1", num: "12.1", title: "The Model Lifecycle, End to End", path: null, subtopics: [] },
-      { id: "session-12-2", num: "12.2", title: "RAG & Agent Infrastructure at Scale", path: null, subtopics: [] },
-      { id: "session-12-3", num: "12.3", title: "Fine-Tuning Pipelines in Production", path: null, subtopics: [] },
-      { id: "session-12-4", num: "12.4", title: "Evaluation Pipelines as Infrastructure", path: null, subtopics: [] },
-      { id: "session-12-5", num: "12.5", title: "Model Retirement & Deprecation", path: null, subtopics: [] },
-      { id: "session-12-6", num: "12.6", title: "Week 12 Lab — Mini Build Day", path: null, subtopics: [] }
+      { id: "session-12-1", num: "12.1", title: "The Model Lifecycle, End to End", path: "chapters/session-12-1-the-model-lifecycle-end-to-end/lesson.html", subtopics: [
+        { id: "lifecycle-stages", title: "The Lifecycle Stages and What Each Gate Actually Checks" },
+        { id: "notebook-isnt-infra", title: "Why \"It Works in a Notebook\" Isn't Infrastructure" },
+        { id: "six-hour-rollback", title: "The Failure Mode \u2014 atlas-freight's Six-Hour Rollback" },
+        { id: "registry-lineage-policy", title: "Getting It Right \u2014 Registry, Lineage, and Re-validation as Policy" }
+      ] },
+      { id: "session-12-2", num: "12.2", title: "RAG & Agent Infrastructure at Scale", path: "chapters/session-12-2-rag-and-agent-infrastructure-at-scale/lesson.html", subtopics: [
+        { id: "structurally-different", title: "What's Structurally Different About RAG and Agents in Production" },
+        { id: "rag-operational-discipline", title: "RAG-Specific Operational Discipline" },
+        { id: "lumen-support-incident", title: "The lumen-support Stale-Index Incident" },
+        { id: "agent-infrastructure", title: "Agent Infrastructure \u2014 Bounding What the Model Is Allowed to Do" }
+      ] },
+      { id: "session-12-3", num: "12.3", title: "Fine-Tuning Pipelines in Production", path: "chapters/session-12-3-fine-tuning-pipelines-in-production/lesson.html", subtopics: [
+        { id: "what-gets-versioned", title: "What a Real Fine-Tuning Pipeline Actually Versions" },
+        { id: "eval-gate", title: "The Eval Gate as a First-Class Pipeline Stage" },
+        { id: "ferrovia-failure", title: "The ferrovia Failure \u2014 An Aggregate Number That Hid the Only Regression That Mattered" },
+        { id: "gate-policy", title: "Designing a Gate Policy That Would Have Caught It" }
+      ] },
+      { id: "session-12-4", num: "12.4", title: "Evaluation Pipelines as Infrastructure", path: "chapters/session-12-4-evaluation-pipelines-as-infrastructure/lesson.html", subtopics: [
+        { id: "eval-as-infrastructure", title: "What \"Eval as Infrastructure\" Actually Means" },
+        { id: "golden-set-staleness", title: "Golden-Set Staleness as Its Own Operational Risk" },
+        { id: "north-relay-incident", title: "The north-relay Failure, in Full" },
+        { id: "designing-eval-infrastructure", title: "Designing Real Eval Infrastructure" }
+      ] },
+      { id: "session-12-5", num: "12.5", title: "Model Retirement & Deprecation", path: "chapters/session-12-5-model-retirement-and-deprecation/lesson.html", subtopics: [
+        { id: "retirement-as-process", title: "Retirement Is a Real Process, Not \"Stop Working On It\"" },
+        { id: "dependency-audit", title: "The Dependency-Audit-Before-Announcing Discipline" },
+        { id: "failure-mode", title: "The Failure Mode \u2014 vertex-analytics's Two-Part Incident" },
+        { id: "designing-deprecation", title: "Designing a Real Deprecation Process" }
+      ] },
+      { id: "session-12-6", num: "12.6", title: "Week 12 Lab — Mini Build Day", path: "chapters/session-12-6-week-12-lab-mini-build-day/lesson.html", subtopics: [
+        { id: "system-design", title: "System Design: What the Finished Build Actually Looks Like" },
+        { id: "the-build", title: "The Build, Step by Step" },
+        { id: "done-well", title: "\"Done Well\" vs. \"Done Technically\"" },
+        { id: "reflection", title: "Reflection: What Clicked, What's Fuzzy" }
+      ] }
     ]
   },
   {

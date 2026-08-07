@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 12.5: Model Retirement & Deprecation — strong-answer, red-flag, and follow-up breakdowns on the deprecated/retired distinction, the dependency-audit-before-announcing discipline, the vertex-analytics pricing-model-v2 incident, and designing a real deprecation process, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-5" data-chapter-id="session-12-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.5 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Model Retirement &amp; Deprecation</h1>
+  <p>
+    Interviewers reach for questions like these because "we send a
+    deprecation notice before we shut a model down" and "I can tell you
+    exactly why an announced sunset date and a verified decommission are
+    two different claims, and why a dependency audit has to run before a
+    date is ever announced, not during the notice period" are very
+    different claims, and the gap between them shows up fast under
+    follow-up. Each question below includes what a strong answer sounds
+    like, common red flags, and a natural follow-up. Click any question to
+    expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What's the precise difference between a "deprecated" model and a "retired" model, and why does treating retirement as informal make it more dangerous than an informal promotion process?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Deprecated means the model has been superseded by a new champion but is still deliberately reachable — for a rollback window, for auditability, or because a known consumer hasn't migrated yet. Retired means the model is no longer served anywhere and no longer expected to be — a claim about infrastructure, not intent or elapsed time. The two are distinct states, each needing its own explicit, checkable transition, the same way promotion into production needs a registry entry, a linked training run, and a passing eval gate rather than "it seemed fine in staging." Treating retirement as promotion's low-effort mirror is backwards: a bad promotion ships something that isn't ready, which is bad but contained — you can roll it back. A bad retirement removes something other systems may still be quietly depending on, which surfaces as an outage somebody else owns, at a time nobody chose.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing retirement as "just turning something off" or treating "we announced it and the date passed" as equivalent to "it's retired" — that conflation of an announced plan with verified reality is the exact structural gap this session is built around.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What single piece of evidence would you require before marking a model 'retired' in a registry?" (Strong answer: verified confirmation that serving capacity is actually gone — a load balancer target group with zero healthy backends, and an endpoint that returns nothing when called — checked explicitly after the sunset date, not inferred from the fact that nobody's actively developing the model anymore.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Walk through what a real dependency audit is, and why "known consumers" and "audited consumers" usually agree but occasionally don't — and why that occasional disagreement is the dangerous case.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A known consumer is any service the platform team believes calls a model, based on institutional memory — who asked for access, who's in a design doc, who was in the room when it shipped. An audited consumer is any service access logs, call graphs, or a registry's own consumer-tracking actually show calling the model recently, with a timestamp as evidence. The two lists overlap heavily in a healthy org, which is exactly why teams mistake one for the other — most of the time "who we remember" and "who's actually calling it" are the same set. The failure only shows up on the one model where they diverge, and there's no way to know in advance which model that is without actually running the audit — which is why the audit has to be a standard, run-every-time step, not something skipped when the team feels confident about its own memory.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying "we ask around" or "we check who filed a ticket for API access" as if that constitutes an audit — that's exactly the known-consumer list, built from memory, not the audited-consumer list built from evidence.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why does running the audit during the notice period, in parallel with the announcement, not solve the same problem?" (Strong answer: an announcement can only reach consumers who see it or who happen to notice their own dependency before the shutdown date — a consumer nobody on the platform team knew about, by definition, won't self-identify from an announcement they never saw and had no reason to connect to their own system. Running the audit first lets the announcement be targeted directly at every real consumer the audit surfaced, instead of broadcast generally and hoped for.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Walk through the vertex-analytics pricing-model-v2 incident — what were the two distinct things that went wrong, and why aren't they the same mistake?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>vertex-analytics announced pricing-model-v2's retirement via Slack, gave two weeks' notice, and decommissioned the serving endpoint on schedule — without ever running a dependency audit beforehand. Two separate failures resulted. First, the surprise dependency: revenue-forecast-dashboard, owned by a different team that never saw the announcement, broke three days after shutdown when its "current pricing" widget — a dependency nobody remembered — started erroring in front of executives; tracing it back took 3 hours 20 minutes. That's an audit failure: nobody ran the query that would have surfaced this consumer before announcing a date. Second, the zombie traffic: the "decommission" stopped active development but never actually tore down the load balancer target group, so a legacy batch job kept successfully calling the endpoint for 11 days post-shutdown — about 400 requests/day, 4,400 total — completely invisible because nothing broke. That's a decommission-verification failure. The post-incident audit found 4 real consumers against only 2 the team had known about going in.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Framing this as one person's mistake rather than a structural gap — nobody acted recklessly; the platform team's process simply had no step that would have caught either failure, which is the point.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Which of the two failures would a simple 'has the sunset date passed' check have missed, and why?" (Strong answer: both, in different ways — the audit failure because the date passing has nothing to do with who's still calling the model, and the decommission failure specifically because the endpoint was still fully live and reachable past its sunset date; a check that only looks at whether the calendar date has passed can't distinguish "the plan says retired" from "the infrastructure is actually gone.")</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What are the five pieces of a real deprecation process, and which specific piece maps to each half of the vertex-analytics incident?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>1) A minimum notice period (30 days is a reasonable floor) announced through a channel consumers are actually required to watch — a service catalog entry, a deprecation ticket filed directly against every known consumer team, or an automated API warning header, not a Slack message alone. 2) A dependency audit run before the shutdown date is announced, not after — this is the fix for the surprise-dependency half of the incident. 3) A communicated migration target and hard cutover plan sent to every audited consumer, so they know what to call instead and by when. 4) An actual decommission step, verified after the fact rather than assumed — confirming the load balancer target group has zero healthy backends and the endpoint returns nothing when called — this is the fix for the zombie-traffic half. 5) A documented data retention/deletion policy for the model's artifacts, training data, and logs, tracked on its own timeline separate from the decommission date, because regulatory retention requirements don't care whether the model is still serving traffic.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Collapsing "we stopped serving this" and "we can delete everything about it" into one decision — those are governed by different obligations (infrastructure vs. compliance) and conflating them risks destroying records a retention requirement obligated the team to keep.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why does the retention policy need a separate owner from the decommission step?" (Strong answer: because the two questions require different expertise and different timelines — decommission verification is a platform/infra question answered in days around the sunset date, while retention is a compliance question that can require keeping data for months or years after the model stops serving, and a single owner focused on tearing down infrastructure has no natural reason to also be tracking a multi-year regulatory clock.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> A teammate argues that once a dependency audit runs once for a given model, the team doesn't need to re-run it before every future retirement of that model. Is that reasoning sound?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>No — a dependency audit is a snapshot of who's calling a model as of when it ran, not a permanent fact about the model. New consumers can start calling a model at any point after a prior audit — a new team stands up a dashboard, a batch job gets wired to it, an integration ships — and none of that history is visible in an audit that ran before those events happened. The vertex-analytics story's own lesson generalizes exactly this way: the audit has to run immediately before the specific retirement being planned, not be treated as a one-time fact established at some earlier point. Reusing a stale audit reintroduces precisely the gap between "known" and "audited" consumers this session is built around, just with an audit in the team's history giving false confidence that the gap has already been closed.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "we've audited this model before" as evidence the current consumer list is accurate — that substitutes a stale fact for a current one, exactly the substitution that let vertex-analytics believe it only had 2 consumers when it actually had 4.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you decide how 'fresh' an audit needs to be before trusting it for a specific retirement decision?" (Strong answer: tie it to the retirement timeline itself rather than a fixed calendar interval — run the audit as close as practical to the point a shutdown date is actually being decided, so there's minimal window for a new, unaudited consumer to have appeared between the audit and the announcement; an audit run months before the retirement decision is functionally the same risk as no audit at all for whatever changed in that gap.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> "Retired" is a claim
+      about __________, not intent or elapsed time.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="infrastructure" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The dependency audit
+      has to run __________ a shutdown date is announced, never during the
+      notice period.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="before" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> vertex-analytics's
+      zombie traffic happened because a "decommission" that stopped active
+      development was mistaken for one that actually tore down
+      __________ capacity.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="serving" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Data retention and
+      serving decommission run on __________ timelines, governed by
+      separate obligations.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="separate" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Session 8.2's
+      blue-green/canary discipline manages traffic moving toward a new
+      target; a real deprecation process manages traffic moving
+      __________ from an old one with the same care.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="away" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through the deprecated/retired distinction, the dependency-audit-before-announcing discipline, the vertex-analytics incident, and designing a real deprecation process in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why "known" and "audited" consumer lists usually agree but occasionally don't, why a passed sunset date isn't proof of a torn-down endpoint, what specifically each of the five deprecation-process pieces catches), not just "we give two weeks' notice" &mdash; always be ready to name a specific worked number, the way this session's 3-hour-20-minute and 11-day/4,400-request timeline does.</li>
+    <li>Pair this set with Session 12.1's lifecycle-gate questions, since this session's retirement discipline is explicitly the same rigor applied in reverse.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-12-6-week-12-lab-mini-build-day/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

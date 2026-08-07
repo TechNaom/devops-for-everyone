@@ -1,0 +1,114 @@
+{
+  "company": "vertex-analytics",
+  "note": "The post-incident model portfolio. pricing-model-v2/v3 (this session's lesson) already went through a retirement -- badly. These are the 12 models across 6 lifecycle pairs still in production, and the question this quarter is which of the 6 superseded (v1) models are actually safe to retire this year, and in what order.",
+  "models": [
+    {
+      "model_id": "churn-predictor-v1",
+      "superseded": true,
+      "months_since_superseded": 8,
+      "business_criticality": "low",
+      "believed_consumer_count": 1,
+      "consumer_audit_completed": true,
+      "audited_consumer_count": 1,
+      "migration_target": "churn-predictor-v2",
+      "migration_target_soak_months": 8,
+      "notes": "Believed count matched audited count exactly. Single known consumer (marketing-automation-service) migrated to churn-predictor-v2 in month 2."
+    },
+    {
+      "model_id": "churn-predictor-v2",
+      "superseded": false,
+      "months_in_production": 8,
+      "business_criticality": "medium"
+    },
+    {
+      "model_id": "fraud-scoring-v1",
+      "superseded": true,
+      "months_since_superseded": 3,
+      "business_criticality": "high",
+      "believed_consumer_count": 2,
+      "consumer_audit_completed": false,
+      "audited_consumer_count": null,
+      "migration_target": "fraud-scoring-v2",
+      "migration_target_soak_months": 3,
+      "notes": "No dependency audit run yet. fraud-scoring-v2 has only 3 months of production soak -- the same short window pricing-model-v3 had before pricing-model-v2 was retired."
+    },
+    {
+      "model_id": "fraud-scoring-v2",
+      "superseded": false,
+      "months_in_production": 3,
+      "business_criticality": "high"
+    },
+    {
+      "model_id": "email-subject-optimizer-v1",
+      "superseded": true,
+      "months_since_superseded": 20,
+      "business_criticality": "low",
+      "believed_consumer_count": 1,
+      "consumer_audit_completed": true,
+      "audited_consumer_count": 1,
+      "migration_target": "email-subject-optimizer-v2",
+      "migration_target_soak_months": 20,
+      "notes": "Long soak, low criticality, single confirmed consumer already migrated. No surprises in the audit."
+    },
+    {
+      "model_id": "email-subject-optimizer-v2",
+      "superseded": false,
+      "months_in_production": 20,
+      "business_criticality": "low"
+    },
+    {
+      "model_id": "warehouse-routing-v1",
+      "superseded": true,
+      "months_since_superseded": 14,
+      "business_criticality": "high",
+      "believed_consumer_count": 2,
+      "consumer_audit_completed": false,
+      "audited_consumer_count": null,
+      "migration_target": "warehouse-routing-v2",
+      "migration_target_soak_months": 14,
+      "notes": "High criticality, long soak, but a dependency audit has never been run -- exactly the gap that caused the pricing-model-v2 incident."
+    },
+    {
+      "model_id": "warehouse-routing-v2",
+      "superseded": false,
+      "months_in_production": 14,
+      "business_criticality": "high"
+    },
+    {
+      "model_id": "sentiment-tagger-v1",
+      "superseded": true,
+      "months_since_superseded": 18,
+      "business_criticality": "low",
+      "believed_consumer_count": 3,
+      "consumer_audit_completed": true,
+      "audited_consumer_count": 5,
+      "migration_target": "sentiment-tagger-v2",
+      "migration_target_soak_months": 18,
+      "notes": "Audit found 5 real consumers vs. 3 believed -- a QA dashboard and an internal reporting export were unaccounted for. Both have since been notified and migrated."
+    },
+    {
+      "model_id": "sentiment-tagger-v2",
+      "superseded": false,
+      "months_in_production": 18,
+      "business_criticality": "low"
+    },
+    {
+      "model_id": "credit-risk-scoring-v1",
+      "superseded": true,
+      "months_since_superseded": 6,
+      "business_criticality": "high",
+      "believed_consumer_count": 4,
+      "consumer_audit_completed": true,
+      "audited_consumer_count": 6,
+      "migration_target": "credit-risk-scoring-v2",
+      "migration_target_soak_months": 6,
+      "notes": "Audit found 6 real consumers, 2 more than believed -- including a compliance archival job with a 7-year regulatory retention requirement on the model's scoring logs, which has not yet been resolved."
+    },
+    {
+      "model_id": "credit-risk-scoring-v2",
+      "superseded": false,
+      "months_in_production": 6,
+      "business_criticality": "high"
+    }
+  ]
+}

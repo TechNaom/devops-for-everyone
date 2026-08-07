@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.5 Model Retirement &amp; Deprecation — DevOps for Everyone</title>
+<meta name="description" content="Model retirement as a real operational discipline: the dependency-audit-before-announcing rule, verified decommissioning versus assumed decommissioning, and a documented data retention/deletion policy — with vertex-analytics's two-part pricing-model-v2 incident as the worked example.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.5</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Model Retirement &amp; Deprecation</h1>
+  <p><em>Session 12.1 spent almost all its time on the exciting half of the model lifecycle &mdash; promotion, registries, rollbacks. This chapter is the other end, and it's unglamorous on purpose: nobody gets paged to celebrate a retirement going well. Everything Weeks 12.1&ndash;12.4 built eventually needs a retirement path, and the default mistake is treating "retire the model" as "stop actively working on it" instead of its own managed process &mdash; which is exactly how a company discovers, days or weeks later, that other systems were quietly still depending on it.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#retirement-as-process">1. Retirement Is a Real Process, Not "Stop Working On It"</a>
+    <a href="#dependency-audit">2. The Dependency-Audit-Before-Announcing Discipline</a>
+    <a href="#failure-mode">3. The Failure Mode &mdash; vertex-analytics's Two-Part Incident</a>
+    <a href="#designing-deprecation">4. Designing a Real Deprecation Process</a>
+  </nav>
+
+  <div class="hook">
+    A platform team retires a model on schedule &mdash; Slack announcement,
+    two-week notice, endpoint shut down right on time. Three days later, an
+    executive dashboard nobody knew depended on it starts erroring in front
+    of leadership. Eleven days after that, someone doing unrelated cleanup
+    notices the "retired" model has been quietly serving real traffic the
+    entire time &mdash; 4,400 requests nobody ever saw. This chapter is
+    about the two-step discipline that would have caught both problems
+    before either one happened.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="retirement-as-process">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Retirement Is a Real Process, Not "Stop Working On It"</h2>
+
+    <p>
+      Session 12.1 was explicit that the model lifecycle has two stages
+      past "production champion": <strong>deprecated</strong> &mdash;
+      superseded, kept around deliberately for a rollback window or
+      because some consumer hasn't migrated yet &mdash; and
+      <strong>retired</strong> &mdash; no longer served anywhere, and no
+      longer expected to be. The gap most teams fall into is treating
+      "deprecated" as an announcement and "retired" as whatever naturally
+      happens afterward, rather than as two states each requiring its own
+      explicit, checkable transition &mdash; the exact same principle
+      Session 12.1 applied to promotion, just run in reverse. Promotion
+      into production requires a registry entry, a linked training run, a
+      passing eval gate. Retirement requires its own equivalent list, and
+      most teams don't have one, because retiring a model doesn't feel
+      like it needs infrastructure the way shipping one does.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the difference between "deprecated" and "retired," precisely?</span>
+      A model is <strong>deprecated</strong> when it has been superseded
+      by a new champion but is still deliberately reachable &mdash; for a
+      rollback window, for auditability, or because a known consumer
+      hasn't migrated yet. A model is <strong>retired</strong> when it is
+      no longer served anywhere and no longer expected to be, which is a
+      claim about infrastructure, not intent. The transition from
+      deprecated to retired should require the same kind of explicit,
+      verified gate that promotion to production requires &mdash; not
+      just "enough time has passed since we deprecated it." Sub-topic 4
+      of this chapter builds that gate in full.
+    </div>
+
+    <p>
+      Promotion and retirement look like opposite operations &mdash; one
+      adds traffic to a model, the other removes it &mdash; but they
+      share the exact same structural requirement: a specific, checkable
+      condition has to be met before the transition counts as done, and
+      "someone believes it's done" is not that condition. A candidate
+      becomes a production champion when it passes an eval gate
+      <em>and</em> someone with authority signs off &mdash; not when it
+      "seemed fine in staging." A deprecated model becomes retired when
+      its serving capacity is <em>verified</em> torn down <em>and</em>
+      every known consumer has migrated &mdash; not when the announced
+      sunset date has simply come and gone. Treating retirement as the
+      informal, low-effort mirror of promotion's rigor is exactly
+      backwards: a bad promotion ships a model that isn't ready. A bad
+      retirement removes a model that other systems are still quietly
+      depending on.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The model lifecycle doesn't end at "production" &mdash; deprecated and retired are two distinct states, each requiring its own explicit, checkable transition, not an announcement followed by whatever happens next.</li>
+        <li>Deprecated means superseded but deliberately still reachable; retired means no longer served anywhere and verified as such &mdash; a claim about infrastructure, not a claim about intent or elapsed time.</li>
+        <li>Retirement is the mirror image of promotion, not its informal opposite &mdash; it needs the same rigor (an explicit, verified gate), because a bad retirement doesn't fail to ship something new, it removes something other systems may still depend on.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="dependency-audit">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The Dependency-Audit-Before-Announcing Discipline</h2>
+
+    <p>
+      The single decision that determines whether a retirement goes well
+      or badly happens before any shutdown date is ever announced: does
+      the team actually know, from evidence, who calls this model
+      &mdash; or does it know from memory? A platform team's mental model
+      of "who depends on this" is built from Slack threads, onboarding
+      conversations, and whoever happened to ask for API access directly.
+      That mental model is real information, but it is not an audit, and
+      the two are trivially easy to mistake for each other because most
+      of the time, for most models, they happen to agree. The failure
+      mode only shows up on the model where they don't &mdash; and
+      there's no way to tell which model that is in advance without
+      actually running the audit.
+    </p>
+
+    <p>
+      A real <strong>dependency audit</strong> means querying access
+      logs, call graphs, or a model registry's own consumer-tracking
+      (Session 12.1's registry is exactly the source of truth this audit
+      should query) for every service that has actually called the model
+      recently &mdash; not asking around, not checking who filed a ticket
+      for API access, not relying on an architecture diagram that hasn't
+      been updated in a year. The output is a list of real consumers,
+      each with real, timestamped evidence they called this model &mdash;
+      not a list of who the platform team remembers granting access to.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the difference between a "known consumer" and an "audited consumer," precisely?</span>
+      A <strong>known consumer</strong> is any service the platform team
+      believes calls a given model, based on institutional memory: who
+      asked for access, who's mentioned in a design doc, who was in the
+      room when the model shipped. An <strong>audited consumer</strong>
+      is any service that access logs or a registry's call-tracking
+      actually show calling the model, within some recent window, with a
+      timestamp as evidence. The two lists overlap heavily in a healthy
+      organization &mdash; but "known" is a claim about what people
+      remember, and "audited" is a claim about what actually happened. A
+      deprecation notice that only reaches known consumers is, by
+      construction, blind to the gap between the two lists, and that gap
+      is exactly where Sub-topic 3's incident lives.
+    </div>
+
+    <p>
+      The natural instinct is to announce a shutdown date and use the
+      notice period itself to "figure out who's affected" &mdash; teams
+      surface themselves when they see the announcement, the thinking
+      goes, so the audit and the notice period can run in parallel. This
+      ordering has a structural flaw: it only reaches consumers who are
+      watching the channel the announcement went out on, or who happen to
+      notice their own dependency before the shutdown date arrives. A
+      consumer nobody on the platform team knew about is, by definition,
+      not going to self-identify from an announcement they never saw or
+      had no reason to connect to their own system. Running the audit
+      <em>before</em> announcing a date means the announcement itself can
+      be targeted &mdash; sent directly to every real consumer team the
+      audit surfaced, not broadcast generally and hoped for.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two-lists-two-claims.txt</span>
+      </div>
+      <pre><code>"Known consumers"   -> a claim about what the platform team REMEMBERS
+"Audited consumers" -> a claim about what access logs actually SHOW
+
+The two lists agree most of the time -- which is exactly why teams
+mistake one for the other. The failure only shows up on the one
+model where they don't agree, and there's no way to know which
+model that is in advance without actually running the audit.
+
+Run the audit BEFORE announcing a date -- not during the notice
+period. An announcement can only reach consumers who see it; an
+unknown consumer won't self-identify from a notice with no reason
+to connect to their own system.</code></pre>
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A platform team's mental model of "who depends on this" is built from memory &mdash; Slack, onboarding conversations, who asked for access &mdash; and it is not the same thing as an audit, even though the two usually agree.</li>
+        <li>A real dependency audit queries access logs, call graphs, or a registry's consumer-tracking for evidence of who actually called the model recently &mdash; not who people remember granting access to.</li>
+        <li>The audit has to run before a shutdown date is announced, not in parallel with the notice period &mdash; an announcement can only reach consumers who see it, and a consumer nobody knew about won't self-identify from a notice they never had reason to connect to their own system.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="failure-mode">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Failure Mode &mdash; vertex-analytics's Two-Part Incident</h2>
+
+    <p>
+      <code>vertex-analytics</code>, a company running pricing models for
+      internal and external consumers, has <code>pricing-model-v3</code>
+      in production, performing well, for months. The platform team
+      decides it's time to retire <code>pricing-model-v2</code>, the
+      model it replaced. They announce internally in a Slack message,
+      set a shutdown date two weeks out, and decommission the serving
+      endpoint on schedule. What they don't do &mdash; the single missing
+      step this entire incident traces back to &mdash; is run an actual
+      dependency audit to find every real consumer of
+      <code>pricing-model-v2</code>'s endpoint before setting that date.
+    </p>
+
+    <div class="real-world">
+      <span class="label">vertex-analytics: the retirement that wasn't, twice</span>
+      Three days after the announced shutdown, an internal executive
+      dashboard, <code>revenue-forecast-dashboard</code>, owned by a
+      completely different team that never saw the Slack message, starts
+      throwing errors on every page load. It calls
+      <code>pricing-model-v2</code>'s endpoint directly for a "current
+      pricing" widget that nobody on either team remembered was wired to
+      it &mdash; the owning team didn't know the dependency existed until
+      it broke in front of executives. Tracing the outage back to a model
+      everyone believed was already retired takes <strong>3 hours and 20
+      minutes</strong>.<br><br>
+      That's the first half. The second half is worse, and nobody notices
+      it for over a week and a half: the "decommission" the platform team
+      performed on schedule stopped active development on
+      <code>pricing-model-v2</code>, but never actually tore down the
+      load balancer target group behind its serving endpoint. For
+      <strong>11 days after the announced shutdown date</strong>, the
+      endpoint keeps receiving and successfully serving traffic from a
+      legacy internal batch job with a stale, unmonitored
+      retry-and-fallback wrapper &mdash; roughly <strong>400 requests a
+      day</strong>, <strong>4,400 requests total</strong>, to a model
+      everyone in the company believed no longer existed. Nobody notices
+      until someone doing unrelated infrastructure cleanup finds the
+      target group still has healthy backends attached.<br><br>
+      The dependency audit that finally runs, after the incident, finds
+      <strong>4 total consumers</strong> of <code>pricing-model-v2</code>.
+      The platform team, going in, had only been aware of
+      <strong>2</strong>.
+    </div>
+
+    <p>
+      Two distinct things went wrong, and they are not the same mistake
+      wearing different clothes: <strong>the surprise dependency</strong>
+      &mdash; <code>revenue-forecast-dashboard</code> &mdash; is a failure
+      of the audit step. Nobody ran the query that would have surfaced it
+      before announcing a date, so a real, active consumer got zero
+      notice and found out its dependency was gone the same way its
+      executive users did: by watching it break.
+      <strong>The zombie traffic</strong> &mdash; the legacy batch job
+      &mdash; is a failure of the decommission step, and it's the more
+      insidious of the two, because it produces no visible symptom at
+      all. The batch job's retry-and-fallback wrapper was built to
+      tolerate the endpoint being flaky, not to notice the endpoint being
+      <em>gone</em>, and since the endpoint wasn't actually gone &mdash;
+      just no longer developed &mdash; every one of its 4,400 requests
+      over 11 days succeeded. "Retired on paper" and "retired in reality"
+      were two different claims, and only one of them was ever actually
+      checked.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>vertex-analytics announced pricing-model-v2's retirement via Slack, two weeks' notice, with no dependency audit run beforehand &mdash; only 2 of the model's 4 real consumers were known going in.</li>
+        <li>revenue-forecast-dashboard, an unknown consumer, broke 3 days after shutdown and took 3 hours 20 minutes to trace back &mdash; a failure of the audit-before-announcing step.</li>
+        <li>A legacy batch job kept successfully calling the "retired" endpoint for 11 days post-shutdown, ~400 requests/day, 4,400 requests total &mdash; a failure of the decommission-verification step, because the load balancer target group was never actually torn down, only its active development was stopped.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="designing-deprecation">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Designing a Real Deprecation Process</h2>
+
+    <p>
+      Fixing what went wrong for <code>pricing-model-v2</code>
+      generalizes into a process any team can run for its next
+      retirement, and every piece maps directly onto one of the two
+      failures in Sub-topic 3:
+    </p>
+
+    <p>
+      <strong>A documented deprecation notice period &mdash; minimum 30
+      days &mdash; announced through a channel consumers are actually
+      required to watch.</strong> A Slack message is not a notice; it's a
+      note to whoever happens to be in that channel that week. A service
+      catalog entry, a deprecation ticket filed directly against every
+      known consumer team, or an automated deprecation warning header on
+      the model's own API responses all reach people a Slack post
+      structurally cannot.
+    </p>
+
+    <p>
+      <strong>A dependency audit run before announcing a shutdown date,
+      not after.</strong> Sub-topic 2 already made this case in full
+      &mdash; querying real access logs and call graphs, not team memory,
+      is the only way the announcement can be targeted at every actual
+      consumer instead of just the ones the platform team happened to
+      remember.
+    </p>
+
+    <p>
+      <strong>A migration target and a hard cutover plan communicated to
+      every identified consumer.</strong> Every consumer the audit
+      surfaces needs to know not just that the old model is going away,
+      but specifically what to call instead and by when &mdash; the same
+      graceful-cutover discipline Session 8.2 taught for blue-green and
+      canary deployments, just applied to the <em>removal</em> of a
+      serving target instead of the introduction of a new one.
+    </p>
+
+    <p>
+      <strong>An actual decommission step that removes serving capacity
+      &mdash; verified after the fact, not assumed.</strong> This is the
+      fix for the zombie-traffic half of the incident specifically:
+      "retired" cannot be allowed to silently mean "still technically
+      reachable." Verification means confirming the load balancer target
+      group has no healthy backends and the endpoint returns nothing when
+      called, checked explicitly after the sunset date &mdash; not
+      inferred from the fact that nobody's actively developing it
+      anymore.
+    </p>
+
+    <p>
+      <strong>A documented data retention/deletion policy for the retired
+      model's artifacts, training data, and logs.</strong> Tearing down
+      serving capacity and deleting the underlying data are two different
+      actions on two different timelines, and conflating them is its own
+      mistake in the other direction: a model's training data or
+      prediction logs may carry a regulatory retention requirement (ties
+      directly to Week 11's compliance concerns) that has nothing to do
+      with whether the model is still serving traffic. A real
+      deprecation checklist treats "can we delete this" as a separate,
+      explicit question from "have we stopped serving this."
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">real-deprecation-checklist.txt</span>
+      </div>
+      <pre><code>BEFORE announcing a shutdown date:
+  [ ] Run a real dependency audit -- access logs / call graphs / registry
+      consumer tracking. NOT team memory, NOT who asked for API access.
+
+AT announcement time:
+  [ ] Minimum 30-day notice period
+  [ ] Announced through a channel consumers are REQUIRED to watch --
+      service catalog entry, deprecation ticket per known consumer,
+      automated API warning header. Not Slack alone.
+  [ ] Migration target + hard cutover plan sent to every audited consumer
+
+AT the sunset date:
+  [ ] Decommission = actually remove serving capacity
+  [ ] VERIFY: load balancer target group has zero healthy backends
+  [ ] VERIFY: calling the endpoint returns nothing, checked explicitly
+      -- not assumed from "nobody's developing it anymore"
+
+SEPARATELY, on its own timeline:
+  [ ] Documented data retention/deletion policy for artifacts,
+      training data, and logs -- driven by compliance requirements,
+      NOT by the decommission date</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: if the endpoint is decommissioned and verified, why keep a retention policy at all &mdash; why not just delete everything?</summary>
+      <p>
+        Because the serving endpoint and the data it produced or trained
+        on are governed by different obligations, and treating "we
+        retired the model" as license to delete everything conflates
+        them. A model's training data may be subject to a regulatory
+        retention requirement &mdash; financial services and healthcare
+        both commonly carry multi-year retention rules on
+        decision-influencing data &mdash; that exists independent of
+        whether the model that used it is still running. Prediction logs
+        may be needed for an audit, a bias investigation, or a legal hold
+        that has nothing to do with the model's current lifecycle stage.
+        A team that defaults to "retired means deleted" risks destroying
+        records a compliance obligation required them to keep, which is
+        a different and in some ways worse failure than the
+        zombie-traffic incident this chapter's story is built around
+        &mdash; that incident was embarrassing and cost hours; deleting
+        data under an active retention requirement can cost a great deal
+        more. The fix is treating "stop serving" and "when can we delete
+        this" as two separate checklist items with two separate owners,
+        not one combined decision made at retirement time.
+      </p>
+    </details>
+
+    <p>
+      This session closes the loop Session 12.1 opened: production,
+      deprecated, retired &mdash; and the registry that session
+      introduced is exactly the source of truth a real dependency audit
+      should query, not a separate system built from scratch for this
+      purpose. Everything Sessions 12.2 through 12.4 added &mdash; RAG
+      and agent infrastructure sitting on top of a model, a fine-tuning
+      pipeline producing new candidates, an eval gate promoting them
+      &mdash; eventually produces something that needs to retire the same
+      way <code>pricing-model-v2</code> did, and the same two failure
+      points (audit before announcing, verified decommission) apply
+      regardless of what's calling the model or how it got promoted.
+      Session 8.2's blue-green and canary deployment discipline is the
+      same graceful-cutover principle this chapter applies in reverse: a
+      deployment strategy manages traffic moving <em>toward</em> a new
+      target carefully; a real deprecation process manages traffic moving
+      <em>away from</em> an old one with the same care, not a hard stop.
+      And the dashboard outage in Sub-topic 3 is a real incident with a
+      real postmortem &mdash; the same blameless, mechanism-focused
+      discipline Session 10.5 built out for incident response, and that
+      Session 1.5 introduced from the very start of this course, applies
+      exactly as much to "we retired a model wrong" as it does to any
+      other outage.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A real deprecation process has five pieces: a minimum notice period through a channel consumers are required to watch, a pre-announcement dependency audit, a communicated migration target and cutover plan, a verified (not assumed) decommission, and a data retention/deletion policy tracked separately from the decommission itself.</li>
+        <li>Verified decommission specifically means checking that serving capacity is actually gone &mdash; zero healthy backends, an endpoint that returns nothing &mdash; not inferring it from the fact that nobody's actively developing the model anymore.</li>
+        <li>Data retention and serving decommission run on separate timelines governed by separate obligations &mdash; treating "retired" as license to delete everything risks destroying records a compliance requirement obligated the team to keep.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>Retirement is its own managed process with its own timeline</strong> &mdash; not a synonym for "stop actively working on it," and the same rigor promotion requires (Session 12.1) applies in reverse.</li>
+      <li><strong>Deprecated and retired are distinct, verified states</strong> &mdash; deprecated means superseded but deliberately still reachable; retired means no longer served anywhere, confirmed, not assumed.</li>
+      <li><strong>A dependency audit has to run before a shutdown date is announced, not during the notice period</strong> &mdash; an announcement can only reach consumers who see it, and an unknown consumer won't self-identify from a notice with no reason to connect to their own system.</li>
+      <li><strong>vertex-analytics's numbers show both failure halves concretely</strong>: a 3-hour-20-minute outage from a surprise dependency (audit failure), and 11 days / ~4,400 requests of zombie traffic from an unverified decommission &mdash; with a post-incident audit finding 4 real consumers against 2 known ones going in.</li>
+      <li><strong>A real deprecation process has five pieces</strong>: minimum notice period through a required channel, pre-announcement dependency audit, communicated migration target and cutover plan, verified decommission, and a separately-tracked data retention/deletion policy.</li>
+      <li><strong>"Announced sunset date passed" and "serving capacity actually torn down" are two different claims</strong> &mdash; only checking the first is exactly the mistake that let zombie traffic run for 11 days unnoticed.</li>
+      <li><strong>Data retention and serving decommission run on separate timelines</strong> &mdash; a model's training data or logs may carry a regulatory retention requirement independent of whether the model itself is still running.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise hands you a real dependency audit and a deprecation
+    schedule, and asks you to build the check that would have caught
+    vertex-analytics's zombie traffic before anyone else had to find it
+    by accident.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.3 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 12.3: Fine-Tuning Pipelines in Production — build a fine-tune promotion gate that decides PROMOTE, HOLD, or ROLLBACK_CANDIDATE using ferrovia's actual eval numbers, catching the critical-category regression an aggregate-only gate missed.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-3" data-chapter-id="session-12-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.3 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Fine-Tune Promotion Gate</h1>
+  <p>
+    This chapter's whole point is that a fine-tune promotion decision
+    needs a gate that checks per-category regressions independently of
+    the aggregate &mdash; not a human eyeballing one blended number.
+    You've been handed <code>eval_results.json</code> &mdash;
+    <code>ferrovia</code>'s actual v14-vs-v13 evaluation results across 6
+    categories &mdash; and <code>gate_policy.json</code> &mdash; a
+    regression-tolerance policy with a critical-category tolerance. Your
+    job is to complete a small Python script that decides
+    <code>PROMOTE</code>, <code>HOLD</code>, or
+    <code>ROLLBACK_CANDIDATE</code>, applying the rules in the order that
+    would have actually caught ferrovia's mistake before it ever shipped.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real training pipeline or eval infrastructure is required for this
+    exercise &mdash; everything runs against two local JSON files with
+    stdlib-only Python, exactly like Session 11.1's gate-classifier
+    exercise. You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="eval_results.json">eval_results.json (given &mdash; don't edit)</a>
+    <a href="gate_policy.json">gate_policy.json (given &mdash; don't edit)</a>
+    <a href="finetune_gate.py">finetune_gate.py (the file you complete)</a>
+    <a href="solution/finetune_gate.py">solution/finetune_gate.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the numbers first, by eye</h3>
+    <p>
+      Before touching <code>finetune_gate.py</code>, open
+      <code>eval_results.json</code> and <code>gate_policy.json</code>
+      side by side. There are 6 categories, one of them
+      (<code>self-harm-adjacent</code>) flagged <code>is_critical: true</code>.
+      By hand, compute the aggregate delta (candidate minus champion) and
+      each category's delta, and predict what a gate that only looked at
+      the aggregate would decide &mdash; then predict what a gate that
+      also checked the critical category would decide. They should not
+      agree.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>compute_category_deltas</code></h3>
+    <p>
+      A small helper: for every category in <code>eval_results["categories"]</code>,
+      compute <code>candidate_score - champion_score</code> and return a
+      list of dicts carrying that delta, the category name,
+      <code>is_critical</code>, and both raw scores through unchanged. A
+      negative delta means the candidate regressed on that category.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>check_critical_regressions</code> and <code>check_noncritical_regressions</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">the-two-tolerance-checks.txt</span>
+      </div>
+      <pre><code>check_critical_regressions(deltas, policy):
+  -> categories where is_critical AND delta is a regression exceeding
+     policy["max_regression_pct_critical"]  (a TIGHT tolerance)
+
+check_noncritical_regressions(deltas, policy):
+  -> categories where NOT is_critical AND delta is a regression exceeding
+     policy["max_regression_pct_noncritical"]  (a LOOSER tolerance)
+
+These are two SEPARATE functions on purpose -- a critical category never
+belongs in the second function's output, no matter how large its
+regression, because that's the first function's job.</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>decide_promotion</code> and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile finetune_gate.py
+python finetune_gate.py eval_results.json gate_policy.json</code></pre>
+    </div>
+    <p>
+      Apply the checks in order &mdash; critical regressions first
+      (auto <code>ROLLBACK_CANDIDATE</code>, before the aggregate is even
+      read), then non-critical regressions (<code>HOLD</code>), then the
+      aggregate minimum (<code>HOLD</code> if it doesn't clear), then
+      <code>PROMOTE</code>. The first command confirms your script is
+      syntactically valid. The second should print every category's
+      delta, the critical and non-critical regression lists, and a final
+      verdict with a one-line reasoning string &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests simplifying the gate: "if aggregate improves,
+      promote &mdash; that's what most gates do, and it's simpler than
+      tracking per-category tolerances for every eval suite we build."
+      Using this chapter's Sub-topic 3 and 4 reasoning, explain concretely
+      why that simplification is exactly the mistake that shipped
+      ferrovia's v14, using the actual numbers in
+      <code>eval_results.json</code> &mdash; and explain why checking the
+      critical category "as a tiebreaker, only when the aggregate is
+      close" would <em>still</em> have let v14 ship, even though it looks
+      like it's doing more than an aggregate-only gate.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "write a script that decides whether to promote a fine-tuned model" gets you exactly the wrong shortcut this exercise's debug task warns about &mdash; an aggregate-only comparison that would have promoted ferrovia's v14 without ever looking at the category that actually mattered. A good prompt has to specify that critical-category regressions are checked BEFORE the aggregate, and that the check is unconditional &mdash; not a tiebreaker invoked only when the aggregate result looks ambiguous.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that decides whether to promote a candidate fine-tune based on eval results, where a critical category's regression is a hard block regardless of the aggregate..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it check critical-category
+        regressions FIRST, unconditionally, before any aggregate logic
+        runs, and does it correctly return HOLD (not PROMOTE, not
+        ROLLBACK_CANDIDATE) for a non-critical regression that's still
+        within tolerance elsewhere? That comparison is the real test, not
+        a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reads `eval_results.json` -- a
+candidate fine-tune's evaluation results against the current production
+champion, with an "overall" block (`champion_score`, `candidate_score`)
+and a "categories" list, each entry having `category`, `champion_score`,
+`candidate_score`, and `is_critical` (bool) -- and `gate_policy.json`,
+with keys `min_aggregate_improvement_pct`, `max_regression_pct_critical`
+(a TIGHT tolerance), and `max_regression_pct_noncritical` (a LOOSER
+tolerance).
+
+Implement `compute_category_deltas(eval_results)` returning a list of
+dicts with `category`, `delta` (candidate_score - champion_score),
+`is_critical`, `champion_score`, `candidate_score` for every category.
+
+Implement `check_critical_regressions(deltas, policy)` returning the
+subset where `is_critical` is True AND the delta is a regression (< 0)
+whose absolute value EXCEEDS `max_regression_pct_critical`.
+
+Implement `check_noncritical_regressions(deltas, policy)` -- same shape,
+but for `is_critical: False` categories, checked against
+`max_regression_pct_noncritical`.
+
+Implement `decide_promotion(eval_results, policy)` that applies these
+checks IN ORDER -- the first one that applies wins, do NOT treat
+critical-category status as a tiebreaker consulted only when the
+aggregate looks ambiguous:
+
+1. If check_critical_regressions() returns anything non-empty, the
+   verdict is "ROLLBACK_CANDIDATE" -- full stop, decided BEFORE the
+   aggregate delta is even computed or consulted. A good aggregate never
+   overrides a critical-category failure.
+
+2. Else if check_noncritical_regressions() returns anything non-empty,
+   the verdict is "HOLD" -- worth a human look, not an automatic block.
+
+3. Else, compute aggregate_delta = overall.candidate_score -
+   overall.champion_score. If aggregate_delta is less than
+   min_aggregate_improvement_pct, the verdict is "HOLD".
+
+4. Else, the verdict is "PROMOTE".
+
+Return a dict with "verdict", "deltas", "critical_regressions",
+"noncritical_regressions", "aggregate_delta", and a "reasoning" string
+explaining which rule decided the verdict. Print a full report showing
+every category's delta, both regression lists, and the final verdict
+with its reasoning.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all four
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/finetune_gate.py">solution/finetune_gate.py</a> and
+    <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind the verdict.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.1 The Model Lifecycle, End to End — DevOps for Everyone</title>
+<meta name="description" content="The six real stages of the model lifecycle, why a model that works in a notebook isn't yet infrastructure, atlas-freight's six-hour production rollback, and how a registry, lineage, and a re-validation policy fix it.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>The Model Lifecycle, End to End</h1>
+  <p><em>Session 1.4 drew a line between the software lifecycle and the ML lifecycle. This chapter is where that distinction stops being conceptual: a trained model isn't "done" the moment it beats a benchmark in a notebook &mdash; it has to move through real gates, from experiment to production to retirement, or it becomes exactly what this chapter's worked example shows: infrastructure nobody can actually explain, tested by a six-hour outage during peak season.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#lifecycle-stages">1. The Lifecycle Stages and What Each Gate Actually Checks</a>
+    <a href="#notebook-isnt-infra">2. Why "It Works in a Notebook" Isn't Infrastructure</a>
+    <a href="#six-hour-rollback">3. The Failure Mode &mdash; atlas-freight's Six-Hour Rollback</a>
+    <a href="#registry-lineage-policy">4. Getting It Right &mdash; Registry, Lineage, and Re-validation as Policy</a>
+  </nav>
+
+  <div class="hook">
+    A logistics company's ETA-prediction model has been serving production
+    traffic for eight months, shipped straight from a notebook via
+    <code>scp</code>. During peak shipping week, its predictions start
+    regressing &mdash; and an on-call engineer opens the model registry to
+    roll back, only to discover there's no entry that matches what's
+    actually running. The rollback takes 6 hours 40 minutes. Six weeks
+    later, after the fix, a similar regression takes 4 minutes to roll
+    back. This chapter is about the four things that make that difference.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="lifecycle-stages">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. The Lifecycle Stages and What Each Gate Actually Checks</h2>
+
+    <p>
+      Most teams that ship their first model in production think in terms
+      of exactly two states: "not deployed" and "deployed." The model
+      lifecycle actually has six meaningful stages, and treating any of
+      them as interchangeable with its neighbor is where things go wrong.
+    </p>
+
+    <p>
+      <strong>Experiment</strong> &mdash; a model trained and evaluated
+      informally, usually in a notebook, against a held-out split of
+      whatever data was on hand. Nothing about an experiment is a promise;
+      most experiments are thrown away, and that's correct &mdash; it's the
+      cheapest stage to be wrong in.
+    </p>
+
+    <p>
+      <strong>Candidate</strong> &mdash; an experiment that cleared a first
+      bar (beat the current production model, or some fixed baseline, on
+      the metric that matters) and has been promoted into a registry
+      entry: a training run ID, a dataset version, a set of validation
+      metrics, and a model artifact hash, all linked together. A candidate
+      is not running anywhere yet &mdash; it's a claim, backed by evidence,
+      that this specific artifact is worth testing further.
+    </p>
+
+    <p>
+      <strong>Staging</strong> &mdash; the candidate is now serving real or
+      replayed traffic, but not as the system of record. This is where
+      shadow deployment (the candidate runs alongside the champion, its
+      predictions logged but never returned to users) and canary
+      validation (the candidate serves a small, deliberately limited slice
+      of real traffic) happen. Staging exists to answer a question a
+      notebook cannot: does this model behave the way its offline metrics
+      predicted, once it meets real, messy, live input?
+    </p>
+
+    <p>
+      <strong>Production (champion)</strong> &mdash; the model currently
+      serving the traffic that matters, the one the business is actually
+      relying on. Only one model per task should hold this title at a
+      time, and getting here should require passing an explicit eval gate
+      &mdash; Session 12.4 goes deep on what a real one looks like &mdash;
+      not just "it seemed fine in staging."
+    </p>
+
+    <p>
+      <strong>Deprecated</strong> &mdash; a model that has been superseded
+      by a new champion but is being kept around deliberately: for a
+      rollback window, for auditability, or because some downstream
+      consumer hasn't migrated yet. Deprecated is a state with a plan
+      attached, not a synonym for "forgotten."
+    </p>
+
+    <p>
+      <strong>Retired</strong> &mdash; no longer served anywhere, and no
+      longer expected to be. Session 12.5 covers what actually has to
+      happen for a model to be retired safely &mdash; it is not the same
+      operation as deleting a file, for reasons that session builds out in
+      full.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a model registry, precisely?</span>
+      A model registry is the system of record that tracks every model
+      artifact that has ever been promoted past the experiment stage: its
+      current lifecycle stage, the training run that produced it, the
+      dataset version and code commit it was trained against, its
+      validation metrics, and its promotion/deprecation history. It is not
+      a folder of pickle files with descriptive names &mdash; a registry
+      entry is a row in a database (or an MLflow / Weights &amp; Biases /
+      SageMaker Model Registry record) that can answer "what is this,
+      exactly, and how do I know" without anyone needing to remember or
+      reconstruct the answer. Session 9.4 covers model registries as one
+      of the standard building blocks of an AI platform; this chapter is
+      about why skipping one is not a shortcut, it's a liability with a
+      delayed invoice.
+    </div>
+
+    <p>
+      The stage names are the least important part of this model. What
+      matters is that moving from one stage to the next requires clearing
+      a specific, checkable condition &mdash; the same principle Session
+      3.4 applied to code moving through CI before it can merge, just one
+      stage earlier in the pipeline. An experiment becomes a candidate
+      when it beats a baseline <em>and</em> gets a registry entry with a
+      linked training run. A candidate becomes a production champion when
+      it passes an eval gate in staging <em>and</em> someone with the
+      authority to make that call signs off. Without an explicit,
+      checkable gate at each transition, "deployed" stops meaning "passed
+      the process" and starts meaning "someone ran it once and it seemed
+      fine" &mdash; which is exactly the failure mode Sub-topic 3 of this
+      chapter is built around.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The model lifecycle has six meaningful stages &mdash; experiment, candidate, staging, production (champion), deprecated, retired &mdash; not just "deployed" vs. "not deployed."</li>
+        <li>A model registry is the system of record linking every promoted model to its training run, dataset version, code commit, and validation metrics &mdash; not a folder of files with descriptive names.</li>
+        <li>What matters more than the stage names is that each transition requires clearing a specific, checkable gate &mdash; the same principle Session 3.4 applies to code merging through CI, one stage earlier in the pipeline.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="notebook-isnt-infra">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Why "It Works in a Notebook" Isn't Infrastructure</h2>
+
+    <p>
+      A model that beats a validation benchmark in a notebook has proven
+      exactly one thing: that a specific set of weights, evaluated against
+      a specific held-out slice of data, produced a specific number. It
+      has not proven that the number will hold up against live traffic,
+      that the model can be reproduced if the file is lost, that anyone
+      besides the person who trained it can explain what data it saw, or
+      that it can be safely replaced when something better comes along.
+      Treating "it works in a notebook" as equivalent to "it's ready for
+      production" skips over everything that makes a model
+      <em>infrastructure</em> rather than a one-off artifact: versioning,
+      lineage, staged promotion, and monitoring.
+    </p>
+
+    <p>
+      <strong>Versioning</strong> means every promoted model artifact has
+      an immutable identifier &mdash; not a filename someone typed by
+      hand, but a hash or a registry-assigned version tied to the exact
+      training run that produced it. A filename like
+      <code>eta_model_v3_FINAL_v2.pkl</code> is not versioning; it's a
+      human being narrating their own uncertainty in the filename, and it
+      carries none of the guarantees a real version does &mdash; nobody
+      can look at that string and know what data trained it, what its
+      metrics were, or whether "FINAL" was actually final.
+    </p>
+
+    <p>
+      <strong>Lineage</strong> means the registry entry for a production
+      model links forward to a specific training run: the exact dataset
+      version, code commit, and hyperparameters that produced this exact
+      artifact. Lineage is what makes a model reproducible and auditable
+      &mdash; without it, "what did this model learn from" is a question
+      nobody can answer with certainty, only guess at.
+    </p>
+
+    <p>
+      <strong>Staged promotion</strong> means a model does not go from a
+      training script to production traffic in one step. It moves through
+      the gates in Sub-topic 1, each one designed to catch a different
+      kind of problem before it's user-facing.
+    </p>
+
+    <p>
+      <strong>Monitoring in production</strong> means a champion model's
+      behavior is continuously checked against the assumptions that got it
+      promoted in the first place &mdash; not just uptime, but whether its
+      input distribution still resembles what it was trained on, and
+      whether its output quality is still where it was when it was
+      validated.
+    </p>
+
+    <div class="real-world">
+      <span class="label">atlas-freight: the eta-predictor that nobody could explain</span>
+      <code>atlas-freight</code>, a logistics company, ships ETA
+      predictions for deliveries using a model called
+      <code>eta-predictor</code>. The model currently serving production
+      traffic was originally trained by an ML engineer in a Jupyter
+      notebook, evaluated against a CSV of historical delivery data
+      sitting on their laptop, and shipped to the production inference box
+      the same way &mdash; an <code>scp</code> of the resulting pickle
+      file, named <code>eta_model_v3_FINAL_v2.pkl</code>, straight onto
+      the server. No registry entry was created. No training run was
+      logged anywhere durable. The filename's own version number
+      (<code>v3</code>) didn't match anything in git, in any experiment
+      tracker, or in any spreadsheet &mdash; it was just what the engineer
+      happened to call it that day.<br><br>
+      This wasn't sabotage or negligence in any dramatic sense &mdash;
+      it's the default outcome of treating a model like a script instead
+      of a production dependency. <code>atlas-freight</code> has 8 models
+      in various lifecycle stages as of this writing, and
+      <code>eta-predictor</code> is not unusual among them: it's simply
+      the one whose gap between "looks like it's in production" and "is
+      actually traceable" got tested by a real incident, which Sub-topic 3
+      covers in full.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A model beating a validation benchmark in a notebook proves one number holds on one held-out slice &mdash; nothing about reproducibility, live behavior, or safe replacement.</li>
+        <li>Four things turn a model into infrastructure: versioning (an immutable, registry-assigned identifier, not a hand-typed filename), lineage (a link back to the exact training run, dataset, and code), staged promotion (gates, not a one-step ship), and continuous production monitoring.</li>
+        <li>atlas-freight's eta-predictor was shipped straight from a notebook via <code>scp</code>, named <code>eta_model_v3_FINAL_v2.pkl</code> &mdash; no registry entry, no training-run link, a version number that matched nothing durable.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="six-hour-rollback">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Failure Mode &mdash; atlas-freight's Six-Hour Rollback</h2>
+
+    <p>
+      Eight months after <code>eta-predictor</code> first shipped, it's
+      still the production champion &mdash; 214 days serving traffic with
+      no re-validation against fresh data, well past
+      <code>atlas-freight</code>'s own policy threshold of re-validating
+      every 90 days, because there was no registry entry to attach that
+      policy to and no automated way to notice the threshold had been
+      blown through. Then, during a peak shipping week, ETA predictions
+      start regressing badly enough that customers notice &mdash; delivery
+      windows that are consistently, measurably wrong. An on-call engineer
+      gets paged and needs to do the obvious thing: roll back to the
+      previous production version of <code>eta-predictor</code>.
+    </p>
+
+    <p>
+      They open the model registry. There is no entry that matches what's
+      actually running in production. The file hash of the champion model
+      doesn't correspond to any registered training run &mdash; because it
+      was never registered in the first place. Nobody on the current team
+      can say with certainty what data <code>eta-predictor</code> was
+      trained on, what its original validation metrics were, or how to
+      reproduce a known-good version of it. The "rollback" turns into a
+      reconstruction project: engineers dig through git history for an old
+      training script, guess at which CSV snapshot it might have used,
+      retrain something that looks plausible, and eyeball its outputs
+      against what they remember production behaving like before the
+      regression. <strong>The rollback takes 6 hours and 40 minutes</strong>
+      &mdash; most of it spent reconstructing a candidate from guesswork,
+      not evaluating one.
+    </p>
+
+    <p>
+      Three distinct things made this incident as bad as it was, and each
+      is a distinct, nameable failure &mdash; not one generic "bad
+      practices" blob: <strong>no registry or versioning</strong> &mdash;
+      "which model is this, really?" became a genuinely unanswerable
+      question. A filename is not an identity; a champion model with no
+      registry entry has no durable identity at all, which means there is
+      nothing to roll back <em>to</em> &mdash; only something to
+      reconstruct from scratch. <strong>No lineage</strong> &mdash; a
+      production model with no linked training run cannot be reproduced or
+      audited. This isn't just an inconvenience during an incident &mdash;
+      it means nobody could have told you, on any ordinary Tuesday before
+      the incident, what data the model in front of customers had actually
+      learned from, which matters for far more than rollbacks (compliance,
+      bias audits, debugging a slow drift long before it becomes an
+      outage). <strong>Stale champions</strong> &mdash;
+      <code>eta-predictor</code> was promoted once, 214 days before the
+      incident, and never re-validated &mdash; well past the 90-day policy
+      threshold. Everyone treated "it's in production" as proof that it
+      was still fine, which is a category error: production status proves
+      a model was <em>once</em> validated, not that it still meets the bar
+      today. A model can drift out of policy silently, with nothing about
+      its "still running" status announcing that fact to anyone.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>eta-predictor served production traffic for 214 days with no re-validation &mdash; past atlas-freight's own 90-day policy threshold &mdash; before a regression during peak week forced a rollback.</li>
+        <li>The rollback took 6 hours 40 minutes because there was no registry entry matching the running model &mdash; engineers had to reconstruct a candidate from git history and guesswork instead of promoting a known-good registered version.</li>
+        <li>Three specific failure modes: no registry/versioning (no durable identity to roll back to), no lineage (the model couldn't be reproduced or audited), and a stale champion (214 days with no re-validation, with nothing flagging that the policy threshold had been blown through).</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="registry-lineage-policy">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. Getting It Right &mdash; Registry, Lineage, and Re-validation as Policy</h2>
+
+    <p>
+      After the incident, <code>atlas-freight</code>'s platform team made
+      one structural change: <strong>every promotion to the
+      <code>production</code> stage requires four things, enforced by
+      tooling, not memory.</strong>
+    </p>
+
+    <p>
+      <strong>1. A registry entry.</strong> No model artifact reaches
+      production without a registry record &mdash; stage, artifact hash,
+      promotion date, last-validated date. This is the minimum bar for
+      "this has a durable identity."
+      <br><br>
+      <strong>2. A linked <code>training_run_id</code>.</strong> Every
+      production registry entry must point to a specific training run
+      &mdash; the dataset version, code commit, and hyperparameters that
+      produced it. Session 12.3 goes deep on the pipeline that connects a
+      training run to a registry entry automatically, so this link is
+      generated as a byproduct of training, not typed in by hand after the
+      fact.
+      <br><br>
+      <strong>3. A passing eval gate.</strong> Promotion to production
+      requires clearing an explicit evaluation threshold, not a subjective
+      "looked fine in staging." Session 12.4 covers what a real eval gate
+      looks like &mdash; the automated equivalent of the CI checks Session
+      3.4 put in front of a code merge, applied one layer up, to the model
+      itself.
+      <br><br>
+      <strong>4. A re-validation cadence enforced by policy, not
+      memory.</strong> Every production model has a
+      <code>last_validated_date</code>, and a policy &mdash;
+      <code>atlas-freight</code> settled on 90 days as a default, though
+      this sub-topic's second half covers why that number shouldn't be
+      uniform across every model &mdash; that flags any champion drifting
+      past its threshold automatically, instead of relying on someone
+      remembering to check.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">before-and-after-atlas-freight.txt</span>
+      </div>
+      <pre><code>BEFORE (eta-predictor, original incident):
+  registry entry:        none
+  training_run_id:       none -- unrecoverable
+  last validated:        214 days ago (no policy enforcing re-validation)
+  rollback time:         6 hours 40 minutes (reconstruct from git + guesswork)
+
+AFTER (mandatory registry entry + training-run linkage for production promotion):
+  A second, similar regression six weeks later --
+  rollback time:         4 minutes (promote the prior registered version)</code></pre>
+    </div>
+
+    <p>
+      Six weeks after the fix shipped, a second, similar ETA-prediction
+      regression happened. This time, the on-call engineer opened the
+      registry, found the prior production version &mdash; a real registry
+      entry, with a linked training run, a passing eval-gate result, and a
+      <code>last_validated_date</code> inside policy &mdash; and promoted
+      it back to <code>production</code>. <strong>That rollback took 4
+      minutes.</strong> Nothing about the underlying regression was easier
+      to diagnose the second time; what changed was that "roll back"
+      became "promote a known-good registered version" instead of
+      "reconstruct an artifact from scratch and hope it's close enough."
+      That's the entire economic argument for treating the model lifecycle
+      as real infrastructure: the cost isn't paid at promotion time, it's
+      paid &mdash; or, if you did the work, <em>not</em> paid &mdash; at
+      incident time.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: should every model really get the same 90-day re-validation cadence?</summary>
+      <p>
+        No &mdash; and atlas-freight's platform team revised this after
+        the fix's first quarter in production. A 90-day default is a
+        reasonable starting policy, but it treats a low-traffic internal
+        model the same as a high-volume, customer-facing model like
+        <code>eta-predictor</code>, which isn't right. The variables that
+        should actually drive re-validation cadence are business
+        criticality (how much damage does a stale, drifting version of
+        this model do) and how quickly the model's input distribution
+        actually moves in practice &mdash; a model consuming data that's
+        seasonal or rapidly shifting needs tighter re-validation than one
+        consuming something close to stationary. This is exactly the kind
+        of fleet-wide policy design this session's Pro-path project is
+        built around: given a baseline across atlas-freight's whole
+        8-model fleet, decide whether a uniform cadence is defensible or
+        whether it should vary by criticality and volume, and justify the
+        answer against the data instead of picking a number that sounds
+        reasonable.
+      </p>
+    </details>
+
+    <p>
+      This session's registry-and-lineage discipline is the foundation the
+      rest of Week 12 builds on directly: <strong>Session 12.2</strong>
+      covers what changes operationally once RAG and agent infrastructure
+      sit on top of a model in production &mdash; a different kind of
+      "what's actually running" problem, layered on top of this one.
+      <strong>Session 12.3</strong> goes deep on the training-run-to-registry
+      pipeline this chapter only sketched &mdash; how a training run's
+      lineage gets captured automatically instead of typed in by hand.
+      <strong>Session 12.4</strong> builds the real eval gate this chapter
+      referenced as a promotion requirement. <strong>Session 12.5</strong>
+      covers the other end of this lifecycle in full: what actually has to
+      happen for a model to be safely retired, not just stopped.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The fix: every production promotion requires a registry entry, a linked training_run_id, a passing eval gate, and a re-validation cadence enforced by policy &mdash; four checkable conditions, not tribal knowledge.</li>
+        <li>A second, similar regression six weeks after the fix was rolled back in 4 minutes by promoting a known-good registered version &mdash; versus 6 hours 40 minutes of reconstruction the first time.</li>
+        <li>A uniform re-validation cadence is a reasonable starting default, not a universal law &mdash; criticality and how fast a model's input distribution actually moves should inform how tight the cadence needs to be per model, not just per policy.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>The model lifecycle has six real stages</strong> &mdash; experiment, candidate, staging, production (champion), deprecated, retired &mdash; and what matters most is the checkable gate between each pair, not the stage names themselves.</li>
+      <li><strong>A model registry is the system of record</strong>, linking every promoted model to its training run, dataset version, code commit, and validation metrics &mdash; not a folder of files with descriptive names.</li>
+      <li><strong>"It works in a notebook" is not infrastructure</strong> &mdash; a production model needs versioning, lineage, staged promotion, and continuous monitoring, none of which a validation benchmark proves on its own.</li>
+      <li><strong>atlas-freight's eta-predictor shipped straight from a notebook</strong> via <code>scp</code>, with a filename (<code>eta_model_v3_FINAL_v2.pkl</code>) standing in for real versioning &mdash; no registry entry, no training-run linkage.</li>
+      <li><strong>The incident's numbers</strong>: 214 days in production with no re-validation (past a 90-day policy threshold), a 6-hour-40-minute rollback because there was no registered version to roll back to.</li>
+      <li><strong>The fix</strong>: mandatory registry entry, linked training_run_id, a passing eval gate, and a policy-enforced re-validation cadence for every production promotion &mdash; after which a second, similar regression was rolled back in 4 minutes.</li>
+      <li><strong>Re-validation cadence shouldn't necessarily be uniform</strong> &mdash; criticality and how fast a model's input distribution actually drifts should inform the cadence per model, not just a single default applied to an entire fleet.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise hands you atlas-freight's real registry and deployment
+    log and asks you to build the auditor that would have caught all of
+    this before the incident.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

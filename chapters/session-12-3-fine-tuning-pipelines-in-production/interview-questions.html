@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 12.3: Fine-Tuning Pipelines in Production — strong-answer, red-flag, and follow-up breakdowns on fine-tune versioning, eval gates, the ferrovia incident, and gate policy design, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-3" data-chapter-id="session-12-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.3 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Fine-Tuning Pipelines in Production</h1>
+  <p>
+    Interviewers reach for questions like these because "we have an eval
+    suite" and "I can tell you exactly why an aggregate metric can
+    silently mask a critical regression, and how I'd design a gate that
+    can't be fooled by one" are very different claims. Each question below
+    includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Why isn't "the model" a sufficient unit of versioning for a fine-tuning pipeline? What four things does it actually decompose into?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A fine-tuned model is the output of four independently-changing inputs: the training dataset (which examples, which labels, which labeling-guideline version), the base model (the specific foundation-model checkpoint being fine-tuned), the hyperparameters (learning rate, epochs, LoRA rank, batch size), and the resulting checkpoint itself, which needs its own identifier because non-determinism means identical inputs can still produce different outputs across runs. Treating "the model" as one opaque artifact means that when a regression shows up, you can only say "v14 is worse than v13" — you can't say whether it's the new data, base-model drift, a hyperparameter change, or training noise, which is exactly the diagnosis speed a real registry buys you.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing versioning purely as "we tag the checkpoint with a version number" without mentioning the other three inputs, or treating dataset and hyperparameter tracking as optional metadata rather than part of what "a version" actually means.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A fine-tune regresses in production. You have full four-part records for both the new and prior version, and they show identical base models and identical hyperparameters. What does that immediately tell you?" (Strong answer: the regression almost certainly traces to the dataset change, which narrows the investigation from "everything about this model" to "what's different about this specific batch of new training examples.")</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain the difference between an eval gate and an eval dashboard, and why that difference is the entire point of this session.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An eval gate is a blocking, automated pipeline stage: it runs a candidate against a fixed eval suite, compares to the current champion, and the pipeline is mechanically prevented from promoting the candidate unless the gate returns a passing verdict. An eval dashboard just shows a number and trusts a human to read it correctly and act on it every time, with no enforcement — the same blocking-vs-advisory distinction Session 11.1 built for security findings, applied to model quality. The entire point of this session is that a dashboard can be technically accurate and still let real harm ship, because a human reading one blended aggregate number under time pressure has no reason to suspect it's hiding a severe regression underneath — that's exactly what happened at ferrovia.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "we have an eval suite that runs automatically" as equivalent to "we have a gate" — running automatically and blocking automatically are different properties, and conflating them is the exact mistake this session is built around.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Your eval suite runs on every candidate and produces a report, but promotion is still a manual click by an ML engineer who reviews the report first. Is that a gate?" (Strong answer: no — that's still advisory, because nothing in the system mechanically prevents promotion if the engineer misreads the report, is under deadline pressure, or just looks at the top-line number the way ferrovia's team did.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Walk through the ferrovia incident: how did a candidate model with a better aggregate score end up causing real harm in production, and what specifically hid the regression from the eval gate?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>ferrovia's v14 scored 94.2% aggregate accuracy versus v13's 92.1% — a genuine, honestly-computed improvement driven by real gains on the two highest-volume categories, spam and harassment. But on one category, self-harm-adjacent content, v14's recall collapsed from 88% to 61%. That category was only about 3% of the eval set's volume, so the regression couldn't move the blended aggregate enough to turn a +2.1 point improvement negative — the aggregate wasn't miscalculated, it was structurally incapable of surfacing a severe regression on a low-volume slice. v14 shipped, and for 9 days nobody looked at per-category numbers, because the gate that decided promotion only checked the aggregate. Moderator escalations eventually made the pattern impossible to miss, someone pulled per-category numbers, and the regression was immediately obvious once anyone looked at the right slice of data.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing this as a bug in the eval suite or a data-quality problem — the suite and its numbers were correct throughout. The failure was entirely in the gate design: checking only the aggregate instead of also checking category-level deltas.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Could re-weighting the aggregate to give self-harm-adjacent more influence have prevented this?" (Strong answer: it could have prevented this specific incident, but it's a bet on which category matters next time — a re-weighted aggregate is still one number and still can't distinguish "this specific category regressed" from "the blend happens to be flat." A per-category check with an explicit critical flag doesn't require guessing weights in advance.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Design a gate policy that would have caught ferrovia's regression, including how critical-category checks should be ordered relative to the aggregate check.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The policy needs a per-category regression tolerance for non-critical categories (some regression is normal when a retrain trades a little accuracy in one area for a lot in another) plus a much tighter, near-zero tolerance for categories explicitly flagged critical — low-volume, high-stakes categories an aggregate can never reliably surface. Critically, the ordering matters: critical-category regressions must be checked BEFORE the aggregate is even consulted, and if any critical category regresses beyond its tight tolerance, the verdict is decided right there — a good aggregate number never gets to override it. This mirrors Session 11.1's rule that secret-scanning findings are checked before anything else in a blocking policy, as a structural exception that can't be argued away by a good-looking number elsewhere in the report.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing to use critical-category status only as a "tiebreaker" consulted when the aggregate result looks close or ambiguous — that's precisely the ordering mistake that would still have let ferrovia's +2.1 point aggregate sail through unexamined.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Who decides which categories get flagged critical, and does that decision ever need to be revisited?" (Strong answer: it should be a deliberate, documented decision made by people who understand the real-world stakes of each category — not just statistically driven — and it should be revisited whenever new categories are added or when an incident reveals a category's stakes were underestimated, the way ferrovia's incident should trigger a review of every other category's critical status too.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Why does a pre-promotion eval gate not make Session 8.5's canary rollout redundant, and vice versa?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>They catch different classes of failure at different points. The eval gate is a pre-promotion check against a fixed, known eval suite — it catches regressions the suite is actually designed to measure, before the candidate ever reaches production traffic. A canary rollout is a post-promotion, real-traffic check that limits blast radius for whatever the eval gate didn't catch — eval suites are never perfectly comprehensive, and real production traffic surfaces failure modes an offline suite never exercised. Running both means a regression the gate misses only affects a small slice of traffic during the canary window, instead of 100% of production for 9 days the way ferrovia's incident did without one.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating the two as interchangeable ("we have a canary, so we don't really need a strict eval gate" or the reverse) — each is a necessary layer, not a substitute for the other, and skipping either one reintroduces exactly the kind of blast radius ferrovia experienced.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you could only build one of the two this quarter, which would you build first, and why?" (Strong answer worth defending either way, but the reasoning matters: an eval gate is usually cheaper to build first because it catches known, measurable regressions before any user is exposed at all, while canary infrastructure adds real value for the unknown-unknowns a suite can't anticipate — a mature pipeline eventually needs both, and prioritizing one only defers, not eliminates, the need for the other.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A fine-tune version
+      ties together a dataset version, a base model identifier, a
+      hyperparameter set, and a resulting <code>____</code> hash.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="checkpoint" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> An eval gate's verdict
+      is mechanically enforced by the pipeline; an eval
+      <code>____</code>'s number is only trusted to a human.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="dashboard" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Self-harm-adjacent
+      content was only about <code>____</code>% of ferrovia's eval set's
+      volume, which is why the regression couldn't move the aggregate.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="3" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A critical category's
+      regression tolerance should be near-<code>____</code>, unlike a
+      non-critical category's looser tolerance.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="zero" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Keeping the prior
+      champion registered and <code>____</code> is what makes rollback a
+      pre-planned operation instead of an improvisation.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="warm" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through fine-tune versioning, eval gates, and gate policy design in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why the rule ordering matters, why re-weighting isn't a substitute for per-category checks, why a canary and a gate aren't redundant), not just "we evaluate before we promote," so always be ready to defend a specific gate policy with numbers, the way ferrovia's incident does.</li>
+    <li>Pair this set with Session 12.4's evaluation-infrastructure questions next, since this session's eval gate is one concrete application of the general eval-as-infrastructure argument that session builds out in full.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-12-4-evaluation-pipelines-as-infrastructure/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+{
+  "shared_infrastructure": {
+    "vector_db": "one shared cluster, collections partitioned per surface/domain",
+    "gateway": "one shared LLM gateway/routing layer (Session 9.5) fronting all model and tool traffic"
+  },
+  "surfaces": [
+    {
+      "surface": "support-chatbot",
+      "description": "Customer-facing support chatbot -- the original lumen-support surface from this session's lesson.",
+      "collections": ["billing", "product", "legal"],
+      "daily_query_volume": 4200,
+      "latency_sensitivity": "medium",
+      "has_tool_calling": false,
+      "criticality": "high — directly quotes policy and dollar amounts to paying customers"
+    },
+    {
+      "surface": "sales-assistant",
+      "description": "Internal tool sales reps use live, during customer calls, to answer product/pricing questions and look up or update CRM records.",
+      "collections": ["product", "pricing"],
+      "daily_query_volume": 1100,
+      "latency_sensitivity": "high — used live, mid-conversation, on sales calls",
+      "has_tool_calling": true,
+      "tools": ["crm-lookup", "crm-update"],
+      "criticality": "high — a wrong price or a bad CRM write affects real deals and real customer records"
+    },
+    {
+      "surface": "internal-kb-search",
+      "description": "Internal search over engineering docs and HR policies, for employees only.",
+      "collections": ["engineering-docs", "hr-policies"],
+      "daily_query_volume": 300,
+      "latency_sensitivity": "low",
+      "has_tool_calling": false,
+      "criticality": "low — internal audience, wrong answers are inconvenient, not customer-facing"
+    },
+    {
+      "surface": "onboarding-agent",
+      "description": "Agent that walks new customers through account setup -- answers product/billing questions and can call an account-provisioning API and the internal ticketing system to open a setup ticket.",
+      "collections": ["product", "billing"],
+      "daily_query_volume": 850,
+      "latency_sensitivity": "medium",
+      "has_tool_calling": true,
+      "tools": ["account-provisioning-api", "ticketing-api"],
+      "criticality": "high — has write access to account state via tool calls, not just read access to docs"
+    },
+    {
+      "surface": "legal-research-assistant",
+      "description": "Internal tool for the legal team researching past contract language and compliance policy.",
+      "collections": ["legal", "compliance"],
+      "daily_query_volume": 90,
+      "latency_sensitivity": "low",
+      "has_tool_calling": false,
+      "criticality": "medium — internal audience, but legal/compliance answers carry real downstream risk if wrong"
+    }
+  ]
+}

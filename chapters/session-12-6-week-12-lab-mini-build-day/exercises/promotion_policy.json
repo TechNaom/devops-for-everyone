@@ -1,0 +1,21 @@
+{
+  "policy_version": "v3",
+  "eval_gate": {
+    "critical_suite_regression_tolerance_pct": 1.0,
+    "non_critical_suite_regression_tolerance_pct": 3.0
+  },
+  "canary_gate": {
+    "min_canary_duration_hours": 24,
+    "min_total_requests": 5000,
+    "aggregate_thresholds": {
+      "max_error_rate_pct": 1.0,
+      "max_latency_p99_ms": 950,
+      "max_cost_per_request_usd": 0.021
+    },
+    "segment_thresholds": {
+      "max_error_rate_pct": 1.5,
+      "max_latency_p99_ms": 900,
+      "max_cost_per_request_usd": 0.024
+    }
+  }
+}

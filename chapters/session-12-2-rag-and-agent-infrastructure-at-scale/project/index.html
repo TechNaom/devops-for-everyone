@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.2 Project: Scaling RAG & Agent Infrastructure to Five Surfaces — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 12.2 — design a reindexing cadence, confidence-threshold/escalation policy, and agent tool-call/cost-ceiling policy for lumen-support scaling its RAG architecture from one product surface to five.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.2 Project</span>
+    <span class="reading-time">35&ndash;45 min, written</span>
+  </div>
+  <h1>Scaling RAG &amp; Agent Infrastructure to Five Surfaces</h1>
+  <p>
+    The Pro-path build for this session: <code>lumen-support</code> is
+    scaling its RAG architecture from one product surface (the support
+    chatbot from this session's lesson) to <strong>five surfaces sharing
+    the same underlying vector-DB and gateway infrastructure</strong>.
+    Design a reindexing cadence and ownership model, a
+    confidence-threshold-and-escalation policy, and an agent
+    tool-call/cost-ceiling policy for the two of five surfaces with
+    tool-calling access &mdash; not code, a written plan grounded in this
+    baseline's real differences in criticality, latency sensitivity, and
+    tool access across the five surfaces.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given one surface's index metadata and query log, flag
+                stale collections, latency breaches, and low-confidence
+                answers.
+This project:   design a policy differentiated across five surfaces with
+                genuinely different criticality, latency sensitivity, and
+                tool access -- sharing infrastructure, including shared
+                collections used by multiple surfaces -- without falling
+                back to either one uniform policy for all five or five
+                completely uncoordinated ones.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="rag-surfaces-baseline.json">rag-surfaces-baseline.json</a>
+    in full &mdash; it's the fixture: five surfaces, their collections,
+    query volume, latency sensitivity, criticality, and tool-calling
+    access. Read <a href="scenario.md">scenario.md</a> for the framing.
+    Open <a href="rag-scaling-worksheet.md">rag-scaling-worksheet.md</a>
+    and fill in every placeholder, designing the reindexing policy, the
+    confidence-threshold policy, and the agent-bounding policy. Compare
+    against <a href="rag-scaling-solution.md">rag-scaling-solution.md</a>
+    once you've made a genuine attempt &mdash; it includes the full
+    reasoning, not just a finished checklist.
+  </div>
+
+  <div class="download-links">
+    <a href="rag-surfaces-baseline.json">rag-surfaces-baseline.json</a>
+    <a href="scenario.md">scenario.md</a>
+    <a href="rag-scaling-worksheet.md">rag-scaling-worksheet.md (the file you complete)</a>
+    <a href="rag-scaling-solution.md">rag-scaling-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>Reindexing cadence and ownership</strong> &mdash; should every collection get the same 24-hour SLA <code>billing</code> had in the lesson, who owns freshness monitoring for a collection shared across multiple surfaces (like <code>product</code>), and what changes operationally between a shared collection and a single-surface one.</li>
+    <li><strong>Confidence-threshold and escalation policy by criticality</strong> &mdash; a concrete per-surface threshold table, not just "high/medium/low," and what the below-threshold behavior (hard refuse vs. soft hedge) should be for each surface given its actual audience and stakes.</li>
+    <li><strong>Agent tool-call and cost-ceiling policy</strong> &mdash; specific tool-call depth limits and egress allowlists for <code>sales-assistant</code> and <code>onboarding-agent</code>, whether they need identical bounds given their different tools and failure consequences, and how you'd set a depth limit for a surface with no production history yet.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Work out what changes if a sixth surface joins mid-rollout with tool-calling access to a payments API — does your policy framework generalize, or does a payments-writing tool need a category of bound none of the current five surfaces required?</li>
+    <li>Consider whether `internal-kb-search`'s low criticality justifies skipping a freshness SLA entirely, or whether "low criticality" and "no SLA at all" are actually different things — what's the argument either way?</li>
+    <li>Trace through what happens to your confidence-threshold table if `sales-assistant`'s CRM-write tool call itself depends on a retrieved answer (e.g., retrieving a customer's current plan tier before updating their CRM record) — does a low-confidence retrieval need to block the tool call, not just the generated text response?</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues all five surfaces should just inherit
+      <code>support-chatbot</code>'s existing 24-hour freshness SLA and
+      0.65 confidence threshold, unchanged &mdash; "it's already proven in
+      production, why reinvent five different policies when one already
+      works?" Using this scenario's five surfaces and this session's
+      argument against blanket policies, explain concretely what breaks
+      for at least two of the other surfaces if <code>support-chatbot</code>'s
+      settings get applied to them unchanged, and why "proven for one
+      surface" isn't the same claim as "correct for every surface."
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a RAG governance policy" and getting back a generic template with one freshness SLA and one confidence threshold applied everywhere &mdash; which is exactly the blanket-policy mistake this project is built to argue against. A useful prompt has to hand over each surface's specific criticality, latency sensitivity, and tool access from the baseline fixture, and explicitly ask for a policy that's differentiated by those properties, not a single number for all five.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a reindexing, confidence-threshold, and agent-bounding policy for five RAG surfaces sharing infrastructure, given this baseline..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this project's own
+        `rag-scaling-solution.md` &mdash; does it set DIFFERENT freshness
+        SLAs and confidence thresholds per surface rather than one blanket
+        number, does it correctly identify that shared collections need
+        centralized ownership rather than being owned by whichever team
+        happens to consume them, does it give the two tool-calling surfaces
+        different bounds based on their different failure consequences, and
+        does it address how to set a depth limit for a surface with no
+        production history yet? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I run platform engineering for `lumen-support`, scaling a shared RAG/agent
+infrastructure (one vector-DB cluster, one LLM gateway) from one product
+surface to five: `support-chatbot` (customer-facing, 4,200 queries/day,
+high criticality, quotes billing/refund amounts, no tool access),
+`sales-assistant` (internal, 1,100 queries/day, high latency sensitivity,
+has CRM lookup/update tool access), `internal-kb-search` (internal,
+300 queries/day, low criticality, no tool access), `onboarding-agent`
+(850 queries/day, has account-provisioning-API and ticketing-API tool
+access, so it can write account state), and `legal-research-assistant`
+(internal, 90 queries/day, medium criticality, no tool access). Some
+collections (like `product`) are shared across multiple surfaces.
+`support-chatbot` previously had a 23-day undetected staleness incident
+on its `billing` collection because there was no per-collection freshness
+monitoring at all.
+
+Design: (1) a reindexing cadence and ownership model -- what freshness
+SLA each surface's collections should have and why, and who owns
+monitoring for collections shared across multiple surfaces; (2) a
+confidence-threshold and escalation policy -- a concrete number per
+surface (not just high/medium/low) and whether each surface's
+below-threshold behavior should be a hard refuse or a soft hedge, tied to
+that surface's actual audience and stakes; (3) an agent tool-call and
+cost-ceiling policy for `sales-assistant` and `onboarding-agent`
+specifically -- do they need identical tool-call depth limits and egress
+allowlists given their different tools (CRM writes vs. account
+provisioning) and different failure consequences, and how would you set a
+depth limit for a surface that doesn't have months of production traffic
+to profile yet. Justify every number against a specific property of the
+surface it applies to, not a uniform default applied everywhere.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      A team that fixes one surface's stale-index incident and calls the
+      RAG operational problem solved is skipping the actual hard part:
+      real production RAG infrastructure rarely stays at one surface for
+      long, and the moment a second, third, fourth, and fifth surface
+      start sharing the same vector-DB and gateway, a policy that was
+      merely "proven to work" for the first surface stops being
+      automatically correct for the rest. Designing a policy that's
+      differentiated by each surface's actual criticality, latency needs,
+      and tool access &mdash; rather than either one blanket rule
+      everywhere or five uncoordinated ones &mdash; is exactly the
+      architect-level judgment this project is built to teach, and it's
+      the same discipline Session 12.3's fine-tuning pipelines and
+      Session 12.4's evaluation pipelines will assume is already in place
+      when they extend to multi-surface, multi-model production systems.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

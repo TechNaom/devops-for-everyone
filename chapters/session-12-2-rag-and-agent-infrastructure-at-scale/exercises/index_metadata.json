@@ -1,0 +1,26 @@
+{
+  "as_of": "2026-08-06T09:00:00Z",
+  "collections": [
+    {
+      "collection": "billing",
+      "doc_count": 214,
+      "last_reindexed": "2026-07-14T09:00:00Z",
+      "source_hash": "b17a2f9c8e4d1a06",
+      "freshness_sla_hours": 24
+    },
+    {
+      "collection": "product",
+      "doc_count": 587,
+      "last_reindexed": "2026-08-06T03:00:00Z",
+      "source_hash": "d94c1b7e2f0a5391",
+      "freshness_sla_hours": 24
+    },
+    {
+      "collection": "legal",
+      "doc_count": 132,
+      "last_reindexed": "2026-08-06T02:15:00Z",
+      "source_hash": "5e6f8a1c3d9b0472",
+      "freshness_sla_hours": 24
+    }
+  ]
+}

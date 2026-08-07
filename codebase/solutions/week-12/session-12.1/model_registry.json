@@ -1,0 +1,17 @@
+{
+  "company": "atlas-freight",
+  "registry": [
+    {"model_id": "eta-predictor",             "name": "ETA Predictor",              "stage": "production", "training_run_id": "run-2026-01-05-eta-v4",   "promoted_date": "2026-01-05", "last_validated_date": "2026-01-05"},
+    {"model_id": "route-optimizer",           "name": "Route Optimizer",            "stage": "production", "training_run_id": "run-2026-06-20-route-v2", "promoted_date": "2026-06-20", "last_validated_date": "2026-07-15"},
+    {"model_id": "fraud-risk-scorer",         "name": "Fraud Risk Scorer",          "stage": "production", "training_run_id": null,                      "promoted_date": "2026-03-01", "last_validated_date": "2026-03-01"},
+    {"model_id": "warehouse-demand-forecaster","name": "Warehouse Demand Forecaster","stage": "staging",    "training_run_id": "run-2026-07-01-wdf-v1",   "promoted_date": null,         "last_validated_date": null},
+    {"model_id": "driver-eta-classifier",     "name": "Driver ETA Classifier",      "stage": "candidate",  "training_run_id": "run-2026-07-28-dec-v1",   "promoted_date": null,         "last_validated_date": null},
+    {"model_id": "package-damage-detector",   "name": "Package Damage Detector",    "stage": "production", "training_run_id": "run-2026-05-10-pdd-v3",   "promoted_date": "2026-05-10", "last_validated_date": "2026-07-20"},
+    {"model_id": "legacy-pricing-model",      "name": "Legacy Pricing Model",       "stage": "deprecated", "training_run_id": "run-2025-11-01-price-v1", "promoted_date": "2025-11-01", "last_validated_date": "2025-11-01"},
+    {"model_id": "old-route-model-v1",        "name": "Old Route Model v1",         "stage": "retired",    "training_run_id": "run-2025-06-01-route-v1", "promoted_date": "2025-06-01", "last_validated_date": "2025-06-01"},
+    {"model_id": "warehouse-slot-predictor",  "name": "Warehouse Slot Predictor",   "stage": "experiment", "training_run_id": null,                      "promoted_date": null,         "last_validated_date": null},
+    {"model_id": "customer-churn-model",      "name": "Customer Churn Model",       "stage": "production", "training_run_id": "run-2026-04-15-churn-v2", "promoted_date": "2026-04-15", "last_validated_date": "2026-04-20"},
+    {"model_id": "delay-risk-alerting",       "name": "Delay Risk Alerting",        "stage": "production", "training_run_id": "run-2026-07-01-delay-v1", "promoted_date": "2026-07-01", "last_validated_date": "2026-07-30"},
+    {"model_id": "inventory-reorder-model",   "name": "Inventory Reorder Model",    "stage": "staging",    "training_run_id": "run-2026-07-25-inv-v1",   "promoted_date": null,         "last_validated_date": null}
+  ]
+}

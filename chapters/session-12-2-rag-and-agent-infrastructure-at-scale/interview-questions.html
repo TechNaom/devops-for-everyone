@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 12.2: RAG & Agent Infrastructure at Scale — strong-answer, red-flag, and follow-up breakdowns on index freshness, retrieval confidence thresholds, the lumen-support incident, and agent tool-call bounding, plus a rapid-fire fill-in-the-blank review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-12-2" data-chapter-id="session-12-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 12.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: RAG &amp; Agent Infrastructure at Scale</h1>
+  <p>
+    Interviewers reach for questions like these because "we run a RAG
+    chatbot" and "I can tell you exactly why a stale index is invisible to
+    every standard health check, why 'answer anyway' is the default
+    failure mode nobody deliberately chose, and why a model can't be
+    trusted to bound its own tool-call loop" are very different claims,
+    and the gap between them shows up fast under follow-up. Each question
+    below includes what a strong answer sounds like, common red flags, and
+    a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What's structurally different about running RAG and agents in production versus a stateless LLM API call — walk through both the retrieval-index problem and the tool-call/action problem.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A stateless call has exactly one moving part — the model weights, fixed between deploys — so monitoring it is latency, error rate, and eval-based quality. A RAG system inserts a retrieval step that queries a vector index built from an external corpus, and that index is a second, independently-updated piece of state: the model can pass every quality eval and still answer confidently wrong because the retrieved context it was handed was stale or wrong, not because the model itself degraded. An agent with tool-calling access adds a third dimension — it can take actions, not just generate text, and each tool call's result can trigger another LLM call, which can trigger another tool call, so the system now has an action loop with no fixed length the way a single stateless call does. None of this exists in the stateless case, and monitoring built only for the stateless case (is the model up, is latency normal) misses all of it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating RAG as "just an LLM call with extra steps" without naming that the extra step introduces genuinely new operational state (the index) that can fail independently of the model. Also a red flag: describing agent tool-calling as just "more API calls" without naming that the loop's length isn't bounded by anything inherent to the model's own behavior.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Could a RAG system pass a full model eval suite and still be broken in production? How?" (Strong answer: yes — an eval suite tests the model's generation quality against a fixed or synthetic context; it says nothing about whether the live retrieval index the production system actually queries is current. A model eval and an index-freshness check are testing two different, independent things.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Walk through the lumen-support incident — what actually failed, what made it take 23 days to notice, and what specific signal would have caught it in under an hour?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>During a CMS migration, lumen-support's product and legal collections reindexed correctly, but billing's reindex job silently failed due to a permissions issue with the new CMS API. The chatbot kept answering billing questions from the stale, pre-migration index — including an outdated refund policy — with no drop in confidence or fluency, because nothing about hitting stale context changes how confidently a model writes. Over 23 days, against a stated 24-hour freshness SLA, the bot answered 340 billing queries from stale context, 61 of which quoted an incorrect refund amount, only discovered when a customer escalation was traced back to the bot. The signal that would have caught it in under an hour: a per-collection last_reindexed timestamp checked against the freshness SLA — that data existed the whole time, nobody was monitoring it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the fix as just "correct the CMS permissions bug" — that fixes this one incident but not the underlying gap. The real fix is the freshness monitoring itself, since any future silent reindex failure, for any reason, would reproduce the identical blind spot without it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why didn't the existing 'did the reindex job run' check catch this?" (Strong answer: that check only confirmed the job executed, not that it succeeded at actually updating the index — a job that runs and fails partway through, or fails on a permissions call, still "ran." The check needed to verify an outcome, freshness of the resulting index, not just that a process started.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What's the judgment call a retrieval confidence threshold is supposed to drive, and why does "answer anyway" end up as the default without anyone deciding it deliberately?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The judgment call is binary: below some confidence score on the retrieved context, does the system generate an answer from it anyway, or escalate/refuse — hand off to a human or ask a clarifying question instead? "Answer anyway" becomes the default because it's the path of least resistance: a pipeline with no explicit confidence check just always calls generation on whatever was retrieved, since generation itself doesn't evaluate retrieval quality, it just produces the most fluent completion it can from whatever context it's handed. Building the escalate path requires someone to add a deliberate branch — check confidence, and if it's below threshold, skip generation on that context entirely. Skipping that branch doesn't look like a decision from the outside; it just looks like the system working normally, right up until it's confidently wrong.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Saying low confidence "should just be handled" without naming that this requires an explicit code branch, not something generation does automatically. Also a red flag: not connecting this to why the failure is quiet — a confidently-worded low-confidence answer looks identical to a high-confidence one to an end user.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Is escalating on every low-confidence query always the right call?" (Strong answer: not necessarily — it depends on the cost of a wrong answer for that surface. A low-stakes FAQ bot might tolerate more answer-anyway behavior than a billing or legal surface, which is exactly the kind of per-surface criticality judgment this session's project asks you to design.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Explain how Session 11.4's infra-layer-bounding argument for prompt injection applies to agent tool-call infrastructure — what specifically should be bounded, and why can't the model be trusted to bound itself?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Session 11.4's core argument is that a model can't be trusted to defend itself against prompt injection — the defense has to live at the infrastructure layer, bounding what the model and its tools are allowed to do, independent of the model's own in-the-moment judgment. Applied to agent infrastructure, this becomes bounding how much an agent is allowed to do, not just what: a maximum tool-call depth per user turn (e.g., 12 calls), an egress allowlist restricting which external endpoints a tool call can reach, and a per-session cost ceiling enforced by the gateway layer. None of these three depend on the model recognizing it's in a runaway loop, because a model that's already looping is the same model being asked to notice the loop — that's not a mechanism you can rely on. The bounds have to be enforced by something outside the model's own reasoning entirely.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing "a better system prompt telling the agent to recognize loops and stop" as the fix — this is exactly the model-self-defense approach Session 11.4 argues doesn't work, now applied to a different failure mode.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Where does an egress allowlist actually get enforced, and why does that matter?" (Strong answer: at the LLM gateway/routing layer, Session 9.5's territory — every tool call passes through it regardless of which agent or feature initiated it, so enforcing the allowlist there means an injected instruction trying to direct a tool call at an attacker-controlled endpoint fails at the network layer, before the request ever leaves, regardless of what the model asked for.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> How would you decide where to set a tool-call depth limit for a production agent, and what goes wrong if you pick a number without reference to real usage data?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Profile actual legitimate agent sessions first — what does the distribution of tool-call depth look like for real, successful tasks this agent handles — and set the limit meaningfully above the 95th- or 99th-percentile legitimate depth. That way the limit catches genuine runaway behavior (which typically blows far past any reasonable legitimate depth) without regularly truncating normal, longer-than-average tasks. Picking a number that "feels safe" without that baseline is a guess: set it too low and legitimate multi-step workflows start failing partway through; set it too high and it stops functioning as a meaningful bound at all.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing a single fixed number (like 12) as a universal default without acknowledging it needs to be validated against the specific agent's real usage pattern — a support-triage agent and a complex multi-step research agent can have very different legitimate depth distributions.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"A legitimate workflow needs 20 sequential tool calls but your limit is 12. What do you do?" (Strong answer: this is a real signal that the limit was set below what legitimate usage requires — go back to the baseline data, confirm the 20-call workflow really is legitimate and not itself a sign of an inefficient tool design, and raise the limit to sit meaningfully above the validated legitimate distribution rather than lowering the workflow's needs to fit an arbitrary number.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A RAG system can pass
+      every model-quality eval and still answer confidently wrong because
+      the __________, not the model, was stale.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="retrieved context,context,index" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> "Answer anyway" is the
+      default failure mode because it requires no extra __________ — it's
+      the path of least resistance.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="code" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> lumen-support's root
+      cause took under an hour to find once someone checked
+      __________ timestamps that had been available the whole time.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="freshness,last_reindexed,reindex" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A model can't be
+      trusted to bound its own runaway behavior any more than it can be
+      trusted to recognize its own __________.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="injected instructions,prompt injection,injection" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Tool-call depth limits,
+      egress allowlists, and cost ceilings should all be enforced
+      independent of the model's own __________.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="judgment,reasoning" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through index freshness, retrieval confidence thresholds, the lumen-support incident, and agent tool-call bounding in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers listening for this material want the actual mechanism (why a stale index doesn't change a model's confident tone, why "answer anyway" is the default without anyone choosing it, why a tool-call limit needs a real usage baseline), not just "we monitor our RAG pipeline" &mdash; always be ready to name a specific worked number, the way this session's 23-day and 340/61 figures do.</li>
+    <li>Pair this set with Session 11.4's prompt-injection questions, since this session's agent-bounding material builds directly on that infra-layer-bounding argument.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-12-3-fine-tuning-pipelines-in-production/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>
