@@ -155,7 +155,13 @@ That's the throughline distinguishing this from a generic DevOps bootcamp.
 
 ## Status
 
-Not yet built — this is the planning document. Next step: build Week 1
-content (markdown chapters + quizzes + exercises + solutions), then UI
-conversion into the site template, matching the exact process used for
-`genai-for-everyone`.
+All 13 weeks (78 sessions) built: lesson, quiz, exercises, project, and
+interview questions for every session, converted into the site template.
+The 13-week arc — foundations through capstone — is complete.
+
+Known gap: the per-week roll-up files referenced by `examPath` in
+`assets/chapters-data.js` (`assessments/written-exams/week-NN-exam.md`)
+and `assessments/interview-questions/week-NN-interview-qs.md` were never
+built for any week — per-session `interview-questions.html` covers that
+material instead, but the roll-up files themselves are empty directories
+across all 13 weeks, not just Week 13.

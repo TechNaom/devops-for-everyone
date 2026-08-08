@@ -530,12 +530,42 @@ window.GFE_MODULES = [
     title: "Week 13 — Capstone, Case Studies & Career Prep",
     examPath: "assessments/written-exams/week-13-exam.md",
     chapters: [
-      { id: "session-13-1", num: "13.1", title: "Capstone Kickoff", path: null, subtopics: [] },
-      { id: "session-13-2", num: "13.2", title: "Real-World Case Study Day I", path: null, subtopics: [] },
-      { id: "session-13-3", num: "13.3", title: "Capstone Build Day I", path: null, subtopics: [] },
-      { id: "session-13-4", num: "13.4", title: "Real-World Case Study Day II + Capstone Build Day II", path: null, subtopics: [] },
-      { id: "session-13-5", num: "13.5", title: "Mock Technical & System-Design Interviews (AI Architect Track)", path: null, subtopics: [] },
-      { id: "session-13-6", num: "13.6", title: "Capstone Demo Day & Program Wrap", path: null, subtopics: [] }
+      { id: "session-13-1", num: "13.1", title: "Capstone Kickoff", path: "chapters/session-13-1-capstone-kickoff/lesson.html", subtopics: [
+        { id: "real-scope", title: "Why Capstones Need a Real Scope, Not a Cool Idea" },
+        { id: "corvus-desk-brief", title: "The corvus-desk Brief" },
+        { id: "milestones", title: "The Four Milestones and the Definition of Done" },
+        { id: "wave-9", title: "The Failure Mode — the wave-9 Cohort That Scoped Nothing" }
+      ] },
+      { id: "session-13-2", num: "13.2", title: "Real-World Case Study Day I", path: "chapters/session-13-2-real-world-case-study-day-i/lesson.html", subtopics: [
+        { id: "reading-case-studies", title: "How to Read a Case Study Like an Interviewer Would" },
+        { id: "halcyon-incident", title: "Case Study — halcyon-retail's Flash-Sale Autoscaling Failure" },
+        { id: "root-cause", title: "Naming the Root Cause, Not Just the Symptom" },
+        { id: "the-fix", title: "The Fix, and What It Generalizes To" }
+      ] },
+      { id: "session-13-3", num: "13.3", title: "Capstone Build Day I", path: "chapters/session-13-3-capstone-build-day-i/lesson.html", subtopics: [
+        { id: "build-day", title: "What a Build Day Actually Means" },
+        { id: "m1-reference-build", title: "M1 Reference Build — Core Service, Provisioned and Deployed" },
+        { id: "m2-reference-build", title: "M2 Reference Build — Agent Tool-Use, Bounded" },
+        { id: "skipped-gitops", title: "The Failure Mode — a Corvus-Desk Team That Skipped the Discipline" }
+      ] },
+      { id: "session-13-4", num: "13.4", title: "Real-World Case Study Day II + Capstone Build Day II", path: "chapters/session-13-4-real-world-case-study-day-ii-and-capstone-build-day-ii/lesson.html", subtopics: [
+        { id: "meridian-incident", title: "Case Study — meridian-health's Nine-Day Stale Index" },
+        { id: "the-fix", title: "The Fix, and Why It's an Observability Problem First" },
+        { id: "m3-observability-security", title: "corvus-desk's M3 — Observability and Security" },
+        { id: "m3-cost-attribution", title: "corvus-desk's M3 — Cost Attribution, Worked" }
+      ] },
+      { id: "session-13-5", num: "13.5", title: "Mock Technical & System-Design Interviews (AI Architect Track)", path: "chapters/session-13-5-mock-technical-and-system-design-interviews/lesson.html", subtopics: [
+        { id: "what-it-tests", title: "What an AI Architect Interview Actually Tests" },
+        { id: "system-design-structure", title: "The System-Design Interview Structure" },
+        { id: "behavioral", title: "Behavioral Questions for This Track" },
+        { id: "worked-walkthrough", title: "A Worked Mock Walkthrough" }
+      ] },
+      { id: "session-13-6", num: "13.6", title: "Capstone Demo Day & Program Wrap", path: "chapters/session-13-6-capstone-demo-day-and-program-wrap/lesson.html", subtopics: [
+        { id: "m4-eval-gate", title: "M4 — Eval Gate and Canary, the Reference Build" },
+        { id: "demo-day", title: "Demo Day, Structured" },
+        { id: "done-rubric", title: "The \"Done\" Rubric" },
+        { id: "retro-and-close", title: "The Retro, and Closing the 13-Week Arc" }
+      ] }
     ]
   }
 ];
