@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 13.6: build a done rubric checker that flags unchecked items with no diagnosis, checked items with no evidence, and rubric items with no week reference.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-6" data-chapter-id="session-13-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.6 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a "Done" Rubric Checker</h1>
+  <p>
+    This chapter's whole point is that "done" is a checklist backed by
+    evidence, not a feeling — and a checked box with no evidence is a
+    claim, not a verified fact. You've been handed
+    <code>capstone_status.json</code> &mdash; corvus-desk's own M1&ndash;M4
+    rubric status, 10 items. Your job is to complete a small Python
+    script that flags three specific things this chapter's Sub-topic 3
+    was built entirely around: unchecked items with no diagnosis, checked
+    items with no evidence, and items missing a week reference.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real project-tracking tool is required for this exercise &mdash;
+    everything runs against one local JSON file with stdlib-only Python,
+    exactly like Session 12.1's registry-auditor exercise. You'll need
+    Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="capstone_status.json">capstone_status.json (given &mdash; don't edit)</a>
+    <a href="rubric_checker.py">rubric_checker.py (the file you complete)</a>
+    <a href="solution/rubric_checker.py">solution/rubric_checker.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the status report first, by eye</h3>
+    <p>
+      Before touching <code>rubric_checker.py</code>, open
+      <code>capstone_status.json</code>. There are 10 rubric items across
+      M1&ndash;M4 plus the demo. By hand, predict which items you think
+      are flagged and why &mdash; pay close attention to
+      <code>M3 cost attribution == 100%</code>, which is unchecked but
+      shouldn't be flagged the same way as the others.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_unchecked_without_diagnosis</code></h3>
+    <p>
+      Flag an item if <code>checked</code> is <code>false</code> AND
+      <code>diagnosis</code> is an empty string. An unchecked item WITH a
+      real diagnosis (like the cost-attribution item) should NOT be
+      flagged here.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>find_checked_without_evidence</code> and <code>find_missing_week_reference</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two-independent-checks.txt</span>
+      </div>
+      <pre><code>find_checked_without_evidence(rubric):
+  flag an item if checked == True AND evidence == ""
+
+find_missing_week_reference(rubric):
+  flag an item if week is None
+
+These are INDEPENDENT checks -- an item can trip one, two, all three,
+or none. Don't short-circuit one based on another.</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>audit_rubric</code> and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile rubric_checker.py
+python rubric_checker.py capstone_status.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print all three flagged lists, followed by a total
+      flagged-issue count &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate argues the checker is being too harsh on
+      <code>M3 cost attribution == 100%</code> &mdash; "it's unchecked,
+      just flag it like the others, don't special-case it because it has
+      a diagnosis." Using this chapter's Sub-topic 3 reasoning, explain
+      concretely why an unchecked item with a real, specific diagnosis is
+      meaningfully different from an unchecked item with an empty one,
+      and what information would be lost if the checker treated them
+      identically.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "check if this rubric is complete" gets you exactly the wrong shortcut this exercise's debug task warns about &mdash; treating every unchecked box the same regardless of whether it has a real diagnosis attached. A good prompt has to specify that a diagnosed unchecked item is a legitimately different (and better) state than an undiagnosed one.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that audits a capstone status rubric for unverified or undiagnosed items..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it correctly NOT flag an unchecked
+        item that has a real diagnosis, does it check evidence
+        independently of the checked/unchecked status, and does it keep
+        all three checks fully independent? That comparison is the real
+        test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reads `capstone_status.json`
+-- a list of rubric-item dicts, each with `item` (string), `week`
+(string or null), `checked` (bool), `evidence` (string, may be empty),
+and `diagnosis` (string, may be empty).
+
+Implement three INDEPENDENT check functions:
+
+1. `find_unchecked_without_diagnosis(rubric)`: flag an item if
+   checked == False AND diagnosis == "". Do NOT flag an unchecked item
+   that HAS a non-empty diagnosis -- that's a legitimately different,
+   better state (an honestly-tracked gap, not an ignored one).
+
+2. `find_checked_without_evidence(rubric)`: flag an item if
+   checked == True AND evidence == "". A checked box needs a
+   verifiable trace, not just an assertion.
+
+3. `find_missing_week_reference(rubric)`: flag an item if week is
+   None.
+
+Then implement `audit_rubric(rubric)` that calls all three and
+returns {"unchecked_without_diagnosis": [...], "checked_without_evidence":
+[...], "missing_week_reference": [...]} -- a thin combinator. Print a
+report showing all three lists plus a total flagged-issue count.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all four
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/rubric_checker.py">solution/rubric_checker.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every flagged case.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

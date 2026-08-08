@@ -1,0 +1,20 @@
+{
+  "source": "corvus-desk-manifests (GitOps repo, overlays/production)",
+  "declared": [
+    {
+      "deployment_name": "corvus-retrieval-svc",
+      "image": "corvus-desk/retrieval:1.4.0",
+      "env": {"LOG_LEVEL": "info", "MAX_CONTEXT_TOKENS": "4096"}
+    },
+    {
+      "deployment_name": "corvus-tool-gateway",
+      "image": "corvus-desk/tool-gateway:1.1.0",
+      "env": {"ALLOWED_TOOLS": "get_account_status"}
+    },
+    {
+      "deployment_name": "corvus-cost-reporter",
+      "image": "corvus-desk/cost-reporter:1.0.0",
+      "env": {"REPORT_INTERVAL_MIN": "15"}
+    }
+  ]
+}

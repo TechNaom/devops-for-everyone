@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.1 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 13.1: Capstone Kickoff — strong-answer, red-flag, and follow-up breakdowns on scoping an AI-platform project, the corvus-desk brief, and the wave-9 scoping failure, plus a rapid-fire review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-1" data-chapter-id="session-13-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.1 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Capstone Kickoff</h1>
+  <p>
+    Interviewers ask questions like these because "I built an AI
+    platform" and "I can tell you exactly what I scoped in, what I cut,
+    and why" are very different claims — and a candidate who only has the
+    first one runs out of answer after one follow-up. Each question below
+    includes what a strong answer sounds like, common red flags, and a
+    natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk me through how you'd scope an ambiguous "build an AI platform" request into an actual project.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Start by treating "build an AI platform" as a category, not a project — it has no boundary, no rubric, and no answer to "what did you actually build." Turn it into a project by writing a scope brief that answers four questions: who is this for and what's their actual pain point, what's the minimum feature set that solves that pain point, what does "done" look like as a checkable rubric rather than a feeling, and what's explicitly out of scope, named out loud. For corvus-desk, that meant: corvus-labs support agents, a RAG-plus-tool-use assistant that drafts (never sends) replies, a rubric with numeric acceptance bars per milestone, and an explicit cut list (no auto-send, no multi-language, no from-scratch fine-tuning, internal tool only).</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to technology choices ("I'd use a vector database and Kubernetes") without first defining who the users are and what "done" means. Also a red flag: describing scope only in terms of what's included, with no mention of what was deliberately excluded.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How do you know when a rubric item is 'checkable' versus just a feeling?" (Strong answer: a checkable acceptance bar has a number and a way to measure it — e.g. "retrieval recall@5 ≥ 0.8 on a fixed golden set," not "the retrieval feels pretty good.")</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> What belongs in an explicit out-of-scope list, and why does naming it matter as much as naming what's in scope?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An out-of-scope list should name the features that are plausible, tempting, and adjacent to the actual problem — the ones a stakeholder or teammate might quietly assume are coming unless someone says otherwise. For corvus-desk that's auto-sending replies, multi-language support, a from-scratch fine-tuning pipeline, and a public-facing surface — each one a reasonable-sounding feature that would have eaten the build budget without addressing the actual pain point (agents spending 6 minutes per ticket finding context). Naming it out loud matters because an unscoped project doesn't fail by having nothing built — it fails by having everything partially built, because nobody drew a line anyone could point back to when a "just one more thing" request showed up mid-build.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "out of scope" as an afterthought rather than a first-class part of the brief, or being unable to name a single concrete thing that was cut from a past project.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What do you do when a stakeholder pushes back on something you scoped out?" (Strong answer: revisit it explicitly against the rubric and the time budget, and if it goes back in, something else has to come out — scope isn't fixed forever, but it should never grow silently.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> A capstone/project team tried to do too much and shipped nothing demoable. What specifically went wrong, and how would you have caught it earlier?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>This is exactly the wave-9 cohort's failure: six learners attempted five different retrieval strategies, a from-scratch fine-tuning pipeline, and a public demo site, with no scope brief and no cut list. By the end of the build sessions they had a partially working pipeline, no deployed service, no observability, and a fine-tuning script that never completed a training run — zero of six had anything runnable at demo day. The specific, nameable failure was breadth chosen over depth with no explicit cut list — not a skills gap, since every learner had passed the material leading up to it. It would have been caught early by requiring a one-page scope brief with a named out-of-scope list before any build work started, and by checking progress against numeric milestone acceptance bars rather than "how much have we tried" partway through.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Blaming the failure on lack of time or skill without naming the actual structural gap (no scope brief, no cut list, breadth over depth), or concluding the fix is "work harder" rather than "scope narrower and finish."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Isn't cutting scope just doing less — doesn't it undersell what you know?" (Strong answer: no — a finished, deployed, observable, single-strategy build demonstrates you can close a loop from idea to running infrastructure, which is stronger interview signal than five unfinished ones that only prove you can start things.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Describe corvus-desk's architecture and how it maps to the infrastructure layers a real AI platform needs.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>corvus-desk is an internal support-ticket assistant for a 200-person SaaS company: it retrieves relevant docs and ticket history (RAG), calls a live account-status tool, and drafts a reply for human review — never auto-sending. Architecturally that maps directly onto the stack this program builds week by week: a containerized retrieval/serving service (Week 4), deployed to an autoscaled Kubernetes cluster (Weeks 5–6) provisioned via Infrastructure as Code (Week 7) and released through GitOps (Week 8), sitting behind a gateway with landing-zone-style account structure (Week 9), instrumented with real SLOs and dashboards (Week 10), secured with vault-based secrets and infrastructure-layer prompt-injection defenses with cost attribution (Week 11), and governed by eval gates and canary promotion (Week 12). The point of the capstone is proving you can integrate all of those layers into one coherent, running system, not that you learned each one in isolation.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing corvus-desk as "just a chatbot," or being unable to explain why any single layer (e.g. IaC, or the eval gate) is actually necessary rather than a nice-to-have.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why does it matter that replies are drafted for human review instead of auto-sent?" (Strong answer: it bounds the blast radius of a bad retrieval or a hallucinated account fact — a human catches it before a customer ever sees it, which is a deliberate scope decision, not a limitation of the technology.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> How do you decide a milestone's acceptance criteria so it's checkable and not just a feeling?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An acceptance criterion needs a number and a fixed way to measure it against the same input every time. corvus-desk's M1 milestone isn't "retrieval works well" — it's "retrieval recall@5 ≥ 0.8 on a fixed 15-query golden set, and a fresh terraform apply plus GitOps sync reproduces the whole environment from a clean state." M2 isn't "the agent uses tools correctly" — it's "10 scenario prompts each correctly incorporate the tool result, with zero out-of-allowlist tool-call attempts." The pattern is: pick a fixed test set or scenario list up front, define the pass bar as a number before you build (not after, when you're tempted to grade on a curve against whatever you happened to ship), and make the check something you can literally run and read a result from.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Acceptance criteria phrased as adjectives ("fast," "reliable," "good retrieval") with no attached number or fixed test set, or criteria that get quietly redefined after the build to match whatever got shipped.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What do you do if you can't hit the number you set?" (Strong answer: treat it as real signal — either the implementation has a real gap worth fixing, or the bar itself was set wrong and should be revised deliberately and documented, not silently ignored.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> corvus-desk's assistant
+      calls a live <code>____</code> tool but only drafts, never sends,
+      replies.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="account status,account-status" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> M2's acceptance bar
+      requires zero out-of-<code>____</code> tool-call attempts.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="allowlist" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> corvus-labs fields
+      roughly <code>____</code> support tickets a week.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="1400,1,400" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> M4's demo script must
+      cover problem, architecture, a walkthrough, and one real
+      <code>____</code> you'd revisit with more time.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="trade-off,tradeoff" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> The wave-9 failure was
+      breadth chosen over depth with no explicit <code>____</code> list.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="cut" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through scoping an AI-platform project, corvus-desk's architecture, and its milestone rubric in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers want to hear a specific, numeric rubric and a specific thing you cut, not a generic "we prioritized based on impact" line — always have one concrete cut ready to defend.</li>
+    <li>Pair this set with Session 13.5's mock system-design interviews next, since defending a scoped build under follow-up is exactly what that session rehearses directly.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-13-2-real-world-case-study-day-i/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

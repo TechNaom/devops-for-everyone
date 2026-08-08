@@ -1,0 +1,15 @@
+{
+  "capstone": "corvus-desk",
+  "rubric": [
+    {"item": "M1 recall@5 >= 0.8",              "week": "4,7,8", "checked": true,  "evidence": "0.87 on 15-query golden set", "diagnosis": ""},
+    {"item": "M1 reproducible from clean state", "week": "7,8",   "checked": true,  "evidence": "", "diagnosis": ""},
+    {"item": "M2 tool-call allowlist enforced",  "week": "11.4",  "checked": true,  "evidence": "dispatch_tool_call gateway check, adversarial test passed", "diagnosis": ""},
+    {"item": "M2 zero out-of-allowlist calls",   "week": "11.4",  "checked": false, "evidence": "", "diagnosis": ""},
+    {"item": "M3 one real SLO with alert",       "week": "10",    "checked": true,  "evidence": "freshness alert wired at 6h threshold", "diagnosis": ""},
+    {"item": "M3 secrets in vault",              "week": "11",    "checked": true,  "evidence": "", "diagnosis": ""},
+    {"item": "M3 cost attribution == 100%",      "week": "11",    "checked": false, "evidence": "", "diagnosis": "87.5% attributed; batch-job gap traced to service-account auth, fix in progress"},
+    {"item": "M4 eval gate blocks regression",   "week": "12",    "checked": true,  "evidence": "dry run with a deliberately regressed candidate was blocked", "diagnosis": ""},
+    {"item": "M4 canary plan documented",        "week": null,    "checked": true,  "evidence": "see project/canary-plan.md", "diagnosis": ""},
+    {"item": "Demo structured and timed",        "week": "13.5",  "checked": false, "evidence": "", "diagnosis": ""}
+  ]
+}

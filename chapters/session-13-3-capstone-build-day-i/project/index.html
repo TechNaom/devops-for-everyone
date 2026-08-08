@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.3 Project: Build Your Own M1/M2 — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 13.3 — build your own capstone's M1 (core service) and M2 (bounded agent tool-use) milestones, verified against corvus-desk's reference build and reproducibility test.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.3 Project</span>
+    <span class="reading-time">Multi-hour build + written report</span>
+  </div>
+  <h1>Build Your Own M1/M2</h1>
+  <p>
+    The Pro-path build for this session: this is where your capstone
+    becomes something that actually runs. Build M1 (a containerized
+    service, provisioned via IaC, deployed via GitOps) and M2 (a bounded
+    agent tool-use layer, if your capstone includes one), then verify
+    both against the exact acceptance bars and reproducibility test this
+    chapter's reference build was held to.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given a GitOps source of truth and a live cluster,
+                flag WHERE they disagree -- drift, orphaned pods,
+                undeployed declarations.
+This project:   build the service, the IaC, the GitOps config, and the
+                tool-use layer in the first place -- then actually run
+                the "delete everything and rebuild from a clean state"
+                test the failed team in this chapter never ran until
+                it was too late.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> first, build M1 and M2 for
+    your own capstone (or corvus-desk, following the reference build),
+    then fill in every placeholder in
+    <a href="m1-m2-build-worksheet.md">m1-m2-build-worksheet.md</a> with
+    what you actually built and tested, and compare against
+    <a href="m1-m2-build-solution.md">m1-m2-build-solution.md</a>.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="m1-m2-build-worksheet.md">m1-m2-build-worksheet.md (the file you complete)</a>
+    <a href="m1-m2-build-solution.md">m1-m2-build-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to build and verify</h2>
+  <ul>
+    <li><strong>M1's four artifacts</strong>: a multi-stage, non-root Dockerfile; an IaC module provisioning your infrastructure with cost-attribution tags; Kubernetes manifests; a GitOps configuration with self-healing sync.</li>
+    <li><strong>M1's acceptance bar, actually run</strong>: retrieval recall@5 &ge; 0.8 on a real golden set, and the "delete everything, rebuild from a clean state" reproducibility test actually executed, not just assumed.</li>
+    <li><strong>M2's tool-use layer</strong>, if your capstone includes one: an allowlist enforced at an infrastructure choke point, proven under at least one adversarial scenario prompt.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Deliberately construct one adversarial prompt designed to induce an out-of-allowlist tool call, and document exactly what happened when you ran it.</li>
+    <li>Tear down and rebuild a real environment (not staging simulated in your head — an actual `terraform destroy` / rebuild cycle) and record how long it took and whether anything required a manual step.</li>
+    <li>Find one place your build made a different choice than this chapter's reference build, and write down the trade-off you're making, not just the choice.</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues the reproducibility test is unnecessary busywork
+      for a capstone that's never actually going to run in front of real
+      customers — "we know it's reproducible, we wrote the Terraform
+      ourselves." Using this chapter's Sub-topic 4 reasoning, explain
+      concretely why "we know it's reproducible" and "we tested that it's
+      reproducible" are different claims, and what specifically the
+      failed team in this chapter believed right up until they tried to
+      prove it.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant to "write the Terraform and Kubernetes manifests for my service" and getting back plausible-looking YAML that was never actually tested against a real cluster &mdash; which is exactly as unverified as the reference build would have been without the destroy-and-rebuild test. A useful prompt has to ask the assistant to help you design the verification step, not just generate the config.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Help me design a Terraform + GitOps setup for my capstone service, and a real test that proves it's reproducible from a clean state..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it produces against this project's own
+        `m1-m2-build-solution.md` &mdash; does it propose a concrete,
+        runnable reproducibility test (not just "make sure it's
+        reproducible"), does it push for infrastructure-layer tool-call
+        enforcement rather than prompt-only instructions, and does it
+        treat cost-attribution tagging as a provisioning-time decision?
+        That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I'm building M1 and M2 of my AI-platform capstone: a containerized
+service [describe what it does], deployed to Kubernetes, provisioned
+via Terraform, released via GitOps (ArgoCD or Flux).
+
+Help me with:
+1. A multi-stage, non-root Dockerfile for my service.
+2. A Terraform module provisioning the cluster/node pool/namespace,
+   with cost-attribution tags applied in the SAME resource block as
+   provisioning, not added later.
+3. Kubernetes manifests (Deployment, Service, HPA) -- ask me what
+   metric my HPA should actually scale on given my workload's real
+   resource constraint, don't default to CPU without justification.
+4. A GitOps Application manifest with automated, self-healing sync.
+5. Most importantly: design the actual TEST I should run to prove
+   this is reproducible from a clean state -- a real sequence of
+   commands (destroy, then terraform apply + GitOps sync) I can
+   execute and observe, not just a description of what "reproducible"
+   means.
+
+If I'm also building a tool-use layer: help me design the allowlist
+enforcement so it happens at a single infrastructure choke point the
+model cannot bypass, and suggest one adversarial test prompt that
+would try to induce a disallowed tool call, so I can confirm the
+enforcement actually holds.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Auditing a cluster against a GitOps source of truth that already
+      exists is Core-path knowledge. Actually building a service, its
+      infrastructure, and its tool-use enforcement, then proving &mdash;
+      not assuming &mdash; that it's reproducible and that its
+      enforcement holds under an adversarial prompt, is the
+      architect-level judgment this project is built to teach. Every team
+      that skips the "actually run the test" step tends to discover the
+      gap at the worst possible moment, exactly like Sub-topic 4's
+      worked failure.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

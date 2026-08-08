@@ -1,0 +1,91 @@
+{
+  "program": "devops-for-everyone capstone week",
+  "briefs": [
+    {
+      "brief_id": "brief-corvus-desk",
+      "author": "reference",
+      "problem_statement": "corvus-labs support agents spend ~6 minutes per ticket finding the right doc and account facts before drafting a reply.",
+      "users": "corvus-labs support agents (internal tool)",
+      "in_scope": [
+        "RAG over internal docs + ticket history",
+        "account-status tool call",
+        "human-reviewed draft replies"
+      ],
+      "out_of_scope": [
+        "auto-sending replies",
+        "multi-language support",
+        "from-scratch fine-tuning",
+        "public customer-facing surface"
+      ],
+      "milestones": [
+        "M1",
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "rubric": [
+        "retrieval recall@5 >= 0.8 on a 15-query golden set",
+        "zero out-of-allowlist tool calls across 10 scenario prompts",
+        "1 SLO with a real alerting rule attached",
+        "eval gate blocks 100% of deliberately regressed candidates in a dry run"
+      ]
+    },
+    {
+      "brief_id": "brief-wave9-replay",
+      "author": "learner-a",
+      "problem_statement": "Build a full multi-tenant AI platform with fine-tuning and five retrieval strategies.",
+      "users": "internal team",
+      "in_scope": [
+        "5 retrieval strategies",
+        "custom eval framework",
+        "fine-tuning pipeline",
+        "public demo site"
+      ],
+      "out_of_scope": [],
+      "milestones": [
+        "M1"
+      ],
+      "rubric": [
+        "retrieval feels good",
+        "fine-tuning works well",
+        "demo looks impressive"
+      ]
+    },
+    {
+      "brief_id": "brief-glossy-dashboard",
+      "author": "learner-b",
+      "problem_statement": "Build a cost dashboard for a shared GPU cluster.",
+      "users": "platform team leads",
+      "in_scope": [
+        "cost dashboard",
+        "per-team attribution"
+      ],
+      "out_of_scope": [
+        "real-time alerting",
+        "multi-cloud support"
+      ],
+      "milestones": [],
+      "rubric": [
+        "100% of a sample token-usage log attributed to a team, no unknown bucket",
+        "dashboard loads in under 2 seconds"
+      ]
+    },
+    {
+      "brief_id": "brief-half-baked",
+      "author": "learner-c",
+      "problem_statement": "",
+      "users": "someone, probably support",
+      "in_scope": [
+        "a chatbot"
+      ],
+      "out_of_scope": [],
+      "milestones": [
+        "M1",
+        "M4"
+      ],
+      "rubric": [
+        "it works"
+      ]
+    }
+  ]
+}

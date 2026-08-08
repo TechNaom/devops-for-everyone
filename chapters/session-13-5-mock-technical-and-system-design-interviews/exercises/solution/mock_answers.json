@@ -1,0 +1,30 @@
+{
+  "candidate": "self-review",
+  "answers": [
+    {
+      "id": "a1",
+      "question_id": "q-autoscaling",
+      "text": "I'd scale on GPU memory utilization instead of CPU, set an 80% threshold, and add pre-warming for known events. If we didn't, a cascading OOM crash could take down the service like it did for halcyon-retail."
+    },
+    {
+      "id": "a2",
+      "question_id": "q-reproducibility",
+      "text": "We'd use Terraform and GitOps to keep things consistent and avoid problems."
+    },
+    {
+      "id": "a3",
+      "question_id": "q-cost-attribution",
+      "text": "Our attribution rate needs to be 100%, not just mostly done, because unattributed batch job requests instead of per-user tokens would create a blind spot."
+    },
+    {
+      "id": "a4",
+      "question_id": "q-tool-enforcement",
+      "text": "The gateway blocks any disallowed tool call before it executes, rather than trusting the prompt alone, so an injection attempt can't cause an unauthorized action."
+    },
+    {
+      "id": "a5",
+      "question_id": "q-freshness-slo",
+      "text": "Good monitoring helps a lot."
+    }
+  ]
+}

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.6 Capstone Demo Day &amp; Program Wrap — DevOps for Everyone</title>
+<meta name="description" content="corvus-desk's M4 eval gate and canary plan, a structured demo-day format, the full done rubric spanning M1-M4, a blameless retro on a success, and closing remarks tying the full 13-week arc together.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.6</span>
+    <span class="badge-difficulty">Capstone finale</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Capstone Demo Day &amp; Program Wrap</h1>
+  <p><em>This is the last session of a 78-session program. It closes M4 &mdash; corvus-desk's MLOps lifecycle loop &mdash; runs an actual structured demo day, checks the whole build against a "done" rubric spanning all thirteen weeks, and closes with a retro applying Session 1.5's blameless discipline to a success instead of a failure.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#m4-eval-gate">1. M4 &mdash; Eval Gate and Canary, the Reference Build</a>
+    <a href="#demo-day">2. Demo Day, Structured</a>
+    <a href="#done-rubric">3. The "Done" Rubric</a>
+    <a href="#retro-and-close">4. The Retro, and Closing the 13-Week Arc</a>
+  </nav>
+
+  <div class="hook">
+    Twelve weeks of DevOps fundamentals, one week of scoping, building,
+    observing, and securing a real capstone &mdash; and the last thing
+    left is proving it, on a timer, in front of an audience, then being
+    honest about what you'd do differently. This chapter is the eval
+    gate that closes the MLOps loop, the demo structure, the full "done"
+    rubric, and the retro that closes the entire 13-week arc.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="m4-eval-gate">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. M4 &mdash; Eval Gate and Canary, the Reference Build</h2>
+
+    <p>
+      M1 through M3 got corvus-desk running, observable, secured, and
+      cost-attributed. M4 closes the loop this program's Week 12 material
+      argued was non-negotiable: a model or prompt-version change to
+      corvus-desk cannot promote to production without passing an
+      explicit eval gate, the same discipline Session 12.1's
+      atlas-freight incident argued for and Session 12.4 built out in
+      full.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">eval_gate.py (excerpt)</span>
+      </div>
+      <pre><code>def eval_gate(candidate_recall_at_5: float, champion_recall_at_5: float,
+              min_absolute: float = 0.8, max_regression: float = 0.02) -> bool:
+    if candidate_recall_at_5 < min_absolute:
+        return False  # fails the absolute floor, regardless of champion comparison
+    if champion_recall_at_5 - candidate_recall_at_5 > max_regression:
+        return False  # regressed too far versus the current champion, even if above floor
+    return True</code></pre>
+    </div>
+
+    <p>
+      Two independent conditions, not one &mdash; a candidate has to
+      clear an absolute floor (0.8, M1's own bar) <em>and</em> not
+      regress too far from the current champion (more than a 2-point
+      drop), the same two-part gate logic Session 12.3's
+      <code>ferrovia</code> failure showed the cost of skipping: an
+      aggregate pass rate can hide a real regression on the metric that
+      matters, so the gate checks the metric directly, not a rolled-up
+      average.
+    </p>
+
+    <p>
+      corvus-desk's M4 acceptance bar (Session 13.1): a deliberately
+      regressed retrieval candidate is caught and blocked by the eval
+      gate in a dry run. The canary plan doesn't need a second live model
+      version actually deployed to satisfy this bar &mdash; a documented
+      plan (traffic split, promotion criteria, rollback trigger) with a
+      dry run of the <em>gate itself</em> is sufficient, the same scope
+      call Session 13.1's own project worksheet suggested as a legitimate
+      cut given a real time budget.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>M4 closes the MLOps loop: no model/prompt-version change promotes without passing an eval gate &mdash; a direct application of Session 12.1's atlas-freight argument and Session 12.4's real eval-gate material.</li>
+        <li>The gate checks two independent conditions: an absolute floor and a maximum regression versus the current champion &mdash; an aggregate pass rate alone can hide the regression that matters, per Session 12.3's ferrovia failure.</li>
+        <li>M4's acceptance bar is satisfiable with a documented canary plan and a dry-run eval-gate test &mdash; a second live model version isn't required, a legitimate scope cut given real build-day constraints.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="demo-day">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Demo Day, Structured</h2>
+
+    <p>
+      A demo that rambles through everything you built, in the order you
+      built it, is the presentation equivalent of an unstructured
+      system-design answer &mdash; Session 13.5's exact warning, applied
+      here. A strong demo has four parts, each with a time budget that
+      adds up to something a real audience will actually sit through:
+      <strong>problem</strong> (30&ndash;45 seconds &mdash; corvus-labs'
+      6-minutes-per-ticket pain point, stated concretely, not "AI is
+      transforming support"), <strong>architecture</strong>
+      (60&ndash;90 seconds &mdash; the four-layer sketch from Session
+      13.1, not a deep dive into every Terraform resource),
+      <strong>live walkthrough</strong> (2&ndash;3 minutes &mdash; an
+      actual query through corvus-desk, showing retrieval, the tool
+      call, and the drafted reply, ideally including one deliberately
+      imperfect example that shows the human-review step actually
+      catching something), and <strong>one real trade-off</strong>
+      (60&ndash;90 seconds &mdash; the same "what would you do
+      differently" honesty Session 13.5's behavioral-question material
+      argued for, applied to your own finished build instead of a
+      hypothetical).
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">demo-day-time-budget.txt</span>
+      </div>
+      <pre><code>0:00-0:45   Problem       -- the concrete pain point, in numbers
+0:45-2:15   Architecture  -- the 4-layer sketch, no deep Terraform dive
+2:15-5:00   Live walkthrough -- a real query, including one imperfect example
+5:00-6:30   One real trade-off -- what you'd revisit, and why
+                                                    total: ~6.5 minutes</code></pre>
+    </div>
+
+    <p>
+      <strong>Core path</strong>: prepare and time your demo against this
+      structure once before the real thing &mdash; most first attempts
+      run long on architecture and short on the live walkthrough, exactly
+      backwards from what an audience actually wants to see.
+      <strong>Pro path</strong>: prepare for at least one follow-up
+      question in each of the four parts, the same way Session 13.5's
+      mock-interview prep did, so the demo isn't the whole performance
+      &mdash; the Q&amp;A after it is.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A demo has four parts with a real time budget: problem (concrete pain point), architecture (high-level sketch), live walkthrough (a real query, including one imperfect example), and one real trade-off.</li>
+        <li>An unstructured demo that rambles through everything built, in build order, is the presentation equivalent of an unstructured system-design answer.</li>
+        <li>Most first attempts run long on architecture and short on the live walkthrough &mdash; the opposite of what an audience actually wants to see.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="done-rubric">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The "Done" Rubric</h2>
+
+    <p>
+      "Done" for a capstone isn't a feeling &mdash; it's a checklist, the
+      same discipline Session 13.1 opened this week with. Here's the full
+      rubric, spanning M1&ndash;M4 and tying back to specific weeks:
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">capstone-done-rubric.txt</span>
+      </div>
+      <pre><code>M1 (Week 4, 7, 8):  [ ] recall@5 >= 0.8 on a fixed golden set
+                     [ ] reproducible from a clean state (IaC + GitOps, tested)
+M2 (Week 11.4):     [ ] tool-call allowlist enforced at an infra choke point
+                     [ ] zero out-of-allowlist calls across 10 scenario prompts
+M3 (Week 10, 11):   [ ] 1 real SLO with an attached alert
+                     [ ] secrets in a vault, zero hardcoded
+                     [ ] cost attribution == 100%, no unknown bucket
+M4 (Week 12):       [ ] eval gate blocks a deliberately regressed candidate
+                     [ ] a documented canary/promotion plan exists
+Demo (Week 13.5):   [ ] 5-7 min demo, structured, timed, rehearsed once
+Retro (Week 1.5):   [ ] a blameless retro completed -- see Sub-topic 4</code></pre>
+    </div>
+
+    <p>
+      Every line item on this rubric is a callback to a specific week's
+      material, which is the entire point: a finished capstone isn't a
+      new thing you built in Week 13, it's proof that the other twelve
+      weeks' individual skills compose into one working system.
+      <strong>Pro path</strong>: for each unchecked box, write one
+      sentence naming specifically what's missing and why &mdash; "M3's
+      cost attribution is at 92%, the gap is an unauthenticated
+      health-check endpoint's requests" &mdash; not just an unchecked box
+      with no diagnosis, the same specificity standard Session 13.5
+      argued interviewers actually calibrate on.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>"Done" is a checklist, not a feeling &mdash; the full rubric spans M1-M4 and ties every line item back to a specific week's material.</li>
+        <li>A finished capstone is proof the other twelve weeks' skills compose into one working system, not new material invented in Week 13.</li>
+        <li>For any unchecked box, name specifically what's missing and why &mdash; a diagnosis, not just an unchecked box.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="retro-and-close">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. The Retro, and Closing the 13-Week Arc</h2>
+
+    <p>
+      Session 1.5 argued psychological safety and blameless review
+      discipline are what actually change behavior after an incident
+      &mdash; not blame, not a scapegoat. A capstone retro applies the
+      exact same discipline to a finished build instead of a failure:
+      what went well (name it specifically, not "it went fine"), what
+      was harder than expected (and why &mdash; a skill gap, a scope
+      misjudgment, an underestimated dependency), and what you'd do
+      differently starting from Session 13.1's scope brief if you began
+      again today.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the point of a retro on something that succeeded?</span>
+      A retro isn't just for failures &mdash; it's for capturing what you
+      now know that you didn't know at the start, while it's still
+      fresh. A capstone that "went fine" without a retro loses exactly
+      the information a future you (in a real job, on a real team) would
+      need: which of your estimates were wrong and by how much, which
+      trade-off you'd make differently with hindsight, and which skill
+      from Weeks 1&ndash;12 you now understand at a genuinely different
+      level than you did when you first learned it. This is the same
+      argument Session 1.5 made about blameless postmortems, minus the
+      "blameless" part being load-bearing &mdash; there's no blame to
+      manage here, just information worth not losing.
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: what should actually change if you did this capstone again from scratch?</summary>
+      <p>
+        The honest answer for most learners completing this program
+        isn't "I'd build something completely different" &mdash; it's
+        "I'd scope tighter from the start, given what I now know about
+        how long M3's cost-attribution debugging actually takes" or "I'd
+        write the freshness alert before the retrieval service instead
+        of after, since Session 13.4 made the gap so concrete." The
+        value of this question isn't originality, it's calibration:
+        knowing, concretely, where your time estimates and technical
+        assumptions were off, which is exactly the skill a real
+        engineering role needs continuously, not just once at the end of
+        a 13-week program.
+      </p>
+    </details>
+
+    <p>
+      This program opened in Session 1.1 by drawing a line between
+      generic DevOps practice and what changes once GPUs, models, and
+      LLM-serving are part of the platform &mdash; and every week since
+      has kept both halves in view at once: the fundamentals nobody
+      skips (Linux, Kubernetes, Terraform, CI/CD) and the AI-era layer on
+      top of them (GPU scheduling, model registries, LLM gateways,
+      prompt-injection defense, eval gates). corvus-desk, built across
+      Sessions 13.1&ndash;13.6, is the proof that those two halves aren't
+      actually separate &mdash; a real AI platform needs the fundamentals
+      and the AI-specific layer working together, in the same system,
+      checked against the same rigor. Whatever you build next &mdash; a
+      real job, your own project, a different capstone &mdash; the actual
+      transferable skill from this program isn't any single week's
+      syntax. It's the discipline this whole week rehearsed explicitly:
+      scope it, build it to a checkable bar, observe and secure it, close
+      the lifecycle loop, and be honest about what you'd do differently.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A capstone retro applies Session 1.5's blameless-review discipline to a finished build, not just failures &mdash; capturing calibration, not managing blame.</li>
+        <li>The retro's real value is knowing concretely where your estimates and assumptions were off, the same skill a real engineering role needs continuously.</li>
+        <li>corvus-desk proves the program's two halves (DevOps fundamentals and the AI-era layer) aren't separate &mdash; a real AI platform needs both, working together, checked against the same rigor.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>M4 closes corvus-desk's MLOps loop</strong>: an eval gate checking two independent conditions (an absolute floor and a maximum regression versus the champion) blocks a deliberately regressed candidate in a dry run.</li>
+      <li><strong>A canary plan documented and dry-run tested is sufficient for M4's bar</strong> &mdash; a second live model version isn't required, a legitimate scope cut given real constraints.</li>
+      <li><strong>A demo has four timed parts</strong>: problem, architecture, live walkthrough (including one imperfect example), and one real trade-off &mdash; roughly 6.5 minutes total.</li>
+      <li><strong>"Done" is the full rubric across M1-M4</strong>, every line item tying back to a specific week &mdash; a finished capstone is proof the program's individual weeks compose into one working system.</li>
+      <li><strong>A retro applies Session 1.5's blameless discipline to a success, not just a failure</strong> &mdash; capturing calibration (what you now know) while it's fresh.</li>
+      <li><strong>corvus-desk is the proof this program's two halves &mdash; DevOps fundamentals and the AI-era layer &mdash; work together as one system</strong>, not two separate tracks.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise hands you a "done" rubric checker to build, and the
+    project is corvus-desk's actual demo script and retro &mdash; the
+    program's final deliverable.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

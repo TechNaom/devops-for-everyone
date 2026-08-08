@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.5 Project: Full Mock System-Design Interview — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 13.5 — work a cold, unfamiliar AI-platform system-design prompt through the full five-step interview structure, then compare against a worked reference answer.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.5 Project</span>
+    <span class="reading-time">45&ndash;60 min, written + timed practice</span>
+  </div>
+  <h1>Full Mock System-Design Interview</h1>
+  <p>
+    The Pro-path build for this session: work a cold, unfamiliar
+    AI-platform system-design prompt &mdash; not corvus-desk, not
+    something you scoped yourself &mdash; through the full five-step
+    structure from this session's lesson, in writing, then compare
+    against a worked reference answer.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given written answers that already exist, flag
+                whether each has a number, a trade-off, and a
+                failure mode -- checking the SHAPE of a strong
+                answer.
+This project:   produce a full answer, cold, to a prompt you didn't
+                design yourself, under a real constraint -- the
+                actual thing the Core exercise's checks are a proxy
+                for.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a>'s prompt, work all five
+    steps in
+    <a href="mock-interview-worksheet.md">mock-interview-worksheet.md</a>
+    in writing before looking at the solution, then compare against
+    <a href="mock-interview-solution.md">mock-interview-solution.md</a>.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="mock-interview-worksheet.md">mock-interview-worksheet.md (the file you complete)</a>
+    <a href="mock-interview-solution.md">mock-interview-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to produce and defend</h2>
+  <ul>
+    <li><strong>At least 4 real clarifying questions</strong> before sketching anything, with reasonable assumed answers if working solo.</li>
+    <li><strong>A high-level architecture sketch</strong> in 4-6 named layers, before any deep dive.</li>
+    <li><strong>Deep, specific trade-off reasoning</strong> on the 2-3 components that matter most for this specific problem.</li>
+    <li><strong>At least 2 concrete failure modes with mitigations</strong>, referencing a real incident shape from this program where one applies.</li>
+    <li><strong>At least 2 explicit cuts</strong>, justified against the prompt's real 3-person/8-week constraint.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Do the written version first, then redo it out loud against a timer (20-25 minutes) — the two are genuinely different skills.</li>
+    <li>Ask someone else to read `scenario.md`'s prompt and play interviewer, pushing back on your Step 3 and Step 4 answers with real follow-ups.</li>
+    <li>After comparing against the solution, identify one place your answer was weaker specifically because you didn't have a real, lived incident to reference — and think about what from your own capstone build could fill that gap next time.</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that since this prompt is "just corvus-desk with
+      different words" (RAG, a mobile app instead of a support desk),
+      the answer should be nearly identical, and treats Steps 1 and 5
+      as a formality. Using this chapter's Sub-topic 2 reasoning, explain
+      concretely why the clarifying questions and the cut decisions
+      actually differ here — driver mobile app vs. internal support tool,
+      data volatility, concurrency pattern — and what specifically goes
+      wrong if a candidate pattern-matches to a memorized answer instead
+      of reasoning from this prompt's actual requirements.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant to "design this system" and getting back an architecture diagram with no reasoning attached &mdash; exactly the kind of answer this chapter's Sub-topic 4 flags as merely correct rather than strong. A useful prompt has to force the five-step structure explicitly and demand specificity at each step.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Walk me through a system-design answer for this prompt using a five-step structure: clarify, sketch, go deep, degrade, cut..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it produces against this project's own
+        `mock-interview-solution.md` &mdash; does it actually ask
+        clarifying questions rather than assuming defaults silently, does
+        it name specific trade-offs with real numbers, and does it
+        justify its cuts against the prompt's actual constraint (3
+        people, 8 weeks) rather than generic advice? That comparison is
+        the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I'm practicing for an AI Architect system-design interview. Here's the
+prompt: "A logistics company wants to add an AI assistant to their
+driver mobile app: drivers can ask natural-language questions about a
+delivery route (traffic, customer notes, package details) and get an
+answer sourced from their internal systems. They have 3,000 active
+drivers, want sub-2-second response times, and have a 3-person
+platform team with 8 weeks to get a first version live. Design the
+system."
+
+Walk through this using a five-step structure:
+1. CLARIFY -- list the clarifying questions you'd actually ask, and
+   state a reasonable assumption for each if I'm practicing solo.
+2. SKETCH -- a high-level architecture in 4-6 named layers, no deep
+   dive yet.
+3. GO DEEP -- pick the 2-3 components that matter MOST for THIS
+   specific problem (not every component equally) and name the real
+   trade-off at each, with actual numbers where relevant.
+4. DEGRADE -- at least 2 concrete failure modes and their mitigations.
+5. CUT -- at least 2 things you'd explicitly defer given the 3-person,
+   8-week constraint, and what you'd do instead for version one.
+
+Push back on me if any of my answers are generic (no number, no named
+trade-off, no named failure mode) rather than accepting a vague
+answer.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Checking whether a written answer has the shape of a strong one is
+      Core-path knowledge. Actually producing a full, structured,
+      specific answer to an unfamiliar prompt, under a real constraint,
+      is the architect-level skill this project is built to rehearse
+      &mdash; the exact thing a real interview asks you to do live, with
+      no script to check your work in the moment.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

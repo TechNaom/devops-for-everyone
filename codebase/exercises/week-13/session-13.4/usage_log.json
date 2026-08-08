@@ -1,0 +1,13 @@
+{
+  "sample_period": "2026-08-06",
+  "usage_log": [
+    {"request_id": "req-001", "team": "support-agents",       "tokens": 1820},
+    {"request_id": "req-002", "team": "support-agents",       "tokens": 940},
+    {"request_id": "req-003", "team": "support-platform-eng", "tokens": 3110},
+    {"request_id": "req-004", "team": "",                     "tokens": 2205},
+    {"request_id": "req-005", "team": "support-agents",       "tokens": 1275},
+    {"request_id": "req-006", "team": "unknown",              "tokens": 640},
+    {"request_id": "req-007", "team": "support-platform-eng", "tokens": 1990},
+    {"request_id": "req-008", "team": "support-agents",       "tokens": 855}
+  ]
+}

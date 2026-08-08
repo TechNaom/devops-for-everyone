@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.4 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 13.4: Case Study Day II + Build Day II — strong-answer, red-flag, and follow-up breakdowns on retrieval-freshness observability, infrastructure-layer security verification, and hard cost-attribution bars.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-4" data-chapter-id="session-13-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.4 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Case Study Day II + Build Day II</h1>
+  <p>
+    These questions test whether you can tell the difference between a
+    process claim ("the job ran") and a state claim ("the data is
+    current") — a distinction that shows up constantly in AI-platform
+    interviews, from RAG freshness to model retirement. Each question
+    below includes what a strong answer sounds like, common red flags,
+    and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Explain meridian-health's incident: why did nobody notice a stale retrieval index for nine days?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>meridian-health's nightly reindex job failed partway through after a credential rotation invalidated its service account token. The job's own error handling caught the failure and exited with a non-zero status, but nothing was watching that exit code — the job scheduler recorded the run as "completed" because, from its point of view, the job did run, it just failed internally and exited early, which the scheduler had no rule to distinguish from a clean run. There was no separate signal tracking the retrieval index's actual freshness, so the index silently stopped updating for nine days while roughly 1,140 clinical queries were served against increasingly stale data, until a physician caught a mismatch by memory rather than any system alert.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Explaining this as "a scheduling bug" without identifying the actual gap (no monitored signal for index freshness, only job-completion status), or treating the credential rotation as the root cause rather than the trigger.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you have needed to monitor to catch this on day one instead of day nine?" (Strong answer: a first-class `index_last_updated_timestamp` metric with an alert on a freshness SLO, independent of whatever the job scheduler believes about job completion.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Why is "the job was marked complete" a different claim from "the data is current," and where else does this same mistake show up?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>"The job was marked complete" is a claim about a process having executed from the scheduler's point of view; "the data is current" is a claim about the actual state of the system the process was supposed to produce. A job can run, encounter an internal failure, exit early, and still be recorded as "completed" by a scheduler with no rule for distinguishing partial failure from success — which is exactly what happened at meridian-health. This same category of mistake shows up in Session 12.5's model-retirement material: "we stopped developing this model" is a claim about intent and process, not the same claim as "the serving endpoint is actually torn down," and conflating the two let a legacy batch job keep calling a supposedly retired model for 11 days in that chapter's incident.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "the job ran" and "the output is correct/current" as interchangeable, or failing to generalize the pattern beyond the specific meridian-health example when asked.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's the general principle for avoiding this class of mistake?" (Strong answer: monitor the actual state you care about directly — freshness, decommission status, whatever the real outcome is — rather than inferring it from a proxy signal like "did the process report success," because a proxy can be technically true while the thing you actually care about has silently failed.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> How would you decide the right freshness SLO threshold for a scheduled reindex job?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Set the threshold against the job's actual normal cadence, not an arbitrary "tighter is always safer" number. meridian-health's reindex job runs nightly, so its fix set a 26-hour threshold — comfortably past the job's expected completion time (giving room for a normal run plus a reasonable retry window) but tight enough to catch a single missed run before staleness compounds toward anything like nine days. A threshold set without reference to the system's actual normal behavior either fires constantly on noise and gets ignored (too tight), or doesn't fire until the problem is already severe (too loose) — the same SLO-design discipline Session 10.3 covers generally.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Picking an arbitrary round number ("let's alert at 24 hours") without reference to the job's actual schedule, or setting the threshold so tight that a normal, healthy run occasionally trips a false alarm and the alert gets ignored as noise.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you do if the alert started firing on false positives?" (Strong answer: investigate whether the job's normal completion time has genuinely shifted — if so, adjust the threshold deliberately and document why; don't just silence or widen the alert without understanding what changed.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> What does "100% cost attribution, no unknown bucket" actually require, and why is "mostly attributed" not good enough?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>It requires every single row in a token-usage log to carry an attributable requesting team — a log with 38 of 40 rows attributed and 2 blank does not meet the bar, because those 2 unattributed rows represent real spend nobody can trace to a team, and in a real showback/chargeback system that gap either gets silently absorbed as unallocated overhead or becomes a dispute nobody can resolve. "Mostly attributed" isn't a lesser version of the same guarantee, it's a different, weaker claim — the whole value of cost attribution is being able to answer "who spent this" for every dollar, and a gap of any size breaks that guarantee for the specific requests inside it.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating a small percentage of unattributed spend as an acceptable rounding error, or fixing an attribution gap by patching the report (e.g. bucketing unknowns into "misc") rather than tracing and fixing the actual source of the gap.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you actually fix a real gap, not just detect it?" (Strong answer: trace it to its source — in corvus-desk's case, batch-job requests authenticating with a service account instead of a per-request user token — and fix it at the authentication layer, e.g. tagging the service account itself with a fixed team label, so every future request carries an attributable team by construction.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Design the observability and security layer you'd build for a RAG system's M3-style milestone, from scratch.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Observability: expose the retrieval index's actual freshness (`index_last_updated_timestamp` or equivalent) as a first-class metric independent of any job scheduler's completion status, and wire a real alert to a freshness SLO set against the reindex job's actual cadence — not copied from another system without adaptation. Security: pull all secrets (model provider keys, tool credentials) from a vault at runtime, never hardcoded, and verify — in writing, with a documented adversarial test — that any tool-call enforcement boundary actually holds, rather than assuming a prompt-level instruction is sufficient. The unifying principle across both: monitor and verify the actual state you care about directly, rather than inferring it from a proxy that can be technically satisfied while the real thing has silently failed.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Proposing generic "add monitoring and add security" without naming the specific signal (freshness) and the specific verification (a documented adversarial test) that this session's material actually argues for.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you monitor differently for a system that doesn't reindex on a schedule, but continuously?" (Strong answer: the freshness question shifts from "how long since the last successful run" to "what's the lag between a source document changing and that change appearing in the index" — still a freshness metric, just measured differently for a continuous pipeline than a scheduled batch job.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> "The job ran" is a
+      claim about a <code>____</code>, not the same as a claim about
+      the system's actual state.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="process" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A physician caught
+      the mismatch by <code>____</code>, not by any system alert.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="memory" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> The freshness SLO
+      threshold should be set against the job's actual
+      <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="cadence" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Secrets are pulled
+      from a <code>____</code> at runtime, never hardcoded.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="vault" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> The batch-job cost
+      attribution gap was fixed at the <code>____</code> layer, not the
+      reporting layer.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="authentication" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through retrieval-freshness observability and cost attribution in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers want to hear the specific metric and threshold you'd actually watch, not "we'd add better monitoring" as a generic answer.</li>
+    <li>Pair this set with Session 13.5's mock system-design interviews next, since defending an observability design under follow-up is exactly what that session rehearses directly.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-13-5-mock-technical-and-system-design-interviews/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

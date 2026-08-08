@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.5 Mock Technical &amp; System-Design Interviews — DevOps for Everyone</title>
+<meta name="description" content="How AI Architect interviews actually test breadth, depth, and communication; a five-step system-design answer structure; behavioral prep; and a worked mock walkthrough scaling corvus-desk 10x.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.5</span>
+    <span class="badge-difficulty">Applied</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Mock Technical &amp; System-Design Interviews (AI Architect Track)</h1>
+  <p><em>Every session in this program has ended with strong-answer/red-flag/follow-up prep, because defending what you know under a real follow-up is the same skill as understanding it, from a different angle. This session gives that discipline its own dedicated rehearsal &mdash; system design, behavioral, and technical, spanning the full 13-week arc.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#what-it-tests">1. What an AI Architect Interview Actually Tests</a>
+    <a href="#system-design-structure">2. The System-Design Interview Structure</a>
+    <a href="#behavioral">3. Behavioral Questions for This Track</a>
+    <a href="#worked-walkthrough">4. A Worked Mock Walkthrough</a>
+  </nav>
+
+  <div class="hook">
+    An interviewer asks you to design an LLM serving layer at 10x scale.
+    A candidate who jumps straight to "I'd use Kubernetes and a vector
+    database" has already signaled something the interviewer notices
+    immediately &mdash; reaching for familiar tools instead of reasoning
+    from requirements. This chapter is the five-step structure, the
+    behavioral prep, and a worked walkthrough that avoids that exact
+    tell.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="what-it-tests">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. What an AI Architect Interview Actually Tests</h2>
+
+    <p>
+      An AI Architect interview is not testing whether you can define
+      every term from Weeks 1&ndash;12 correctly. It's testing three
+      different things at once, and conflating them is the most common
+      way strong candidates underperform: <strong>breadth</strong> (can
+      you reason correctly about a domain you don't work in daily &mdash;
+      Session 9.1's landing-zone material, say, if your day job is mostly
+      Kubernetes), <strong>depth in at least one area</strong> (can you go
+      past the definition into the trade-off, the failure mode, the
+      number, the way this program's worked incidents did all thirteen
+      weeks), and <strong>communication under follow-up</strong> (can you
+      defend a design decision when someone pushes back, without either
+      caving instantly or refusing to update your position with new
+      information).
+    </p>
+
+    <p>
+      <strong>Core path</strong>: for this session, that means being able
+      to answer a question from any of the eight domains below at the
+      "concept plus one real trade-off" level &mdash; the Core-path bar
+      this program has held throughout. <strong>Pro path</strong>: it
+      means having at least two domains where you can go three or four
+      follow-ups deep, the way this program's Pro-path projects have been
+      building toward all along, and being ready to connect a decision in
+      one domain to a consequence in another (an autoscaling choice's
+      effect on cost attribution, a GitOps choice's effect on rollback
+      speed) the way corvus-desk's own build days forced you to.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... the "eight domains" this track actually covers?</span>
+      Containers (Week 4), Kubernetes (Weeks 5&ndash;6), Infrastructure as
+      Code (Week 7), CD/GitOps (Week 8), cloud/platform engineering
+      (Week 9), observability/SRE (Week 10), security/FinOps (Week 11),
+      and MLOps/LLMOps (Week 12) &mdash; the same eight layers Session
+      13.1 mapped corvus-desk's own architecture onto. An AI Architect
+      interview draws from all eight because the role's actual job is
+      integrating them, the same reason this whole week's capstone thread
+      spans all eight rather than living in just one.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>An AI Architect interview tests breadth, real depth in at least one area, and communication under follow-up &mdash; not encyclopedic recall of every term.</li>
+        <li>The eight domains map directly to Weeks 4&ndash;12, the same layers Session 13.1 mapped corvus-desk's architecture onto.</li>
+        <li>Core path: concept-plus-one-trade-off in any domain. Pro path: three or four follow-ups deep in at least two domains, with cross-domain connections.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="system-design-structure">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The System-Design Interview Structure</h2>
+
+    <p>
+      System-design interviews reward structure more than any other
+      interview type, because an unstructured answer &mdash; jumping
+      straight to "I'd use Kubernetes and a vector database" &mdash;
+      signals that you design by reaching for familiar tools rather than
+      reasoning from requirements. A repeatable structure:
+      <strong>(1) clarify requirements and constraints</strong> (scale,
+      latency bar, budget, team size &mdash; the same questions Session
+      13.1's scope brief forces you to answer for your own capstone);
+      <strong>(2) sketch the architecture at a high level</strong> before
+      drilling into any one component; <strong>(3) go deep on the two or
+      three components that matter most</strong> for this specific
+      problem, explaining the trade-off at each, not every component
+      equally; <strong>(4) discuss failure modes and how the design
+      degrades</strong>, not just how it works when everything goes
+      right; <strong>(5) state what you'd cut or simplify</strong> given a
+      real time/team constraint, the same scope discipline Session 13.1's
+      wave-9 cohort learned the hard way.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">system-design-answer-structure.txt</span>
+      </div>
+      <pre><code>1. CLARIFY   -- scale, latency bar, budget, team size, what's out of scope
+2. SKETCH    -- high-level architecture, named layers, before any deep dive
+3. GO DEEP   -- 2-3 components that matter most for THIS problem, with trade-offs
+4. DEGRADE   -- failure modes: what breaks first, and what the fallback is
+5. CUT       -- what you'd simplify given a real team/time constraint, and why</code></pre>
+    </div>
+
+    <p>
+      <strong>Core path</strong>: practice running this five-step
+      structure out loud against a prompt like "design a model-serving
+      platform for an internal support tool" before you're in a real
+      interview &mdash; the structure itself is a skill, separate from
+      the domain knowledge. <strong>Pro path</strong>: practice noticing
+      when an interviewer's follow-up is actually testing step 4 or step
+      5 in disguise ("what happens if traffic 10x's overnight?" is asking
+      you to degrade the design; "you have two engineers and six weeks"
+      is asking you to cut it) and naming which step you're in as you
+      answer, so the interviewer can see the structure, not just the
+      content.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A five-step structure: clarify requirements, sketch the architecture, go deep on 2-3 components that matter most, discuss failure modes, state what you'd cut.</li>
+        <li>An unstructured answer that jumps straight to tools signals reaching for familiar technology rather than reasoning from requirements.</li>
+        <li>Core path: practice the structure itself as a separate skill. Pro path: recognize which step a follow-up question is actually probing, and name it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="behavioral">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Behavioral Questions for This Track</h2>
+
+    <p>
+      Behavioral questions for an AI Architect role aren't a soft-skills
+      detour from the technical material &mdash; they're testing the
+      exact same system-thinking this program's worked incidents
+      (atlas-freight, halcyon-retail, meridian-health, and the rest) have
+      been building all along, just asked about <em>your own</em>
+      experience instead of a case study. "Tell me about an incident you
+      handled" is testing whether you can separate symptom from root
+      cause from contributing factor (Session 13.2's whole point) about
+      your own work, under the added pressure of it being personal. "Tell
+      me about a decision you made that you'd revisit" is testing whether
+      you can hold a design decision and its trade-off honestly, without
+      either defending it reflexively or throwing it under the bus
+      retroactively.
+    </p>
+
+    <p>
+      <strong>Core path</strong>: prepare 2&ndash;3 real stories from your
+      own capstone build (Sessions 13.3&ndash;13.4 gave you real material
+      &mdash; a drift incident, a cost-attribution gap you traced, an
+      adversarial test that caught something) structured the same way
+      this program structures every worked incident: symptom, root cause,
+      contributing factors, fix, and what you'd do differently.
+      <strong>Pro path</strong>: prepare at least one story where the
+      honest answer isn't flattering &mdash; a design choice that turned
+      out wrong, a scope cut you'd reconsider &mdash; because refusing to
+      name one signals you either haven't built anything real yet or
+      aren't being straight about it, and both read badly to an
+      experienced interviewer.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Behavioral questions for this track test the same system-thinking as the technical material, applied to your own experience instead of a case study.</li>
+        <li>Prepare 2-3 real stories from your own capstone build, structured as symptom/root cause/contributing factors/fix, the same way this program's worked incidents are structured.</li>
+        <li>Include at least one honest, unflattering story &mdash; a wrong decision or a scope cut you'd reconsider &mdash; since refusing to name one reads badly to an experienced interviewer.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="worked-walkthrough">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. A Worked Mock Walkthrough</h2>
+
+    <p>
+      Here's a compressed worked example of the five-step structure
+      applied to a realistic prompt &mdash; "design the LLM serving layer
+      for corvus-desk at 10x scale" &mdash; showing what a strong
+      answer's shape looks like (the full interview-questions.html has
+      many more, in strong-answer/red-flag/follow-up format).
+    </p>
+
+    <p>
+      <strong>Clarify</strong>: "Is this the same corvus-desk workload
+      &mdash; internal support tool, English-only, human-reviewed drafts
+      &mdash; just at 10x today's ticket volume? And is the constraint
+      scale, latency, cost, or all three?" <strong>Sketch</strong>: keep
+      the same four-layer shape (retrieval service, LLM gateway,
+      GPU-backed inference pool, GitOps-managed deployment) &mdash; 10x
+      scale is a scaling problem for this architecture, not a reason to
+      redesign it from scratch, and saying so out loud is itself a signal
+      of good judgment. <strong>Go deep</strong>: the GPU inference
+      pool's autoscaling policy (Session 13.2's exact material &mdash;
+      GPU memory, not CPU, as the scaling metric) and the LLM gateway's
+      rate-limiting/caching layer (Week 9.5) both need real attention at
+      10x; the Dockerfile and GitOps configuration don't meaningfully
+      change. <strong>Degrade</strong>: at 10x scale, a naive design might
+      see GPU memory exhaustion cascade the same way halcyon-retail's
+      did &mdash; the answer should reference the pre-warming and
+      alerting fix directly, not just say "we'd add more pods."
+      <strong>Cut</strong>: given a real constraint (say, a 2-week
+      timeline), the honest cut is deferring a multi-region deployment in
+      favor of a single well-autoscaled region with a documented plan for
+      the next phase &mdash; not silently ignoring the regional question.
+    </p>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: what makes this a strong answer versus a merely correct one?</summary>
+      <p>
+        A merely correct answer names the right components. A strong
+        answer does two things a correct-but-generic answer skips: it
+        explicitly reuses a real, already-justified decision (Session
+        13.2's GPU-memory autoscaling metric) instead of re-deriving a
+        generic answer from scratch, showing the interviewer you actually
+        understand <em>why</em> that choice was made, not just that it's
+        the "right" answer; and it names a specific failure mode from
+        lived experience (halcyon-retail's cascade) rather than a generic
+        "it might fail under load." Interviewers calibrate heavily on
+        specificity &mdash; a candidate who can cite a real number, a
+        real threshold, or a real incident shape is read as someone who
+        has actually done this, not someone who has memorized a
+        system-design checklist.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A worked mock walkthrough applies the five-step structure concretely &mdash; clarifying the actual constraint, keeping the architecture's shape stable at higher scale, going deep only where scale actually bites.</li>
+        <li>Reusing a real, already-justified decision (like Session 13.2's GPU-memory autoscaling choice) reads stronger than re-deriving a generic answer from scratch.</li>
+        <li>Specificity &mdash; a real number, threshold, or incident shape &mdash; is what separates a strong answer from a merely correct one.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>An AI Architect interview tests breadth, real depth in at least one area, and communication under follow-up</strong> &mdash; not encyclopedic recall of every term across Weeks 1&ndash;12.</li>
+      <li><strong>The eight domains map directly to Weeks 4&ndash;12</strong> &mdash; containers, Kubernetes, IaC, GitOps, cloud/platform engineering, observability/SRE, security/FinOps, and MLOps/LLMOps.</li>
+      <li><strong>A five-step system-design structure</strong>: clarify, sketch, go deep on what matters most, discuss degradation/failure modes, state what you'd cut.</li>
+      <li><strong>Behavioral questions test the same system-thinking as the technical material</strong>, applied to your own experience &mdash; prepare real stories from your capstone build, structured as symptom/root cause/fix.</li>
+      <li><strong>Include at least one honest, unflattering story</strong> &mdash; refusing to name a wrong decision or a scope cut reads badly to an experienced interviewer.</li>
+      <li><strong>Specificity separates a strong answer from a merely correct one</strong> &mdash; a real number, a real threshold, a real incident shape, not a generic checklist recitation.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the interview-questions page holds this session's full question bank
+    &mdash; one deep question per domain, plus rapid-fire review.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

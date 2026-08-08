@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.5 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="The AI Architect mock-interview question bank: system design, behavioral, and one deep technical question per domain across containers, Kubernetes, IaC, GitOps, cloud/platform engineering, observability, security/FinOps, and MLOps/LLMOps.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-5" data-chapter-id="session-13-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.5 Interview Prep</span>
+    <span class="reading-time">18 min read</span>
+  </div>
+  <h1>AI Architect Mock Interview Question Bank</h1>
+  <p>
+    This is the largest interview-questions page in the program on
+    purpose — one system-design question, one behavioral question, and
+    one deep technical question per domain across all eight layers this
+    track covers. Each includes what a strong answer sounds like, common
+    red flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <h2>System Design</h2>
+
+  <details class="qa-item">
+    <summary><span class="q-num">SD</span> Design an LLM-backed internal support-ticket assistant for a 200-person company, from scratch.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Work the five-step structure out loud. Clarify: who's the user (support agents, not customers), what's the actual pain point (time spent finding context), and what's out of scope (auto-sending, multi-language, from-scratch fine-tuning) — this alone signals scoping discipline, not just technical knowledge. Sketch: a retrieval service over internal docs/ticket history, an LLM gateway, a bounded tool-use layer for account lookups, deployed via IaC + GitOps on autoscaled infrastructure — four layers, named, before any deep dive. Go deep on two things that actually matter for this problem: the autoscaling metric (GPU memory, not CPU, for a concurrent-inference workload) and the tool-call enforcement boundary (infrastructure-layer, not a prompt instruction). Degrade: describe what happens if the retrieval index goes stale (silently wrong drafts, unless freshness is monitored directly) and if the autoscaler mismatches the real bottleneck (a cascading OOM, citing a real incident shape). Cut: given a real 4-session build budget, name one thing you'd defer (e.g. a full canary rollout, kept to a documented dry run) and why that's an acceptable cut, not a silent gap.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Jumping straight to naming a vector database and a Kubernetes cluster before clarifying who the system is for. Treating every component as equally deep — describing the Dockerfile in the same detail as the autoscaling policy. Never mentioning a failure mode unprompted.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Traffic just went 10x overnight — walk me through what breaks first." (Strong answer: the GPU inference pool's autoscaler is the most likely first bottleneck; describe pre-warming, a real threshold with headroom, and a second-line alert as the actual fix — not "we'd just add more pods.")</p>
+    </div>
+  </details>
+
+  <h2>Behavioral</h2>
+
+  <details class="qa-item">
+    <summary><span class="q-num">B</span> Tell me about a decision you made on your capstone (or a real project) that, in hindsight, you'd make differently.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Name a real, specific decision with real stakes — not a trivial one ("I'd have picked a different font"). Structure it the way this program structures every worked incident: what you decided and why it seemed right at the time, what actually happened (the symptom), the actual mechanical reason it didn't work out (the root cause, not just "it was hard"), and what you'd do differently with what you know now. For example: choosing a uniform autoscaling threshold across all environments early in a build, discovering staging's lower traffic made that threshold generate noisy false alerts, and realizing in hindsight the threshold should have been tied to environment-specific baseline traffic from the start, not applied uniformly.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Choosing an answer with no real stakes, or one where the "mistake" is actually someone else's fault in the retelling. Refusing to land on an actual root cause and staying at "it was just a hard problem."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would have had to be true for you to catch this earlier?" (Strong answer: name a specific, concrete check or habit — not "I should have been more careful" — that would have surfaced the issue before it cost real time.)</p>
+    </div>
+  </details>
+
+  <h2>Technical — One Deep Question Per Domain</h2>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Containers &mdash; Why does a multi-stage Dockerfile matter beyond just "smaller image size"?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A multi-stage build separates the build environment (compilers, dev dependencies, build tools) from the runtime environment, so the final image ships only what's needed to actually run the service. This matters beyond size for two real reasons: attack surface (a build toolchain in a production image is extra software that can carry vulnerabilities and never needs to be reachable at runtime) and supply-chain clarity (a smaller, purpose-built final image is easier to scan and reason about than one carrying an entire build environment). Combined with a non-root user, this is the actual security baseline a production image needs, not a nice-to-have optimization.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing multi-stage builds purely as a size optimization with no mention of attack surface or supply-chain implications.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's still wrong with a multi-stage image that runs as root?" (Strong answer: a container escape or a compromised process still has root privileges inside the container, and depending on the runtime, potentially a path to broader host compromise — non-root is an independent, necessary layer, not redundant with multi-stage builds.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Kubernetes &mdash; Why isn't CPU utilization always a safe default metric for autoscaling an inference workload?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Because CPU utilization measures a resource that may not be the actual constraint for a given workload. For GPU-backed concurrent LLM inference specifically, GPU memory (KV-cache footprint) is often the real bottleneck — it can fill up well before CPU or even GPU compute utilization looks saturated, because each additional concurrent request adds another memory allocation regardless of compute busy-ness. An autoscaler watching the wrong metric can look completely healthy right up until the real resource is exhausted, which is exactly what happened in halcyon-retail's 92-minute flash-sale outage.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Defaulting to "just use CPU, it's the standard metric" without asking what the workload's actual constraint is.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you actually expose GPU memory as an HPA-usable metric?" (Strong answer: a custom-metrics adapter scraping the inference server's own metrics endpoint, wired into the HPA via the Kubernetes custom/external metrics API rather than the built-in CPU/memory resource metrics.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Infrastructure as Code &mdash; What does "reproducible from a clean state" actually require, beyond having Terraform files in a repo?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Having Terraform files in a repo proves intent, not reproducibility. Actual reproducibility requires that running the same fixed command sequence — `terraform apply`, then whatever deployment step follows it — from nothing produces the identical running system every time, with zero manual steps. That has to be actually tested, not assumed: tear an environment down (or stand up a fresh one) and rebuild it from the declared source of truth alone. A team that's never run that test can have drifted state (manual hotfixes never written back) without knowing it — exactly the failure a corvus-desk build team hit, losing 45 minutes reconstructing state at the worst possible moment.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Equating "we have Terraform" with "we're reproducible" without describing an actual verification step.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How often should that reproducibility test actually run?" (Strong answer: ideally continuously or after every meaningful infrastructure change, not just before a demo — catching drift early is far cheaper than discovering it under time pressure.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> GitOps &mdash; What does `selfHeal: true` actually protect against that a manifests repo alone doesn't?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A manifests repo alone only describes desired state — it doesn't do anything to keep live state matching it. Without automated, self-healing sync, a manual `kubectl edit` or hotfix against a live resource can sit indefinitely, silently diverging from what's declared, with nothing detecting or correcting it. `selfHeal: true` makes the GitOps controller actively revert any live resource that's been manually changed back to what's declared in Git on its next reconciliation pass — turning drift from a silent, accumulating risk into something structurally prevented rather than merely discouraged by team discipline.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing GitOps as just "storing YAML in Git" without mentioning the active reconciliation loop that's the actual mechanism preventing drift.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Is there ever a legitimate reason to disable self-healing temporarily?" (Strong answer: rarely, and only as an explicit, time-boxed break-glass exception during a specific incident response — treating it as routine is what lets drift accumulate.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Cloud/Platform Engineering &mdash; What's the actual job of an LLM gateway, beyond routing requests to a model provider?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An LLM gateway centralizes several things that would otherwise be reimplemented, inconsistently, by every team calling a model: routing (which model/provider handles a given request), rate-limiting (protecting shared capacity and budget from any single team or workload), caching (avoiding redundant calls for repeated or near-duplicate requests), and increasingly, authentication and cost attribution — mapping every request back to a requesting team by construction rather than by after-the-fact reporting. It's the organization-wide chokepoint that makes practices like FinOps attribution and infrastructure-layer tool-call enforcement actually enforceable, rather than something each team has to independently get right.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing an LLM gateway as "just a proxy" with no mention of rate-limiting, caching, or its role in cost attribution and security enforcement.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would a gateway help fix an unattributed cost-log gap from a batch job?" (Strong answer: tag the batch job's service-account credential with a fixed team label at the gateway's authentication layer, so every request from that account carries an attributable team by construction, rather than patching the cost report after the fact.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">6</span> Observability/SRE &mdash; Why is "the job completed" not sufficient evidence that a scheduled data pipeline actually worked?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>"The job completed" is a claim about a process from a scheduler's point of view — the process started and exited, in some fashion. It says nothing about whether the job actually accomplished its purpose. A job can catch its own internal failure, exit cleanly (even with a non-zero status the scheduler doesn't check), and get recorded as "completed" while never actually updating the thing it was supposed to update — exactly what happened in meridian-health's nine-day stale retrieval index, discovered only when a physician noticed a mismatch by memory. The fix is monitoring the actual outcome state directly (e.g. an index's last-updated timestamp) rather than inferring success from a proxy signal like job-completion status.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "the job ran on schedule" and "the pipeline's output is correct/current" as the same claim.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you set the alerting threshold for that outcome-state check?" (Strong answer: against the pipeline's actual normal cadence — tight enough to catch one missed run before staleness compounds, loose enough not to false-alarm on ordinary schedule variance.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">7</span> Security/FinOps &mdash; Why is a prompt-level instruction not sufficient to prevent an AI agent from calling an unauthorized tool?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A prompt-level instruction ("only call tool X") is application-layer and advisory — it's a request the model can fail to follow, whether through an injected instruction hidden in retrieved content, an adversarial user prompt, or ordinary model error, and there's no mechanism actually preventing the disallowed call from executing if the model attempts it. Real enforcement happens at an infrastructure-layer gateway: every proposed tool call passes through a single choke point that checks it against an explicit allowlist before dispatch, so the disallowed call physically cannot execute regardless of what led the model to propose it. This is the application-layer-versus-infrastructure-layer boundary that separates "we told it not to" from "it structurally can't."</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating a system-prompt instruction as sufficient enforcement on its own, with no gateway-level check described.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you prove this enforcement actually holds, not just that it's implemented?" (Strong answer: run scenario prompts including at least one deliberately adversarial one designed to induce a disallowed call, log every attempt allowed or blocked, and confirm zero unauthorized calls actually executed.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">8</span> MLOps/LLMOps &mdash; Why isn't "it works in a notebook" the same claim as "it's ready for production"?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A model beating a validation benchmark in a notebook proves exactly one thing: that a specific set of weights, on a specific held-out slice of data, produced a specific number. It proves nothing about whether that number holds against live traffic, whether the model is reproducible if the file is lost, whether anyone besides the person who trained it can explain what data it saw, or whether it can be safely replaced later. Turning a notebook result into production infrastructure requires versioning (an immutable, registry-assigned identifier, not a hand-typed filename), lineage (a link back to the exact training run and dataset), staged promotion through real gates, and continuous production monitoring — exactly the four things atlas-freight's eta-predictor lacked, which turned a routine rollback into a 6-hour-40-minute reconstruction project.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating a strong offline metric as sufficient justification to ship straight to production with no registry, lineage, or promotion gate.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Should every model in a fleet get the same re-validation cadence?" (Strong answer: no — criticality and how fast a model's input distribution actually drifts should inform tighter or looser cadences per model, not one number applied uniformly across an entire fleet.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> A multi-stage
+      Dockerfile reduces both image size and <code>____</code>
+      surface.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="attack" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> For concurrent LLM
+      inference, <code>____</code> (KV-cache footprint) is often the
+      real autoscaling constraint, not CPU.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="gpu memory,gpu-memory" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> Reproducibility has to
+      be <code>____</code>, not assumed from having IaC files in a
+      repo.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="tested,verified" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> An LLM gateway
+      centralizes routing, rate-limiting, caching, and cost
+      <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="attribution" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> "The job completed"
+      is a claim about a <code>____</code>, not the pipeline's actual
+      output state.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="process" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r6"><span class="q-num">6</span> Tool-call enforcement
+      has to happen at the <code>____</code> layer, not just the
+      prompt.</label>
+      <div class="fib-row">
+        <input type="text" id="r6" class="fib-blank" data-answers="infrastructure" aria-label="Answer for rapid-fire question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r7"><span class="q-num">7</span> A model needs
+      versioning, lineage, staged promotion, and continuous
+      <code>____</code> to count as production infrastructure.</label>
+      <div class="fib-row">
+        <input type="text" id="r7" class="fib-blank" data-answers="monitoring" aria-label="Answer for rapid-fire question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 7 for 7 &mdash; you've got recall across all eight domains. Now go practice saying these answers out loud.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Practice the five-step system-design structure on at least three different prompts before a real interview, not just this session's one worked example.</li>
+    <li>For the behavioral question, write your actual story down in full sentences before an interview — thinking it through in the moment under pressure is a different, harder skill than recalling a story you've already structured.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-13-6-capstone-demo-day-and-program-wrap/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

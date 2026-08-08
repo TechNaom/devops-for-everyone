@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.1 Capstone Kickoff — DevOps for Everyone</title>
+<meta name="description" content="Scoping an AI-platform capstone project: why capstones need a real scope brief, the corvus-desk brief and its four milestones, and the wave-9 cohort that scoped nothing and had zero runnable demos.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.1</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Capstone Kickoff</h1>
+  <p><em>Twelve weeks of Mini Build Days each handed you a pre-scoped brief. Nobody hands you a pre-scoped brief on the job. This chapter is where you turn a vague pain point into a real, scoped capstone &mdash; corvus-desk, an AI support-ticket assistant &mdash; that the rest of this week builds on, and where you meet the cohort that skipped scoping and had nothing to demo.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#real-scope">1. Why Capstones Need a Real Scope, Not a Cool Idea</a>
+    <a href="#corvus-desk-brief">2. The corvus-desk Brief</a>
+    <a href="#milestones">3. The Four Milestones and the Definition of Done</a>
+    <a href="#wave-9">4. The Failure Mode &mdash; the wave-9 Cohort That Scoped Nothing</a>
+  </nav>
+
+  <div class="hook">
+    A prior cohort set out to build "a full multi-tenant AI platform with
+    fine-tuning, five retrieval strategies, and a public demo site" across
+    four build sessions &mdash; with no scope brief and no cut list. At
+    demo day, zero of six learners had anything they could actually run.
+    This chapter is about the four questions that would have prevented it,
+    applied to this week's own capstone thread: corvus-desk.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="real-scope">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Why Capstones Need a Real Scope, Not a Cool Idea</h2>
+
+    <p>
+      "Build an AI platform" is not a project &mdash; it's a category. It
+      has no boundary that tells you when you're done, no rubric that
+      tells you whether what you built actually works, and no way to say
+      in a job interview six months from now what, specifically, you
+      built and why you built it that way. A <strong>scope brief</strong>
+      is the artifact that turns a category into a project: a problem
+      statement, a defined set of users, an explicit list of what's in
+      and out of scope, and a rubric that can be checked, not just felt.
+    </p>
+
+    <p>
+      This is the same discipline Session 1.2 applied to the software
+      delivery lifecycle and Session 3.2 applied to designing a build
+      pipeline &mdash; stages and gates, not vibes &mdash; just one level
+      up, applied to the shape of an entire project instead of a single
+      change. <strong>Core path</strong>: for this capstone, that means
+      writing your own one-page scope brief before touching any code,
+      using the corvus-desk brief in Sub-topic 2 as your worked template.
+      <strong>Pro path</strong>: it means treating scope as something you
+      <em>actively defend against scope creep</em> over four build
+      sessions, the same way an architect defends a system's boundaries
+      against a stream of "just one more thing" requests from
+      stakeholders who don't feel the cost of saying yes.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a scope brief, precisely?</span>
+      A scope brief is a short written document &mdash; one page is
+      plenty &mdash; that answers four questions before any build work
+      starts: who is this for (the users and their actual pain point),
+      what does it do (the minimum feature set that counts as solving
+      that pain point), what does "done" look like (a checkable rubric,
+      not a feeling), and what is explicitly out of scope (the features
+      you're deliberately not building, named out loud, so nobody quietly
+      assumes they're coming). The fourth question is the one most
+      first-time capstones skip, and it's the one that matters most
+      &mdash; an unscoped project doesn't fail because nothing gets
+      built, it fails because everything <em>partially</em> gets built.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>"Build an AI platform" is a category, not a project &mdash; it has no boundary, no rubric, and no answer to "what did you actually build."</li>
+        <li>A scope brief answers four questions: who is this for, what does it do, what does "done" look like, and what's explicitly out of scope.</li>
+        <li>Naming what's out of scope, out loud, is the step most first-time capstones skip &mdash; and the one that prevents everything getting half-built instead of a smaller set of things getting fully built.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="corvus-desk-brief">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The corvus-desk Brief</h2>
+
+    <p>
+      <code>corvus-labs</code> is a 200-person SaaS company. Its support
+      team fields roughly 1,400 tickets a week, and a growing share of
+      them are repeat questions answerable from existing documentation
+      and a customer's own account history &mdash; but agents spend an
+      average of 6 minutes per ticket just finding the right doc and the
+      right account facts before they can even start drafting a reply.
+      The team wants an internal tool: an assistant that retrieves the
+      right internal docs and ticket history for a given question, looks
+      up live account status through an internal API, and drafts a reply
+      for a human agent to review and send &mdash; never auto-sending
+      anything itself.
+    </p>
+
+    <p>
+      That's <code>corvus-desk</code> &mdash; the single running capstone
+      thread for this program's last week. It is deliberately not "a
+      chatbot": it's a full AI-platform build, because a support-ticket
+      assistant genuinely needs everything Weeks 1&ndash;12 covered to be
+      safe to run in front of paying customers' data.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">corvus-desk-scope-brief.md</span>
+      </div>
+      <pre><code>WHO:    corvus-labs support agents (internal tool, not customer-facing)
+WHAT:   retrieve relevant docs + ticket history (RAG) + look up live
+        account status (agent tool-use) -&gt; draft a reply for human review
+DONE:   see the Definition of Done rubric in Sub-topic 3 -- checkable,
+        not felt
+OUT OF SCOPE (named, not implied):
+  - auto-sending replies without a human review step
+  - multi-language support (English only for this capstone)
+  - a training pipeline that fine-tunes a model from scratch
+    (this build uses an existing hosted or open-weight model + RAG,
+    per Session 9.4's building-blocks framing -- not a research project)
+  - a public-facing customer chat surface (internal tool only)</code></pre>
+    </div>
+
+    <p>
+      Every piece of <code>corvus-desk</code> maps to a specific week of
+      this program, which is exactly why it's the right capstone shape
+      &mdash; it's not new material, it's the integration exercise the
+      previous twelve weeks were building toward: a containerized
+      retrieval + serving service (Week 4), deployed to a scheduled,
+      autoscaled cluster (Weeks 5&ndash;6), provisioned reproducibly
+      (Week 7), released through a Git-declared desired state (Week 8),
+      sitting behind a gateway with landing-zone-style account structure
+      (Week 9), with real SLOs and dashboards (Week 10), secrets
+      management and prompt-injection defenses and cost attribution
+      (Week 11), and eval gates plus canary promotion (Week 12).
+    </p>
+
+    <p>
+      <strong>Core path</strong>: build enough of each layer to
+      demonstrate you understand what it's for and can operate it
+      &mdash; a working RAG service behind a gateway, deployed via
+      GitOps, with basic dashboards. <strong>Pro path</strong>: build the
+      layer <em>and</em> defend a specific trade-off decision at each one
+      &mdash; why this autoscaling policy, why this re-validation
+      cadence, why this cost-attribution model &mdash; the way an
+      architect has to when a stakeholder asks "why not just do it the
+      simple way?"
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>corvus-desk: an internal tool retrieving docs + ticket history and looking up live account status to draft (never auto-send) a reply for a corvus-labs support agent.</li>
+        <li>What's explicitly out of scope matters as much as what's in scope &mdash; no auto-send, English only, no from-scratch fine-tuning, internal tool only.</li>
+        <li>Every layer of corvus-desk maps to a specific week (4 through 12) &mdash; this capstone is an integration exercise, not new material.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="milestones">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. The Four Milestones and the Definition of Done</h2>
+
+    <p>
+      The capstone spans four sessions of this week, each with a
+      checkable milestone &mdash; the same gate discipline Session 12.1
+      applied to model promotion, applied here to your own build.
+    </p>
+
+    <p>
+      <strong>M1 &mdash; Core service, provisioned and deployed (Session
+      13.3).</strong> A containerized RAG service (retrieval + generation
+      over a small internal-docs corpus) deployed to a Kubernetes cluster
+      provisioned via Infrastructure as Code, released through a
+      GitOps-managed pipeline. Acceptance: the service answers a 15-query
+      golden set with retrieval recall@5 &ge; 0.8, and a fresh
+      <code>terraform apply</code> + GitOps sync reproduces the whole
+      environment from a clean state.
+    </p>
+
+    <p>
+      <strong>M2 &mdash; Agent tool-use layer (Session 13.3, second
+      half).</strong> The assistant can call a mock "account status" tool
+      and incorporate the result into a drafted reply, with the tool call
+      logged and bounded &mdash; it cannot call anything outside an
+      explicit allowlist. Acceptance: 10 scenario prompts each produce a
+      reply that correctly incorporates the tool result, with zero
+      out-of-allowlist tool-call attempts across the test set.
+    </p>
+
+    <p>
+      <strong>M3 &mdash; Observability, security, and cost (Session
+      13.4).</strong> SLOs and dashboards for latency and retrieval
+      freshness, secrets pulled from a vault rather than hardcoded, a
+      documented prompt-injection defense at the infrastructure boundary,
+      and a cost-attribution report by simulated team. Acceptance: one
+      SLO has a real alerting rule attached, and the cost report
+      attributes 100% of a sample token-usage log to a requesting team
+      with no "unknown" bucket.
+    </p>
+
+    <p>
+      <strong>M4 &mdash; MLOps lifecycle and demo (Session 13.6).</strong>
+      An eval gate that blocks a regressing retrieval-quality change from
+      promoting, a canary rollout plan for a new model or prompt version,
+      and a 5&ndash;7 minute demo. Acceptance: a deliberately regressed
+      candidate is caught and blocked by the eval gate in a dry run, and
+      the demo script covers problem, architecture, a live (or recorded)
+      walkthrough, and one real trade-off you'd revisit with more time.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Four milestones, each tied to a specific build session: M1 core service (13.3), M2 agent tool-use (13.3), M3 observability/security/FinOps (13.4), M4 MLOps lifecycle + demo (13.6).</li>
+        <li>Every milestone has a numeric, checkable acceptance bar &mdash; recall@5 &ge; 0.8, zero out-of-allowlist tool calls, one real alerting rule, 100% cost attribution, a regression the eval gate actually catches.</li>
+        <li>The Definition of Done is a rubric you check against, the same discipline Session 12.1 applied to model promotion gates.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="wave-9">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. The Failure Mode &mdash; the wave-9 Cohort That Scoped Nothing</h2>
+
+    <p>
+      A prior cohort of this program &mdash; internally referred to as
+      <strong>wave-9</strong>, six learners working the capstone week
+      part-time alongside day jobs &mdash; set out to build "a full
+      multi-tenant AI platform with fine-tuning, five different retrieval
+      strategies benchmarked against each other, a custom eval framework,
+      and a public demo site," across the same four build sessions this
+      chapter allots to <code>corvus-desk</code>. Nobody in wave-9 wrote
+      a scope brief. Nobody named anything out of scope. By the end of
+      Session 13.4's build day, the cohort had: a partially working
+      retrieval pipeline with three of the five strategies stubbed out,
+      no deployed service (still running on a laptop), no observability,
+      and a fine-tuning script that had never successfully completed a
+      training run. <strong>At demo day, zero of the six had anything
+      they could actually run in front of the group.</strong> Every one
+      of them had <em>touched</em> an impressive amount of surface area.
+      None of them had <em>finished</em> anything.
+    </p>
+
+    <p>
+      This wasn't a skill problem &mdash; every wave-9 learner had passed
+      Weeks 1&ndash;12. It was a scoping failure with a specific,
+      nameable shape: <strong>breadth chosen over depth, with no explicit
+      cut list.</strong> Five retrieval strategies instead of one working
+      strategy meant no single path ever got deployed, monitored, or
+      demoed end to end. A from-scratch fine-tuning pipeline &mdash;
+      explicitly out of scope for corvus-desk's own brief in Sub-topic 2,
+      and for good reason &mdash; ate the time budget that should have
+      gone to GitOps, observability, and a working demo.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">wave-9-vs-scoped-cohort.txt</span>
+      </div>
+      <pre><code>WAVE-9 (no scope brief, no cut list):
+  retrieval strategies attempted:   5 (0 fully working end to end)
+  deployed, running service:        no -- laptop only
+  observability:                    none
+  fine-tuning pipeline:             attempted, never completed a run
+  demo day outcome:                 0 of 6 had a runnable demo
+
+A LATER COHORT (scope brief + named cut list, corvus-desk-style):
+  retrieval strategy attempted:     1 (fully deployed, GitOps-managed)
+  deployed, running service:        yes -- reproducible from IaC + GitOps
+  observability:                    1 SLO, 1 real alert, cost report
+  fine-tuning pipeline:             explicitly out of scope, not attempted
+  demo day outcome:                 6 of 6 had a runnable demo</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: isn't cutting scope just "doing less"? Doesn't that undersell what you actually know?</summary>
+      <p>
+        No &mdash; and this is the exact judgment call an AI-platform
+        architect makes constantly, not just in a capstone. A shipped,
+        observable, GitOps-deployed retrieval service with one real SLO
+        and a demo you can actually run demonstrates more hire-able
+        signal than five half-built retrieval strategies you can only
+        talk about, because the first one proves you can close a loop
+        &mdash; take something from idea to running, monitored,
+        defensible infrastructure &mdash; and the second only proves you
+        can start things. Interviewers (Session 13.5 goes deep on this)
+        consistently probe for exactly this: "walk me through something
+        you built end to end," not "list everything you've experimented
+        with." Scope cuts aren't about doing less work; they're about
+        guaranteeing the work you do finish is the work that actually
+        demonstrates the skill.
+      </p>
+    </details>
+
+    <p>
+      This session's scope brief and milestone plan is what Sessions
+      13.3 and 13.4 build against directly &mdash; the reference build in
+      each of those sessions is corvus-desk's own M1&ndash;M3 done
+      according to exactly the rubric in Sub-topic 3. Session 13.2 and
+      13.4 also each carry a real-world case study &mdash;
+      halcyon-retail's autoscaling incident and meridian-health's
+      stale-index incident &mdash; chosen because each one is a version
+      of a mistake corvus-desk's own build has to actively defend
+      against. Session 13.5 is where the discipline of defending a
+      scoped, finished build under follow-up questions gets rehearsed
+      directly, in mock-interview form. Session 13.6 is where M4
+      finishes and the whole thing gets demoed.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>wave-9 attempted five retrieval strategies, a from-scratch fine-tuning pipeline, and a public demo site with no scope brief and no cut list &mdash; result: 0 of 6 learners had a runnable demo.</li>
+        <li>The failure was breadth over depth with no explicit cut list, not a skills gap &mdash; every wave-9 learner had passed Weeks 1&ndash;12.</li>
+        <li>A finished, deployed, observable, single-strategy service beats five unfinished ones &mdash; both as a capstone and as interview signal, which Session 13.5 covers directly.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>"Build an AI platform" is a category, not a project</strong> &mdash; a scope brief (who, what, done, out of scope) is what turns it into one.</li>
+      <li><strong>corvus-desk</strong>: an internal support-ticket assistant for corvus-labs, retrieving docs + ticket history and calling an account-status tool to draft (never auto-send) replies &mdash; explicitly not a chatbot, not a fine-tuning research project.</li>
+      <li><strong>Four milestones, each with a numeric acceptance bar</strong>: M1 core service (13.3), M2 agent tool-use (13.3), M3 observability/security/FinOps (13.4), M4 MLOps lifecycle + demo (13.6).</li>
+      <li><strong>wave-9's failure</strong>: five retrieval strategies attempted, zero finished, no deployed service, no observability, a never-completed fine-tuning run, and zero runnable demos out of six learners.</li>
+      <li><strong>The fix is naming a cut list out loud</strong> &mdash; what's explicitly out of scope matters as much as what's in, and a finished, narrow build beats a broad, unfinished one, both as a capstone and as interview signal.</li>
+      <li><strong>Every layer of corvus-desk maps to a specific week (4&ndash;12)</strong> &mdash; this capstone is the integration exercise the whole program was building toward, not new material.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise hands you a scope-brief validator to build before your
+    own capstone build sessions start.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

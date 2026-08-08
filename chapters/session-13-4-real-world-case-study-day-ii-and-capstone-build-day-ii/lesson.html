@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.4 Case Study Day II + Build Day II — DevOps for Everyone</title>
+<meta name="description" content="meridian-health's nine-day stale retrieval index incident, and corvus-desk's M3 milestone: retrieval-freshness observability, verifying tool-gateway security, and hitting a hard 100% cost-attribution bar.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.4</span>
+    <span class="badge-difficulty">Hands-on</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Real-World Case Study Day II + Capstone Build Day II</h1>
+  <p><em>meridian-health's clinical-documentation assistant served roughly 1,140 queries against a retrieval index that had silently gone stale for nine days &mdash; because nobody was watching whether the index was actually current, only whether a job scheduler thought it finished. This chapter reads that incident, then builds the exact observability, security, and cost layer that would have caught it &mdash; for corvus-desk's own M3 milestone.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#meridian-incident">1. Case Study &mdash; meridian-health's Nine-Day Stale Index</a>
+    <a href="#the-fix">2. The Fix, and Why It's an Observability Problem First</a>
+    <a href="#m3-observability-security">3. corvus-desk's M3 &mdash; Observability and Security</a>
+    <a href="#m3-cost-attribution">4. corvus-desk's M3 &mdash; Cost Attribution, Worked</a>
+  </nav>
+
+  <div class="hook">
+    A reindex job fails partway through after a credential rotation, but
+    exits in a way the scheduler still records as "completed." Nine days
+    and roughly 1,140 clinical queries later, a physician catches a
+    mismatch by memory &mdash; not because any system alerted anyone.
+    This chapter is about the difference between "the job ran" and "the
+    data is current," and about building the check that closes that gap
+    before your own capstone needs it.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="meridian-incident">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. Case Study &mdash; meridian-health's Nine-Day Stale Index</h2>
+
+    <p>
+      <code>meridian-health</code> is a hospital network running an
+      internal clinical-documentation assistant &mdash; a RAG system that
+      retrieves relevant clinical protocol documents to help physicians
+      draft visit summaries and check protocol details during patient
+      visits. The retrieval index is rebuilt nightly by a scheduled
+      reindex job that pulls the latest version of every protocol
+      document from the hospital network's document management system
+      and re-embeds anything that changed.
+    </p>
+
+    <p>
+      On a <strong>Tuesday in early 2026</strong>, the reindex job's
+      connection to the document management system began failing
+      partway through its run &mdash; a credential rotation on the
+      document system's side had invalidated the reindex job's service
+      account token without anyone coordinating the change. The job's
+      error handling caught the connection failure, logged it, and
+      <strong>exited with a non-zero status</strong> &mdash; but nothing
+      was actually watching that exit code. The job scheduler recorded
+      the run as "completed," because from the scheduler's point of
+      view, the job <em>did</em> run to completion; it just failed
+      internally partway through and exited early, which the scheduler
+      had no configured rule to distinguish from a clean run.
+      <strong>The retrieval index stopped updating and nobody knew.</strong>
+    </p>
+
+    <p>
+      Over the following <strong>nine days</strong>, the assistant kept
+      serving protocol retrievals against an index that grew
+      progressively staler as real protocol updates continued to land in
+      the document system without ever reaching the index.
+      <strong>Roughly 1,140 clinical queries were served against the
+      stale index</strong> during that window. On day nine, a physician
+      using the assistant to check a medication-interaction protocol
+      noticed the retrieved guidance didn't match a protocol update she
+      personally remembered being announced days earlier &mdash; she
+      flagged it to the platform team rather than acting on the stale
+      guidance, which is the only reason this stayed a near-miss rather
+      than an actual patient-safety incident.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why "the job ran" isn't the same claim as "the index is fresh"</span>
+      This is the exact same category of mistake Session 12.5's material
+      on decommissioning covers from a different angle: a claim about a
+      process having executed ("the job ran," "we stopped developing the
+      model") is not the same claim as a claim about the actual state of
+      the system ("the index is current," "the endpoint is actually torn
+      down"). meridian-health's scheduler correctly reported that a job
+      ran; it had no way to report &mdash; because nobody built the check
+      &mdash; whether that job actually accomplished the thing it exists
+      to do.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>meridian-health's nightly reindex job failed partway through after a credential rotation invalidated its service account token, but exited in a way the job scheduler recorded as "completed."</li>
+        <li>Nobody was watching the job's actual exit code or the index's actual freshness &mdash; only whether the scheduler believed the job ran.</li>
+        <li>The index went stale for 9 days; roughly 1,140 clinical queries were served against it before a physician caught the mismatch by memory, not by any system alert.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="the-fix">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. The Fix, and Why It's an Observability Problem First</h2>
+
+    <p>
+      <strong>Symptom</strong>: a physician noticed retrieved guidance
+      that didn't match a protocol update she remembered.
+      <strong>Root cause</strong>: there was no monitored signal for
+      retrieval-index freshness at all &mdash; the system had no way to
+      distinguish "the reindex job completed successfully and the index
+      is current" from "the reindex job exited early and the index is
+      nine days stale," because nobody had defined index freshness as a
+      thing worth watching in the first place. <strong>Contributing
+      factor</strong>: the credential rotation that triggered the
+      failure happened without cross-team coordination &mdash; a process
+      gap, not the reason the staleness went undetected for nine days.
+    </p>
+
+    <p>
+      meridian-health's fix, once identified, was almost entirely an
+      observability change, not a retrieval-architecture change:
+      <strong>expose <code>index_last_updated_timestamp</code> as a
+      first-class metric</strong>, alongside the reindex job's actual
+      exit code (not just "did the scheduler consider this run
+      complete"), and <strong>alert if the index's age exceeds a defined
+      freshness SLO</strong> &mdash; meridian-health set 26 hours
+      (comfortably past the nightly job's expected cadence, tight enough
+      to catch a single missed run before it compounds). Within the
+      first month of the fix being live, the alert fired twice &mdash;
+      both times on a real reindex failure, both caught and resolved
+      within the same day, long before staleness could accumulate
+      anywhere near nine days again.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">meridian-health-before-after.txt</span>
+      </div>
+      <pre><code>BEFORE:
+  monitored signal:        "did the scheduler mark the job complete?"
+  index freshness metric:  none exposed at all
+  staleness detected:      day 9, by a physician's memory
+  queries served stale:    ~1,140
+
+AFTER (index_last_updated_timestamp exposed + 26h freshness SLO + alert):
+  monitored signal:        actual index age, independent of scheduler status
+  alert fired:             twice in the first month, both real reindex failures
+  time to detection:       same day, both times
+  queries served stale:    0 (caught before any user-facing staleness)</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why 26 hours, and not something tighter like 6 hours?</summary>
+      <p>
+        Because the freshness SLO has to be set against the actual
+        cadence of the thing it's watching, the same discipline Session
+        10.3 built out for SLOs generally &mdash; the reindex job runs
+        nightly, so a threshold has to give the job's normal schedule
+        room to complete (including a reasonable retry window) without
+        generating a false alarm every night the job happens to run a
+        little late. Session 10.4's AI-observability material makes the
+        same point about latency percentiles: a threshold set without
+        reference to the system's actual normal behavior either fires
+        constantly on noise (and gets ignored) or never fires until the
+        problem is already severe. 26 hours gives one full missed nightly
+        run room to be caught on the <em>next</em> scheduled run's window,
+        while still catching a genuinely broken pipeline well before day
+        nine.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Root cause: no monitored signal for retrieval-index freshness existed at all &mdash; the system distinguished "job marked complete" from nothing else.</li>
+        <li>The fix: expose index_last_updated_timestamp as a first-class metric and alert on a 26-hour freshness SLO, set against the job's actual nightly cadence.</li>
+        <li>The alert fired twice in its first month, both on real failures, both caught same-day &mdash; versus nine days and ~1,140 stale-served queries before the fix.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="m3-observability-security">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. corvus-desk's M3 &mdash; Observability and Security</h2>
+
+    <p>
+      corvus-desk retrieves from an internal-docs corpus the same way
+      meridian-health's assistant retrieves from clinical protocols
+      &mdash; which means it has the exact same freshness-monitoring gap
+      available by default unless M3 closes it deliberately.
+      <strong>Core path</strong>: expose
+      <code>index_last_updated_timestamp</code> as a metric from day one,
+      and wire one real alert to it &mdash; this is M3's specific
+      acceptance bar (Session 13.1): one SLO with a real alerting rule
+      attached. <strong>Pro path</strong>: set the freshness SLO's
+      threshold against corvus-desk's own actual reindex cadence (not
+      meridian-health's 26 hours copied without adaptation), and justify
+      the number the way Sub-topic 2's Go Deeper argues for.
+    </p>
+
+    <p>
+      Security follows the same "build it in, don't bolt it on" logic.
+      Secrets &mdash; the model provider's API key, the account-status
+      tool's internal API credential &mdash; are pulled from a vault at
+      runtime (Week 11.2), never hardcoded or committed. The
+      infrastructure-layer prompt-injection boundary from Session 13.3's
+      M2 tool gateway <em>is</em> corvus-desk's security layer for this
+      milestone &mdash; M3 doesn't add a second, separate defense, it
+      verifies the one M2 already built actually holds under a documented
+      adversarial test, and writes that test down as part of M3's
+      evidence.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>corvus-desk has the same retrieval-freshness gap meridian-health had by default &mdash; M3 closes it by exposing index_last_updated_timestamp and wiring a real alert, satisfying M3's own acceptance bar.</li>
+        <li>The freshness SLO's threshold should be set against corvus-desk's actual reindex cadence, not copied from meridian-health's 26 hours without adaptation.</li>
+        <li>Security for M3 means verifying, in writing, that M2's tool-gateway enforcement holds &mdash; not building a second, separate defense layer.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="m3-cost-attribution">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. corvus-desk's M3 &mdash; Cost Attribution, Worked</h2>
+
+    <p>
+      M3's cost-attribution acceptance bar (Session 13.1): a sample
+      token-usage log is 100% attributed to a requesting team, with no
+      "unknown" bucket. This sounds simple and is where most first
+      attempts quietly fail &mdash; a token-usage log with 40 rows and a
+      requesting-team field that's populated for 38 of them and blank
+      for 2 does not meet this bar; "mostly attributed" is not "100%
+      attributed," the same all-or-nothing standard Session 11.5's
+      showback/chargeback material built its whole argument around.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">cost_attribution_check.py (excerpt)</span>
+      </div>
+      <pre><code>def attribution_rate(usage_log: list[dict]) -> float:
+    attributed = sum(1 for row in usage_log if row.get("team") not in (None, "", "unknown"))
+    return attributed / len(usage_log) if usage_log else 0.0
+
+# M3's acceptance bar requires this to equal exactly 1.0 -- not "close to."
+assert attribution_rate(sample_log) == 1.0, "M3's cost-attribution bar is not met"</code></pre>
+    </div>
+
+    <p>
+      The practical fix for the two blank rows in a real corvus-desk
+      build was tracing them to a specific gap: requests routed through a
+      scheduled batch job (a nightly digest of unresolved tickets) that
+      authenticated with a service account instead of a per-request user
+      token, so the gateway had no team to attribute the request to at
+      request time. The fix wasn't a monitoring change &mdash; it was
+      tagging the service account itself with a fixed
+      <code>team: support-platform-batch</code> label at the gateway's
+      authentication layer, so every request from that account carries an
+      attributable team by construction, the same "fix it at the source,
+      not in the report" principle Session 11.5 applied to token-cost
+      attribution generally.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>M3's cost-attribution bar is a hard 100%, not "mostly" &mdash; a single unattributed row fails the check, the same all-or-nothing standard Session 11.5 built showback/chargeback around.</li>
+        <li>A real gap (two unattributed rows) traced to batch-job requests authenticating with a service account instead of a per-request user token.</li>
+        <li>The fix tags the service account itself with a fixed team label at the authentication layer &mdash; fixed at the source, not patched in the reporting layer.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>meridian-health's root cause</strong>: no monitored signal for retrieval-index freshness existed &mdash; "the job was marked complete" and "the index is current" were treated as the same claim when they aren't.</li>
+      <li><strong>The incident's numbers</strong>: 9 days stale, roughly 1,140 clinical queries served against the stale index, caught by a physician's memory rather than any system alert.</li>
+      <li><strong>The fix</strong>: expose index_last_updated_timestamp as a first-class metric, alert on a 26-hour freshness SLO set against the job's actual cadence &mdash; the alert then fired twice in its first month, both caught same-day.</li>
+      <li><strong>corvus-desk's M3 has the identical freshness gap by default</strong> &mdash; closing it (a metric + a real alert) is the specific mechanism behind M3's own acceptance bar.</li>
+      <li><strong>M3's security work verifies M2's enforcement holds</strong>, in writing, rather than building a second, separate defense layer.</li>
+      <li><strong>M3's cost-attribution bar is a hard 100%, no unknown bucket</strong> &mdash; a real gap traced to service-account-authenticated batch requests was fixed at the authentication layer, not the reporting layer.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise hands you a freshness-and-attribution auditor to build
+    before your own M3 build session.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

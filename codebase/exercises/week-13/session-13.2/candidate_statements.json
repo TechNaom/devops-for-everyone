@@ -1,0 +1,61 @@
+{
+  "incident": "halcyon-retail flash-sale autoscaling failure",
+  "statements": [
+    {
+      "id": "s1",
+      "author": "trainee-a",
+      "claim": "The outage happened because a flash sale caused a huge traffic spike.",
+      "labeled_as": "root_cause",
+      "evidence": "traffic climbed 6x baseline within 12 minutes starting 10:58 AM"
+    },
+    {
+      "id": "s2",
+      "author": "trainee-b",
+      "claim": "The HPA scaled on CPU utilization, which never reflected the GPU memory that was actually filling up, so no scale-out ever triggered.",
+      "labeled_as": "root_cause",
+      "evidence": "CPU stayed at 41% while GPU memory hit 94% at 11:10 AM"
+    },
+    {
+      "id": "s3",
+      "author": "trainee-c",
+      "claim": "There was no GPU-memory alert configured at any threshold, so nobody could intervene manually before the OOM.",
+      "labeled_as": "root_cause",
+      "evidence": "confirmed no alert existed for GPU memory prior to the incident"
+    },
+    {
+      "id": "s4",
+      "author": "trainee-d",
+      "claim": "5xx errors spiked and served-recommendation rate collapsed starting at 11:14 AM.",
+      "labeled_as": "root_cause",
+      "evidence": "dashboard screenshots timestamped 11:14-11:22 AM"
+    },
+    {
+      "id": "s5",
+      "author": "trainee-e",
+      "claim": "There was no pre-warmed capacity buffer for a scheduled, known-in-advance sale.",
+      "labeled_as": "root_cause",
+      "evidence": "confirmed no pre-scale step existed in the deployment pipeline before the fix"
+    },
+    {
+      "id": "s6",
+      "author": "trainee-f",
+      "claim": "The fallback to generic recommendations wasn't instrumented for revenue impact, which slowed internal prioritization.",
+      "labeled_as": "contributing_factor",
+      "evidence": "no cost/revenue dashboard existed for the fallback path"
+    },
+    {
+      "id": "s7",
+      "author": "trainee-g",
+      "claim": "It just seemed like a lot of traffic all at once.",
+      "labeled_as": "root_cause",
+      "evidence": ""
+    },
+    {
+      "id": "s8",
+      "author": "trainee-h",
+      "claim": "GPU utilization and GPU memory are different resources, and the HPA never watched the one that mattered for this workload.",
+      "labeled_as": "root_cause",
+      "evidence": "KV-cache footprint grows with concurrent requests independent of compute utilization"
+    }
+  ]
+}

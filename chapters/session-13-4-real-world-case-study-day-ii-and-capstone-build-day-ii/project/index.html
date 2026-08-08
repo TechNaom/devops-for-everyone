@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.4 Project: corvus-desk's M3 Milestone — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 13.4 — build corvus-desk's M3 milestone: retrieval-freshness observability, verified tool-gateway security, and a hard 100% cost-attribution report.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.4 Project</span>
+    <span class="reading-time">Multi-hour build + written report</span>
+  </div>
+  <h1>Build corvus-desk's M3 Milestone</h1>
+  <p>
+    The Pro-path build for this session: prove corvus-desk is actually
+    operable, not just working when you happen to be looking at it.
+    Build the freshness metric and alert that would have caught
+    meridian-health's incident, verify M2's tool-gateway enforcement
+    under a real adversarial test, and trace a real cost-attribution gap
+    to its source.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given freshness readings and a usage log that already
+                exist, flag staleness, missing data, and unattributed
+                rows.
+This project:   build the metric pipeline, the alert, the security
+                verification, and the cost-attribution fix in the
+                first place -- and trace a real gap to its source,
+                not just note that it exists.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> first, build M3 for your
+    own capstone (or corvus-desk), then fill in every placeholder in
+    <a href="m3-build-worksheet.md">m3-build-worksheet.md</a> with what
+    you actually built and measured, and compare against
+    <a href="m3-build-solution.md">m3-build-solution.md</a>.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="m3-build-worksheet.md">m3-build-worksheet.md (the file you complete)</a>
+    <a href="m3-build-solution.md">m3-build-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to build and verify</h2>
+  <ul>
+    <li><strong>A freshness metric and a real alert</strong>, threshold justified against your own system's actual update cadence.</li>
+    <li><strong>Written proof M2's tool-gateway enforcement holds</strong> under at least one adversarial scenario prompt.</li>
+    <li><strong>A cost-attribution report actually run against a sample usage log</strong>, with any gap traced to its source and fixed there, not patched in the report.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Deliberately introduce a request path with no per-request identity (a scheduled job, a batch process) and watch it show up as an unattributed row before you fix it — seeing the gap appear is more instructive than only seeing the fixed version.</li>
+    <li>Simulate a missed reindex run and confirm your freshness alert actually fires before the index accumulates any real staleness.</li>
+    <li>Write down what would break first if your capstone's traffic doubled overnight, and whether M3's design quietly assumes today's scale.</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues the cost-attribution gap can just be labeled
+      "internal overhead" in the report instead of traced to its
+      source — "it's a small percentage, and tracking down exactly which
+      job caused it isn't worth the time." Using this chapter's
+      Sub-topic 4 reasoning, explain concretely why patching the report
+      is a different (and weaker) fix than fixing the source, and what
+      specifically stays broken if the team takes the shortcut.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant to "add observability and security to my service" and getting back generic boilerplate (a health-check endpoint, a rate limiter) that doesn't actually address the specific gap this chapter is about &mdash; freshness as a distinct signal from job-completion status. A useful prompt has to name that distinction explicitly.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Help me design a freshness metric and alert for my RAG service's retrieval index, distinct from job-completion status..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it produces against this project's own
+        `m3-build-solution.md` &mdash; does it propose a freshness signal
+        independent of job-scheduler status, does it design a concrete
+        adversarial test rather than just "add security," and does it
+        push toward fixing a cost-attribution gap at its source? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I'm building M3 of my AI-platform capstone: observability, security,
+and cost attribution for a RAG service whose retrieval index is
+rebuilt on a schedule. I want to avoid a real incident that happened
+to a similar system, meridian-health: their reindex job failed
+partway through but still got recorded as "completed" by the job
+scheduler, so nobody noticed the index had gone stale for nine days.
+
+Help me:
+1. Design a freshness metric that's independent of job-scheduler
+   status -- something that measures the actual age of the index
+   directly, not whether a job "finished."
+2. Recommend a freshness SLO threshold, and walk me through how to
+   justify it against MY system's actual reindex cadence (don't just
+   suggest a round number).
+3. Design one adversarial test prompt for my tool-use gateway that
+   would try to induce a disallowed tool call via injected content in
+   retrieved context, so I can verify enforcement actually holds
+   rather than assuming it does.
+4. Help me build a cost-attribution check against a sample usage log,
+   and if it's not 100%, help me think through what kind of request
+   path commonly lacks a per-request identity (e.g. scheduled jobs)
+   so I can trace and fix the gap at its source instead of patching
+   the report.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Auditing freshness data and a usage log that already exist is
+      Core-path knowledge. Building the actual metric pipeline, proving
+      security enforcement holds under a real test, and tracing a cost
+      gap to its source rather than patching around it is the
+      architect-level judgment this project is built to teach. A
+      platform team that builds dashboards nobody looks at, assumes
+      security without testing it, and tolerates an "unknown" cost
+      bucket is exactly one incident away from repeating meridian-health's
+      mistake in a different form.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

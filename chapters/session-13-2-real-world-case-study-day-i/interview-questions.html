@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.2 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 13.2: Real-World Case Study Day I — strong-answer, red-flag, and follow-up breakdowns on root-cause analysis and halcyon-retail's GPU-memory autoscaling incident, plus a rapid-fire review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-2" data-chapter-id="session-13-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.2 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Real-World Case Study Day I</h1>
+  <p>
+    System-design and postmortem-style interview questions almost always
+    test root-cause reasoning, not recall — an interviewer wants to see
+    you separate a trigger from the mechanical reason a system actually
+    failed, then propose a fix specific enough to check. Each question
+    below includes what a strong answer sounds like, common red flags,
+    and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Walk through how you'd separate a symptom from a root cause when reading an incident case study.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A symptom is what a dashboard or user actually observed — error rates spiking, a service going unresponsive. A root cause is the mechanical reason the system's actual behavior diverged from its intended behavior, and a useful test for finding it is asking: if the trigger that exposed this never recurred, would the system still be one incident away from the same failure? If yes, you haven't found the root cause yet, only a trigger. Contributing factors sit in between — things that made the incident worse or slower to resolve without being the mechanical reason it happened at all, like missing alerting or a slow escalation path. Keeping these three separate matters because a fix aimed at the trigger ("we'll just watch for big traffic spikes") doesn't actually prevent the next incident if the underlying mismatch is still there.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating the trigger as the root cause ("high traffic caused the outage") without asking why this particular system couldn't handle it, or naming a fix so vague ("better monitoring") that it's not clear what would actually be different.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give me an example where the trigger and the root cause are easy to confuse." (Strong answer: halcyon-retail's incident — "the flash sale caused an outage" sounds like the root cause but is actually just the trigger; the real root cause was a metric-resource mismatch that would have caused the same failure under any sufficiently large spike, flash sale or not.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Explain halcyon-retail's incident: what actually broke, and why did the autoscaler not catch it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>halcyon-retail's product-recommendation service ran an LLM-backed inference workload behind an HPA configured to scale on CPU utilization — the default metric. During a flash sale on November 18, 2025, traffic spiked 6x within 12 minutes, but CPU stayed under the 70% scale-up threshold the whole time, because CPU was never the actual constraint — GPU memory (the KV-cache footprint of concurrent inference requests) was. The HPA never triggered a scale-out because it was watching the wrong resource entirely. GPU memory filled up, the first pod OOM-crashed, its traffic failed over to the remaining pods and pushed their memory over the edge too — a cascading crash-loop. The outage lasted 92 minutes and cost roughly 340,000 failed requests.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Explaining the incident purely as "the traffic was too high" without identifying the specific metric-resource mismatch, or assuming any GPU-related metric (like raw GPU utilization) would have caught it.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why wouldn't scaling on GPU utilization instead of CPU have been enough?" (Strong answer: GPU utilization measures compute busy-ness, while GPU memory measures KV-cache footprint — under LLM inference, concurrent requests can exhaust memory well before compute looks saturated, so the two metrics diverge exactly where it matters.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why are GPU utilization and GPU memory different resources for an LLM-serving workload, and why does that matter for autoscaling?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>GPU utilization measures how busy the GPU's compute units are; GPU memory measures how much of the GPU's memory capacity is allocated, which under LLM inference is dominated by the KV-cache each concurrent request needs. These can diverge sharply: a batch of concurrent requests can push memory toward its ceiling well before compute looks saturated, because each additional request adds another KV-cache allocation regardless of how busy the compute units are at that moment. This matters for autoscaling because an autoscaler watching the wrong one of these two metrics can look completely healthy right up until the actual constraint is exhausted — exactly what happened at halcyon-retail, where CPU (not even GPU utilization) was the metric in use, making the mismatch even starker.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "GPU-related metric" as one undifferentiated thing, or assuming CPU is always a reasonable default for any workload without checking what the workload's real bottleneck is.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you actually scale on for an LLM-serving workload?" (Strong answer: a custom-metrics adapter exposing GPU memory utilization or KV-cache occupancy relative to capacity, scraped from the inference server's own metrics endpoint — the metric that reflects the resource that actually constrains the workload.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Design the autoscaling policy you'd use for a GPU-backed inference service, and justify the metric you'd scale on.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Scale on GPU memory utilization (KV-cache occupancy relative to capacity) rather than CPU or raw GPU compute utilization, since that's the resource that actually constrains concurrent LLM inference. Set the scale-up threshold with real headroom — halcyon-retail's fix used 80%, well below the 94%+ level that preceded its actual OOM, giving the autoscaler and any human on-call time to react before failure. For any scheduled, known-in-advance traffic event, add a pre-warm step that scales ahead of the event's start rather than relying purely on reactive scaling, since reactive scaling has a startup lag that a sudden, predictable spike can outrun. Back the metric with a real alert at the same threshold, routed to on-call, as a second line of defense in case the autoscaler itself misbehaves.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Defaulting to CPU utilization without justifying why, or proposing only reactive autoscaling with no pre-warming plan for known, scheduled traffic events.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you validate this policy actually works before a real flash sale hits it?" (Strong answer: run a load test that reproduces the traffic shape of a real event against a staging environment, confirm the metric and threshold actually trigger a scale-out before memory approaches exhaustion, and treat that dry run as part of the policy's own acceptance criteria.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> What contributing factors made halcyon-retail's incident worse, separate from the root cause itself?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Three, each distinct from the root cause and from each other: no pre-warmed capacity buffer for a scheduled, known-in-advance traffic event, despite the team knowing the sale's exact start time; no GPU-memory alert at any threshold, meaning even a human watching dashboards had no visibility into the metric that was actually running out; and a fallback to generic recommendations that prevented a total outage but wasn't instrumented for its revenue cost, which slowed how quickly the incident got prioritized internally. None of these caused the outage on their own — the root cause (the metric-resource mismatch) would have caused a failure regardless — but each one made the incident worse or slower to catch and resolve.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Folding a contributing factor into "the root cause" (e.g. calling "no alerting" the root cause, when the mismatch is what actually caused the failure — alerting would only have shortened the response, not prevented the trigger condition), or naming only one contributing factor when there were clearly several independent gaps.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"If you could only fix one of these three contributing factors, which would you pick first?" (Strong answer: the GPU-memory alert — it's the cheapest to add, gives a human a chance to intervene regardless of what else is broken, and doesn't depend on getting the autoscaling metric change exactly right on the first try.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> halcyon-retail's root
+      cause was a metric-<code>____</code> mismatch.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="resource" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The HPA's original
+      scale-up threshold was <code>____</code>% CPU utilization.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="70" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> GPU memory was at
+      <code>____</code>% and climbing at 11:10 AM, unmonitored.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="94" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A root cause is the
+      <code>____</code> reason behavior diverged from intent, not the
+      trigger that exposed it.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="mechanical" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> corvus-desk's own
+      Build Day has to make its <code>____</code> metric an explicit,
+      justified choice, not a default.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="autoscaling" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through root-cause analysis and halcyon-retail's incident in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers want the mechanism (the actual metric-resource mismatch), not just "there was an outage" — always be ready to name the specific metric, threshold, or missing check.</li>
+    <li>Pair this set with Session 13.4's case study next, since meridian-health's stale-index incident is a different domain but the same root-cause-vs-symptom discipline applies.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-13-3-capstone-build-day-i/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

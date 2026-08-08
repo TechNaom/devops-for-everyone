@@ -1,0 +1,18 @@
+# Session 13.1 Quiz — Answer Key: Capstone Kickoff
+
+**Q1. Answer: B.**
+"Build an AI platform" is a category — it has no boundary that tells you when you're done, no rubric that tells you whether it works, and no way to answer "what did you actually build" months later. A scope brief turns it into a project by answering four questions: who it's for, what it does, what "done" looks like as a checkable rubric, and what's explicitly out of scope. A and C understate the real difference — it's not a matter of degree, an unscoped idea has no boundary at all. D is false — the same discipline is exactly what a real job requires, since nobody hands you a pre-scoped brief on the job either.
+
+**Q2. Model answer:**
+An unscoped project doesn't fail because nothing gets built — it fails because everything gets *partially* built. Naming what's out of scope, out loud, is what prevents a stream of tempting, adjacent features from quietly getting assumed into the build without anyone deciding to include them or budgeting time for them. When this step gets skipped, breadth silently wins over depth: time gets spread across everything that seemed plausible, and nothing ends up finished, deployed, or demoable, which is exactly wave-9's failure — five retrieval strategies attempted, zero shipped end to end, because nobody drew a line anyone could point back to.
+
+**Q3. Answer: 5 (five); 0 (zero); 0.8.**
+
+**Q4. Model answer:**
+"Good cost visibility" is not checkable because it's an adjective with no attached number and no fixed way to measure it — two different people could look at the same dashboard and disagree about whether it counts, and there's no test that settles the disagreement. A checkable version, modeled on this session's own M3 bar, would be something like: "100% of a sample token-usage log (at least 50 requests) is attributed to a requesting team, with no 'unknown' bucket" — a specific number, a specific fixed input (the sample log), and an unambiguous pass/fail test anyone can run and get the same answer from.
+
+**Q5. Answer: B.**
+Wave-9's failure was structural, not a skills gap — every learner had already passed the material leading up to the capstone. The specific, nameable shape was breadth chosen over depth with no explicit cut list: five retrieval strategies attempted instead of one shipped end to end, plus a from-scratch fine-tuning pipeline that was explicitly out of scope in corvus-desk's own brief for good reason. A is false — the prior weeks' material wasn't the problem. C is a surface-level excuse that doesn't explain why a properly-scoped cohort, working the same time budget, produced 6 of 6 runnable demos. D is a non sequitur — no comparison to fine-tuning's difficulty is part of the actual failure mode described.
+
+**Q6. Model answer:**
+M1 — core service, provisioned and deployed (Session 13.3): a containerized RAG service on Kubernetes provisioned via IaC and released via GitOps. M2 — agent tool-use layer (Session 13.3, second half): the assistant calls a bounded account-status tool and incorporates the result into a draft reply. M3 — observability, security, and cost (Session 13.4): SLOs with a real alert, vault-based secrets, an infrastructure-layer prompt-injection defense, and a cost-attribution report. M4 — MLOps lifecycle and demo (Session 13.6): an eval gate that blocks a regressing candidate, a canary rollout plan, and a 5–7 minute demo. Each bar needs an actual number because a description invites disagreement about whether it was met, while a number and a fixed test set produce the same answer for anyone who checks it — the same discipline Session 12.1 applied to model promotion gates, applied here to a capstone's own milestones.

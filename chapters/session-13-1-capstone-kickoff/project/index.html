@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.1 Project: Capstone Charter — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 13.1 — write your own capstone scope brief and milestone plan: the four scope questions, an architecture map across Weeks 1-12, and numeric acceptance bars for M1-M4.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.1 Project</span>
+    <span class="reading-time">35&ndash;45 min, written</span>
+  </div>
+  <h1>Capstone Charter</h1>
+  <p>
+    The Pro-path build for this session: this chapter's lesson gave you
+    <code>corvus-desk</code>'s scope brief already written. Now write your
+    own &mdash; either deepening corvus-desk's charter with your own
+    milestone-by-milestone acceptance criteria, or scoping an AI-platform
+    capstone of your own choosing using the same structure. This isn't
+    new code, it's a written charter that Sessions 13.3, 13.4, and 13.6
+    will hold you to for the rest of this week.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given someone else's scope brief, flag what's
+                STRUCTURALLY wrong -- missing fields, an empty
+                out-of-scope list, non-checkable rubric items.
+This project:   write your OWN scope brief from scratch, including
+                the judgment calls a validator script can't make --
+                which cuts are the right cuts, which acceptance
+                numbers actually mean something, and what your own
+                wave-9 failure mode would look like if you don't
+                hold the line.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> first for the two ways to
+    work through this project, then fill in every placeholder in
+    <a href="capstone-charter-worksheet.md">capstone-charter-worksheet.md</a>,
+    and compare against
+    <a href="capstone-charter-solution.md">capstone-charter-solution.md</a>
+    &mdash; corvus-desk's own full charter &mdash; once you've made a
+    genuine attempt.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="capstone-charter-worksheet.md">capstone-charter-worksheet.md (the file you complete)</a>
+    <a href="capstone-charter-solution.md">capstone-charter-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>The four scope questions</strong> — who it's for, what it does, what "done" looks like, and at least 3 named things explicitly out of scope, each with a reason it doesn't belong in this capstone's time budget.</li>
+    <li><strong>An architecture map across all eight infrastructure layers</strong> from Weeks 4&ndash;12, stating specifically what your capstone does at each layer, not what a generic platform could do.</li>
+    <li><strong>Numeric acceptance bars for all four milestones (M1&ndash;M4)</strong> — every bar needs an actual number and a fixed way to check it, the same standard the Core exercise's validator enforces mechanically.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Write out your own capstone's "wave-9 version" concretely — the version where you tried to do too much — so you have a specific, named failure mode to watch for during your own build sessions.</li>
+    <li>If you're deepening corvus-desk, find at least one place where the lesson's brief left a judgment call open (which docs corpus, which account fields, which model provider) and make the call yourself, with a stated reason.</li>
+    <li>Run your finished charter through the Core exercise's three checks by hand once you're done, and treat any gap it would have caught as real signal, not busywork.</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues that writing detailed acceptance bars this early
+      is wasted effort — "we don't even know what's possible yet, we'll
+      figure out 'done' once we see what we've built." Using this
+      chapter's Sub-topic 3 and 4 reasoning, explain concretely why
+      defining acceptance bars <em>before</em> building is different from
+      defining them <em>after</em>, and what specifically went wrong for
+      wave-9 because nobody set a number in advance.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a project charter" and getting back a generic template with placeholder bullet points that don't actually commit to anything checkable — which is exactly as useless as no charter at all. A useful prompt has to force real numbers and real named cuts, specific to your actual capstone idea, not generic best-practices filler.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Help me scope an AI-platform capstone: here's my idea and constraints, push back on anything I haven't made checkable..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it produces against this project's own
+        `capstone-charter-solution.md` &mdash; does it push you toward
+        concrete numbers instead of adjectives, does it insist on a
+        non-empty, specific out-of-scope list, and does it map your
+        architecture to specific weeks instead of a generic AI-platform
+        checklist? That comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I'm scoping a capstone project for an AI-infrastructure course. My rough
+idea is: [describe your idea in 2-3 sentences -- who it's for and what
+pain point it solves]. I have roughly [N] build sessions to finish it.
+
+Help me turn this into a real scope brief:
+1. Push back if my "who it's for" is vague -- I need a specific role
+   with a specific, current pain point, not "users" in the abstract.
+2. Help me name at least 3 plausible, tempting features that are
+   deliberately OUT of scope, and force me to say why each one doesn't
+   fit my time budget.
+3. For each of these infrastructure layers -- containers, Kubernetes,
+   IaC, GitOps, cloud/platform engineering, observability, security &
+   FinOps, MLOps/LLMOps -- ask me what MY capstone specifically does
+   there, and reject any answer that's just a generic capability
+   ("has good observability") instead of something checkable.
+4. Force every milestone acceptance bar I write to contain an actual
+   number and a fixed way to test it -- reject anything phrased as an
+   adjective with no number attached.
+5. Once we're done, describe what the "wave-9 failure" version of MY
+   specific capstone idea would look like, so I have something concrete
+   to watch for.</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Auditing someone else's scope brief for structural gaps is
+      Core-path knowledge. Writing your own charter — one with real cuts,
+      real numbers, and an honest picture of your own wave-9 failure mode
+      — is the architect-level judgment this project is built to teach.
+      Every capstone team that skips this step tends to end up exactly
+      where wave-9 did: an impressive amount of surface area touched, and
+      nothing finished enough to demo.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

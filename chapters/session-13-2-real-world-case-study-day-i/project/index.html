@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.2 Project: corvus-desk's Autoscaling Policy — DevOps for Everyone</title>
+<meta name="description" content="Pro-path project for Session 13.2 — design corvus-desk's autoscaling and pre-warming policy using halcyon-retail's GPU-memory autoscaling incident as the constraint to design around.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.2 Project</span>
+    <span class="reading-time">30&ndash;40 min, written</span>
+  </div>
+  <h1>corvus-desk's Autoscaling Policy</h1>
+  <p>
+    The Pro-path build for this session: apply halcyon-retail's incident
+    directly to your own capstone <em>before</em> it fails the same way.
+    corvus-desk shares halcyon-retail's exact architectural shape &mdash;
+    LLM inference behind an autoscaled deployment &mdash; and hasn't made
+    an explicit autoscaling-metric decision yet. Design that policy now,
+    so Session 13.3's Build Day implements a deliberate choice, not a
+    Kubernetes default.
+  </p>
+
+  <div class="output-block">
+    <span class="output-label">What makes this harder than the Core exercise</span>
+    <pre><code>Core exercise:  given written claims about halcyon-retail's incident,
+                flag which ones are unsupported, trigger-only, or
+                mislabeled -- analysis AFTER the fact.
+This project:   apply the same analysis BEFORE your own system fails
+                -- choose corvus-desk's actual metric, threshold, and
+                pre-warm policy, and defend each choice against the
+                specific numbers in halcyon-retail's case study.</code></pre>
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to use these files</span>
+    Read <a href="scenario.md">scenario.md</a> first, then fill in every
+    placeholder in
+    <a href="autoscaling-policy-worksheet.md">autoscaling-policy-worksheet.md</a>,
+    and compare against
+    <a href="autoscaling-policy-solution.md">autoscaling-policy-solution.md</a>
+    once you've made a genuine attempt.
+  </div>
+
+  <div class="download-links">
+    <a href="scenario.md">scenario.md</a>
+    <a href="autoscaling-policy-worksheet.md">autoscaling-policy-worksheet.md (the file you complete)</a>
+    <a href="autoscaling-policy-solution.md">autoscaling-policy-solution.md (reference)</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <h2>What to design and justify</h2>
+  <ul>
+    <li><strong>Which metric corvus-desk's HPA should scale on</strong>, and why CPU utilization is the wrong default for this specific workload shape.</li>
+    <li><strong>Scale-up and alert thresholds</strong>, justified against halcyon-retail's own before/after numbers rather than copied blindly.</li>
+    <li><strong>A pre-warming policy for knowable-in-advance events</strong>, including real corvus-labs events this would apply to and a justified lead time.</li>
+    <li><strong>Where this policy actually lives</strong> so it's reproducible from a clean IaC + GitOps state, per M1's acceptance bar.</li>
+  </ul>
+
+  <h2>Ideas to make it your own</h2>
+  <ul>
+    <li>Think through what would happen if corvus-desk's metrics pipeline itself broke — does your policy have a second line of defense that doesn't depend on the same pipeline?</li>
+    <li>Consider whether a single scale-up threshold is right for every corvus-desk deployment (staging vs. production) or whether it should differ, the way Session 12.1's re-validation cadence differed by criticality.</li>
+    <li>Work out what a load test that actually validates this policy would look like, concretely — what traffic shape, what duration, what pass/fail bar.</li>
+  </ul>
+
+  <div class="debug-card">
+    <h3>🐞 Debug the Reasoning</h3>
+    <p>
+      A teammate argues corvus-desk doesn't need any of this yet —
+      "we're a support tool, not an e-commerce flash sale, we'll deal
+      with autoscaling once we actually see a real spike." Using this
+      chapter's Sub-topic 2 and 4 reasoning, explain concretely why
+      "we'll deal with it once we see a spike" was exactly
+      halcyon-retail's posture going into its own incident, and what
+      specifically is lost by waiting.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "an autoscaling policy" and getting back a generic HPA YAML snippet with CPU-based defaults &mdash; the exact halcyon-retail mistake, just automated. A useful prompt has to hand over the workload's actual shape (concurrent LLM inference, KV-cache-bound) and force a justified metric choice, not a default.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design an autoscaling policy for a GPU-backed LLM inference service, given this specific incident to design around..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it produces against this project's own
+        `autoscaling-policy-solution.md` &mdash; does it default to CPU
+        utilization or does it justify a GPU-memory-based metric, does it
+        propose a second line of defense independent of the autoscaler,
+        and does it make the policy reproducible via IaC/GitOps rather
+        than a manual runbook step? That comparison is the real test, not
+        a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>I'm designing an autoscaling policy for corvus-desk, an LLM-backed
+retrieval-and-generation service running concurrent inference requests
+on GPU-backed Kubernetes pods, deployed via Terraform + GitOps. I want
+to avoid a real incident that happened to a similar company,
+halcyon-retail: their HPA scaled on CPU utilization, which stayed well
+under threshold during a 6x traffic spike because the real bottleneck
+was GPU memory (KV-cache footprint) -- their service cascaded into an
+OOM crash-loop, a 92-minute outage, and ~340,000 failed requests.
+
+Help me design corvus-desk's policy:
+1. What metric should the HPA actually scale on for this workload
+   shape, and what would I need to expose to make it available to
+   Kubernetes (don't default to CPU or raw GPU utilization without
+   justifying why or why not)?
+2. What scale-up threshold and alert threshold would you recommend,
+   and how should I reason about setting it conservatively for a newer
+   deployment with less production history?
+3. Corvus-labs has two kinds of knowable-in-advance events (product
+   launches, planned maintenance windows) that drive predictable
+   ticket surges -- design a pre-warming policy for each, with a
+   justified lead time, not halcyon-retail's 15 minutes copied without
+   reasoning.
+4. Where should this policy live so a `terraform apply` + GitOps sync
+   reproduces it from a clean state, and how would I validate it works
+   with a load test before a real event tests it for me?</pre></div>
+    </details>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Why this project matters</h2>
+    <p>
+      Classifying claims about someone else's incident is Core-path
+      knowledge. Applying that lesson to prevent your own system from
+      making the same mistake &mdash; before an incident forces the
+      analysis on you &mdash; is the architect-level judgment this
+      project is built to teach. A platform team that reads case studies
+      without ever asking "does this apply to what I'm building right
+      now" gets the analysis skill without the actual protection.
+    </p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../exercises/index.html">&larr; Exercises</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

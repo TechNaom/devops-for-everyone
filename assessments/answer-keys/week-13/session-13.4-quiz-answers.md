@@ -1,0 +1,18 @@
+# Session 13.4 Quiz — Answer Key: Real-World Case Study Day II + Capstone Build Day II
+
+**Q1. Answer: B.**
+The reindex job's own error handling caught its connection failure (from a credential rotation invalidating its service account token) and exited with a non-zero status, but the job scheduler had no configured rule to distinguish that early, failed exit from a clean, successful run — from the scheduler's point of view, the job simply executed. A is a non-answer that doesn't name the actual mechanism. C is false and not supported by the case study. D is false — schedulers can absolutely be configured to check exit codes; the failure here was that nobody had configured that check, not that it's impossible in general.
+
+**Q2. Model answer:**
+"The job was marked complete" is a claim about a process from the scheduler's point of view — it ran, whether or not it actually accomplished its purpose. "The data is current" is a claim about the actual state of the system the job was supposed to produce — whether the retrieval index genuinely reflects the latest source documents. At meridian-health, the job ran and exited (satisfying the first claim) while failing internally partway through and never actually updating the index (violating the second claim) — the scheduler had no way to tell these two claims apart, so it reported success while the index silently grew nine days stale.
+
+**Q3. Answer: 9 (nine); 1,140; 26.**
+
+**Q4. Model answer:**
+M3's bar requires exactly 100% attribution to a real requesting team, with no "unknown" bucket — 96% attributed with 4% bucketed as "internal overhead" does not meet it, because "internal overhead" is functionally the same as an unknown bucket: it's spend that can't be traced to a specific team, just relabeled to sound intentional. The team needs to trace that 4% to its actual source (most likely a request path without a per-request user identity, like a scheduled batch job) and fix the gap at the source — e.g. tagging the relevant service account with a fixed team label at the authentication layer — rather than accepting a relabeled bucket as if it were a legitimate attribution category.
+
+**Q5. Answer: B.**
+M2 already built the actual enforcement mechanism — the tool-gateway allowlist check that determines whether a proposed tool call can execute. M3's security work is about proving, with a documented adversarial test, that this enforcement genuinely holds rather than just assuming it does because the happy-path scenarios pass. A is false as a general claim — the point isn't that a second layer is always wasteful, it's that this specific milestone's job is verification, not duplication. C is false — security matters at every stage; M3 just has a specific, different job at this stage. D is false — verification still requires real, deliberate adversarial testing; it isn't automatically easier than building.
+
+**Q6. Model answer:**
+26 hours was chosen against the reindex job's actual nightly cadence — tight enough to catch a single missed run before staleness compounds, but loose enough to give the job's normal schedule (plus a reasonable retry window) room to complete without triggering a false alarm on an ordinary night. The general principle: an SLO threshold has to be set with reference to the system's actual normal behavior, not picked as an arbitrary round number — set too tight, it fires constantly on noise and gets ignored; set too loose, it doesn't fire until the problem is already severe. The same discipline applies to any SLO threshold, not just freshness — it has to be calibrated against what "normal" actually looks like for the specific system being monitored.

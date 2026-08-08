@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.5 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 13.5: build a mock-interview self-scorer that flags written answers missing a concrete number, a named trade-off, or a named failure mode.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-5" data-chapter-id="session-13-5">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.5 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Mock-Interview Self-Scorer</h1>
+  <p>
+    This chapter's whole point is that specificity &mdash; a real
+    number, a named trade-off, a named failure mode &mdash; is what
+    separates a strong interview answer from a merely correct or generic
+    one. You've been handed <code>mock_answers.json</code> &mdash; five
+    written answers to mock-interview-style questions, one strong and
+    four with real, specific gaps. Your job is to complete a small Python
+    script that flags each answer's missing elements.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real grading model or interview platform is required for this
+    exercise &mdash; everything runs against one local JSON file with
+    stdlib-only Python, exactly like Session 12.1's registry-auditor
+    exercise. You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="mock_answers.json">mock_answers.json (given &mdash; don't edit)</a>
+    <a href="answer_scorer.py">answer_scorer.py (the file you complete)</a>
+    <a href="solution/answer_scorer.py">solution/answer_scorer.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the answers first, by eye</h3>
+    <p>
+      Before touching <code>answer_scorer.py</code>, open
+      <code>mock_answers.json</code>. Five answers, each to a different
+      mock-interview question. By hand, using Sub-topic 4's "strong vs.
+      merely correct" reasoning, predict which answer is fully strong and
+      which are missing a number, a trade-off, or a failure mode &mdash;
+      pay close attention to <code>a3</code> and <code>a4</code>, each of
+      which is only missing one element.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_missing_number</code></h3>
+    <p>
+      Flag an answer if its <code>text</code> contains no digit
+      characters at all.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>find_missing_tradeoff_language</code> and <code>find_missing_failure_mode</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two-independent-checks.txt</span>
+      </div>
+      <pre><code>find_missing_tradeoff_language(answers):
+  flag an answer if its (lowercased) text contains NONE of
+  TRADEOFF_KEYWORDS ("instead of", "rather than", "versus",
+  "trade-off", "not just")
+
+find_missing_failure_mode(answers):
+  flag an answer if its (lowercased) text contains NONE of
+  FAILURE_KEYWORDS (crash, outage, incident, cascading, oom,
+  injection, breaks, failure)
+
+These are INDEPENDENT checks -- an answer can trip one, two, all
+three, or none. Don't short-circuit one based on another.</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>score_answers</code> and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile answer_scorer.py
+python answer_scorer.py mock_answers.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print each check's flagged answers, followed by a
+      total flagged-gap count &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate argues this script "proves" which answers are correct,
+      and suggests using its output as a pass/fail grade. Using this
+      chapter's Sub-topic 4 reasoning and this exercise's own solution
+      README, explain concretely why a keyword-based check can only
+      detect the <em>shape</em> of a strong answer, not whether its
+      content is actually correct or well-reasoned &mdash; and what
+      <code>a3</code> and <code>a4</code> demonstrate about a genuinely
+      strong answer still tripping one check.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "score these interview answers" gets you exactly the wrong shortcut this exercise's debug task warns about &mdash; a script that claims to grade correctness when it can only detect surface-level specificity. A good prompt has to be explicit that this is a shape-check, not a correctness grader, and that the three checks are independent.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that flags interview answers missing a concrete number, a named trade-off, or a named failure mode..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it keep the three checks
+        independent, does it use simple, direct keyword/digit checks
+        rather than trying to semantically "grade" the answer, and does
+        it clearly label its output as a specificity check, not a
+        correctness grader? That comparison is the real test, not a
+        score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reads `mock_answers.json` -- a
+list of answer dicts, each with `id`, `question_id`, and `text`
+(string).
+
+Implement three INDEPENDENT check functions -- an answer can trip one,
+two, all three, or none:
+
+1. `find_missing_number(answers)`: flag an answer if its text contains
+   no digit characters at all.
+
+2. `find_missing_tradeoff_language(answers)`: flag an answer if its
+   (lowercased) text contains none of a TRADEOFF_KEYWORDS list
+   ("instead of", "rather than", "versus", "trade-off", "not just").
+
+3. `find_missing_failure_mode(answers)`: flag an answer if its
+   (lowercased) text contains none of a FAILURE_KEYWORDS list (crash,
+   outage, incident, cascading, oom, injection, breaks, failure).
+
+Then implement `score_answers(answers)` that calls all three and
+returns {"missing_number": [...], "missing_tradeoff_language": [...],
+"missing_failure_mode": [...]} -- a thin combinator. Print a report
+showing all three lists plus a total flagged-gap count, and explicitly
+note in the output that a flagged gap means the answer is too generic,
+not necessarily factually wrong -- this is a specificity check, not a
+correctness grader.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all four
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/answer_scorer.py">solution/answer_scorer.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every flagged case.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

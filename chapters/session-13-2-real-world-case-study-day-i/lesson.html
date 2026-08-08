@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.2 Real-World Case Study Day I — DevOps for Everyone</title>
+<meta name="description" content="How to read an infrastructure incident case study like an interviewer would, and halcyon-retail's 92-minute flash-sale autoscaling failure: a GPU-memory / CPU metric mismatch that cost 340,000 failed requests.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.2</span>
+    <span class="badge-difficulty">Foundational</span>
+    <span class="reading-time">20&ndash;25 min read</span>
+  </div>
+  <h1>Real-World Case Study Day I</h1>
+  <p><em>halcyon-retail's autoscaler watched CPU utilization while GPU memory quietly filled up during a flash sale. This chapter is about reading that incident the way an interviewer reads one &mdash; separating symptom from root cause from contributing factor &mdash; and about why the same mistake is available by default in corvus-desk's own Build Day.</em></p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#reading-case-studies">1. How to Read a Case Study Like an Interviewer Would</a>
+    <a href="#halcyon-incident">2. Case Study &mdash; halcyon-retail's Flash-Sale Autoscaling Failure</a>
+    <a href="#root-cause">3. Naming the Root Cause, Not Just the Symptom</a>
+    <a href="#the-fix">4. The Fix, and What It Generalizes To</a>
+  </nav>
+
+  <div class="hook">
+    A flash sale drives a 6x traffic spike. CPU utilization stays
+    comfortably under the autoscaler's threshold the entire time &mdash;
+    because CPU was never the actual bottleneck. 92 minutes and roughly
+    340,000 failed requests later, halcyon-retail's platform team learns
+    the hard way that GPU memory and GPU utilization are not the same
+    resource. This chapter is about the specific mismatch, and why it's
+    exactly the decision corvus-desk's own Build Day has to make on
+    purpose.
+  </div>
+
+  <!-- ============ SUB-TOPIC 1 ============ -->
+  <div class="subtopic" id="reading-case-studies">
+    <span class="subtopic-label">Sub-topic 1 of 4</span>
+    <h2>1. How to Read a Case Study Like an Interviewer Would</h2>
+
+    <p>
+      A case study isn't testing whether you can recite what went wrong
+      &mdash; it's testing whether you can separate a
+      <strong>symptom</strong> (what a user or dashboard saw) from a
+      <strong>root cause</strong> (the actual mechanical reason it
+      happened) from a <strong>contributing factor</strong> (something
+      that made the incident worse or slower to resolve, without being
+      the root cause itself). Conflating these three is the single most
+      common mistake in both real postmortems and interview answers about
+      them: "the service went down because of high traffic" names a
+      symptom's trigger, not a root cause &mdash; plenty of services
+      handle high traffic fine, so the real question is always
+      <em>why this particular system couldn't</em>.
+    </p>
+
+    <p>
+      <strong>Core path</strong>: for this session, that means reading
+      halcyon-retail's incident below and being able to state its
+      symptom, root cause, and contributing factors as three separate,
+      distinct sentences. <strong>Pro path</strong>: it means being able
+      to say what <em>specific, checkable</em> change would have
+      prevented it &mdash; not "better monitoring" in the abstract, but
+      the actual metric, the actual alert threshold, the actual policy
+      that was missing.
+    </p>
+
+    <div class="what-is">
+      <span class="label">What is... a root cause, precisely (and what it isn't)?</span>
+      A root cause is the mechanical reason a system's actual behavior
+      diverged from its intended behavior &mdash; not the trigger that
+      exposed it. "Traffic spiked" is a trigger; "the autoscaler was
+      scaling on a metric that didn't reflect the resource that was
+      actually exhausted" is a root cause. A useful test: if you removed
+      the trigger but left the root cause in place, would the system
+      still be one incident away from the same failure? If yes, you've
+      found the root cause. If the system would be fine as long as that
+      one trigger never recurs, you've only found a trigger &mdash; the
+      real root cause is still hiding underneath it.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>A case study tests whether you can separate symptom, root cause, and contributing factor &mdash; not whether you can recite what happened.</li>
+        <li>A root cause is the mechanical reason behavior diverged from intent, not the trigger that exposed it &mdash; test it by asking "would this still be one incident away from failing if the trigger never recurred?"</li>
+        <li>Core path: name the symptom, root cause, and contributing factors as three distinct sentences. Pro path: name the specific, checkable change that would have prevented it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 2 ============ -->
+  <div class="subtopic" id="halcyon-incident">
+    <span class="subtopic-label">Sub-topic 2 of 4</span>
+    <h2>2. Case Study &mdash; halcyon-retail's Flash-Sale Autoscaling Failure</h2>
+
+    <p>
+      <code>halcyon-retail</code> is a mid-size e-commerce company running
+      a product-recommendation service &mdash; an LLM-backed system that
+      generates personalized "you might also like" suggestions at
+      checkout, served from a GPU-backed inference cluster behind a
+      Horizontal Pod Autoscaler (HPA). The HPA was configured, as most
+      teams' first GPU-serving HPA is, to scale on <strong>CPU
+      utilization</strong> &mdash; the default metric, the one every
+      Kubernetes tutorial reaches for first, and the one that had worked
+      fine for every CPU-bound service halcyon-retail had shipped before
+      this one.
+    </p>
+
+    <p>
+      On <strong>November 18, 2025</strong>, halcyon-retail ran a
+      scheduled flash sale. Traffic to the checkout page &mdash; and
+      therefore to the recommendation service &mdash; began climbing at
+      10:58 AM as the sale opened, roughly 6x baseline within 12 minutes.
+      CPU utilization on the inference pods stayed comfortably under the
+      HPA's 70% scale-up threshold throughout, because the actual
+      bottleneck wasn't CPU at all: each pod's GPU was running a batch of
+      concurrent inference requests, and <strong>GPU memory</strong>
+      &mdash; the KV-cache footprint of all those concurrent requests
+      &mdash; was the resource actually filling up. The HPA, watching a
+      metric that had nothing to do with the real constraint, never
+      triggered a scale-out. At 11:14 AM, the first pod's GPU memory was
+      exhausted; it OOM-crashed, its requests failed over to the
+      remaining pods, which pushed <em>their</em> GPU memory over the
+      edge in turn &mdash; a cascading crash-loop across the whole
+      inference deployment. <strong>The outage lasted 92 minutes</strong>,
+      during peak flash-sale traffic, and <strong>roughly 340,000
+      recommendation requests failed</strong>, falling back to a generic
+      (and far lower-converting) recommendation list for the remainder of
+      the sale.
+    </p>
+
+    <div class="real-world">
+      <span class="label">Why this wasn't "just high traffic"</span>
+      halcyon-retail's platform team had handled bigger CPU-bound traffic
+      spikes before without incident &mdash; the HPA scaling on CPU had
+      worked every time. The flash sale wasn't unusual in traffic volume;
+      it was unusual in what actually became the bottleneck. That's the
+      whole lesson of this case study, and it's why "traffic spiked" is a
+      trigger, not a root cause: the same spike against a
+      GPU-memory-aware autoscaling policy would very likely have scaled
+      out cleanly, the same way every previous CPU-bound spike had.
+    </div>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>halcyon-retail's recommendation service autoscaled on CPU utilization &mdash; the default, tutorial-standard metric &mdash; while its actual constraint under load was GPU memory (KV-cache footprint).</li>
+        <li>On Nov 18, 2025, a flash sale drove a 6x traffic spike in 12 minutes; CPU stayed under the HPA's threshold the whole time, so no scale-out ever triggered.</li>
+        <li>The outage lasted 92 minutes and cost roughly 340,000 failed recommendation requests, cascading from one pod's GPU OOM into a crash-loop across the deployment.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 3 ============ -->
+  <div class="subtopic" id="root-cause">
+    <span class="subtopic-label">Sub-topic 3 of 4</span>
+    <h2>3. Naming the Root Cause, Not Just the Symptom</h2>
+
+    <p>
+      <strong>Symptom</strong>: recommendation requests started failing
+      at 11:14 AM, cascading across the deployment, visible on dashboards
+      as a spike in 5xx errors and a collapse in served-recommendation
+      rate.
+    </p>
+
+    <p>
+      <strong>Root cause</strong>: the HPA's scaling metric (CPU
+      utilization) did not reflect the resource that actually became
+      scarce under this workload's real bottleneck (GPU memory / KV-cache
+      capacity). This is a <strong>metric-resource mismatch</strong>
+      &mdash; the autoscaler was working exactly as configured, and the
+      configuration was wrong for what the service actually needed to
+      watch.
+    </p>
+
+    <p>
+      <strong>Contributing factors</strong>, each of which made the
+      incident worse without being the root cause itself: no
+      <strong>pre-warmed capacity buffer</strong> for a scheduled,
+      known-in-advance traffic event &mdash; the team knew the flash
+      sale's start time and could have pre-scaled ahead of it, but had no
+      process for doing so; <strong>no GPU-memory alert at all</strong>,
+      at any threshold &mdash; so even a human noticing the trend and
+      manually intervening wasn't possible; and a
+      <strong>failover-to-generic-recommendations that existed but
+      degraded conversion silently</strong> &mdash; the fallback
+      prevented a total outage but nobody had instrumented how much
+      revenue it was costing per minute, which slowed the incident's
+      internal prioritization.
+    </p>
+
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">halcyon-retail-incident-timeline.txt</span>
+      </div>
+      <pre><code>10:58 AM  flash sale opens -- traffic begins climbing (6x baseline by 11:10)
+11:10 AM  CPU utilization: 41% (well under 70% HPA scale-up threshold)
+          GPU memory:      94% and climbing (not monitored, no alert)
+11:14 AM  pod 1 GPU OOM -- crashes, requests fail over to remaining pods
+11:14-11:22 cascading OOM crash-loop across the deployment
+11:22 AM  fallback to generic recommendations kicks in (partial mitigation)
+12:46 PM  GPU-memory-aware manual scale-out completes, service fully recovers
+          -----
+          total outage duration:        92 minutes
+          failed recommendation requests: ~340,000
+          root cause: HPA scaled on CPU; real bottleneck was GPU memory</code></pre>
+    </div>
+
+    <details class="go-deeper">
+      <summary>Go Deeper: why didn't scaling on GPU utilization (not memory) fix this?</summary>
+      <p>
+        It's a natural next guess, and it's still not quite right &mdash;
+        GPU utilization (compute busy-ness) and GPU memory (KV-cache
+        footprint) are different resources that can diverge sharply under
+        LLM inference specifically. A batch of concurrent requests can
+        push GPU memory toward its ceiling well before compute
+        utilization looks saturated, because each additional concurrent
+        request adds another KV-cache allocation regardless of how "busy"
+        the GPU's compute units are at that moment. This is exactly the
+        AI-specific wrinkle Session 6.4's model-serving-patterns material
+        and Session 10.4's AI-observability material both flagged:
+        generic infrastructure metrics (CPU, even raw GPU utilization)
+        don't automatically capture what breaks an LLM-serving workload
+        first. The metric that actually reflects the real constraint here
+        is GPU memory utilization or, more precisely, current KV-cache
+        occupancy relative to capacity &mdash; and that's what
+        halcyon-retail's fix (Sub-topic 4) switches to.
+      </p>
+    </details>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>Symptom: cascading 5xx errors and a collapse in served recommendations starting at 11:14 AM. Root cause: a metric-resource mismatch &mdash; the HPA scaled on CPU while the real constraint was GPU memory.</li>
+        <li>Contributing factors: no pre-warmed capacity for a known-in-advance sale, no GPU-memory alerting at any threshold, and no visibility into the fallback's revenue cost that would have sped up prioritization.</li>
+        <li>GPU utilization and GPU memory are different resources under LLM inference specifically &mdash; a workload can exhaust memory (KV-cache) well before compute utilization looks saturated.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ SUB-TOPIC 4 ============ -->
+  <div class="subtopic" id="the-fix">
+    <span class="subtopic-label">Sub-topic 4 of 4</span>
+    <h2>4. The Fix, and What It Generalizes To</h2>
+
+    <p>
+      halcyon-retail's platform team made three changes, each targeting
+      one layer of Sub-topic 3's analysis directly:
+      <strong>switched the HPA's scaling signal</strong> from CPU
+      utilization to a custom-metrics adapter exposing GPU memory
+      utilization (percentage of KV-cache capacity in use), scraped from
+      the inference server's own metrics endpoint &mdash; matching the
+      resource that actually constrains this workload, not the one
+      that's easiest to read by default; <strong>added a pre-warm step
+      to the deployment pipeline</strong> for any scheduled,
+      known-in-advance traffic event, starting 15 minutes before a flash
+      sale's announced start time; and <strong>added a GPU-memory alert
+      at 80% utilization</strong>, well before the 94%-and-climbing level
+      that preceded the actual OOM, routed to the on-call rotation.
+    </p>
+
+    <p>
+      Six weeks later, a second flash sale drove a comparable traffic
+      spike. The pre-warm step had already scaled the deployment ahead of
+      the sale's start; GPU memory peaked at 71% and the new HPA metric
+      triggered one additional scale-out at the 65% mark, with
+      <strong>zero failed requests and zero pages</strong>.
+    </p>
+
+    <p>
+      This case study isn't a detour from this week's capstone thread
+      &mdash; it's the reason Session 13.3's Build Day treats autoscaling
+      policy as a first-class design decision rather than a Kubernetes
+      default left untouched. corvus-desk serves an LLM-backed
+      retrieval-and-generation workload behind an HPA, the same shape as
+      halcyon-retail's recommendation service, and the same
+      metric-resource mismatch is available to make by default if nobody
+      deliberately chooses otherwise. <strong>Pro path</strong>: when you
+      build corvus-desk's M1 milestone in Session 13.3, decide explicitly
+      what metric its own autoscaler watches, and be ready to justify why
+      &mdash; "the default" is not a justification, it's the exact
+      decision that cost halcyon-retail 92 minutes and 340,000 requests.
+    </p>
+
+    <div class="quick-recap">
+      <span class="label">Quick recap</span>
+      <ul>
+        <li>The fix: scale on GPU memory utilization (not CPU), pre-warm capacity ahead of known traffic events, and alert on GPU memory at 80% &mdash; well before the level that preceded the original OOM.</li>
+        <li>A second flash sale six weeks later, with the fix in place, produced zero failed requests and zero pages under a comparable traffic spike.</li>
+        <li>corvus-desk's own Build Day (Session 13.3) has to make an explicit, justified autoscaling-metric choice for exactly this reason &mdash; "the default" is the decision that caused this incident, not a neutral one.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Points to Remember</h2>
+    <ul>
+      <li><strong>A case study tests symptom/root-cause/contributing-factor separation</strong> &mdash; "traffic spiked" is a trigger, not a root cause; the real question is always why this particular system couldn't handle it.</li>
+      <li><strong>halcyon-retail's root cause</strong>: a metric-resource mismatch &mdash; its HPA scaled on CPU utilization while the real constraint under LLM-inference load was GPU memory (KV-cache footprint).</li>
+      <li><strong>The incident's numbers</strong>: Nov 18, 2025, a 6x traffic spike in 12 minutes, a 92-minute outage, roughly 340,000 failed recommendation requests.</li>
+      <li><strong>Three contributing factors</strong>: no pre-warmed capacity for a known-in-advance event, no GPU-memory alerting at any threshold, and no visibility into the fallback's revenue cost.</li>
+      <li><strong>GPU utilization and GPU memory are different resources under LLM inference</strong> &mdash; a workload's memory (KV-cache) can exhaust well before compute utilization looks saturated.</li>
+      <li><strong>The fix held up under a comparable second spike six weeks later</strong>, with zero failed requests.</li>
+      <li><strong>This case study is a direct design input to corvus-desk's own Build Day</strong> &mdash; its autoscaling metric has to be an explicit, justified choice, not a default left untouched.</li>
+    </ul>
+  </div>
+
+  <p>
+    Ready to check what stuck? Head to the quiz next &mdash; every blank
+    has a Check button, so you'll know instantly if you've got it. Then
+    the exercise hands you a set of incident statements and asks you to
+    classify each one as symptom, root cause, or contributing factor.
+  </p>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Sessions</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/playground.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

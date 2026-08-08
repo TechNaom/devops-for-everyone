@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.6 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 13.6: Capstone Demo Day & Program Wrap — strong-answer, red-flag, and follow-up breakdowns on eval gates, demo structure, done rubrics, and retros, plus a rapid-fire review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-6" data-chapter-id="session-13-6">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.6 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Capstone Demo Day &amp; Program Wrap</h1>
+  <p>
+    These are the last questions in the program, and they're deliberately
+    about closing loops — an eval gate that actually blocks a regression,
+    a demo that actually proves a build, a rubric that actually checks
+    "done," and a retro that actually captures what changed. Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> Design an eval gate for a production model-promotion pipeline, and explain why it needs more than one condition.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>An eval gate needs at least two independent conditions: an absolute floor (the candidate has to clear a minimum bar on its own merits, regardless of how the current champion is doing) and a maximum-regression check against the current champion (the candidate can't be meaningfully worse than what's already in production, even if it technically clears the floor). Checking only one of these misses real failure modes — a floor-only check would let a candidate that's a large regression from the champion promote as long as it's "good enough" in isolation, and a regression-only check would let a candidate that's merely no-worse-than-a-weak-champion promote even if it's genuinely bad in absolute terms. Session 12.3's `ferrovia` failure is the concrete version of why this matters: an aggregate pass rate can hide a real regression on the specific metric that matters, so the gate has to check the actual metric directly, not a rolled-up average.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Designing a gate with only one condition, or checking an aggregate/average metric instead of the specific metric that actually matters for the use case.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you prove the gate actually works, not just that it's implemented?" (Strong answer: run a dry run with a deliberately regressed candidate and confirm it's actually blocked — the same acceptance bar this program's own M4 milestone uses.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Structure a strong technical demo, and explain what most first attempts get wrong.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A strong demo has four timed parts: a concrete problem statement (with real numbers, not a generic claim), a high-level architecture sketch (not a deep dive into every component), a live walkthrough of a real example (ideally including one imperfect case that shows a safeguard actually working), and one honest trade-off you'd revisit. Most first attempts get the balance backwards — they spend too long on architecture (explaining every Terraform resource in detail) and too little time on the live walkthrough, which is the part an audience actually wants to see. The fix is timing a rehearsal run in advance and being ruthless about cutting architecture detail down to what's needed to understand the walkthrough, not everything that was technically built.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>A demo that presents everything built in build order with no structure, or one with no live walkthrough at all — only slides and description.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Why deliberately include an imperfect example instead of only showing things working perfectly?" (Strong answer: it demonstrates the safeguards — like a human-review step or a blocked out-of-allowlist tool call — actually catching something real, which is stronger, more credible evidence than a string of clean successes that could be cherry-picked.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> What does a "done" rubric actually protect against that a subjective sense of completion doesn't?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A subjective sense of "this feels done" is vulnerable to exactly the gap this whole program has warned against repeatedly — a system that looks finished because the parts you happened to check are working, while an unchecked part (a reproducibility test never run, a cost-attribution row never traced, a tool-gateway enforcement never actually tested adversarially) silently isn't. A rubric with numeric, checkable line items — recall@5 ≥ 0.8, 100% cost attribution, zero out-of-allowlist calls — forces every claim of "done" to be verified against a specific test, not just a feeling that things are probably fine. It's the same discipline Session 13.1 opened the week with, applied at the very end to the finished product instead of the initial scope.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "it works when I demo it" as sufficient evidence of completeness, or being unable to name a specific, checkable acceptance bar for any part of the system.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What do you do with an unchecked box on the rubric?" (Strong answer: write one specific sentence naming exactly what's missing and why, not just leave it unchecked with no diagnosis — the same specificity standard this program's own worked incidents model throughout.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> Why does a retro matter for a project that succeeded, not just one that failed?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A retro isn't only for failures — it's for capturing what you now know that you didn't know at the start, while it's still fresh in memory. A project that "went fine" without a retro loses exactly the information that matters for next time: which time estimates were wrong and by how much, which trade-off you'd make differently with hindsight, and which skill you now understand at a genuinely different level than when you started. This is the same argument behind blameless postmortem discipline, minus the "blameless" part being load-bearing — there's no blame to manage on a successful project, just calibration worth not losing before it fades.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating retros as only relevant after incidents or failures, or describing a "successful" retro as just "everything went well, nothing to discuss."</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Give a concrete example of what a retro on a successful project might surface." (Strong answer: something like "M3's cost-attribution debugging took twice as long as estimated, because tracing the gap to its authentication-layer source required understanding a part of the system I hadn't touched yet" — a specific, calibrating fact, not a vague impression.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> Looking back at this program's full 13 weeks, what's the single throughline connecting DevOps fundamentals to the AI-era infrastructure layer?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>The throughline is that the fundamentals (Linux, containers, Kubernetes, IaC, CI/CD, GitOps) and the AI-era layer on top of them (GPU scheduling, model registries, LLM gateways, prompt-injection defense, eval gates) aren't two separate tracks — a real AI platform needs both, working together, checked against the same rigor. A capstone like corvus-desk only actually works because its container, IaC, and GitOps layers are solid *and* its autoscaling, freshness monitoring, tool-call enforcement, and eval gate are solid — neither half alone is sufficient. The transferable skill across all thirteen weeks isn't any single week's syntax, it's the discipline of scoping something to a checkable bar, building it, observing and securing it, closing its lifecycle loop, and being honest about what you'd do differently — which applies whether the system in front of you is a plain web service or an LLM-serving platform.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing the AI-specific material as a separate specialization bolted onto "real" DevOps, rather than an integrated extension of the same underlying discipline.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What would you tell someone just starting Week 1 of this program, now that you've finished it?" (Strong answer worth forming for yourself: something specific and earned from your own thirteen weeks, not a generic platitude — this is the actual test of whether the throughline landed.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> The eval gate's
+      max-regression check compares the candidate against the current
+      <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="champion" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> A demo's live
+      walkthrough should ideally include one deliberately
+      <code>____</code> example.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="imperfect" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> An unchecked rubric
+      box needs a specific <code>____</code>, not just a blank
+      checkbox.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="diagnosis" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> A retro's real value
+      is capturing information while it's still <code>____</code>.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="fresh" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> DevOps fundamentals
+      and the AI-era layer are not two separate <code>____</code>, they
+      work together as one system.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="tracks" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; that's the whole program. Well done.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>For question 5, actually write your own answer down before reading the strong-answer example — the whole point is your own earned throughline, not a memorized one.</li>
+    <li>This is the last interview-prep page in the program. Revisit Session 13.5's full question bank one more time before a real interview — it's the largest and most comprehensive set in the course.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../../index.html">Back to All Sessions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

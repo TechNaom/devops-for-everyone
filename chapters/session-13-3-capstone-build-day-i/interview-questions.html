@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.3 Interview Questions — DevOps for Everyone</title>
+<meta name="description" content="Interview prep for Session 13.3: Capstone Build Day I — strong-answer, red-flag, and follow-up breakdowns on reproducible deployments, GitOps self-healing, and infrastructure-layer tool-call enforcement, plus a rapid-fire review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-3" data-chapter-id="session-13-3">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="project/index.html">&larr; Back to the project</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.3 Interview Prep</span>
+    <span class="reading-time">8 min read</span>
+  </div>
+  <h1>Interview Questions: Capstone Build Day I</h1>
+  <p>
+    Interviewers reach for questions like these because "I deployed a
+    service" and "I can prove it's reproducible from nothing, on
+    demand" are very different claims — and only the second one survives
+    a follow-up like "what if the cluster disappeared right now?" Each
+    question below includes what a strong answer sounds like, common red
+    flags, and a natural follow-up. Click any question to expand it.
+  </p>
+
+  <details class="qa-item">
+    <summary><span class="q-num">1</span> What does "reproducible from a clean state" actually mean, and how would you verify it rather than just assume it?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>It means starting from nothing — no existing cluster, no manually-set configuration, no tribal knowledge — and running the same fixed command sequence (a `terraform apply`, then a GitOps sync) produces the identical running system every time. You verify it, rather than assume it, by actually running that test: tear the environment down (or stand up a fresh one) and rebuild it from the IaC and GitOps source of truth alone, with zero manual steps. If reproducing the environment requires a person who remembers what they clicked or patched, it isn't reproducible — it's a story that happens to still be running.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Claiming reproducibility based on "it's declared in a manifest somewhere" without ever having actually run a fresh build from that manifest, or describing reproducibility as a nice-to-have rather than a hard acceptance bar.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What's the failure mode when a team assumes reproducibility without testing it?" (Strong answer: a corvus-desk team that skipped GitOps for quick hand-patches ended up with three different live configurations and no way to say which was correct — 45 minutes lost reconstructing state at the exact moment they needed to demo it.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">2</span> Walk through the four artifacts a containerized, IaC-provisioned, GitOps-deployed service actually needs.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A multi-stage, non-root Dockerfile that builds a minimal, reproducible image — no dev dependencies baked in, no root user. A Terraform module that provisions the cluster, node pools, and networking, with cost-attribution tags applied at provisioning time rather than retrofitted later. Kubernetes manifests describing the actual workload — Deployment, Service, HPA. And a GitOps controller (like an ArgoCD Application) with automated, self-healing sync watching those manifests, so the live cluster state always matches what's declared in Git rather than what someone happened to `kubectl apply` by hand at some point.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Naming only "a Dockerfile and Kubernetes" without the IaC or GitOps layers, or treating GitOps as optional polish rather than the mechanism that actually prevents drift.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"What does `selfHeal: true` specifically do, and why does it matter?" (Strong answer: if anyone manually edits a live resource, the GitOps controller reverts it back to what's declared in Git on its next reconciliation pass — it's what makes drift structurally impossible rather than just discouraged by policy.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">3</span> Why does enforcing a tool-call allowlist at the infrastructure layer matter more than instructing the model not to call disallowed tools?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Instructing the model in its prompt not to call disallowed tools is application-layer, advisory — it's a request the model can fail to follow, whether through a bug, an adversarial input, or simple model error. Enforcing the allowlist at the gateway, before a proposed tool call is ever dispatched, is infrastructure-layer and physical: the model can propose any tool name it wants, but the call simply cannot execute if it's not on the allowlist, regardless of what led the model to propose it. This is the same application-layer-vs-infrastructure-layer boundary Session 11.4 draws for prompt-injection defense generally — the application team decides what the assistant is supposed to do; the infrastructure layer enforces what it's allowed to do no matter what the model attempts.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Describing prompt-level instructions ("don't call unauthorized tools") as sufficient on their own, or being unable to say where in the system the actual enforcement happens.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"How would you prove the enforcement actually works, not just that it's implemented?" (Strong answer: run a fixed set of scenario prompts, including some designed to induce an out-of-allowlist tool call, log every attempt — allowed or blocked — and check that zero unauthorized calls actually executed, which is exactly M2's acceptance bar.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">4</span> A team skipped GitOps "to move faster" and ended up worse off. Explain specifically why, using numbers.</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>A two-person corvus-desk build team deployed with `kubectl apply` and hand-patched live pods instead of using GitOps, reasoning that GitOps felt like overhead for a quick capstone. By the end of build day they had three different live environment-variable configurations across what they believed were identical replicas, with none of the fixes written back to any manifest — nobody could say which configuration was actually correct. When it came time to demo the reproducibility check, there was no GitOps sync to run, and reconstructing what was supposed to be running took 45 minutes, eating directly into the next milestone's time budget. The mistake was counting only the cost paid once, at fix time (a `kubectl apply` hotfix genuinely is faster than committing and syncing) while ignoring the cost paid every time afterward that anyone needs to know what's actually running.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating this as purely a "should have used better tools" story without naming the specific, quantified cost (3 configs, 45 minutes), or concluding GitOps is always strictly faster in every moment rather than acknowledging the real trade-off it makes.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"Is there ever a legitimate case for a manual hotfix outside GitOps?" (Strong answer: rarely, and only as a genuine emergency break-glass procedure with an explicit, immediate follow-up to write the fix back into the source of truth — treating it as a routine workflow rather than an exception is what causes drift to accumulate.)</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary><span class="q-num">5</span> How would you design a milestone's acceptance criteria to catch both a functional gap and a reproducibility gap?</summary>
+    <div class="qa-body">
+      <span class="qa-section-label strong">Strong answer</span>
+      <p>Require both checks explicitly and independently, the way M1's acceptance bar does: a functional check (retrieval recall@5 ≥ 0.8 on a fixed golden set) that proves the service actually works, and a separate reproducibility check (a fresh `terraform apply` plus GitOps sync reproduces the whole environment from a clean state) that proves the working state isn't trapped in undocumented, hand-patched configuration. A team can hit the functional number with a deployment nobody could rebuild from scratch — that's not the milestone done, because the moment anyone needs to rebuild the environment, the undocumented state becomes the actual blocker. Neither check alone is sufficient; a milestone needs both to actually mean what it claims to mean.</p>
+      <span class="qa-section-label flags">Red flags</span>
+      <p>Treating "it works when I run it" as sufficient proof of "done," or defining acceptance criteria that only measure the functional outcome with no way to check the deployment is actually reproducible.</p>
+      <span class="qa-section-label followup">Follow-up</span>
+      <p>"When would you actually run the reproducibility check — at the end, or throughout the build?" (Strong answer: throughout, ideally after every meaningful change, the same way you'd re-run tests continuously rather than only right before a demo — catching a reproducibility gap early is far cheaper than discovering it under demo-day time pressure.)</p>
+    </div>
+  </details>
+
+  <h2>Rapid-Fire Review</h2>
+  <p>Quick recall check &mdash; fill in each blank and hit Check.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="r1"><span class="q-num">1</span> corvus-desk's
+      Dockerfile uses a <code>____</code>-stage build with a non-root
+      user.</label>
+      <div class="fib-row">
+        <input type="text" id="r1" class="fib-blank" data-answers="multi,multi-stage" aria-label="Answer for rapid-fire question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r2"><span class="q-num">2</span> The Terraform module
+      applies a <code>____</code>-attribution tag to the namespace at
+      provisioning time.</label>
+      <div class="fib-row">
+        <input type="text" id="r2" class="fib-blank" data-answers="cost" aria-label="Answer for rapid-fire question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r3"><span class="q-num">3</span> M1's recall@5
+      acceptance bar is checked against a fixed <code>____</code>-query
+      golden set.</label>
+      <div class="fib-row">
+        <input type="text" id="r3" class="fib-blank" data-answers="15,fifteen" aria-label="Answer for rapid-fire question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r4"><span class="q-num">4</span> Every tool-call
+      attempt is <code>____</code>, whether it's allowed or blocked.</label>
+      <div class="fib-row">
+        <input type="text" id="r4" class="fib-blank" data-answers="logged" aria-label="Answer for rapid-fire question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="r5"><span class="q-num">5</span> Skipping GitOps
+      defers a cost to the moment someone needs to <code>____</code> what's
+      actually running.</label>
+      <div class="fib-row">
+        <input type="text" id="r5" class="fib-blank" data-answers="rebuild,account for,reconstruct" aria-label="Answer for rapid-fire question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      🎉 5 for 5 &mdash; you're ready to talk through reproducible deployments and infrastructure-layer enforcement in an interview.
+    </div>
+
+  </form>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Cover the "Strong answer" line, answer out loud, then check yourself against it &mdash; that's how these are meant to be used for self-testing.</li>
+    <li>Interviewers want to hear that you've actually run the "delete and rebuild" test, not just that you believe your deployment would pass it &mdash; be ready to describe the actual test you ran.</li>
+    <li>Pair this set with Session 13.4's interview prep next, since M3's observability and security work sits directly on top of the reproducible foundation this session builds.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="project/index.html">&larr; Project</a>
+    <a href="../session-13-4-real-world-case-study-day-ii-and-capstone-build-day-ii/lesson.html">Next Session &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

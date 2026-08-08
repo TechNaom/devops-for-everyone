@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.2 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 13.2: Real-World Case Study Day I — build an incident statement classifier that flags unsupported claims, trigger-only root causes, and mislabeled contributing factors.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-2" data-chapter-id="session-13-2">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.2 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build an Incident Statement Classifier</h1>
+  <p>
+    This chapter's whole point is that "root cause" gets misused
+    constantly — for a trigger, for a symptom, for a contributing factor
+    — unless something actually checks the label against the claim.
+    You've been handed <code>candidate_statements.json</code> &mdash;
+    eight claims from different trainees reviewing halcyon-retail's
+    incident, each self-labeled. Your job is to complete a small Python
+    script that flags three specific mistakes: unsupported claims,
+    trigger-only "root causes," and symptoms or contributing factors
+    mislabeled as the root cause.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real postmortem tool is required for this exercise &mdash;
+    everything runs against one local JSON file with stdlib-only Python,
+    exactly like Session 12.1's registry-auditor exercise. You'll need
+    Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="candidate_statements.json">candidate_statements.json (given &mdash; don't edit)</a>
+    <a href="incident_classifier.py">incident_classifier.py (the file you complete)</a>
+    <a href="solution/incident_classifier.py">solution/incident_classifier.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the statements first, by eye</h3>
+    <p>
+      Before touching <code>incident_classifier.py</code>, open
+      <code>candidate_statements.json</code>. Eight trainees each
+      submitted one claim about halcyon-retail's incident, self-labeled
+      as <code>root_cause</code> or <code>contributing_factor</code>. By
+      hand, using Sub-topic 1 and 3's definitions, decide which labels
+      you think are correct and which aren't &mdash; pay close attention
+      to <code>s3</code> and <code>s5</code>, which are both true and
+      well-evidenced but still mislabeled.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_missing_evidence</code></h3>
+    <p>
+      Flag any statement &mdash; regardless of label &mdash; whose
+      <code>evidence</code> field is an empty string. An unsupported
+      claim isn't analysis, it's a guess, and this check doesn't care
+      whether the guess happens to be labeled correctly.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>find_trigger_only_root_causes</code> and <code>find_mislabeled_contributing_or_symptom</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two-independent-checks.txt</span>
+      </div>
+      <pre><code>find_trigger_only_root_causes(statements):
+  flag a "root_cause"-labeled claim if it mentions a TRIGGER_PHRASE
+  (traffic, the flash sale) AND names NO MECHANISM_KEYWORD (a metric,
+  threshold, resource, mismatch)
+
+find_mislabeled_contributing_or_symptom(statements):
+  flag a "root_cause"-labeled claim if it mentions a
+  CONTRIBUTING_OR_SYMPTOM_KEYWORD (missing alerting, missing
+  pre-warming, error-rate/dashboard language)
+
+These are INDEPENDENT checks -- a statement can trip one, both, or
+neither. Don't short-circuit one based on the other.</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>audit_statements</code> and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile incident_classifier.py
+python incident_classifier.py candidate_statements.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print missing-evidence statements, trigger-only root
+      causes, and mislabeled contributing factors/symptoms, followed by a
+      total flagged count &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate argues <code>s3</code> and <code>s5</code> shouldn't be
+      flagged at all: "they're true, they're evidenced, and they clearly
+      made the incident worse &mdash; why does the label matter?" Using
+      this chapter's Sub-topic 3 reasoning, explain concretely why
+      mislabeling a real contributing factor as the root cause is a
+      problem even when the underlying claim is accurate, and what
+      specifically would go wrong if halcyon-retail's platform team had
+      accepted <code>s3</code> and <code>s5</code> as the full root-cause
+      explanation and stopped there.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "classify these incident statements" gets you exactly the wrong shortcut this exercise's debug task warns about &mdash; treating "true and evidenced" as the same test as "correctly labeled as root cause." A good prompt has to specify the actual distinguishing test (does the claim name a mechanism, or does it just restate the trigger or describe a symptom/contributing factor) and keep the checks independent.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that audits incident-review statements for unsupported claims and root-cause mislabeling..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it keep the three checks fully
+        independent, does it correctly distinguish "mentions a trigger
+        phrase" from "names a mechanism," and does it only evaluate
+        root_cause-labeled statements for the trigger and mislabeling
+        checks (not contributing_factor-labeled ones)? That comparison is
+        the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reads `candidate_statements.json`
+-- a list of statement dicts, each with `id`, `author`, `claim` (string),
+`labeled_as` ("root_cause" or "contributing_factor"), and `evidence`
+(string, may be empty).
+
+Implement three INDEPENDENT check functions -- a statement can trip
+more than one, and none should short-circuit another:
+
+1. `find_missing_evidence(statements)`: return every statement (any
+   label) whose "evidence" field is an empty string.
+
+2. `find_trigger_only_root_causes(statements)`: only consider
+   statements with labeled_as == "root_cause". Flag one if its claim
+   (lowercased) contains at least one phrase from a TRIGGER_PHRASES
+   list (e.g. "flash sale", "traffic spike") AND contains NONE of the
+   phrases from a MECHANISM_KEYWORDS list (e.g. "metric", "threshold",
+   "utilization", "mismatch", "resource").
+
+3. `find_mislabeled_contributing_or_symptom(statements)`: only consider
+   statements with labeled_as == "root_cause". Flag one if its claim
+   (lowercased) contains any phrase from a
+   CONTRIBUTING_OR_SYMPTOM_KEYWORDS list (e.g. "no gpu-memory alert",
+   "no pre-warmed capacity", "errors spiked", "rate collapsed", "5xx").
+
+Then implement `audit_statements(statements)` that calls all three and
+returns {"missing_evidence": [...], "trigger_only_root_causes": [...],
+"mislabeled_contributing_or_symptom": [...]} -- a thin combinator, not
+a reimplementation. Print a report showing all three lists plus a
+total flagged-statement count.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all four
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/incident_classifier.py">solution/incident_classifier.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every flagged case.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>

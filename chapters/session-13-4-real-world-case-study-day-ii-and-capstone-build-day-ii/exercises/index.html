@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13.4 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Hands-on exercise for Session 13.4: Case Study Day II + Build Day II — build a freshness and attribution auditor that flags stale indexes, missing freshness data, and unattributed cost-log rows.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="session-13-4" data-chapter-id="session-13-4">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Session 13.4 Exercises</span>
+    <span class="reading-time">20&ndash;25 min, hands-on</span>
+  </div>
+  <h1>Exercise: Build a Freshness and Attribution Auditor</h1>
+  <p>
+    This chapter's whole point is that "the job ran" and "the data is
+    current" are different claims, and that "mostly attributed" is not
+    "100% attributed." You've been handed
+    <code>freshness_readings.json</code> &mdash; four retrieval indexes
+    &mdash; and <code>usage_log.json</code> &mdash; eight token-usage
+    rows. Your job is to complete a small Python script that flags stale
+    indexes, indexes with no freshness data at all, and usage-log rows
+    with no attributable team.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Requirements</span>
+    No real observability stack or billing system is required for this
+    exercise &mdash; everything runs against two local JSON files with
+    stdlib-only Python, exactly like Session 12.1's registry-auditor
+    exercise. You'll need Python 3 installed; nothing else.
+  </div>
+
+  <div class="download-links">
+    <a href="freshness_readings.json">freshness_readings.json (given &mdash; don't edit)</a>
+    <a href="usage_log.json">usage_log.json (given &mdash; don't edit)</a>
+    <a href="freshness_and_attribution_auditor.py">freshness_and_attribution_auditor.py (the file you complete)</a>
+    <a href="solution/freshness_and_attribution_auditor.py">solution/freshness_and_attribution_auditor.py (reference)</a>
+    <a href="solution/README.md">solution/README.md (full reasoning)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Read the readings and usage log first, by eye</h3>
+    <p>
+      Before touching the script, open both JSON files. There are 4
+      indexes with different thresholds and 8 usage-log rows. By hand,
+      predict which indexes are stale, which have no freshness data at
+      all, and which usage rows are unattributed &mdash; pay close
+      attention to <code>corvus-kb-mirror-index</code>, which is a
+      different kind of problem than staleness.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Implement <code>find_stale_indexes</code></h3>
+    <p>
+      An index is stale if its <code>last_updated</code> is not null AND
+      the hours since then exceed its own <code>threshold_hours</code>.
+      Don't flag a null <code>last_updated</code> here &mdash; that's a
+      separate, more severe problem handled next.
+    </p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Implement <code>find_missing_freshness_data</code> and <code>find_unattributed_usage_rows</code></h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">two-independent-checks.txt</span>
+      </div>
+      <pre><code>find_missing_freshness_data(readings):
+  flag an index if last_updated IS null
+
+find_unattributed_usage_rows(usage_log):
+  flag a row if team == "" OR team == "unknown"
+
+These are INDEPENDENT checks operating on different datasets -- an
+index issue and a usage-log issue don't affect each other. Don't
+short-circuit one based on the other.</code></pre>
+    </div>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Implement <code>audit_platform</code> and run it</h3>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">validate.sh</span>
+      </div>
+      <pre><code>python -m py_compile freshness_and_attribution_auditor.py
+python freshness_and_attribution_auditor.py freshness_readings.json usage_log.json</code></pre>
+    </div>
+    <p>
+      The first command confirms your script is syntactically valid. The
+      second should print stale indexes, missing freshness data, and
+      unattributed usage rows, followed by an attribution-rate
+      percentage and a total flagged count &mdash; no stack traces.
+    </p>
+  </div>
+
+  <div class="debug-card">
+    <h3>🐞 Task 5 &mdash; Debug the Reasoning</h3>
+    <p>
+      A teammate suggests treating <code>corvus-kb-mirror-index</code>'s
+      null <code>last_updated</code> as "infinitely stale" and lumping
+      it into the stale-indexes list instead of reporting it separately.
+      Using this chapter's Sub-topic 1 reasoning and Session 12.1's
+      parallel stale-vs-missing distinction, explain concretely why that
+      would bury a more urgent, different problem inside a routine
+      staleness list, and what a platform team would actually need to do
+      differently for a stale index versus one with no freshness data at
+      all.
+    </p>
+  </div>
+
+  <div class="genai-prompt-box">
+    <p class="genai-thought"><strong>Thought process:</strong> a vague prompt like "check if this data is fresh and attributed" gets you exactly the wrong shortcut this exercise's debug task warns about &mdash; folding "never recorded" into "stale" and losing the more urgent signal. A good prompt has to specify that missing freshness data is a separate, more severe category, and that "" and "unknown" both count as unattributed.</p>
+    <div class="genai-try-first">
+      <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python script that audits retrieval-index freshness and cost-log attribution..."></textarea>
+      <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
+      <div class="genai-compare-note" hidden>
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
+        you use, and compare what it builds against this exercise's own
+        reference solution &mdash; does it keep "stale" and "missing"
+        separate, does it treat both an empty string and the literal
+        "unknown" as unattributed, and does it report an exact
+        attribution percentage rather than a pass/fail boolean? That
+        comparison is the real test, not a score.
+      </div>
+    </div>
+    <details class="genai-reveal">
+      <summary>Show a strong version of this prompt</summary>
+      <div class="genai-prompt-text"><pre>Write a Python (stdlib only) script that reads `freshness_readings.json`
+-- {"as_of": ISO datetime string, "readings": [{"index_name",
+"last_updated" (ISO datetime string or null), "threshold_hours"}, ...]}
+-- and `usage_log.json` -- {"usage_log": [{"request_id", "team" (string,
+possibly "" or "unknown"), "tokens"}, ...]}.
+
+Implement three INDEPENDENT check functions:
+
+1. `find_stale_indexes(readings, as_of)`: flag a reading if
+   last_updated is NOT null AND the hours between last_updated and
+   as_of exceed the reading's own threshold_hours.
+
+2. `find_missing_freshness_data(readings)`: flag a reading if
+   last_updated IS null. Do NOT fold this into the stale check -- it's
+   a separate, more severe category (never built/recorded at all,
+   versus overdue for a rebuild).
+
+3. `find_unattributed_usage_rows(usage_log)`: flag a row if its "team"
+   field is an empty string OR the literal string "unknown".
+
+Then implement `audit_platform(readings, as_of, usage_log)` that calls
+all three and returns {"stale_indexes": [...], "missing_freshness_data":
+[...], "unattributed_usage_rows": [...]} -- a thin combinator. Print a
+report showing all three lists, an exact cost-attribution percentage
+(not just pass/fail), and a total flagged-issue count.</pre></div>
+    </details>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Checking your work</span>
+    There's no automated grader for this exercise. Implement all four
+    functions, run the validation commands above, then compare your
+    completed script and its output against
+    <a href="solution/freshness_and_attribution_auditor.py">solution/freshness_and_attribution_auditor.py</a>
+    and <a href="solution/README.md">solution/README.md</a> for the full
+    reasoning behind every flagged case.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../project/index.html">Build the Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+<script src="../../../assets/genai-grader.js"></script>
+</body>
+</html>
