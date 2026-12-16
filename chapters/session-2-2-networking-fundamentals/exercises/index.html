@@ -12,13 +12,13 @@
 <link rel="stylesheet" href="../../../assets/style.css">
 </head>
 <body data-active-chapter="session-2-2" data-chapter-id="session-2-2">
-<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false">☰ Sessions</button>
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
 <aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
 <div class="sidebar-scrim" id="sidebar-scrim"></div>
 
 <header class="top-bar">
   <div class="page">
-    <a href="../../../index.html" class="brand">⚙️ DevOps for Everyone</a>
+    <a href="../../../index.html" class="brand"><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone</a>
     <nav>
       <a href="../../../index.html">All Sessions</a>
       <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
@@ -89,7 +89,7 @@
   </div>
 
   <div class="debug-card">
-    <h3>🐞 Task 4 &mdash; Make the failure reason honest</h3>
+    <h3><span class="ico ico-bug" aria-hidden="true"></span> Task 4 &mdash; Make the failure reason honest</h3>
     <p>On final failure (retries exhausted, or a DNS failure), return a <code>CheckResult</code> with <code>up=False</code>, <code>latency_ms=None</code>, and a specific, human-readable <code>error</code> string. Then verify by running against <code>targets.txt</code>: the entry <code>this-host-should-not-resolve.invalid:80</code> should be reported as a <strong>DNS</strong> failure, visibly distinct from a target that resolves fine but times out or gets refused. If your tool reports both the same way ("DOWN," no further detail), that's the bug to fix &mdash; the whole point of Part 4's debugging chain is that these are different failure categories requiring different fixes.</p>
   </div>
 
@@ -166,7 +166,7 @@ failure reason per target.</pre></div>
 
 <footer class="site-footer">
   <div class="page">
-    <span>⚙️ DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
     <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
     <span class="footer-brand-credit">Built by Manohar Papasani</span>
   </div>
