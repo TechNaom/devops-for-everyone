@@ -6,6 +6,18 @@ Kubernetes, Infrastructure as Code, GitOps, cloud/platform engineering,
 observability & SRE, security/FinOps, and MLOps/LLMOps. Includes lesson
 docs, hands-on exercises, quizzes, and interview prep.
 
+## How to use this course
+
+1. Open the [course website](https://technaom.github.io/devops-for-everyone/) and click **Start Session 1.1**. No sign-up.
+2. In each session, read the lesson and take the quiz. Then do the exercises (Core path), and the project if you want a harder task (Pro path).
+3. Finish with the interview questions, and say your answers out loud.
+4. Go in order, week 1 to week 13. If you already know a topic, pick your week from the [curriculum map](docs/curriculum/CURRICULUM_MAP.md).
+
+**To get the exercise files:** on this page, click **Code**, then **Download ZIP**, and extract it. Each session has its own folder in `chapters/`,
+with the files in `exercises/` and `project/`. Many also include a solution to compare with.
+
+Early sessions need little or no setup. Later ones use tools such as Docker, Kubernetes and Terraform, so check the exercise page before you start.
+
 ## What this is
 
 A cohort-style program that takes developers and architects — one track,
