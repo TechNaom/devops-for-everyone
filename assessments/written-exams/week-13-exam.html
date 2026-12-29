@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 13 Exam — DevOps for Everyone</title>
+<meta name="description" content="Written exam for week 13, Capstone, Case Studies &amp; Career Prep: five short questions, two situations and one task, with answers and points.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/soft.css">
+</head>
+<body data-active-chapter="" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand"><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 13 &middot; Written exam</span>
+    <span class="reading-time">about 60 min</span>
+  </div>
+  <h1>Week 13 Exam: Capstone, Case Studies &amp; Career Prep</h1>
+  <p>Forty points, about 60 minutes. Write your own answer first, on paper or in a file. Then open the answer and give yourself points. From 28 points on you can go to the next week. Below that, read once more the sessions where you lost points.</p>
+
+  <h2>Part A: Five short questions</h2>
+  <p>4 points each, 20 together. One question for each of the sessions 13.1 to 13.5, in that order.</p>
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Turn "we are building an AI platform" into a goal that can be finished.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Who uses it, what it does, when it is done, and what we leave out.</li>
+        <li>For example: "Drafts answers for 20 kinds of tickets, a person sends them, shown live in week 4."</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">2</span> "The traffic was too high." Why isn't that a root cause?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>It is the trigger. The question is why this system couldn't take it.</li>
+        <li>For example it was scaled by CPU, while the memory of the card was full.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Why does the list of allowed tools belong in the gateway and not in the prompt?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>A prompt is a request, and it can be tricked.</li>
+        <li>The gateway refuses, whatever the model says.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">4</span> "The job was successful." and "The index is fresh." Why are these two different sentences?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>A job can report success and do nothing, or not run at all.</li>
+        <li>Only the age of the data itself proves that it is fresh.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Name the five steps for a system design question.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Ask, sketch, go deep where it matters, talk about failure, say what you would leave out.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part B: Two situations</h2>
+  <p>7 points each, 14 together. Give reasons. The reason counts more than the word.</p>
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Write your first five minutes: the questions you ask, a sketch in words, and the part you go into deeply.</h3>
+    <p>Interview: "Design an assistant that answers questions about internal documents, for 5,000 employees."</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>Questions about secret documents, rights, languages, number of questions, and what happens after a wrong answer.</li>
+        <li>A sketch with few parts: sign-in, gateway, search with rights, model, monitoring.</li>
+        <li>One part goes deep, for example rights in the search or freshness of the index, with numbers.</li>
+        <li>A decision with its price, and something left out on purpose.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">7</span> What do you decide, and what do you show?</h3>
+    <p>Two days before demo day the agent works on one laptop only. The rest of the team wants to add another feature.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>No new feature. First it has to be possible to build it again from nothing, with the same steps.</li>
+        <li>Leave something out openly and write it down.</li>
+        <li>Show it running, with one example that doesn't work perfectly, and what protects the user then.</li>
+        <li>A recording as a reserve, and say openly that it is one.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part C: Make something</h2>
+  <p>6 points.</p>
+  <div class="task-card">
+    <h3><span class="task-num">8</span> Write one page about your capstone: the problem, the picture, three numbers, one failure and one decision you would make differently today.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (6 points)</summary>
+      <ul>
+        <li>The numbers are measured, not guessed.</li>
+        <li>The failure names a mechanism, no person, and what changed after it.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../chapters/session-13-6-capstone-demo-day-and-program-wrap/interview-questions.html">&larr; Interview questions of week 13</a>
+    <a href="../../index.html">All sessions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

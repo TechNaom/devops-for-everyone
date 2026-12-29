@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 10 Exam — DevOps for Everyone</title>
+<meta name="description" content="Written exam for week 10, Observability &amp; SRE for AI Systems: five short questions, two situations and one task, with answers and points.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/soft.css">
+</head>
+<body data-active-chapter="" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand"><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 10 &middot; Written exam</span>
+    <span class="reading-time">about 60 min</span>
+  </div>
+  <h1>Week 10 Exam: Observability &amp; SRE for AI Systems</h1>
+  <p>Forty points, about 60 minutes. Write your own answer first, on paper or in a file. Then open the answer and give yourself points. From 28 points on you can go to the next week. Below that, read once more the sessions where you lost points.</p>
+
+  <h2>Part A: Five short questions</h2>
+  <p>4 points each, 20 together. One question for each of the sessions 10.1 to 10.5, in that order.</p>
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Metrics, traces, logs: which question does each one answer?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Metrics: is something wrong, and since when?</li>
+        <li>Traces: where on the way?</li>
+        <li>Logs: what exactly happened there?</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">2</span> What are the four golden signals? Which one warns you before customers feel anything?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Latency, traffic, errors, saturation.</li>
+        <li>Saturation: how full it is.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">3</span> How many minutes may a service with 99.9 % be down in 30 days? Show the sum.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>30 × 24 × 60 = 43,200 minutes. 0.1 % of that is 43.2 minutes.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Why is the average time over three models not enough?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>A slow model disappears behind two quick ones.</li>
+        <li>So one curve for each model, and p95 or p99 instead of the average.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Why does "mitigate" come before "find the reason"?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Customers suffer as long as it lasts. A rollback often helps without knowing the reason.</li>
+        <li>The logs and numbers are still there afterwards.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part B: Two situations</h2>
+  <p>7 points each, 14 together. Give reasons. The reason counts more than the word.</p>
+  <div class="task-card">
+    <h3><span class="task-num">6</span> What could have happened, and which signals were missing?</h3>
+    <p>The dashboards of an AI helper are all green: 0.9 seconds, no errors, usual traffic. The bill has doubled, and people press "answer again" twice as often.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>Longer prompts or answers, for example after a change of the prompt, or too much text from the search.</li>
+        <li>Quality got worse: a new model version or an old index.</li>
+        <li>Missing: words and cost per request, a quality sample, the rate of "again" and thumbs down.</li>
+        <li>Alarms on these signals, for each model and version.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">7</span> What do you decide, and on what do you base it? What if the budget were still full at the end of the month?</h3>
+    <p>In the first week of the month a team has used 80 % of its error budget. A large release is planned for tomorrow.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>The rule written down earlier decides, not the loudest voice: slow down, only repairs, or a very small canary.</li>
+        <li>First look at what used up the budget.</li>
+        <li>A budget that is always full says: we may dare more, or the goal is too low.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part C: Make something</h2>
+  <p>6 points.</p>
+  <div class="task-card">
+    <h3><span class="task-num">8</span> Write a runbook for "the answers are suddenly worse". At most eight steps, with who leads and when customers are told.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (6 points)</summary>
+      <ul>
+        <li>The first real step brings back the last good version of model, prompt or index.</li>
+        <li>It has a person who leads, a time for the next message, and a check that it really got better.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../chapters/session-10-6-week-10-lab-mini-build-day/interview-questions.html">&larr; Interview questions of week 10</a>
+    <a href="week-11-exam.html">Week 11 exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

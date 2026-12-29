@@ -137,11 +137,11 @@ That's the throughline distinguishing this from a generic DevOps bootcamp.
 | # | Title | Core concept |
 |---|---|---|
 | 13.1 | Capstone Kickoff | Scoping an AI-platform capstone project |
-| 13.2 | Real-World Case Study Day I | |
-| 13.3 | Capstone Build Day I | |
-| 13.4 | Real-World Case Study Day II + Capstone Build Day II | |
-| 13.5 | Mock Technical & System-Design Interviews (AI Architect track) | |
-| 13.6 | Capstone Demo Day & Program Wrap | |
+| 13.2 | Real-World Case Study Day I | Trigger, root cause and contributing factors; a sale day that scaled on the wrong number |
+| 13.3 | Capstone Build Day I | A complete worked build: one service from code, one agent with limits, both reproducible from nothing |
+| 13.4 | Real-World Case Study Day II + Capstone Build Day II | An index that was old for nine days; adding observability, security and cost to the capstone |
+| 13.5 | Mock Technical & System-Design Interviews (AI Architect track) | Five steps for a design question; telling real stories, also one that went wrong |
+| 13.6 | Capstone Demo Day & Program Wrap | The last gate, a demo in four parts, and a look back at all 13 weeks |
 
 ---
 
@@ -159,9 +159,8 @@ All 13 weeks (78 sessions) built: lesson, quiz, exercises, project, and
 interview questions for every session, converted into the site template.
 The 13-week arc — foundations through capstone — is complete.
 
-Known gap: the per-week roll-up files referenced by `examPath` in
-`assets/chapters-data.js` (`assessments/written-exams/week-NN-exam.md`)
-and `assessments/interview-questions/week-NN-interview-qs.md` were never
-built for any week — per-session `interview-questions.html` covers that
-material instead, but the roll-up files themselves are empty directories
-across all 13 weeks, not just Week 13.
+Each week has a written exam with answers and points (`assessments/written-exams/`), built by
+`tools/exams.py` from `tools/exams.json`.
+
+Known gap: the per-week files `assessments/interview-questions/week-NN-interview-qs.md` were never
+built. The `interview-questions.html` of each session covers that material instead.

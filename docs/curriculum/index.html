@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The full roadmap — DevOps for Everyone</title>
+<meta name="description" content="All 13 weeks and 78 sessions of DevOps for Everyone, with one line about each session.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/soft.css">
+</head>
+<body data-active-chapter="" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand"><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <h1>The full roadmap</h1>
+  <p>
+    13 weeks, 78 sessions. Every session has a lesson, a quiz, exercises and interview questions, and most have a project.
+    Each week ends with a build day and a written exam.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">Weeks</span>
+    <a href="#week-1">1. Foundations &amp; DevOps Culture</a>
+    <a href="#week-2">2. Linux, Networking &amp; Scripting for DevOps</a>
+    <a href="#week-3">3. Continuous Integration</a>
+    <a href="#week-4">4. Containers Deep Dive</a>
+    <a href="#week-5">5. Kubernetes Fundamentals</a>
+    <a href="#week-6">6. Kubernetes at Production Scale</a>
+    <a href="#week-7">7. Infrastructure as Code</a>
+    <a href="#week-8">8. Continuous Delivery &amp; GitOps</a>
+    <a href="#week-9">9. Cloud &amp; AI Platform Engineering</a>
+    <a href="#week-10">10. Observability &amp; SRE for AI Systems</a>
+    <a href="#week-11">11. Security, Compliance, Cost &amp; FinOps for AI</a>
+    <a href="#week-12">12. MLOps/LLMOps Deep Dive</a>
+    <a href="#week-13">13. Capstone, Case Studies &amp; Career Prep</a>
+  </nav>
+
+  <h2 id="week-1">Week 1: Foundations &amp; DevOps Culture</h2>
+  <ul>
+    <li><a href="../../chapters/session-1-1-what-devops-actually-is-and-isnt/lesson.html"><strong>1.1 What DevOps Actually Is (and Isn't)</strong></a><br>The Three Ways; breaking the dev/ops wall; where "AI-era" changes the picture</li>
+    <li><a href="../../chapters/session-1-2-the-software-delivery-lifecycle-end-to-end/lesson.html"><strong>1.2 The Software Delivery Lifecycle, End to End</strong></a><br>Commit → build → test → deploy → operate, and where DevOps practice intervenes at each stage</li>
+    <li><a href="../../chapters/session-1-3-version-control-at-scale/lesson.html"><strong>1.3 Version Control at Scale</strong></a><br>Trunk-based development vs. GitFlow; monorepo vs. polyrepo trade-offs</li>
+    <li><a href="../../chapters/session-1-4-the-ml-ai-lifecycle-vs-the-software-lifecycle/lesson.html"><strong>1.4 The ML/AI Lifecycle vs. the Software Lifecycle</strong></a><br>Where MLOps diverges from DevOps — data, experiments, non-determinism</li>
+    <li><a href="../../chapters/session-1-5-blameless-postmortems-and-the-devops-culture-shift/lesson.html"><strong>1.5 Blameless Postmortems &amp; the DevOps Culture Shift</strong></a><br>Psychological safety; incident review discipline that actually changes behavior</li>
+    <li><a href="../../chapters/session-1-6-week-1-lab-mini-build-day/lesson.html"><strong>1.6 Week 1 Lab — Mini Build Day</strong></a><br>Stand up a trunk-based repo with branch protection + a documented incident-review template</li>
+    <li><a href="../../assessments/written-exams/week-01-exam.html"><strong>Written exam of week 1</strong></a></li>
+  </ul>
+  <h2 id="week-2">Week 2: Linux, Networking &amp; Scripting for DevOps</h2>
+  <ul>
+    <li><a href="../../chapters/session-2-1-the-linux-toolbox-every-devops-engineer-actually-uses/lesson.html"><strong>2.1 The Linux Toolbox Every DevOps Engineer Actually Uses</strong></a><br>Processes, systemd, file permissions, package management</li>
+    <li><a href="../../chapters/session-2-2-networking-fundamentals/lesson.html"><strong>2.2 Networking Fundamentals</strong></a><br>TCP/IP, DNS, load balancers — from a systems-operations perspective</li>
+    <li><a href="../../chapters/session-2-3-shell-scripting-for-automation/lesson.html"><strong>2.3 Shell Scripting for Automation</strong></a><br>Bash patterns that don't quietly break in production</li>
+    <li><a href="../../chapters/session-2-4-python-for-ops/lesson.html"><strong>2.4 Python for Ops</strong></a><br>Operational tooling — CLIs and automation scripts, not application code</li>
+    <li><a href="../../chapters/session-2-5-gpu-and-cuda-environment-basics/lesson.html"><strong>2.5 GPU &amp; CUDA Environment Basics</strong></a><br>What AI infra adds on top of standard Linux ops: drivers, <code>nvidia-smi</code>, CUDA toolkit versioning</li>
+    <li><a href="../../chapters/session-2-6-week-2-lab-mini-build-day/lesson.html"><strong>2.6 Week 2 Lab — Mini Build Day</strong></a><br>Bash+Python toolkit auditing a host's readiness for a standard service AND a GPU workload</li>
+    <li><a href="../../assessments/written-exams/week-02-exam.html"><strong>Written exam of week 2</strong></a></li>
+  </ul>
+  <h2 id="week-3">Week 3: Continuous Integration</h2>
+  <ul>
+    <li><a href="../../chapters/session-3-1-what-ci-actually-buys-you/lesson.html"><strong>3.1 What CI Actually Buys You</strong></a><br>The testing pyramid; fast feedback loops as the actual product of CI</li>
+    <li><a href="../../chapters/session-3-2-designing-a-build-pipeline/lesson.html"><strong>3.2 Designing a Build Pipeline</strong></a><br>Stages, caching, artifact management</li>
+    <li><a href="../../chapters/session-3-3-testing-automation-in-ci/lesson.html"><strong>3.3 Testing Automation in CI</strong></a><br>Unit/integration/contract tests; managing flaky tests honestly</li>
+    <li><a href="../../chapters/session-3-4-ci-for-machine-learning/lesson.html"><strong>3.4 CI for Machine Learning</strong></a><br>Data/model versioning, model validation gates, reproducible training runs</li>
+    <li><a href="../../chapters/session-3-5-pipeline-as-code/lesson.html"><strong>3.5 Pipeline-as-Code</strong></a><br>GitHub Actions / GitLab CI internals; reusable workflows</li>
+    <li><a href="../../chapters/session-3-6-week-3-lab-mini-build-day/lesson.html"><strong>3.6 Week 3 Lab — Mini Build Day</strong></a><br>CI pipeline testing a Python service AND validating a model artifact before merge</li>
+    <li><a href="../../assessments/written-exams/week-03-exam.html"><strong>Written exam of week 3</strong></a></li>
+  </ul>
+  <h2 id="week-4">Week 4: Containers Deep Dive</h2>
+  <ul>
+    <li><a href="../../chapters/session-4-1-why-containers-really/lesson.html"><strong>4.1 Why Containers, Really</strong></a><br>The isolation problem containers solve; namespaces/cgroups intuition</li>
+    <li><a href="../../chapters/session-4-2-writing-production-grade-dockerfiles/lesson.html"><strong>4.2 Writing Production-Grade Dockerfiles</strong></a><br>Multi-stage builds, layer caching, image-size discipline</li>
+    <li><a href="../../chapters/session-4-3-container-security/lesson.html"><strong>4.3 Container Security</strong></a><br>Image scanning, minimal base images, non-root users, supply-chain basics</li>
+    <li><a href="../../chapters/session-4-4-packaging-large-model-artifacts/lesson.html"><strong>4.4 Packaging Large Model Artifacts</strong></a><br>The specific challenge of shipping multi-GB model weights in containers</li>
+    <li><a href="../../chapters/session-4-5-container-registries/lesson.html"><strong>4.5 Container Registries</strong></a><br>Private registries, image promotion pipelines, retention policy</li>
+    <li><a href="../../chapters/session-4-6-week-4-lab-mini-build-day/lesson.html"><strong>4.6 Week 4 Lab — Mini Build Day</strong></a><br>Containerize a small inference service: multi-stage build + security scan + registry push</li>
+    <li><a href="../../assessments/written-exams/week-04-exam.html"><strong>Written exam of week 4</strong></a></li>
+  </ul>
+  <h2 id="week-5">Week 5: Kubernetes Fundamentals</h2>
+  <ul>
+    <li><a href="../../chapters/session-5-1-kubernetes-actual-job/lesson.html"><strong>5.1 Kubernetes' Actual Job</strong></a><br>The control-loop / desired-state model, and why it exists</li>
+    <li><a href="../../chapters/session-5-2-pods-deployments-and-services/lesson.html"><strong>5.2 Pods, Deployments &amp; Services</strong></a><br>The core objects, from first principles</li>
+    <li><a href="../../chapters/session-5-3-configmaps-secrets-and-configuration-management/lesson.html"><strong>5.3 ConfigMaps, Secrets &amp; Configuration Management</strong></a><br>Keeping configuration out of images</li>
+    <li><a href="../../chapters/session-5-4-scheduling-ai-workloads/lesson.html"><strong>5.4 Scheduling AI Workloads</strong></a><br>Resource requests/limits; GPU resource scheduling basics</li>
+    <li><a href="../../chapters/session-5-5-debugging-a-broken-deployment/lesson.html"><strong>5.5 Debugging a Broken Deployment</strong></a><br>A real, worked troubleshooting session</li>
+    <li><a href="../../chapters/session-5-6-week-5-lab-mini-build-day/lesson.html"><strong>5.6 Week 5 Lab — Mini Build Day</strong></a><br>Deploy a small multi-service app, including one GPU-requesting pod, to a local cluster</li>
+    <li><a href="../../assessments/written-exams/week-05-exam.html"><strong>Written exam of week 5</strong></a></li>
+  </ul>
+  <h2 id="week-6">Week 6: Kubernetes at Production Scale</h2>
+  <ul>
+    <li><a href="../../chapters/session-6-1-cluster-networking-and-the-cni/lesson.html"><strong>6.1 Cluster Networking &amp; the CNI</strong></a><br>How pod networking actually works</li>
+    <li><a href="../../chapters/session-6-2-storage-in-kubernetes/lesson.html"><strong>6.2 Storage in Kubernetes</strong></a><br>Persistent volumes, storage classes, stateful workloads</li>
+    <li><a href="../../chapters/session-6-3-autoscaling/lesson.html"><strong>6.3 Autoscaling</strong></a><br>HPA/VPA/cluster autoscaler — and autoscaling inference workloads specifically</li>
+    <li><a href="../../chapters/session-6-4-model-serving-patterns/lesson.html"><strong>6.4 Model Serving Patterns</strong></a><br>KServe/Triton/Seldon-style architecture; why serving isn't "just another deployment"</li>
+    <li><a href="../../chapters/session-6-5-multi-tenancy-on-shared-gpu-clusters/lesson.html"><strong>6.5 Multi-Tenancy on Shared GPU Clusters</strong></a><br>Namespaces, quotas, fair scheduling for expensive hardware</li>
+    <li><a href="../../chapters/session-6-6-week-6-lab-mini-build-day/lesson.html"><strong>6.6 Week 6 Lab — Mini Build Day</strong></a><br>Autoscaling model-serving deployment on a simulated shared cluster with quota limits</li>
+    <li><a href="../../assessments/written-exams/week-06-exam.html"><strong>Written exam of week 6</strong></a></li>
+  </ul>
+  <h2 id="week-7">Week 7: Infrastructure as Code</h2>
+  <ul>
+    <li><a href="../../chapters/session-7-1-why-infrastructure-as-code/lesson.html"><strong>7.1 Why Infrastructure as Code</strong></a><br>Drift; the "it works on my cloud console" problem</li>
+    <li><a href="../../chapters/session-7-2-terraform-fundamentals/lesson.html"><strong>7.2 Terraform Fundamentals</strong></a><br>Providers, resources, state</li>
+    <li><a href="../../chapters/session-7-3-modules-and-reusable-infrastructure/lesson.html"><strong>7.3 Modules &amp; Reusable Infrastructure</strong></a><br>Designing a module library a team can actually share</li>
+    <li><a href="../../chapters/session-7-4-state-management-at-scale/lesson.html"><strong>7.4 State Management at Scale</strong></a><br>Remote state, locking, multi-environment state strategy</li>
+    <li><a href="../../chapters/session-7-5-provisioning-gpu-clusters-and-cost-aware-iac/lesson.html"><strong>7.5 Provisioning GPU Clusters &amp; Cost-Aware IaC</strong></a><br>Spot instances, GPU quota requests, tagging for cost attribution</li>
+    <li><a href="../../chapters/session-7-6-week-7-lab-mini-build-day/lesson.html"><strong>7.6 Week 7 Lab — Mini Build Day</strong></a><br>Terraform module provisioning a small cluster with a cost-tagging policy baked in</li>
+    <li><a href="../../assessments/written-exams/week-07-exam.html"><strong>Written exam of week 7</strong></a></li>
+  </ul>
+  <h2 id="week-8">Week 8: Continuous Delivery &amp; GitOps</h2>
+  <ul>
+    <li><a href="../../chapters/session-8-1-cd-vs-ci/lesson.html"><strong>8.1 CD vs. CI</strong></a><br>Where the line actually is, and why teams blur it</li>
+    <li><a href="../../chapters/session-8-2-deployment-strategies/lesson.html"><strong>8.2 Deployment Strategies</strong></a><br>Blue-green, canary, rolling — real trade-offs, not just definitions</li>
+    <li><a href="../../chapters/session-8-3-gitops-principles/lesson.html"><strong>8.3 GitOps Principles</strong></a><br>Declarative desired state in Git as the single source of truth</li>
+    <li><a href="../../chapters/session-8-4-argocd-flux-in-practice/lesson.html"><strong>8.4 ArgoCD / Flux in Practice</strong></a><br>A worked GitOps deployment</li>
+    <li><a href="../../chapters/session-8-5-progressive-delivery-for-models/lesson.html"><strong>8.5 Progressive Delivery for Models</strong></a><br>Canary rollout and shadow testing for a new model/LLM version specifically</li>
+    <li><a href="../../chapters/session-8-6-week-8-lab-mini-build-day/lesson.html"><strong>8.6 Week 8 Lab — Mini Build Day</strong></a><br>GitOps-managed canary rollout for two versions of a small service</li>
+    <li><a href="../../assessments/written-exams/week-08-exam.html"><strong>Written exam of week 8</strong></a></li>
+  </ul>
+  <h2 id="week-9">Week 9: Cloud &amp; AI Platform Engineering</h2>
+  <ul>
+    <li><a href="../../chapters/session-9-1-cloud-architecture-fundamentals/lesson.html"><strong>9.1 Cloud Architecture Fundamentals</strong></a><br>Compute/network/storage/IAM — a vendor-agnostic mental model</li>
+    <li><a href="../../chapters/session-9-2-landing-zones-and-account-structure/lesson.html"><strong>9.2 Landing Zones &amp; Account Structure</strong></a><br>How real orgs structure multi-account cloud environments</li>
+    <li><a href="../../chapters/session-9-3-platform-engineering/lesson.html"><strong>9.3 Platform Engineering</strong></a><br>What an "internal developer platform" actually is, and why it exists</li>
+    <li><a href="../../chapters/session-9-4-building-blocks-of-an-ai-platform/lesson.html"><strong>9.4 Building Blocks of an AI Platform</strong></a><br>Model registries, feature stores, vector-DB infrastructure</li>
+    <li><a href="../../chapters/session-9-5-the-llm-gateway-routing-layer/lesson.html"><strong>9.5 The LLM Gateway / Routing Layer</strong></a><br>Routing, caching, and rate-limiting LLM calls organization-wide</li>
+    <li><a href="../../chapters/session-9-6-week-9-lab-mini-build-day/lesson.html"><strong>9.6 Week 9 Lab — Mini Build Day</strong></a><br>Design and partially implement a minimal internal AI platform: registry + gateway + one served model</li>
+    <li><a href="../../assessments/written-exams/week-09-exam.html"><strong>Written exam of week 9</strong></a></li>
+  </ul>
+  <h2 id="week-10">Week 10: Observability &amp; SRE for AI Systems</h2>
+  <ul>
+    <li><a href="../../chapters/session-10-1-the-three-pillars/lesson.html"><strong>10.1 The Three Pillars</strong></a><br>Metrics, logs, traces — what each is actually for</li>
+    <li><a href="../../chapters/session-10-2-instrumenting-a-service/lesson.html"><strong>10.2 Instrumenting a Service</strong></a><br>Real instrumentation, not just theory</li>
+    <li><a href="../../chapters/session-10-3-slos-slas-and-error-budgets/lesson.html"><strong>10.3 SLOs, SLAs &amp; Error Budgets</strong></a><br>The actual math, and the actual conversations they enable</li>
+    <li><a href="../../chapters/session-10-4-observability-for-ai-systems/lesson.html"><strong>10.4 Observability for AI Systems</strong></a><br>Token-cost tracking, latency percentiles per model, drift/hallucination monitoring</li>
+    <li><a href="../../chapters/session-10-5-incident-response-and-chaos-engineering/lesson.html"><strong>10.5 Incident Response &amp; Chaos Engineering</strong></a><br>Running a game day; on-call discipline</li>
+    <li><a href="../../chapters/session-10-6-week-10-lab-mini-build-day/lesson.html"><strong>10.6 Week 10 Lab — Mini Build Day</strong></a><br>Instrument a small AI service with metrics/logs/traces and define its first SLO</li>
+    <li><a href="../../assessments/written-exams/week-10-exam.html"><strong>Written exam of week 10</strong></a></li>
+  </ul>
+  <h2 id="week-11">Week 11: Security, Compliance, Cost &amp; FinOps for AI</h2>
+  <ul>
+    <li><a href="../../chapters/session-11-1-devsecops-fundamentals/lesson.html"><strong>11.1 DevSecOps Fundamentals</strong></a><br>Shifting security left without shifting all the pain left too</li>
+    <li><a href="../../chapters/session-11-2-secrets-management/lesson.html"><strong>11.2 Secrets Management</strong></a><br>Vaults, rotation, real failure modes</li>
+    <li><a href="../../chapters/session-11-3-supply-chain-security/lesson.html"><strong>11.3 Supply Chain Security</strong></a><br>SBOM, dependency scanning, and model supply-chain security specifically</li>
+    <li><a href="../../chapters/session-11-4-prompt-injection-defense-at-the-infrastructure-layer/lesson.html"><strong>11.4 Prompt Injection Defense at the Infrastructure Layer</strong></a><br>What belongs in infra vs. in the application</li>
+    <li><a href="../../chapters/session-11-5-finops-for-ai/lesson.html"><strong>11.5 FinOps for AI</strong></a><br>GPU cost optimization, token-cost attribution, showback/chargeback models</li>
+    <li><a href="../../chapters/session-11-6-week-11-lab-mini-build-day/lesson.html"><strong>11.6 Week 11 Lab — Mini Build Day</strong></a><br>Cost-attribution dashboard for a multi-team shared GPU cluster</li>
+    <li><a href="../../assessments/written-exams/week-11-exam.html"><strong>Written exam of week 11</strong></a></li>
+  </ul>
+  <h2 id="week-12">Week 12: MLOps/LLMOps Deep Dive</h2>
+  <ul>
+    <li><a href="../../chapters/session-12-1-the-model-lifecycle-end-to-end/lesson.html"><strong>12.1 The Model Lifecycle, End to End</strong></a><br>From experiment to retirement</li>
+    <li><a href="../../chapters/session-12-2-rag-and-agent-infrastructure-at-scale/lesson.html"><strong>12.2 RAG &amp; Agent Infrastructure at Scale</strong></a><br>What changes operationally once RAG/agents are in production</li>
+    <li><a href="../../chapters/session-12-3-fine-tuning-pipelines-in-production/lesson.html"><strong>12.3 Fine-Tuning Pipelines in Production</strong></a><br>Versioning, evaluation gates, rollback</li>
+    <li><a href="../../chapters/session-12-4-evaluation-pipelines-as-infrastructure/lesson.html"><strong>12.4 Evaluation Pipelines as Infrastructure</strong></a><br>Treating eval as a first-class pipeline stage, not a notebook</li>
+    <li><a href="../../chapters/session-12-5-model-retirement-and-deprecation/lesson.html"><strong>12.5 Model Retirement &amp; Deprecation</strong></a><br>The unglamorous but real operational discipline</li>
+    <li><a href="../../chapters/session-12-6-week-12-lab-mini-build-day/lesson.html"><strong>12.6 Week 12 Lab — Mini Build Day</strong></a><br>End-to-end mini LLMOps pipeline: fine-tune trigger → eval gate → canary → promote</li>
+    <li><a href="../../assessments/written-exams/week-12-exam.html"><strong>Written exam of week 12</strong></a></li>
+  </ul>
+  <h2 id="week-13">Week 13: Capstone, Case Studies &amp; Career Prep</h2>
+  <ul>
+    <li><a href="../../chapters/session-13-1-capstone-kickoff/lesson.html"><strong>13.1 Capstone Kickoff</strong></a><br>Scoping an AI-platform capstone project</li>
+    <li><a href="../../chapters/session-13-2-real-world-case-study-day-i/lesson.html"><strong>13.2 Real-World Case Study Day I</strong></a><br>Trigger, root cause and contributing factors; a sale day that scaled on the wrong number</li>
+    <li><a href="../../chapters/session-13-3-capstone-build-day-i/lesson.html"><strong>13.3 Capstone Build Day I</strong></a><br>A complete worked build: one service from code, one agent with limits, both reproducible from nothing</li>
+    <li><a href="../../chapters/session-13-4-real-world-case-study-day-ii-and-capstone-build-day-ii/lesson.html"><strong>13.4 Real-World Case Study Day II + Capstone Build Day II</strong></a><br>An index that was old for nine days; adding observability, security and cost to the capstone</li>
+    <li><a href="../../chapters/session-13-5-mock-technical-and-system-design-interviews/lesson.html"><strong>13.5 Mock Technical &amp; System-Design Interviews (AI Architect track)</strong></a><br>Five steps for a design question; telling real stories, also one that went wrong</li>
+    <li><a href="../../chapters/session-13-6-capstone-demo-day-and-program-wrap/lesson.html"><strong>13.6 Capstone Demo Day &amp; Program Wrap</strong></a><br>The last gate, a demo in four parts, and a look back at all 13 weeks</li>
+    <li><a href="../../assessments/written-exams/week-13-exam.html"><strong>Written exam of week 13</strong></a></li>
+  </ul>
+
+  <p>The same map as text: <a href="CURRICULUM_MAP.md">CURRICULUM_MAP.md</a></p>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

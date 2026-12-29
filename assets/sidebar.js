@@ -52,7 +52,7 @@
       });
       html += `</ul>`;
       if (mod.examPath) {
-        html += `<a class="sidebar-exam-link" href="https://github.com/TechNaom/devops-for-everyone/blob/main/${mod.examPath}"><span class="ico ico-notebook-pen" aria-hidden="true"></span> Week Written Exam</a>`;
+        html += `<a class="sidebar-exam-link" href="${root}${mod.examPath.replace(".md", ".html")}"><span class="ico ico-notebook-pen" aria-hidden="true"></span> Week Written Exam</a>`;
       }
       html += `</details>`;
     });

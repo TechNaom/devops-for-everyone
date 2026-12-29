@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 5 Exam — DevOps for Everyone</title>
+<meta name="description" content="Written exam for week 5, Kubernetes Fundamentals: five short questions, two situations and one task, with answers and points.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/soft.css">
+</head>
+<body data-active-chapter="" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand"><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 5 &middot; Written exam</span>
+    <span class="reading-time">about 60 min</span>
+  </div>
+  <h1>Week 5 Exam: Kubernetes Fundamentals</h1>
+  <p>Forty points, about 60 minutes. Write your own answer first, on paper or in a file. Then open the answer and give yourself points. From 28 points on you can go to the next week. Below that, read once more the sessions where you lost points.</p>
+
+  <h2>Part A: Five short questions</h2>
+  <p>4 points each, 20 together. One question for each of the sessions 5.1 to 5.5, in that order.</p>
+  <div class="task-card">
+    <h3><span class="task-num">1</span> "I want three copies." Explain with this sentence what a control loop does.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>You write down the wish. A controller keeps comparing it with what is there.</li>
+        <li>If one is missing, it starts one, whether a server broke or you raised the number. It is the same mechanism.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">2</span> A Service has no endpoints, although the pods are running. What do you check first?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Whether the selector of the Service is the same as the labels of the pods.</li>
+        <li>A single wrong letter is enough, and no error is shown.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Is a Kubernetes Secret encrypted?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>By default it is only written in base64, and anybody can turn that back.</li>
+        <li>It needs rights for reading (RBAC) and encryption in storage, or a vault in front of it.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">4</span> What happens when a container uses more memory than its limit, and what when it uses more CPU?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Memory: it is killed (<code>OOMKilled</code>).</li>
+        <li>CPU: it is slowed down and lives on.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">5</span> What is the difference between <code>ImagePullBackOff</code> and <code>CrashLoopBackOff</code>?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>The first one never started, because the image couldn't be fetched: wrong name or no permission.</li>
+        <li>The second one started and ended again and again. Read <code>kubectl logs --previous</code>.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part B: Two situations</h2>
+  <p>7 points each, 14 together. Give reasons. The reason counts more than the word.</p>
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Describe your steps, the most likely reason, and two ways out.</h3>
+    <p>A pod with one GPU has been <code>Pending</code> for an hour. The team says that the cluster is broken.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li><code>kubectl describe pod</code>, and read the events: <code>FailedScheduling</code>, <code>Insufficient nvidia.com/gpu</code>.</li>
+        <li>A whole card has to be free on one server. Kubernetes waits, it doesn't report an error.</li>
+        <li>Ways out: wait or free a card, add a server, give the job a better priority, or question whether it needs a card.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">7</span> Explain how that can be, and what is missing in the deployment.</h3>
+    <p>A new version is rolled out. The pods are <code>Running</code>, but for two minutes customers get errors.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>Running only means that the process lives. The app may still be loading.</li>
+        <li>A readiness probe is missing. Without it the Service sends customers at once.</li>
+        <li>Also useful: <code>maxUnavailable: 0</code>, so that old pods stay until new ones are ready.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part C: Make something</h2>
+  <p>6 points.</p>
+  <div class="task-card">
+    <h3><span class="task-num">8</span> Write a Deployment and a Service for an app with two copies. It needs labels that fit, requests and limits, a readiness probe and one value from a ConfigMap.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (6 points)</summary>
+      <ul>
+        <li>The selector of the Service is the same as the label in the pod template.</li>
+        <li>Each container has requests and limits. No setting is baked into the image.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../chapters/session-5-6-week-5-lab-mini-build-day/interview-questions.html">&larr; Interview questions of week 5</a>
+    <a href="week-06-exam.html">Week 6 exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

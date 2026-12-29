@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 9 Exam — DevOps for Everyone</title>
+<meta name="description" content="Written exam for week 9, Cloud &amp; AI Platform Engineering: five short questions, two situations and one task, with answers and points.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/soft.css">
+</head>
+<body data-active-chapter="" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand"><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 9 &middot; Written exam</span>
+    <span class="reading-time">about 60 min</span>
+  </div>
+  <h1>Week 9 Exam: Cloud &amp; AI Platform Engineering</h1>
+  <p>Forty points, about 60 minutes. Write your own answer first, on paper or in a file. Then open the answer and give yourself points. From 28 points on you can go to the next week. Below that, read once more the sessions where you lost points.</p>
+
+  <h2>Part A: Five short questions</h2>
+  <p>4 points each, 20 together. One question for each of the sessions 9.1 to 9.5, in that order.</p>
+  <div class="task-card">
+    <h3><span class="task-num">1</span> A server stands in a private network, and its disk is encrypted. Its role may read every store in the company. Is it safe?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>No. Whoever takes over the server has the rights of the role and can read everything.</li>
+        <li>Rights have to be as small as the task.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Why do large companies give each team its own account, and don't only set rules in one?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>A mistake or a stolen key stays inside the account.</li>
+        <li>The bill and the quotas are separate without any labels.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Nobody uses the new platform. The head of the department wants to make it a duty. What do you answer?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Ask first why people go around it. The platform is a product, and the teams are its customers.</li>
+        <li>With a duty the difficult cases go underground. A good road is used because it is easier.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">4</span> What is training/serving skew? Give an example.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>The same value is worked out in one way for training and in another way later in live use.</li>
+        <li>For example "orders in 30 days" with today at training time and without today in the app. No error appears, only worse answers.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Name three things an LLM gateway does for all apps at once.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>One place for keys, choosing the model and going to another one when one fails, budgets for teams, cost for each request, storing answers, safety filters. Any three.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part B: Two situations</h2>
+  <p>7 points each, 14 together. Give reasons. The reason counts more than the word.</p>
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Explain the mistake, and name the rules for a store of this kind.</h3>
+    <p>A gateway stores answers for similar questions. A customer asks about their balance and gets the balance of somebody else.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>The questions are nearly the same, but the right answer depends on the person.</li>
+        <li>Personal answers are not stored, or the customer is part of the key.</li>
+        <li>The limit for "similar" is tested with examples that sound the same and mean something else.</li>
+        <li>It is an incident with personal data. It gets reported and worked through.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">7</span> Plan the first version of a paved road, for one quarter.</h3>
+    <p>In one company, 12 teams have built their own way of putting a model live. A new project needs six weeks until the first request.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>Begin with one common case and one or two teams as partners, not with everything.</li>
+        <li>Included from the start: registry, pipeline with a check, monitoring, labels for cost.</li>
+        <li>A way out for special cases, with a bit more effort and their own responsibility.</li>
+        <li>Success is measured by use and by the time to the first request.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part C: Make something</h2>
+  <p>6 points.</p>
+  <div class="task-card">
+    <h3><span class="task-num">8</span> Draw a small AI platform: registry, gateway, quotas, monitoring. Then write what happens to a request for a model that is in the registry but not released.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (6 points)</summary>
+      <ul>
+        <li>The request is refused before the quota is touched, and the reason is in the answer.</li>
+        <li>Unknown teams are refused too.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../chapters/session-9-6-week-9-lab-mini-build-day/interview-questions.html">&larr; Interview questions of week 9</a>
+    <a href="week-10-exam.html">Week 10 exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

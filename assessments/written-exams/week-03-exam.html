@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 3 Exam — DevOps for Everyone</title>
+<meta name="description" content="Written exam for week 3, Continuous Integration: five short questions, two situations and one task, with answers and points.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/soft.css">
+</head>
+<body data-active-chapter="" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand"><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 3 &middot; Written exam</span>
+    <span class="reading-time">about 60 min</span>
+  </div>
+  <h1>Week 3 Exam: Continuous Integration</h1>
+  <p>Forty points, about 60 minutes. Write your own answer first, on paper or in a file. Then open the answer and give yourself points. From 28 points on you can go to the next week. Below that, read once more the sessions where you lost points.</p>
+
+  <h2>Part A: Five short questions</h2>
+  <p>4 points each, 20 together. One question for each of the sessions 3.1 to 3.5, in that order.</p>
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Why does a healthy test pyramid have many small tests and few large ones?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Small tests are quick, cheap and say exactly what is broken.</li>
+        <li>Large ones are slow and shaky. Too many of them, and people stop believing a red build.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">2</span> What is the right key for a dependency cache, and what happens with a fixed word as the key?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>A hash of the lockfile: when the packages change, the key changes too.</li>
+        <li>With a fixed word the old packages stay for ever, and the build tests something else than you think.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Name three honest ways to deal with a flaky test, and one dishonest one.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Repair it, put it aside openly with an owner and a date, or delete it.</li>
+        <li>Dishonest: press "run again" until it is green.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">4</span> A gate for a model has two checks. Which ones, and why is one not enough?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>A floor: it must be good enough on its own. A comparison: it must not be worse than the model that runs today.</li>
+        <li>With only the floor, a model may get a little worse each time. With only the comparison, a bad old model lets bad new ones through.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">5</span> What does it mean to "build once", and which mistake does it prevent?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>One build makes one package, and the same package moves through all stages.</li>
+        <li>If you build again for production, you release something that nobody tested.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part B: Two situations</h2>
+  <p>7 points each, 14 together. Give reasons. The reason counts more than the word.</p>
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Explain how the pipeline causes the Friday merges, and rearrange it.</h3>
+    <p>The pipeline of a team takes 42 minutes. End-to-end tests run first, then unit tests, then the style check. Developers have started to collect their changes for a big merge on Fridays.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>Slow feedback makes small merges expensive, so people collect them. The batches get large, and the merges get dangerous.</li>
+        <li>Order: style check (seconds), unit tests, integration tests, end-to-end tests. Stop at the first failure.</li>
+        <li>Cache by lockfile, run independent jobs at the same time, and turn some end-to-end tests into smaller ones.</li>
+        <li>A target, for example a first answer in under 10 minutes.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">7</span> Name three possible reasons, and say what has to be fixed in the pipeline so that this question is easy next time.</h3>
+    <p>The golden set gave 0.91 yesterday and 0.86 today. Nobody changed the model.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>Possible: the golden set changed, the judge or its prompt changed, a library changed, randomness in the run.</li>
+        <li>Pin and version: data, golden set, judge, libraries and seed.</li>
+        <li>Write all versions beside each result. Then a comparison takes a minute.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part C: Make something</h2>
+  <p>6 points.</p>
+  <div class="task-card">
+    <h3><span class="task-num">8</span> Write a workflow file with three jobs: style, unit tests, model check. The model check may only start when the other two are green, and it must stop the merge below 0.85.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (6 points)</summary>
+      <ul>
+        <li><code>needs:</code> stands at the model check.</li>
+        <li>The number is compared in code, and the job ends with an error below the limit. A printed warning is not enough.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../chapters/session-3-6-week-3-lab-mini-build-day/interview-questions.html">&larr; Interview questions of week 3</a>
+    <a href="week-04-exam.html">Week 4 exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

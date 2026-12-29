@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 7 Exam — DevOps for Everyone</title>
+<meta name="description" content="Written exam for week 7, Infrastructure as Code: five short questions, two situations and one task, with answers and points.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/soft.css">
+</head>
+<body data-active-chapter="" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand"><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 7 &middot; Written exam</span>
+    <span class="reading-time">about 60 min</span>
+  </div>
+  <h1>Week 7 Exam: Infrastructure as Code</h1>
+  <p>Forty points, about 60 minutes. Write your own answer first, on paper or in a file. Then open the answer and give yourself points. From 28 points on you can go to the next week. Below that, read once more the sessions where you lost points.</p>
+
+  <h2>Part A: Five short questions</h2>
+  <p>4 points each, 20 together. One question for each of the sessions 7.1 to 7.5, in that order.</p>
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Somebody opened a port by hand in the web console. How does Terraform notice, and what does it want to do?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li><code>terraform plan</code> compares the code, the state and reality, and shows the difference. This is called drift.</li>
+        <li>It wants to close the port again. If the port is needed, it has to go into the code.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">2</span> What is the state file for, and why must not everybody be able to read it?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>It holds what Terraform believes exists, and connects code with real things.</li>
+        <li>Passwords and keys can stand in it in plain text, even with <code>sensitive = true</code>.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Why do you give a module a fixed version?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Without it you get whatever is newest at the next <code>init</code>, without having looked at it.</li>
+        <li>With a fixed version you decide when you move on, and you see it in the pull request.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Two people run <code>apply</code> at the same moment. What does a lock do?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>The second one waits until the first has finished and the state is right again.</li>
+        <li>Shared storage alone doesn't prevent it. Both could work with the same old state.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">5</span> When is a spot card a good choice, and when a bad one?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Good: training that saves its state and can go on later.</li>
+        <li>Bad: a live service with few copies, because the card can be taken away at short notice.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part B: Two situations</h2>
+  <p>7 points each, 14 together. Give reasons. The reason counts more than the word.</p>
+  <div class="task-card">
+    <h3><span class="task-num">6</span> What is about to happen, and what should they do?</h3>
+    <p>The plan says: <code>1 to add, 0 to change, 1 to destroy</code>. The colleague only wanted to rename the database and is about to type yes.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>For Terraform a new name can mean another thing: the database gets deleted and an empty one is built.</li>
+        <li>Read the plan line by line and look for <code>must be replaced</code>.</li>
+        <li>Use a <code>moved</code> block or <code>state mv</code> if only the name in the code changes.</li>
+        <li><code>prevent_destroy</code> and a backup for everything that holds data.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">7</span> Show how the code can prevent this from now on, and what you do about the old machines.</h3>
+    <p>The bill for GPUs was 40,000. For 13,000 nobody knows which team used them.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>Team and project become required variables with a check. Without them <code>plan</code> stops.</li>
+        <li>The labels are set in the module, and nobody can override them.</li>
+        <li>Old machines: a list, a date, ask, stop first and delete only later.</li>
+        <li>A few minutes of trouble for one person are cheaper than a search at the end of the month.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part C: Make something</h2>
+  <p>6 points.</p>
+  <div class="task-card">
+    <h3><span class="task-num">8</span> Write a small module for a storage bucket with the inputs <code>team</code> and <code>environment</code>. Only <code>dev</code>, <code>staging</code> and <code>prod</code> are allowed. Use it twice.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (6 points)</summary>
+      <ul>
+        <li>A <code>validation</code> block with a message that helps.</li>
+        <li>Both uses have their own state or their own names, and the module has a fixed version.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../chapters/session-7-6-week-7-lab-mini-build-day/interview-questions.html">&larr; Interview questions of week 7</a>
+    <a href="week-08-exam.html">Week 8 exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 8 Exam — DevOps for Everyone</title>
+<meta name="description" content="Written exam for week 8, Continuous Delivery &amp; GitOps: five short questions, two situations and one task, with answers and points.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/soft.css">
+</head>
+<body data-active-chapter="" data-chapter-id="session-1-1">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand"><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Sessions</a>
+      <a href="https://github.com/TechNaom/devops-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="../../index.html">&larr; Back to all sessions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Week 8 &middot; Written exam</span>
+    <span class="reading-time">about 60 min</span>
+  </div>
+  <h1>Week 8 Exam: Continuous Delivery &amp; GitOps</h1>
+  <p>Forty points, about 60 minutes. Write your own answer first, on paper or in a file. Then open the answer and give yourself points. From 28 points on you can go to the next week. Below that, read once more the sessions where you lost points.</p>
+
+  <h2>Part A: Five short questions</h2>
+  <p>4 points each, 20 together. One question for each of the sessions 8.1 to 8.5, in that order.</p>
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Continuous delivery and continuous deployment: what is the one difference?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>With delivery a person decides when it goes live. With deployment it goes live by itself when all checks are green.</li>
+        <li>Both need a package that is ready at any time.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Why does blue-green cost more for a model on GPUs than for a web page?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>For a while you pay for two complete sets, and cards are expensive and scarce.</li>
+        <li>The second model has to be loaded and warmed up before you can switch.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Push or pull: which one needs fewer keys outside the cluster, and why?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Pull. A helper inside the cluster reads from Git and makes the changes itself.</li>
+        <li>With push the pipeline outside holds a key that may write to the cluster.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Argo CD says <code>Synced</code> and <code>Degraded</code>. What does each word tell you?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>Synced: what runs is what stands in Git.</li>
+        <li>Degraded: it doesn't work well. The order was carried out, but the order or the app has a fault.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">5</span> What can a shadow test never show?</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (4 points)</summary>
+      <ul>
+        <li>How real people react, because nobody sees its answers.</li>
+        <li>So a canary comes after it. One doesn't replace the other.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part B: Two situations</h2>
+  <p>7 points each, 14 together. Give reasons. The reason counts more than the word.</p>
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Explain why, and describe the right way during an incident.</h3>
+    <p>In the night somebody repairs the live system with <code>kubectl edit</code>. Two minutes later the fault is back. They repair it again, and it comes back again.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>The GitOps helper sees that the cluster differs from Git and turns the change back (<code>selfHeal</code>).</li>
+        <li>The right way: change it in Git, usually with <code>git revert</code>, with a quick review.</li>
+        <li>If it must be done by hand, pause the sync openly, and bring the change into Git at once.</li>
+        <li>The behaviour isn't a fault. It also protects you from forgotten changes.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="task-card">
+    <h3><span class="task-num">7</span> Go on, wait or go back? Give reasons, and write a rule for the controller.</h3>
+    <p>A canary with 5 % has had 40 requests. One of them failed: 2.5 % errors. The limit is 1 %.</p>
+    <details class="go-deeper">
+      <summary>Show the answer (7 points)</summary>
+      <ul>
+        <li>Wait. With 40 requests one single failure decides everything.</li>
+        <li>A rule: decide only after a smallest number of requests and a smallest time.</li>
+        <li>If something very bad happens, such as every request failing, go back at once in spite of that.</li>
+        <li>For a model the quality of the answers belongs in the rule too.</li>
+      </ul>
+    </details>
+  </div>
+
+  <h2>Part C: Make something</h2>
+  <p>6 points.</p>
+  <div class="task-card">
+    <h3><span class="task-num">8</span> Write the decision table of a canary controller: for each situation one of ADVANCE, HOLD, ROLLBACK, PROMOTE. Think of too few data, bad quality with good speed, and the last step.</h3>
+
+    <details class="go-deeper">
+      <summary>Show the answer (6 points)</summary>
+      <ul>
+        <li>"Enough data?" is asked first.</li>
+        <li>Bad quality alone is enough for ROLLBACK, and PROMOTE only comes after the last step was healthy.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../chapters/session-8-6-week-8-lab-mini-build-day/interview-questions.html">&larr; Interview questions of week 8</a>
+    <a href="week-09-exam.html">Week 9 exam &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span><span class="ico ico-settings" aria-hidden="true"></span> DevOps for Everyone &mdash; free &amp; open source, MIT licensed.</span>
+    <span><a href="https://github.com/TechNaom/devops-for-everyone">github.com/TechNaom/devops-for-everyone</a></span>
+    <span class="footer-brand-credit">Built by Manohar Papasani</span>
+  </div>
+</footer>
+
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>
