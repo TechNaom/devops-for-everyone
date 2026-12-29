@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-7-3-modules-and-reusable-infrastructure/lesson.html",
+ "after": {
+  "what-is-a-module": [
+   {
+    "flow": {
+     "title": "One mould, many cakes",
+     "stops": [
+      {
+       "art": "box",
+       "name": "The module",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Research",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Live team",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "Always the same",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Two groups",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "A mould",
+       "say": "You build a mould: a group of cards, done well."
+      },
+      {
+       "at": 1,
+       "card": "size = 2",
+       "say": "One team says: two, please."
+      },
+      {
+       "at": 2,
+       "card": "size = 8",
+       "say": "Another one says: eight."
+      },
+      {
+       "at": 3,
+       "card": "Name, cost, lock",
+       "say": "In both the name, the cost label and the lock are right by themselves."
+      },
+      {
+       "at": 4,
+       "card": "2 and 8",
+       "say": "Two different groups from one mould."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Your module has sixty settings. Good?",
+     "options": [
+      "Yes, it can do everything",
+      "No, nobody understands it"
+     ],
+     "right": 1,
+     "yes": "Yes. Few settings, good defaults.",
+     "no": "How long do you read before you begin?"
+    }
+   }
+  ],
+  "versioning": [
+   {
+    "pick": {
+     "q": "You make the mould better. When do the others get it?",
+     "options": [
+      "At once, without knowing",
+      "When they choose the new version"
+     ],
+     "right": 1,
+     "yes": "Yes. So each version has a number.",
+     "no": "Would you like a surprise on a Friday?"
+    }
+   }
+  ]
+ }
+}

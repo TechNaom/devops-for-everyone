@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-7-1-why-infrastructure-as-code/lesson.html",
+ "after": {
+  "click-ops-drift": [
+   {
+    "flow": {
+     "title": "Clicked, and forgotten",
+     "stops": [
+      {
+       "art": "person",
+       "name": "A click",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "3 months later",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Trial is not live",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "page",
+       "name": "Written in a file",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Build it again",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Port open",
+       "say": "Somebody clicks at night: this door open, just quickly."
+      },
+      {
+       "at": 1,
+       "card": "Port open",
+       "say": "Nobody remembers."
+      },
+      {
+       "at": 2,
+       "card": "Different",
+       "say": "The trial house and the live house are not the same any more."
+      },
+      {
+       "at": 3,
+       "card": "port: closed",
+       "say": "So write down how it should be."
+      },
+      {
+       "at": 4,
+       "card": "The same",
+       "say": "Then you can build it again, exactly the same."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "\"Go left, then right\" or \"I want to go to the station\". Which one is declarative?",
+     "options": [
+      "The first",
+      "The second"
+     ],
+     "right": 1,
+     "yes": "Yes. You say the goal, and the tool finds the way.",
+     "no": "Which one names the goal?"
+    }
+   }
+  ],
+  "why-matters-ai": [
+   {
+    "pick": {
+     "q": "Somebody left a machine with eight cards running over the weekend. Who notices?",
+     "options": [
+      "The bill",
+      "Nobody, ever"
+     ],
+     "right": 0,
+     "yes": "Yes. In code you see it, and it has an owner.",
+     "no": "Who gets the bill?"
+    }
+   }
+  ]
+ }
+}

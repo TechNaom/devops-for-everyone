@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-2-1-the-linux-toolbox-every-devops-engineer-actually-uses/lesson.html",
+ "after": {
+  "processes": [
+   {
+    "flow": {
+     "title": "Who is eating up the computer?",
+     "stops": [
+      {
+       "art": "computer",
+       "name": "It is slow",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "top",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Number 4127",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "mail",
+       "name": "kill 4127",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "It is quick again",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Help!",
+       "say": "The server is slow."
+      },
+      {
+       "at": 1,
+       "card": "Who uses most?",
+       "say": "top shows who works how much."
+      },
+      {
+       "at": 2,
+       "card": "backup: 98 %",
+       "say": "There: backup, with the number 4127."
+      },
+      {
+       "at": 3,
+       "card": "Please stop",
+       "say": "kill asks kindly: please stop."
+      },
+      {
+       "at": 4,
+       "card": "Done",
+       "say": "Quick again. And now ask why it started."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "kill or kill -9: what do you try first?",
+     "options": [
+      "kill",
+      "kill -9"
+     ],
+     "right": 0,
+     "yes": "Yes. First ask kindly, so that it can tidy up.",
+     "no": "-9 pulls the plug. What about its open files?"
+    }
+   }
+  ],
+  "file-permissions": [
+   {
+    "pick": {
+     "q": "chmod 777: everybody may do everything. A good way to make an error go away?",
+     "options": [
+      "Yes, quick",
+      "No, now the door is wide open"
+     ],
+     "right": 1,
+     "yes": "Yes. Find out who really needs it.",
+     "no": "Really everybody?"
+    }
+   }
+  ]
+ }
+}

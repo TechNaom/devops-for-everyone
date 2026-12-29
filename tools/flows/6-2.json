@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-6-2-storage-in-kubernetes/lesson.html",
+ "after": {
+  "pv-pvc": [
+   {
+    "flow": {
+     "title": "A cupboard that stays",
+     "stops": [
+      {
+       "art": "box",
+       "name": "A box",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "It restarts",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "mail",
+       "name": "A wish",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "A cupboard",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "New box, old photos",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Photos",
+       "say": "A box keeps photos inside itself."
+      },
+      {
+       "at": 1,
+       "card": "Gone!",
+       "say": "It restarts. Everything is gone!"
+      },
+      {
+       "at": 2,
+       "card": "10 GB, please",
+       "say": "So it writes a wish: 10 GB, please. This is the claim."
+      },
+      {
+       "at": 3,
+       "card": "10 GB",
+       "say": "The cluster gives it a cupboard outside the box."
+      },
+      {
+       "at": 4,
+       "card": "Still there",
+       "say": "The new box opens the same cupboard."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "A database with three boxes. Should each one keep its own cupboard?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "right": 0,
+     "yes": "Yes. For that there is the StatefulSet.",
+     "no": "Would three people write into one diary at the same time?"
+    }
+   }
+  ],
+  "storageclass": [
+   {
+    "pick": {
+     "q": "You delete the wish (the claim). Can the cupboard go too?",
+     "options": [
+      "Yes, it depends on the setting",
+      "Never"
+     ],
+     "right": 0,
+     "yes": "Yes. Look at the reclaim policy before!",
+     "no": "Look for the word Delete in the settings."
+    }
+   }
+  ]
+ }
+}

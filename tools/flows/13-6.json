@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-13-6-capstone-demo-day-and-program-wrap/lesson.html",
+ "after": {
+  "m4-eval-gate": [
+   {
+    "flow": {
+     "title": "The last gate",
+     "stops": [
+      {
+       "art": "robot",
+       "name": "Version 5",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "50 tests",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "5 of 100",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "photo",
+       "name": "Watch",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Everybody",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "New",
+       "say": "A new version of your AI."
+      },
+      {
+       "at": 1,
+       "card": "47 good",
+       "say": "Fifty tests. 47 are good, 45 were needed."
+      },
+      {
+       "at": 2,
+       "card": "A canary",
+       "say": "Then five of a hundred people."
+      },
+      {
+       "at": 3,
+       "card": "Quality, cost",
+       "say": "You watch quality and cost."
+      },
+      {
+       "at": 4,
+       "card": "Version 5",
+       "say": "And only then all. You have built that yourself!"
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Demo day. What do you show?",
+     "options": [
+      "Forty slides",
+      "It running, also when something breaks"
+     ],
+     "right": 1,
+     "yes": "Yes. Break something and show how it helps itself.",
+     "no": "What would you like to see?"
+    }
+   }
+  ],
+  "retro-and-close": [
+   {
+    "pick": {
+     "q": "Thirteen weeks are over. What do you write down?",
+     "options": [
+      "What I would do differently",
+      "Nothing, it is over"
+     ],
+     "right": 0,
+     "yes": "Yes. That is the beginning of your next project.",
+     "no": "And next time?"
+    }
+   }
+  ]
+ }
+}

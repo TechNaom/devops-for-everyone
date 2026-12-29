@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-4-4-packaging-large-model-artifacts/lesson.html",
+ "after": {
+  "core-pattern": [
+   {
+    "flow": {
+     "title": "Don't bake the heavy thing in",
+     "stops": [
+      {
+       "art": "box",
+       "name": "A small app",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "cloud",
+       "name": "The model",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "At the start",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Is it the right one?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Ready",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "200 MB",
+       "say": "The app is small."
+      },
+      {
+       "at": 1,
+       "card": "14 GB",
+       "say": "The model is huge. It lies in a store of its own."
+      },
+      {
+       "at": 2,
+       "card": "Model no. 7",
+       "say": "When it starts, the app fetches the model."
+      },
+      {
+       "at": 3,
+       "card": "Number fits",
+       "say": "It compares the number: is it whole, and the right one?"
+      },
+      {
+       "at": 4,
+       "card": "Says: ready",
+       "say": "Only then does it say: I am ready."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The model needs three minutes to load. When may the first customers come?",
+     "options": [
+      "At once",
+      "When it says: ready"
+     ],
+     "right": 1,
+     "yes": "Yes. Otherwise they stand before a closed door.",
+     "no": "What do they get in the first three minutes?"
+    }
+   }
+  ],
+  "why-it-breaks": [
+   {
+    "pick": {
+     "q": "You change one line in the app. The model of 14 GB is baked in. What gets sent?",
+     "options": [
+      "One line",
+      "Perhaps all 14 GB again"
+     ],
+     "right": 1,
+     "yes": "Yes. So keep the two apart.",
+     "no": "In what kind of a box does the line lie?"
+    }
+   }
+  ]
+ }
+}

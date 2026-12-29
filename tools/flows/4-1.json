@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-4-1-why-containers-really/lesson.html",
+ "after": {
+  "works-on-my-machine": [
+   {
+    "flow": {
+     "title": "A box that runs everywhere",
+     "stops": [
+      {
+       "art": "computer",
+       "name": "Your computer",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "The other one",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "Into a box",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "Any computer",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "It runs",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "It runs!",
+       "say": "It runs on your computer."
+      },
+      {
+       "at": 1,
+       "card": "It doesn't",
+       "say": "Not on the other one. There it has a different Python."
+      },
+      {
+       "at": 2,
+       "card": "App + all it needs",
+       "say": "So pack the app together with everything it needs."
+      },
+      {
+       "at": 3,
+       "card": "The same box",
+       "say": "The box goes to any computer."
+      },
+      {
+       "at": 4,
+       "card": "Everywhere the same",
+       "say": "And it runs the same everywhere."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Image and container: which one is the recipe, and which one the cake?",
+     "options": [
+      "The image is the recipe",
+      "The container is the recipe"
+     ],
+     "right": 0,
+     "yes": "Yes. From one recipe you can bake many cakes.",
+     "no": "Which one do you make from the other?"
+    }
+   }
+  ],
+  "containers-vs-vms": [
+   {
+    "pick": {
+     "q": "A house for each family, or flats in one house. What is a container?",
+     "options": [
+      "A house",
+      "A flat"
+     ],
+     "right": 1,
+     "yes": "Yes. All of them share the ground: the kernel.",
+     "no": "It shares something with the neighbours."
+    }
+   }
+  ]
+ }
+}

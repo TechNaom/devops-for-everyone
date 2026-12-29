@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-8-3-gitops-principles/lesson.html",
+ "after": {
+  "push-vs-pull": [
+   {
+    "flow": {
+     "title": "The house looks for itself",
+     "stops": [
+      {
+       "art": "person",
+       "name": "You",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "Git",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "The helper",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "The cluster",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "The same",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "3 boxes",
+       "say": "You write into Git: three boxes."
+      },
+      {
+       "at": 1,
+       "card": "3 boxes",
+       "say": "There it stands, for everybody to read."
+      },
+      {
+       "at": 2,
+       "card": "Look: 3?",
+       "say": "A helper lives inside the cluster. It looks into Git all the time."
+      },
+      {
+       "at": 3,
+       "card": "2 > 3",
+       "say": "There are only two? It makes three out of it."
+      },
+      {
+       "at": 4,
+       "card": "3 = 3",
+       "say": "Nobody outside needs a key to the house."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Somebody changes something by hand in the cluster. What does the helper do?",
+     "options": [
+      "Leaves it",
+      "Turns it back"
+     ],
+     "right": 1,
+     "yes": "Yes, if you let it. Git is right.",
+     "no": "What does it say in Git?"
+    }
+   }
+  ],
+  "four-principles": [
+   {
+    "pick": {
+     "q": "How do you go back to yesterday with GitOps?",
+     "options": [
+      "git revert",
+      "Remember what it was"
+     ],
+     "right": 0,
+     "yes": "Yes. The helper does the rest.",
+     "no": "Everything is written in Git!"
+    }
+   }
+  ]
+ }
+}

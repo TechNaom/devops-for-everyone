@@ -1,0 +1,101 @@
+{
+ "page": "chapters/session-2-6-week-2-lab-mini-build-day/lesson.html",
+ "after": {
+  "the-build": [
+   {
+    "flow": {
+     "title": "What you build today",
+     "stops": [
+      {
+       "art": "computer",
+       "name": "A new server",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "The basics",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "The card",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "page",
+       "name": "One report",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Now you know",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Is it ready?",
+       "say": "A new server arrives. Is it ready?"
+      },
+      {
+       "at": 1,
+       "card": "Port, packages",
+       "say": "Is the door free, is everything installed?"
+      },
+      {
+       "at": 2,
+       "card": "GPU, driver",
+       "say": "Is there a card, and does the driver fit?"
+      },
+      {
+       "at": 3,
+       "card": "5 good, 1 bad",
+       "say": "Every question gets its own answer."
+      },
+      {
+       "at": 4,
+       "card": "Repair this one",
+       "say": "So you see at once what is missing."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Six checks, one is bad. The tool says only: \"Not OK.\" Is that enough?",
+     "options": [
+      "Yes",
+      "No, which one?"
+     ],
+     "right": 1,
+     "yes": "Yes. Always say what is wrong.",
+     "no": "What do you repair now?"
+    }
+   }
+  ]
+ }
+}

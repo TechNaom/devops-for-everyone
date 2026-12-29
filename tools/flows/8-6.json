@@ -1,0 +1,101 @@
+{
+ "page": "chapters/session-8-6-week-8-lab-mini-build-day/lesson.html",
+ "after": {
+  "the-build": [
+   {
+    "flow": {
+     "title": "What you build today",
+     "stops": [
+      {
+       "art": "page",
+       "name": "What we want",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "photo",
+       "name": "What we see",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "The controller",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "One step more",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Written down",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "v2: 5 %",
+       "say": "One file says: version 2 gets 5 percent."
+      },
+      {
+       "at": 1,
+       "card": "Errors: few",
+       "say": "Another file says how it goes."
+      },
+      {
+       "at": 2,
+       "card": "Good enough?",
+       "say": "Your program compares them."
+      },
+      {
+       "at": 3,
+       "card": "5 > 25",
+       "say": "Good? Then the next step: 25."
+      },
+      {
+       "at": 4,
+       "card": "v2: 25 %",
+       "say": "And it writes it as the new wish."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "There are only 12 questions so far, none of them bad. One step more?",
+     "options": [
+      "Yes, 0 mistakes",
+      "Wait, that is too few"
+     ],
+     "right": 1,
+     "yes": "Yes. Twelve say very little.",
+     "no": "Would you trust a coin after two throws?"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-13-1-capstone-kickoff/lesson.html",
+ "after": {
+  "milestones": [
+   {
+    "flow": {
+     "title": "Four steps to the goal",
+     "stops": [
+      {
+       "art": "box",
+       "name": "M1: it runs",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "M2: it helps",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "photo",
+       "name": "M3: we see it",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "M4: it is good",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Done",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "One service",
+       "say": "First one service that runs, built from code."
+      },
+      {
+       "at": 1,
+       "card": "One agent",
+       "say": "Then an agent that can do a few things, with limits."
+      },
+      {
+       "at": 2,
+       "card": "Logs, cost",
+       "say": "Then we can see what it does and what it costs."
+      },
+      {
+       "at": 3,
+       "card": "Tests, canary",
+       "say": "And at the end tests decide whether it goes live."
+      },
+      {
+       "at": 4,
+       "card": "Each step runs",
+       "say": "After each step you have something that runs."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "You have four weeks. When do you try it as a whole for the first time?",
+     "options": [
+      "In week four",
+      "In week one"
+     ],
+     "right": 1,
+     "yes": "Yes. Small, but complete from the start.",
+     "no": "And if it doesn't fit together then?"
+    }
+   }
+  ],
+  "real-scope": [
+   {
+    "pick": {
+     "q": "Which goal is better?",
+     "options": [
+      "\"A great AI platform\"",
+      "\"It answers 20 kinds of tickets, and I can show it\""
+     ],
+     "right": 1,
+     "yes": "Yes. You can see when it is done.",
+     "no": "When is \"great\" finished?"
+    }
+   }
+  ]
+ }
+}

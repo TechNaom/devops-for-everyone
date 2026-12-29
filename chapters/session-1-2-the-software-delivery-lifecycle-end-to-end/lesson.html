@@ -253,6 +253,10 @@ With DevOps practice:
   <div class="subtopic" id="a-change-traced-end-to-end">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. A Change, Traced End to End</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "The trip of a small change", "stops": [{"art": "bulb", "name": "An idea", "col": 0, "lane": 0}, {"art": "page", "name": "Written", "col": 1, "lane": 0}, {"art": "chip", "name": "Tested", "col": 2, "lane": 0}, {"art": "box", "name": "Packed", "col": 3, "lane": 0}, {"art": "house", "name": "At the customer", "col": 3, "lane": 1}, {"art": "photo", "name": "Watched", "col": 2, "lane": 1}, {"art": "bulb", "name": "The next idea", "col": 1, "lane": 1}], "links": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]], "steps": [{"at": 0, "card": "Bigger button", "say": "Somebody has an idea: a bigger button."}, {"at": 1, "card": "2 lines", "say": "Two lines of code."}, {"at": 2, "card": "2 lines", "say": "A computer checks them."}, {"at": 3, "card": "Package 41", "say": "They are packed, with a number."}, {"at": 4, "card": "Package 41", "say": "And they go to the customers."}, {"at": 5, "card": "3 more sales a day", "say": "You look: does it help?"}, {"at": 6, "card": "Better again", "say": "What you see brings the next idea. It is a circle."}], "tall": true}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Writing takes one hour, waiting takes nine days. What do you improve first?", "options": ["The writing", "The waiting"], "right": 1, "yes": "Yes. Look at the whole trip, not at one step.", "no": "Even if you write in no time: when does it arrive?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Abstractions are easier to hold onto with a concrete story attached.
@@ -330,6 +334,9 @@ Feedback  -- support ticket volume drops to baseline the next day. A
   <div class="subtopic" id="measuring-the-loop">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Measuring the Loop: DORA Metrics</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You go live once a year, with a thousand changes. Something breaks. How do you find it?", "options": ["Easily", "With great trouble"], "right": 1, "yes": "Yes. Small and often is quicker, and safer too.", "no": "Which one of the thousand was it?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       &ldquo;We ship pretty fast&rdquo; and &ldquo;our pipeline works
@@ -452,6 +459,17 @@ print(f"Lead time for this change: {lead_time_hours:.2f} hours")
     Check button, so you'll know instantly if you've got it. Then the Trace a
     Change exercise puts the seven-stage mapping and DORA math into practice.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://dora.dev/guides/dora-metrics/">DORA&#x27;s software delivery metrics</a> <span>DORA</span><br>How to measure the trip of a change.</li>
+    <li><a href="https://martinfowler.com/bliki/ContinuousDelivery.html">Continuous Delivery</a> <span>Martin Fowler</span><br>Always ready to go live.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

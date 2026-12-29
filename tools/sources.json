@@ -1,0 +1,1430 @@
+{
+ "links": {
+  "modelcards": [
+   "https://arxiv.org/abs/1810.03993",
+   "Model Cards for Model Reporting",
+   "Model Cards for Model Reporting",
+   "Mitchell and others, 2018"
+  ],
+  "keys": [
+   "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+   "Secrets Management",
+   "Secrets Management Cheat Sheet",
+   "OWASP"
+  ],
+  "hnsw": [
+   "https://arxiv.org/abs/1603.09320",
+   "Hierarchical Navigable Small World",
+   "Approximate nearest neighbor search with HNSW graphs",
+   "Malkov and Yashunin, 2016"
+  ],
+  "ragas": [
+   "https://arxiv.org/abs/2309.15217",
+   "Automated Evaluation of Retrieval Augmented Generation",
+   "Ragas: Automated Evaluation of Retrieval Augmented Generation",
+   "Es and others, 2023"
+  ],
+  "develop": [
+   "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests",
+   "evaluations",
+   "Define success and build evaluations",
+   "Claude documentation"
+  ],
+  "owasp": [
+   "https://genai.owasp.org/llm-top-10/",
+   "LLM",
+   "Top 10 risks for LLM applications",
+   "OWASP"
+  ],
+  "authz": [
+   "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html",
+   "Authorization",
+   "Authorization Cheat Sheet",
+   "OWASP"
+  ],
+  "frugal": [
+   "https://arxiv.org/abs/2305.05176",
+   "FrugalGPT",
+   "FrugalGPT: using LLMs while reducing cost",
+   "Chen and others, 2023"
+  ],
+  "sremon": [
+   "https://sre.google/sre-book/monitoring-distributed-systems/",
+   "Monitoring",
+   "Monitoring Distributed Systems",
+   "Google, SRE Book"
+  ],
+  "canary": [
+   "https://sre.google/workbook/canarying-releases/",
+   "Canar",
+   "Canarying Releases",
+   "Google, SRE Workbook"
+  ],
+  "actions": [
+   "https://docs.github.com/en/actions/get-started/quickstart",
+   "GitHub Actions",
+   "Quickstart for GitHub Actions",
+   "GitHub documentation"
+  ],
+  "postmortem": [
+   "https://sre.google/sre-book/postmortem-culture/",
+   "Postmortem Culture",
+   "Postmortem Culture: Learning from Failure",
+   "Google, SRE Book"
+  ],
+  "debt": [
+   "https://research.google/pubs/hidden-technical-debt-in-machine-learning-systems/",
+   "Hidden Technical Debt",
+   "Hidden Technical Debt in Machine Learning Systems",
+   "Sculley and others, 2015"
+  ],
+  "agentdojo": [
+   "https://arxiv.org/abs/2406.13352",
+   "AgentDojo",
+   "AgentDojo: testing attacks on agents and defences",
+   "Debenedetti and others, 2024"
+  ],
+  "adr": [
+   "https://adr.github.io/",
+   "Architectural Decision Records",
+   "Architectural Decision Records",
+   "ADR organisation on GitHub"
+  ],
+  "effective": [
+   "https://www.anthropic.com/engineering/building-effective-agents",
+   "Building Effective",
+   "Building Effective AI Agents",
+   "Anthropic"
+  ],
+  "mlscore": [
+   "https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/",
+   "ML Test Score",
+   "The ML Test Score",
+   "Breck and others, Google, 2017"
+  ],
+  "logs": [
+   "https://12factor.net/logs",
+   "Twelve-Factor",
+   "The Twelve-Factor App: Logs",
+   "Adam Wiggins"
+  ],
+  "otelgen": [
+   "https://opentelemetry.io/docs/concepts/signals/traces/",
+   "Traces",
+   "Traces",
+   "OpenTelemetry"
+  ],
+  "slo": [
+   "https://sre.google/sre-book/service-level-objectives/",
+   "Service Level Objectives",
+   "Service Level Objectives",
+   "Google SRE book"
+  ],
+  "vllm": [
+   "https://arxiv.org/abs/2309.06180",
+   "PagedAttention",
+   "Efficient Memory Management for LLM Serving with PagedAttention",
+   "Kwon and others, 2023"
+  ],
+  "greshake": [
+   "https://arxiv.org/abs/2302.12173",
+   "Indirect Prompt Injection",
+   "Not what you've signed up for: Indirect Prompt Injection",
+   "Greshake and others, 2023"
+  ],
+  "slsa": [
+   "https://slsa.dev/spec/v1.0/levels",
+   "levels",
+   "SLSA security levels",
+   "SLSA"
+  ],
+  "camelsec": [
+   "https://arxiv.org/abs/2503.18813",
+   "Defeating Prompt Injections by Design",
+   "Defeating Prompt Injections by Design",
+   "Debenedetti and others, 2025"
+  ],
+  "ghprot": [
+   "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches",
+   "protected branches",
+   "About protected branches",
+   "GitHub"
+  ],
+  "argp": [
+   "https://docs.python.org/3/howto/argparse.html",
+   "Argparse Tutorial",
+   "Argparse Tutorial",
+   "Python"
+  ],
+  "dora": [
+   "https://dora.dev/guides/dora-metrics/",
+   "DORA",
+   "DORA's software delivery metrics",
+   "DORA"
+  ],
+  "doracap": [
+   "https://dora.dev/capabilities/",
+   "Capabilities",
+   "DORA capabilities: what good teams do",
+   "DORA"
+  ],
+  "tbd": [
+   "https://trunkbaseddevelopment.com/",
+   "Trunk-Based Development",
+   "Trunk Based Development",
+   "Paul Hammant and others"
+  ],
+  "ci": [
+   "https://martinfowler.com/articles/continuousIntegration.html",
+   "Continuous Integration",
+   "Continuous Integration",
+   "Martin Fowler"
+  ],
+  "pyramid": [
+   "https://martinfowler.com/articles/practical-test-pyramid.html",
+   "Practical Test Pyramid",
+   "The Practical Test Pyramid",
+   "Ham Vocke"
+  ],
+  "ps": [
+   "https://man7.org/linux/man-pages/man1/kill.1.html",
+   "kill",
+   "kill, the original guide",
+   "Linux man-pages"
+  ],
+  "chmod": [
+   "https://man7.org/linux/man-pages/man1/chmod.1.html",
+   "chmod",
+   "chmod, the original guide",
+   "Linux man-pages"
+  ],
+  "dns": [
+   "https://datatracker.ietf.org/doc/html/rfc1034",
+   "1034",
+   "Domain names, the original paper of DNS (RFC 1034)",
+   "IETF"
+  ],
+  "lbsre": [
+   "https://sre.google/sre-book/load-balancing-frontend/",
+   "Load Balancing",
+   "Load Balancing at the Frontend",
+   "Google SRE book"
+  ],
+  "bash": [
+   "https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html",
+   "Set Builtin",
+   "The Set Builtin",
+   "GNU Bash"
+  ],
+  "shellg": [
+   "https://google.github.io/styleguide/shellguide.html",
+   "Shell Style Guide",
+   "Shell Style Guide",
+   "Google"
+  ],
+  "subproc": [
+   "https://docs.python.org/3/library/subprocess.html",
+   "Subprocess management",
+   "subprocess",
+   "Python"
+  ],
+  "cuda": [
+   "https://docs.nvidia.com/deploy/cuda-compatibility/",
+   "CUDA Compatibility",
+   "CUDA Compatibility",
+   "NVIDIA"
+  ],
+  "nvct": [
+   "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/index.html",
+   "Container Toolkit",
+   "NVIDIA Container Toolkit",
+   "NVIDIA"
+  ],
+  "ghcache": [
+   "https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching",
+   "caching",
+   "Dependency caching",
+   "GitHub"
+  ],
+  "ghreuse": [
+   "https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows",
+   "Reuse workflows",
+   "Reuse workflows",
+   "GitHub"
+  ],
+  "flaky": [
+   "https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html",
+   "Flaky Tests at Google",
+   "Flaky Tests at Google and How We Mitigate Them",
+   "Google Testing Blog"
+  ],
+  "pact": [
+   "https://docs.pact.io/",
+   "Pact",
+   "Pact: contract tests",
+   "Pact"
+  ],
+  "dvc": [
+   "https://doc.dvc.org/start",
+   "DVC",
+   "DVC: versions for data",
+   "DVC"
+  ],
+  "whatcont": [
+   "https://docs.docker.com/learn/content/what-is-a-container/",
+   "What is a container",
+   "What is a container?",
+   "Docker"
+  ],
+  "ns": [
+   "https://man7.org/linux/man-pages/man7/namespaces.7.html",
+   "namespaces",
+   "namespaces: what makes a container",
+   "Linux man-pages"
+  ],
+  "dbest": [
+   "https://docs.docker.com/build/building/best-practices/",
+   "Best practices",
+   "Building best practices",
+   "Docker"
+  ],
+  "multi": [
+   "https://docs.docker.com/build/building/multi-stage/",
+   "Multi-stage",
+   "Multi-stage builds",
+   "Docker"
+  ],
+  "dsec": [
+   "https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html",
+   "Docker Security",
+   "Docker Security Cheat Sheet",
+   "OWASP"
+  ],
+  "trivy": [
+   "https://trivy.dev/latest/docs/",
+   "Trivy",
+   "Trivy: look for known holes",
+   "Aqua Security"
+  ],
+  "hfdl": [
+   "https://huggingface.co/docs/huggingface_hub/guides/download",
+   "Download files",
+   "Download files from the Hub",
+   "Hugging Face"
+  ],
+  "digest": [
+   "https://docs.docker.com/dhi/core-concepts/digests/",
+   "digests",
+   "Image digests: a number that never changes",
+   "Docker"
+  ],
+  "probes": [
+   "https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/",
+   "Liveness, Readiness, and Startup Probes",
+   "Liveness, Readiness and Startup Probes",
+   "Kubernetes"
+  ],
+  "controller": [
+   "https://kubernetes.io/docs/concepts/architecture/controller/",
+   "Controllers",
+   "Controllers",
+   "Kubernetes"
+  ],
+  "comp": [
+   "https://kubernetes.io/docs/concepts/overview/components/",
+   "Kubernetes Components",
+   "Kubernetes Components",
+   "Kubernetes"
+  ],
+  "svc": [
+   "https://kubernetes.io/docs/concepts/services-networking/service/",
+   "Service",
+   "Service",
+   "Kubernetes"
+  ],
+  "deploy": [
+   "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+   "Deployments",
+   "Deployments",
+   "Kubernetes"
+  ],
+  "cm": [
+   "https://kubernetes.io/docs/concepts/configuration/configmap/",
+   "ConfigMaps",
+   "ConfigMaps",
+   "Kubernetes"
+  ],
+  "secret": [
+   "https://kubernetes.io/docs/concepts/configuration/secret/",
+   "Secrets",
+   "Secrets",
+   "Kubernetes"
+  ],
+  "resq": [
+   "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+   "Resource Management for Pods and Containers",
+   "Resource Management for Pods and Containers",
+   "Kubernetes"
+  ],
+  "qos": [
+   "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/",
+   "Pod Quality of Service Classes",
+   "Pod Quality of Service Classes",
+   "Kubernetes"
+  ],
+  "dbg": [
+   "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+   "Debug Pods",
+   "Debug Pods",
+   "Kubernetes"
+  ],
+  "netpol": [
+   "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+   "Network Policies",
+   "Network Policies",
+   "Kubernetes"
+  ],
+  "netmodel": [
+   "https://kubernetes.io/docs/concepts/cluster-administration/networking/",
+   "Cluster Networking",
+   "Cluster Networking",
+   "Kubernetes"
+  ],
+  "pv": [
+   "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+   "Persistent Volumes",
+   "Persistent Volumes",
+   "Kubernetes"
+  ],
+  "sts": [
+   "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+   "StatefulSets",
+   "StatefulSets",
+   "Kubernetes"
+  ],
+  "hpa": [
+   "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+   "Horizontal Pod Autoscaling",
+   "Horizontal Pod Autoscaling",
+   "Kubernetes"
+  ],
+  "kserve": [
+   "https://kserve.github.io/website/",
+   "KServe",
+   "KServe documentation",
+   "KServe"
+  ],
+  "quota": [
+   "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+   "Resource Quotas",
+   "Resource Quotas",
+   "Kubernetes"
+  ],
+  "prio": [
+   "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/",
+   "Pod Priority and Preemption",
+   "Pod Priority and Preemption",
+   "Kubernetes"
+  ],
+  "tfintro": [
+   "https://developer.hashicorp.com/terraform/intro",
+   "What is Terraform",
+   "What is Terraform?",
+   "HashiCorp"
+  ],
+  "tfstate": [
+   "https://developer.hashicorp.com/terraform/language/state",
+   "State",
+   "Terraform: State",
+   "HashiCorp"
+  ],
+  "tfmod": [
+   "https://developer.hashicorp.com/terraform/language/modules/develop",
+   "modules",
+   "Terraform: Creating modules",
+   "HashiCorp"
+  ],
+  "tfplan": [
+   "https://developer.hashicorp.com/terraform/cli/commands/plan",
+   "terraform plan",
+   "terraform plan",
+   "HashiCorp"
+  ],
+  "tflock": [
+   "https://developer.hashicorp.com/terraform/language/state/locking",
+   "Locking",
+   "Terraform: State locking",
+   "HashiCorp"
+  ],
+  "spot": [
+   "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-interruptions.html",
+   "Spot Instance interruptions",
+   "Spot Instance interruptions",
+   "AWS"
+  ],
+  "tags": [
+   "https://docs.aws.amazon.com/whitepapers/latest/tagging-best-practices/tagging-best-practices.html",
+   "Tagging",
+   "Best practices for tagging",
+   "AWS"
+  ],
+  "cd": [
+   "https://martinfowler.com/bliki/ContinuousDelivery.html",
+   "Continuous Delivery",
+   "Continuous Delivery",
+   "Martin Fowler"
+  ],
+  "bluegreen": [
+   "https://martinfowler.com/bliki/BlueGreenDeployment.html",
+   "Blue Green Deployment",
+   "Blue Green Deployment",
+   "Martin Fowler"
+  ],
+  "opengit": [
+   "https://opengitops.dev/",
+   "GitOps",
+   "The GitOps principles",
+   "OpenGitOps"
+  ],
+  "argo": [
+   "https://argo-cd.readthedocs.io/en/stable/",
+   "Argo CD",
+   "Argo CD documentation",
+   "Argo"
+  ],
+  "argosync": [
+   "https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/",
+   "Automated Sync Policy",
+   "Automated Sync Policy",
+   "Argo"
+  ],
+  "rollouts": [
+   "https://argo-rollouts.readthedocs.io/en/stable/features/analysis/",
+   "Analysis",
+   "Argo Rollouts: Analysis",
+   "Argo"
+  ],
+  "iam": [
+   "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
+   "Security best practices in IAM",
+   "Security best practices in IAM",
+   "AWS"
+  ],
+  "lz": [
+   "https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/organizing-your-aws-environment.html",
+   "Organizing Your AWS Environment",
+   "Organizing Your AWS Environment Using Multiple Accounts",
+   "AWS"
+  ],
+  "plat": [
+   "https://tag-app-delivery.cncf.io/whitepapers/platforms/",
+   "Platforms",
+   "CNCF Platforms White Paper",
+   "CNCF"
+  ],
+  "mlreg": [
+   "https://mlflow.org/docs/latest/ml/model-registry/",
+   "Model Registry",
+   "MLflow Model Registry",
+   "MLflow"
+  ],
+  "feast": [
+   "https://docs.feast.dev/",
+   "Feast",
+   "Feast: a feature store",
+   "Feast"
+  ],
+  "litellm": [
+   "https://docs.litellm.ai/docs/simple_proxy",
+   "Gateway",
+   "LiteLLM: an open gateway",
+   "LiteLLM"
+  ],
+  "otelobs": [
+   "https://opentelemetry.io/docs/concepts/observability-primer/",
+   "Observability primer",
+   "Observability primer",
+   "OpenTelemetry"
+  ],
+  "otelgenai": [
+   "https://opentelemetry.io/docs/specs/semconv/gen-ai/",
+   "generative AI",
+   "Names for AI measurements",
+   "OpenTelemetry"
+  ],
+  "ebp": [
+   "https://sre.google/workbook/error-budget-policy/",
+   "Error Budget Policy",
+   "An example of an Error Budget Policy",
+   "Google SRE workbook"
+  ],
+  "incident": [
+   "https://sre.google/sre-book/managing-incidents/",
+   "Managing Incidents",
+   "Managing Incidents",
+   "Google SRE book"
+  ],
+  "chaos": [
+   "https://principlesofchaos.org/",
+   "Chaos",
+   "Principles of Chaos Engineering",
+   "Chaos community"
+  ],
+  "ssdf": [
+   "https://csrc.nist.gov/pubs/sp/800/218/final",
+   "Secure Software Development Framework",
+   "Secure Software Development Framework",
+   "NIST"
+  ],
+  "secmgmt": [
+   "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+   "Secrets Management",
+   "Secrets Management Cheat Sheet",
+   "OWASP"
+  ],
+  "cisasbom": [
+   "https://www.cisa.gov/sbom",
+   "SBOM",
+   "SBOM: the list of ingredients",
+   "CISA"
+  ],
+  "finops": [
+   "https://www.finops.org/framework/",
+   "FinOps Framework",
+   "FinOps Framework",
+   "FinOps Foundation"
+  ],
+  "finopsai": [
+   "https://www.finops.org/wg/finops-for-ai-overview/",
+   "AI FinOps Overview",
+   "FinOps for AI",
+   "FinOps Foundation"
+  ],
+  "mlops": [
+   "https://docs.cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning",
+   "MLOps",
+   "MLOps: automation for machine learning",
+   "Google Cloud"
+  ],
+  "contdrift": [
+   "https://arxiv.org/abs/2004.05785",
+   "Concept Drift",
+   "Learning under Concept Drift: A Review",
+   "Lu and others, 2020"
+  ],
+  "launch": [
+   "https://sre.google/sre-book/launch-checklist/",
+   "Launch Coordination Checklist",
+   "Launch Coordination Checklist",
+   "Google SRE book"
+  ],
+  "cascade": [
+   "https://sre.google/sre-book/addressing-cascading-failures/",
+   "Cascading Failures",
+   "Addressing Cascading Failures",
+   "Google SRE book"
+  ],
+  "nalsd": [
+   "https://sre.google/workbook/non-abstract-design/",
+   "Non-Abstract Large System Design",
+   "Non-abstract Large System Design",
+   "Google SRE workbook"
+  ],
+  "culture": [
+   "https://sre.google/sre-book/postmortem-culture/",
+   "Postmortem Culture",
+   "Postmortem Culture: Learning from Failure",
+   "Google SRE book"
+  ]
+ },
+ "lessons": {
+  "1-1": [
+   [
+    "dora",
+    "What good teams measure."
+   ],
+   [
+    "doracap",
+    "What they do, with many years of studies behind it."
+   ]
+  ],
+  "1-2": [
+   [
+    "dora",
+    "How to measure the trip of a change."
+   ],
+   [
+    "cd",
+    "Always ready to go live."
+   ]
+  ],
+  "1-3": [
+   [
+    "tbd",
+    "The guide to one main road."
+   ],
+   [
+    "ci",
+    "Why coming together often helps."
+   ]
+  ],
+  "1-4": [
+   [
+    "contdrift",
+    "Why the world runs away from a model."
+   ],
+   [
+    "mlops",
+    "The life of a model next to the life of a program."
+   ],
+   [
+    "debt",
+    "The hidden cost of such systems."
+   ]
+  ],
+  "1-5": [
+   [
+    "culture",
+    "How Google learns from mistakes."
+   ],
+   [
+    "postmortem",
+    "A real example, ready to copy."
+   ]
+  ],
+  "1-6": [
+   [
+    "ghprot",
+    "How to set up the protection."
+   ],
+   [
+    "tbd",
+    "The idea behind it."
+   ]
+  ],
+  "2-1": [
+   [
+    "ps",
+    "What kill really sends."
+   ],
+   [
+    "chmod",
+    "What the numbers mean."
+   ]
+  ],
+  "2-2": [
+   [
+    "dns",
+    "The original paper, still valid."
+   ],
+   [
+    "lbsre",
+    "How a very big site does it."
+   ]
+  ],
+  "2-3": [
+   [
+    "bash",
+    "What -e, -u and pipefail do."
+   ],
+   [
+    "shellg",
+    "Good habits for scripts."
+   ]
+  ],
+  "2-4": [
+   [
+    "argp",
+    "The first tool of your own."
+   ],
+   [
+    "subproc",
+    "Start other programs safely."
+   ]
+  ],
+  "2-5": [
+   [
+    "cuda",
+    "Which versions fit together."
+   ],
+   [
+    "nvct",
+    "A card inside a container."
+   ]
+  ],
+  "2-6": [
+   [
+    "cuda",
+    "What your check has to compare."
+   ],
+   [
+    "shellg",
+    "Good habits for the script."
+   ]
+  ],
+  "3-1": [
+   [
+    "ci",
+    "The well-known text about it."
+   ],
+   [
+    "pyramid",
+    "Many small tests, few big ones."
+   ]
+  ],
+  "3-2": [
+   [
+    "ghcache",
+    "How the store works, and when it is renewed."
+   ],
+   [
+    "cd",
+    "Build once, use it everywhere."
+   ]
+  ],
+  "3-3": [
+   [
+    "flaky",
+    "How often this happens, even at Google."
+   ],
+   [
+    "pact",
+    "Contract tests, with examples."
+   ]
+  ],
+  "3-4": [
+   [
+    "dvc",
+    "Versions for data."
+   ],
+   [
+    "mlscore",
+    "Tests for a model before it goes live."
+   ]
+  ],
+  "3-5": [
+   [
+    "ghreuse",
+    "One recipe for many."
+   ],
+   [
+    "actions",
+    "The language of the file."
+   ]
+  ],
+  "3-6": [
+   [
+    "ghprot",
+    "How a check becomes a must."
+   ],
+   [
+    "mlscore",
+    "What to check in a model."
+   ]
+  ],
+  "4-1": [
+   [
+    "whatcont",
+    "Images and containers, from the makers."
+   ],
+   [
+    "ns",
+    "What is really behind it."
+   ]
+  ],
+  "4-2": [
+   [
+    "dbest",
+    "The rules for a good Dockerfile."
+   ],
+   [
+    "multi",
+    "The big kitchen and the small plate."
+   ]
+  ],
+  "4-3": [
+   [
+    "dsec",
+    "A list with rules."
+   ],
+   [
+    "trivy",
+    "A free tool that looks for holes."
+   ]
+  ],
+  "4-4": [
+   [
+    "hfdl",
+    "Fetching a model, with a fixed version."
+   ],
+   [
+    "probes",
+    "When is a box ready?"
+   ]
+  ],
+  "4-5": [
+   [
+    "digest",
+    "Why the number is safer than the name."
+   ],
+   [
+    "slsa",
+    "How to prove where a box comes from."
+   ]
+  ],
+  "4-6": [
+   [
+    "dbest",
+    "The rules for a good Dockerfile."
+   ],
+   [
+    "trivy",
+    "The check for holes."
+   ]
+  ],
+  "5-1": [
+   [
+    "controller",
+    "The one who always looks."
+   ],
+   [
+    "comp",
+    "All the parts, with a picture."
+   ]
+  ],
+  "5-2": [
+   [
+    "svc",
+    "The fixed door."
+   ],
+   [
+    "deploy",
+    "How boxes are changed one by one."
+   ]
+  ],
+  "5-3": [
+   [
+    "cm",
+    "Settings outside the box."
+   ],
+   [
+    "secret",
+    "Also: how to protect them really."
+   ]
+  ],
+  "5-4": [
+   [
+    "resq",
+    "What requests and limits do."
+   ],
+   [
+    "qos",
+    "Who has to go first."
+   ]
+  ],
+  "5-5": [
+   [
+    "dbg",
+    "The official way to look for a fault."
+   ],
+   [
+    "probes",
+    "Three questions to a box."
+   ]
+  ],
+  "5-6": [
+   [
+    "deploy",
+    "All about Deployments."
+   ],
+   [
+    "cm",
+    "All about settings."
+   ]
+  ],
+  "6-1": [
+   [
+    "netpol",
+    "Who may talk to whom."
+   ],
+   [
+    "netmodel",
+    "The basic idea of the network."
+   ]
+  ],
+  "6-2": [
+   [
+    "pv",
+    "Wish and cupboard."
+   ],
+   [
+    "sts",
+    "A cupboard of its own for each."
+   ]
+  ],
+  "6-3": [
+   [
+    "hpa",
+    "How it is worked out, with the formula."
+   ],
+   [
+    "resq",
+    "Without requests it can't work."
+   ]
+  ],
+  "6-4": [
+   [
+    "kserve",
+    "A system for serving models."
+   ],
+   [
+    "vllm",
+    "How a server answers many at once."
+   ]
+  ],
+  "6-5": [
+   [
+    "quota",
+    "A limit for each team."
+   ],
+   [
+    "prio",
+    "Who goes first."
+   ]
+  ],
+  "6-6": [
+   [
+    "quota",
+    "A limit for the room."
+   ],
+   [
+    "hpa",
+    "How it grows alone."
+   ]
+  ],
+  "7-1": [
+   [
+    "tfintro",
+    "The idea, from the makers."
+   ],
+   [
+    "opengit",
+    "Written down is better than clicked."
+   ]
+  ],
+  "7-2": [
+   [
+    "tfplan",
+    "How to read the plan."
+   ],
+   [
+    "tfstate",
+    "What the memory is for."
+   ]
+  ],
+  "7-3": [
+   [
+    "tfmod",
+    "How to build a good mould."
+   ],
+   [
+    "tfintro",
+    "The basics once more."
+   ]
+  ],
+  "7-4": [
+   [
+    "tflock",
+    "One pen for all."
+   ],
+   [
+    "tfstate",
+    "Also: what is secret in it."
+   ]
+  ],
+  "7-5": [
+   [
+    "spot",
+    "The two minutes, exactly explained."
+   ],
+   [
+    "tags",
+    "How to make good labels."
+   ]
+  ],
+  "7-6": [
+   [
+    "tfmod",
+    "How to build a good mould."
+   ],
+   [
+    "tags",
+    "Who pays?"
+   ]
+  ],
+  "8-1": [
+   [
+    "cd",
+    "The words, exactly explained."
+   ],
+   [
+    "dora",
+    "How often good teams go live."
+   ]
+  ],
+  "8-2": [
+   [
+    "bluegreen",
+    "Two houses, one sign."
+   ],
+   [
+    "canary",
+    "First a few, then all."
+   ]
+  ],
+  "8-3": [
+   [
+    "opengit",
+    "The four principles, word for word."
+   ],
+   [
+    "argo",
+    "A tool that does it."
+   ]
+  ],
+  "8-4": [
+   [
+    "argosync",
+    "What it does by itself, and what not."
+   ],
+   [
+    "argo",
+    "The whole guide."
+   ]
+  ],
+  "8-5": [
+   [
+    "rollouts",
+    "Measure and go back by itself."
+   ],
+   [
+    "canary",
+    "The thinking behind it."
+   ]
+  ],
+  "8-6": [
+   [
+    "rollouts",
+    "The same idea in a real tool."
+   ],
+   [
+    "opengit",
+    "Why the wish lies in Git."
+   ]
+  ],
+  "9-1": [
+   [
+    "iam",
+    "The rules for rights."
+   ],
+   [
+    "authz",
+    "How to think about permissions."
+   ]
+  ],
+  "9-2": [
+   [
+    "lz",
+    "Why several accounts, and how."
+   ],
+   [
+    "iam",
+    "The rules for rights."
+   ]
+  ],
+  "9-3": [
+   [
+    "plat",
+    "What a platform is, in the words of many companies."
+   ],
+   [
+    "doracap",
+    "What helps teams, measured."
+   ]
+  ],
+  "9-4": [
+   [
+    "mlreg",
+    "A page for each model."
+   ],
+   [
+    "feast",
+    "A free feature store."
+   ],
+   [
+    "hnsw",
+    "How a vector store finds quickly."
+   ]
+  ],
+  "9-5": [
+   [
+    "litellm",
+    "A free gateway to try."
+   ],
+   [
+    "frugal",
+    "Small model first, and what it saves."
+   ]
+  ],
+  "9-6": [
+   [
+    "mlreg",
+    "How a registry looks in real life."
+   ],
+   [
+    "litellm",
+    "How a gateway looks in real life."
+   ]
+  ],
+  "10-1": [
+   [
+    "otelobs",
+    "The three, simply explained."
+   ],
+   [
+    "otelgen",
+    "How a trace is built."
+   ]
+  ],
+  "10-2": [
+   [
+    "sremon",
+    "The four signals, in the original."
+   ],
+   [
+    "logs",
+    "What belongs in a log."
+   ]
+  ],
+  "10-3": [
+   [
+    "slo",
+    "SLI, SLO and SLA."
+   ],
+   [
+    "ebp",
+    "What happens when it is used up."
+   ]
+  ],
+  "10-4": [
+   [
+    "otelgenai",
+    "Common names for AI numbers."
+   ],
+   [
+    "contdrift",
+    "Why a model gets worse."
+   ]
+  ],
+  "10-5": [
+   [
+    "incident",
+    "Who does what when it burns."
+   ],
+   [
+    "chaos",
+    "How to break things on purpose."
+   ]
+  ],
+  "10-6": [
+   [
+    "slo",
+    "How to work out the budget."
+   ],
+   [
+    "sremon",
+    "The four signals."
+   ]
+  ],
+  "11-1": [
+   [
+    "ssdf",
+    "The basic rules for safe software."
+   ],
+   [
+    "owasp",
+    "The dangers of AI apps."
+   ]
+  ],
+  "11-2": [
+   [
+    "secmgmt",
+    "The rules, as a list."
+   ],
+   [
+    "keys",
+    "If a key got out."
+   ]
+  ],
+  "11-3": [
+   [
+    "cisasbom",
+    "The list of ingredients."
+   ],
+   [
+    "slsa",
+    "Steps to a chain you can trust."
+   ]
+  ],
+  "11-4": [
+   [
+    "greshake",
+    "How the attack works."
+   ],
+   [
+    "camelsec",
+    "Protection by the plan of the system."
+   ]
+  ],
+  "11-5": [
+   [
+    "finopsai",
+    "The special things about AI cost."
+   ],
+   [
+    "finops",
+    "The basic frame."
+   ]
+  ],
+  "11-6": [
+   [
+    "finops",
+    "How to show and share cost."
+   ],
+   [
+    "tags",
+    "Without labels it doesn't work."
+   ]
+  ],
+  "12-1": [
+   [
+    "mlops",
+    "From a trial to a pipeline."
+   ],
+   [
+    "mlreg",
+    "A page for each model."
+   ]
+  ],
+  "12-2": [
+   [
+    "ragas",
+    "How to measure a RAG."
+   ],
+   [
+    "agentdojo",
+    "What agents need protection from."
+   ]
+  ],
+  "12-3": [
+   [
+    "mlscore",
+    "Look at each group, not only the average."
+   ],
+   [
+    "modelcards",
+    "How to show results for groups."
+   ]
+  ],
+  "12-4": [
+   [
+    "develop",
+    "From a goal to tests."
+   ],
+   [
+    "contdrift",
+    "Why tests get old."
+   ]
+  ],
+  "12-5": [
+   [
+    "modelcards",
+    "The page that stays."
+   ],
+   [
+    "mlreg",
+    "States and names for versions."
+   ]
+  ],
+  "12-6": [
+   [
+    "finopsai",
+    "The special things about AI cost."
+   ],
+   [
+    "tags",
+    "Without labels it doesn't work."
+   ]
+  ],
+  "13-1": [
+   [
+    "effective",
+    "Begin with the simplest thing that works."
+   ],
+   [
+    "launch",
+    "The list before a big start."
+   ]
+  ],
+  "13-2": [
+   [
+    "cascade",
+    "How a full server pulls the others down."
+   ],
+   [
+    "culture",
+    "How to learn from it."
+   ]
+  ],
+  "13-3": [
+   [
+    "effective",
+    "Agents that stay simple."
+   ],
+   [
+    "tfintro",
+    "The base from code."
+   ]
+  ],
+  "13-4": [
+   [
+    "sremon",
+    "Which lights you need."
+   ],
+   [
+    "otelgenai",
+    "Common names for AI numbers."
+   ]
+  ],
+  "13-5": [
+   [
+    "nalsd",
+    "How to work through a big design question."
+   ],
+   [
+    "adr",
+    "How to name the price of a decision."
+   ]
+  ],
+  "13-6": [
+   [
+    "rollouts",
+    "The last gate, in a real tool."
+   ],
+   [
+    "launch",
+    "The list before a big start."
+   ]
+  ]
+ }
+}

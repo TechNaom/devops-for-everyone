@@ -144,6 +144,9 @@
   <div class="subtopic" id="network">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Network &mdash; Controlling What Can Reach What</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Where does the database belong?", "options": ["Where everybody from the internet can reach it", "In the inner room"], "right": 1, "yes": "Yes. Only the app may go in there.", "no": "Who has to talk to it?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Cloud networking has a small, consistent vocabulary across every
@@ -289,6 +292,10 @@
   <div class="subtopic" id="iam">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. IAM &mdash; The Substrate Everything Else Sits On</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Who may do what?", "stops": [{"art": "robot", "name": "The app", "col": 0, "lane": 0}, {"art": "star", "name": "Its role", "col": 1, "lane": 0}, {"art": "book", "name": "The rules", "col": 2, "lane": 0}, {"art": "yes", "name": "The store", "col": 3, "lane": 0}, {"art": "no", "name": "Delete", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Read a file", "say": "The app wants to read a file."}, {"at": 1, "card": "shop-reader", "say": "It has a role, no password."}, {"at": 2, "card": "May read: yes", "say": "The rules say: this role may read here."}, {"at": 3, "card": "The file", "say": "So it gets the file."}, {"at": 4, "card": "Not allowed", "say": "Delete? That is nowhere in the rules. So no."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "\"May do everything\" is the quickest rule. And the best?", "options": ["Yes", "No, only what it needs"], "right": 1, "yes": "Yes. Then a mistake can do little harm.", "no": "And if somebody steals this role?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       <strong>IAM (Identity and Access Management)</strong> answers one
@@ -420,6 +427,17 @@
     the exercise puts a real IAM blast-radius analysis in your hands, no
     cloud account required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html">Security best practices in IAM</a> <span>AWS</span><br>The rules for rights.</li>
+    <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">Authorization Cheat Sheet</a> <span>OWASP</span><br>How to think about permissions.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

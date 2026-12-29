@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-11-1-devsecops-fundamentals/lesson.html",
+ "after": {
+  "shifting-left": [
+   {
+    "flow": {
+     "title": "Find it early",
+     "stops": [
+      {
+       "art": "person",
+       "name": "While writing",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "With each push",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "While packing",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "photo",
+       "name": "When it runs",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Early is cheap",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "A hint",
+       "say": "The editor says: this is not safe."
+      },
+      {
+       "at": 1,
+       "card": "A check",
+       "say": "The machine checks each change."
+      },
+      {
+       "at": 2,
+       "card": "Known holes?",
+       "say": "The package is checked too."
+      },
+      {
+       "at": 3,
+       "card": "Strange things?",
+       "say": "And somebody watches while it runs."
+      },
+      {
+       "at": 4,
+       "card": "2 minutes",
+       "say": "What you find early costs two minutes and not two weeks."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The check reports 900 things, 890 are nothing. What do people do?",
+     "options": [
+      "Read all of them",
+      "Look at none"
+     ],
+     "right": 1,
+     "yes": "Yes. Stop only for what is really bad.",
+     "no": "Would you read 900?"
+    }
+   }
+  ],
+  "balance": [
+   {
+    "pick": {
+     "q": "Which find should stop the release?",
+     "options": [
+      "A password in the code",
+      "A small hint in a test file"
+     ],
+     "right": 0,
+     "yes": "Yes. The other one goes on a list.",
+     "no": "What can a thief use?"
+    }
+   }
+  ]
+ }
+}

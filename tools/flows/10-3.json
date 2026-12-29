@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-10-3-slos-slas-and-error-budgets/lesson.html",
+ "after": {
+  "error-budget-math": [
+   {
+    "flow": {
+     "title": "How much may go wrong?",
+     "stops": [
+      {
+       "art": "star",
+       "name": "The goal",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "A month",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "A bad evening",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "13 left",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "A new month",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "99.9 %",
+       "say": "The goal: 99.9 percent of the time it runs."
+      },
+      {
+       "at": 1,
+       "card": "43 minutes",
+       "say": "So in 30 days about 43 minutes may be bad."
+      },
+      {
+       "at": 2,
+       "card": "30 used up",
+       "say": "One bad evening takes 30 of them."
+      },
+      {
+       "at": 3,
+       "card": "Be careful",
+       "say": "13 are left. A risky release now?"
+      },
+      {
+       "at": 4,
+       "card": "43 again",
+       "say": "Next month you may dare more again."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The budget is used up. What comes first?",
+     "options": [
+      "New things",
+      "Make it steadier"
+     ],
+     "right": 1,
+     "yes": "Yes. That was agreed before, so nobody has to argue.",
+     "no": "And if it falls down once more?"
+    }
+   }
+  ],
+  "sli-slo-sla": [
+   {
+    "pick": {
+     "q": "Which one do you promise to the customer in the contract?",
+     "options": [
+      "SLA",
+      "SLI"
+     ],
+     "right": 0,
+     "yes": "Yes. The goal inside the team (SLO) is stricter.",
+     "no": "SLI is only the measured number."
+    }
+   }
+  ]
+ }
+}

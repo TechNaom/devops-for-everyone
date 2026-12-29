@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-3-1-what-ci-actually-buys-you/lesson.html",
+ "after": {
+  "fast-feedback": [
+   {
+    "flow": {
+     "title": "How early do you hear about it?",
+     "stops": [
+      {
+       "art": "person",
+       "name": "A mistake",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "After 5 minutes",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "mail",
+       "name": "After 5 days",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "At the customer",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "So: every day",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "One line",
+       "say": "You write a line with a mistake."
+      },
+      {
+       "at": 1,
+       "card": "\"Line 12\"",
+       "say": "If the machine tells you at once, you still know what you did."
+      },
+      {
+       "at": 2,
+       "card": "\"Something...\"",
+       "say": "If it tells you after five days, you have to begin from the start."
+      },
+      {
+       "at": 3,
+       "card": "\"It is broken!\"",
+       "say": "The most expensive one is when the customer tells you."
+      },
+      {
+       "at": 4,
+       "card": "Small + quick",
+       "say": "So put it together every day, in small pieces."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Your tests take two hours. What do people do?",
+     "options": [
+      "Wait",
+      "Look at them no more"
+     ],
+     "right": 1,
+     "yes": "Yes. Quick tests first, slow ones later.",
+     "no": "Would you wait two hours for each line?"
+    }
+   }
+  ],
+  "testing-pyramid": [
+   {
+    "pick": {
+     "q": "Which kind of test do you want the most of?",
+     "options": [
+      "Small, quick ones",
+      "Big ones that click through everything"
+     ],
+     "right": 0,
+     "yes": "Yes. Many small ones at the bottom, a few big ones on top.",
+     "no": "How long do a thousand of them take?"
+    }
+   }
+  ]
+ }
+}

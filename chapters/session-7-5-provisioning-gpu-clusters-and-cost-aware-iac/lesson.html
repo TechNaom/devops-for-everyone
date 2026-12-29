@@ -69,6 +69,9 @@
   <div class="subtopic" id="quota-bottleneck">
     <span class="subtopic-label">Sub-topic 1 of 5</span>
     <h2>1. The GPU Quota Request Bottleneck</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You want to start on Monday with 16 cards. When do you ask for them?", "options": ["On Monday", "Weeks before"], "right": 1, "yes": "Yes. The provider has to say yes first, and that takes time.", "no": "And if the answer comes on Thursday?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Every major cloud provider enforces a <strong>quota</strong> (AWS
@@ -161,6 +164,10 @@
   <div class="subtopic" id="spot-instances">
     <span class="subtopic-label">Sub-topic 2 of 5</span>
     <h2>2. Spot/Preemptible GPU Instances &mdash; Cheap, Reclaimable Capacity</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Cheap, but they can take it back", "stops": [{"art": "coin", "name": "A cheap card", "col": 0, "lane": 0}, {"art": "robot", "name": "Training", "col": 1, "lane": 0}, {"art": "book", "name": "Save in between", "col": 2, "lane": 0}, {"art": "no", "name": "Taken back", "col": 3, "lane": 0}, {"art": "yes", "name": "Go on", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Much cheaper", "say": "A card for much less money."}, {"at": 1, "card": "Hour 1, 2, 3", "say": "The training runs on it."}, {"at": 2, "card": "Hour 3", "say": "Save after every hour!"}, {"at": 3, "card": "2 minutes", "say": "Then: in two minutes we need it back."}, {"at": 4, "card": "From hour 3", "say": "No problem. On the next card it goes on from hour 3."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Your live shop on such a card, only on that one. Good idea?", "options": ["Yes, cheap", "No"], "right": 1, "yes": "Yes. For things that may stop it is great.", "no": "And if it goes away at noon?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A cloud provider's GPU fleet is never fully booked by on-demand and
@@ -598,6 +605,17 @@ module "broken_gpu_pool" {
     the GPU Cost-Aware Provisioning Estimator exercise puts this chapter's
     tagging-as-gate logic to work against a batch of proposed node pools.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-interruptions.html">Spot Instance interruptions</a> <span>AWS</span><br>The two minutes, exactly explained.</li>
+    <li><a href="https://docs.aws.amazon.com/whitepapers/latest/tagging-best-practices/tagging-best-practices.html">Best practices for tagging</a> <span>AWS</span><br>How to make good labels.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

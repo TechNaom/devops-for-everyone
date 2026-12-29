@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-10-2-instrumenting-a-service/lesson.html",
+ "after": {
+  "golden-signals": [
+   {
+    "flow": {
+     "title": "Four hands on the pulse",
+     "stops": [
+      {
+       "art": "clock",
+       "name": "How long?",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "How many?",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "How many fail?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "How full?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "A good picture",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "200 ms",
+       "say": "How long does an answer take?"
+      },
+      {
+       "at": 1,
+       "card": "300 a minute",
+       "say": "How many come?"
+      },
+      {
+       "at": 2,
+       "card": "1 of 100",
+       "say": "How many fail?"
+      },
+      {
+       "at": 3,
+       "card": "70 %",
+       "say": "And how full is it?"
+      },
+      {
+       "at": 4,
+       "card": "4 numbers",
+       "say": "With these four you see nearly everything."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The average is 200 ms. One in a hundred waits nine seconds. Do you see that in the average?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "right": 1,
+     "yes": "Yes. So look at p95 and p99 too.",
+     "no": "How much does one in a hundred change?"
+    }
+   }
+  ],
+  "structured-logging": [
+   {
+    "pick": {
+     "q": "Which one can a machine search better?",
+     "options": [
+      "\"oh, payment didn't work\"",
+      "{\"event\": \"payment\", \"ok\": false}"
+     ],
+     "right": 1,
+     "yes": "Yes. Fields instead of sentences.",
+     "no": "How would you find all payments?"
+    }
+   }
+  ]
+ }
+}

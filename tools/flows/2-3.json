@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-2-3-shell-scripting-for-automation/lesson.html",
+ "after": {
+  "set-euo-pipefail": [
+   {
+    "flow": {
+     "title": "A script that stops in time",
+     "stops": [
+      {
+       "art": "page",
+       "name": "Step 1",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "It fails",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "And now?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "set -e",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Nothing lost",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "cd /data",
+       "say": "The script goes into a folder."
+      },
+      {
+       "at": 1,
+       "card": "No such folder",
+       "say": "The folder does not exist!"
+      },
+      {
+       "at": 2,
+       "card": "rm -r *",
+       "say": "The next step deletes everything here. But where are we now?"
+      },
+      {
+       "at": 3,
+       "card": "Stop!",
+       "say": "With set -e it stops at the first mistake."
+      },
+      {
+       "at": 4,
+       "card": "Safe",
+       "say": "Only one line, and it saves your evening."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The file is called \"my list.txt\". What does rm $file without quotes do?",
+     "options": [
+      "Deletes my list.txt",
+      "Looks for \"my\" and \"list.txt\""
+     ],
+     "right": 1,
+     "yes": "Yes. So always put quotes around it.",
+     "no": "What does a space mean for the shell?"
+    }
+   }
+  ],
+  "idempotency-and-cleanup": [
+   {
+    "pick": {
+     "q": "You run the script twice by mistake. What should happen?",
+     "options": [
+      "Everything double",
+      "The same as once"
+     ],
+     "right": 1,
+     "yes": "Yes. This is called idempotent. Like the button of a lift.",
+     "no": "Do you want two of every customer?"
+    }
+   }
+  ]
+ }
+}

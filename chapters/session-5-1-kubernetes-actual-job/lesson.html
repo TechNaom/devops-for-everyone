@@ -117,6 +117,10 @@
   <div class="subtopic" id="control-loop">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The Control-Loop / Desired-State Model</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "The one who always looks", "stops": [{"art": "page", "name": "What you want", "col": 0, "lane": 0}, {"art": "photo", "name": "What is there?", "col": 1, "lane": 0}, {"art": "question", "name": "The same?", "col": 2, "lane": 0}, {"art": "gear", "name": "Do something", "col": 3, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 1, 1]], "steps": [{"at": 0, "card": "3 boxes", "say": "You write down: I want three running."}, {"at": 1, "card": "2 boxes", "say": "Kubernetes looks: there are only two. One has crashed."}, {"at": 2, "card": "3 or 2?", "say": "Is that the same? No."}, {"at": 3, "card": "Start 1", "say": "So it starts one more."}, {"at": 1, "card": "3 boxes", "say": "And looks again. And again. All day and all night."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "One box crashes at three in the night. Who starts it again?", "options": ["You", "Kubernetes"], "right": 1, "yes": "Yes. You say what you want, not how.", "no": "Are you awake at three?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Compare two ways of expressing "I want three copies of this
@@ -211,6 +215,9 @@ Next loop iteration:
   <div class="subtopic" id="control-plane">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. The Control Plane and Worker Nodes</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Who in Kubernetes decides on which computer a box runs?", "options": ["The scheduler", "The box itself"], "right": 0, "yes": "Yes. The kubelet on that computer then does the work.", "no": "Can the box see all the computers?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       To make "declare desired state, and something reconciles it"
@@ -410,6 +417,17 @@ result  3 healthy replicas again; desired == actual; quiet until the
     exercise puts the reconciliation mechanism itself in your hands, in a
     small Python script you actually run.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kubernetes.io/docs/concepts/architecture/controller/">Controllers</a> <span>Kubernetes</span><br>The one who always looks.</li>
+    <li><a href="https://kubernetes.io/docs/concepts/overview/components/">Kubernetes Components</a> <span>Kubernetes</span><br>All the parts, with a picture.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

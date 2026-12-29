@@ -142,6 +142,9 @@ Integration tests:
   <div class="subtopic" id="contract-testing">
     <span class="subtopic-label">Sub-topic 2 of 5</span>
     <h2>2. Contract Testing</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Two teams build two halves of a bridge. When do they compare the sizes?", "options": ["At the end", "All the time"], "right": 1, "yes": "Yes. That is a contract test.", "no": "And if they don't meet in the middle?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Imagine a microservices architecture with an <strong>order
@@ -229,6 +232,10 @@ Integration tests:
   <div class="subtopic" id="flaky-test-problem">
     <span class="subtopic-label">Sub-topic 3 of 5</span>
     <h2>3. The Flaky Test Problem</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "The test that sometimes lies", "stops": [{"art": "chip", "name": "A test", "col": 0, "lane": 0}, {"art": "question", "name": "Once more", "col": 1, "lane": 0}, {"art": "person", "name": "Nobody believes it", "col": 2, "lane": 0}, {"art": "no", "name": "A real mistake", "col": 3, "lane": 0}, {"art": "lock", "name": "Put it aside, repair", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Red", "say": "A test is red."}, {"at": 1, "card": "Green?", "say": "You run it again: green. Nobody changed anything!"}, {"at": 2, "card": "\"Just run again\"", "say": "Soon everybody says: oh, that one again."}, {"at": 3, "card": "Red", "say": "Then it is red because of a real mistake, and nobody looks."}, {"at": 4, "card": "A separate list", "say": "So take it out, put a name on it, and repair it."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "A test fails sometimes, because it waits exactly one second. What do you do?", "options": ["Wait ten seconds", "Wait until it is really ready"], "right": 1, "yes": "Yes. Wait for the thing, not for the clock.", "no": "And on a slow day?"}</script></div>
+<!-- /moving pictures -->
 
     <div class="what-is">
       <span class="label">What is... a flaky test?</span>
@@ -479,6 +486,17 @@ AFTER (compares set to set): passes under every seed, every time.</code></pre>
     design a contract test of your own between an order service and a
     shipping service.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html">Flaky Tests at Google and How We Mitigate Them</a> <span>Google Testing Blog</span><br>How often this happens, even at Google.</li>
+    <li><a href="https://docs.pact.io/">Pact: contract tests</a> <span>Pact</span><br>Contract tests, with examples.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

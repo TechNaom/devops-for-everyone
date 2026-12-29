@@ -1,0 +1,135 @@
+{
+ "page": "chapters/session-8-2-deployment-strategies/lesson.html",
+ "after": {
+  "canary": [
+   {
+    "flow": {
+     "title": "First a few, then all",
+     "stops": [
+      {
+       "art": "box",
+       "name": "Version 2",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "5 of 100",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "photo",
+       "name": "Look closely",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Back",
+       "col": 2,
+       "lane": 1
+      },
+      {
+       "art": "person",
+       "name": "25 of 100",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "Everybody",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       4,
+       5
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "New",
+       "say": "There is a new version."
+      },
+      {
+       "at": 1,
+       "card": "5 %",
+       "say": "Five of a hundred people get it."
+      },
+      {
+       "at": 2,
+       "card": "Errors? Speed?",
+       "say": "You look: more errors? Slower?"
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "If yes, all go back to the old one. Only five noticed it.",
+       "lit": [
+        2,
+        3
+       ]
+      },
+      {
+       "at": 4,
+       "card": "25 %",
+       "say": "All fine? Then a quarter."
+      },
+      {
+       "at": 5,
+       "card": "100 %",
+       "say": "And then all of them."
+      }
+     ],
+     "tall": true
+    }
+   },
+   {
+    "pick": {
+     "q": "Two full houses, and you only turn the sign at the street. What is this?",
+     "options": [
+      "Blue-green",
+      "Rolling"
+     ],
+     "right": 0,
+     "yes": "Yes. Quick to turn back, but you pay for two houses.",
+     "no": "With rolling you change room by room."
+    }
+   }
+  ],
+  "rolling": [
+   {
+    "pick": {
+     "q": "While you change box by box, old and new run together. What must be right?",
+     "options": [
+      "Both understand the same database",
+      "Both have the same colour"
+     ],
+     "right": 0,
+     "yes": "Yes. So change the database in small steps.",
+     "no": "What do they share?"
+    }
+   }
+  ]
+ }
+}

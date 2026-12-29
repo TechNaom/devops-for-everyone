@@ -1,0 +1,101 @@
+{
+ "page": "chapters/session-5-6-week-5-lab-mini-build-day/lesson.html",
+ "after": {
+  "the-build": [
+   {
+    "flow": {
+     "title": "What you build today",
+     "stops": [
+      {
+       "art": "house",
+       "name": "Its own room",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "page",
+       "name": "Shared settings",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "The front",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "The worker",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "They find each other",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "mini-build-day",
+       "say": "Its own room in the cluster."
+      },
+      {
+       "at": 1,
+       "card": "1 list",
+       "say": "One list of settings for both."
+      },
+      {
+       "at": 2,
+       "card": "2 boxes",
+       "say": "The part that customers see."
+      },
+      {
+       "at": 3,
+       "card": "1 GPU",
+       "say": "And the worker with a card."
+      },
+      {
+       "at": 4,
+       "card": "By name",
+       "say": "Each has a fixed door with a name."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Both need the same setting. Where do you write it?",
+     "options": [
+      "Twice, in each one",
+      "Once, for both"
+     ],
+     "right": 1,
+     "yes": "Yes. Then they can never be different.",
+     "no": "And if you change only one?"
+    }
+   }
+  ]
+ }
+}

@@ -147,6 +147,10 @@ WITH A GATEWAY (centralized):
   <div class="subtopic" id="routing">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Routing &mdash; Picking the Right Model, Live</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "One door to all the models", "stops": [{"art": "person", "name": "Three apps", "col": 0, "lane": 0}, {"art": "house", "name": "The gateway", "col": 1, "lane": 0}, {"art": "chip", "name": "Money left?", "col": 2, "lane": 0}, {"art": "robot", "name": "Small or big?", "col": 3, "lane": 0}, {"art": "yes", "name": "If it doesn't answer", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "A question", "say": "Three apps have questions."}, {"at": 1, "card": "A question", "say": "All go through one door."}, {"at": 2, "card": "Team A: yes", "say": "Has this team still got something of its budget?"}, {"at": 3, "card": "Easy: small", "say": "An easy one goes to the small model."}, {"at": 4, "card": "Another one", "say": "And if one doesn't answer, it asks another one."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Each app has its own key for the model. A key gets stolen. How many places do you change?", "options": ["All of them", "One, at the gateway"], "right": 1, "yes": "Yes, if you have one. The apps never see the real key.", "no": "What is the door good for?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>Model selection stops being a hardcoded choice</h3>
     <p>
@@ -200,6 +204,9 @@ WITH A GATEWAY (centralized):
   <div class="subtopic" id="caching">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Caching &mdash; Cutting Cost and Latency on Repeated Prompts</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Asha asks: \"What is my balance?\" Then Ravi asks the same. May he get the saved answer?", "options": ["Yes, the same question", "Never!"], "right": 1, "yes": "Yes. What is personal does not go into a shared store.", "no": "Whose balance would he see?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>Exact-match caching</h3>
     <p>
@@ -355,6 +362,17 @@ Threshold too LOOSE (low similarity required):
     the exercise puts a real gateway's routing, caching, and quota
     decisions in your hands, no provider account required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.litellm.ai/docs/simple_proxy">LiteLLM: an open gateway</a> <span>LiteLLM</span><br>A free gateway to try.</li>
+    <li><a href="https://arxiv.org/abs/2305.05176">FrugalGPT: using LLMs while reducing cost</a> <span>Chen and others, 2023</span><br>Small model first, and what it saves.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

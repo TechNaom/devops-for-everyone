@@ -1,0 +1,101 @@
+{
+ "page": "chapters/session-10-6-week-10-lab-mini-build-day/lesson.html",
+ "after": {
+  "the-build": [
+   {
+    "flow": {
+     "title": "What you build today",
+     "stops": [
+      {
+       "art": "book",
+       "name": "The diary",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "Four numbers",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "For each model",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "The goal",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "What is left",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "200 lines",
+       "say": "A diary with every question."
+      },
+      {
+       "at": 1,
+       "card": "Speed, errors ...",
+       "say": "Your program works out the four numbers."
+      },
+      {
+       "at": 2,
+       "card": "A and B",
+       "say": "For each model separately."
+      },
+      {
+       "at": 3,
+       "card": "99 % and good",
+       "say": "Compared with the goal: is it there, and is it good?"
+      },
+      {
+       "at": 4,
+       "card": "60 % left",
+       "say": "And how much of the budget is left?"
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The answer came quickly, but it was nonsense. Does it count as good?",
+     "options": [
+      "Yes, it came",
+      "No"
+     ],
+     "right": 1,
+     "yes": "Yes. That is why there are two goals.",
+     "no": "Would you be happy with it?"
+    }
+   }
+  ]
+ }
+}

@@ -191,6 +191,10 @@
   <div class="subtopic" id="golden-set-staleness">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Golden-Set Staleness as Its Own Operational Risk</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "A test that got old", "stops": [{"art": "box", "name": "100 questions", "col": 0, "lane": 0}, {"art": "person", "name": "Customers change", "col": 1, "lane": 0}, {"art": "yes", "name": "Still 97", "col": 2, "lane": 0}, {"art": "no", "name": "In real life", "col": 3, "lane": 0}, {"art": "clock", "name": "Refresh it", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "From January", "say": "A hundred test questions, from January."}, {"at": 1, "card": "New products", "say": "By June the customers ask about new things."}, {"at": 2, "card": "All good?", "say": "The test still says 97. Wonderful?"}, {"at": 3, "card": "74", "say": "In real life only 74 are good."}, {"at": 4, "card": "+ 20 every month", "say": "So add new real questions every month."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Your test has been at 97 for months. What do you ask?", "options": ["Nothing", "Is the test still like real life?"], "right": 1, "yes": "Yes. A test has an age too.", "no": "When was it written?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>A perfectly-run eval can still be measuring the wrong thing</h3>
     <p>
@@ -435,6 +439,9 @@
   <div class="subtopic" id="designing-eval-infrastructure">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Designing Real Eval Infrastructure</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Who looks after the test questions?", "options": ["All of us", "Asha, and it says so in the file"], "right": 1, "yes": "Yes. If it belongs to all, it belongs to nobody.", "no": "Who does it on Monday?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Given Sub-topics 1&ndash;3, real eval infrastructure has to do four
@@ -587,6 +594,17 @@
     exercise puts a real eval-pipeline gate in your hands, no live LLM
     provider account required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">Define success and build evaluations</a> <span>Claude documentation</span><br>From a goal to tests.</li>
+    <li><a href="https://arxiv.org/abs/2004.05785">Learning under Concept Drift: A Review</a> <span>Lu and others, 2020</span><br>Why tests get old.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

@@ -61,6 +61,9 @@
   <div class="subtopic" id="why-python-earns-a-seat">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Why Python Earns a Seat Next to Bash</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Three commands, one after another. Bash or Python?", "options": ["Bash", "Python"], "right": 0, "yes": "Yes. As soon as it gets lists and many ifs, take Python.", "no": "For three lines a whole program?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Session 2.3 covered Bash patterns that don't quietly break in
@@ -156,6 +159,10 @@
   <div class="subtopic" id="building-a-cli-with-argparse">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Building a Real CLI with <code>argparse</code></h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "A small tool of your own", "stops": [{"art": "person", "name": "You type", "col": 0, "lane": 0}, {"art": "gear", "name": "argparse", "col": 1, "lane": 0}, {"art": "question", "name": "Does it make sense?", "col": 2, "lane": 0}, {"art": "box", "name": "It works", "col": 3, "lane": 0}, {"art": "chip", "name": "A number at the end", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "--days 7", "say": "You type: clean --days 7."}, {"at": 1, "card": "days = 7", "say": "argparse reads it and makes a number out of it."}, {"at": 2, "card": "7 is fine", "say": "Is it a sensible number? With a letter it would say so kindly."}, {"at": 3, "card": "12 old files", "say": "The tool finds twelve old files."}, {"at": 4, "card": "0 = good", "say": "At the end it says 0. Then the next program knows: all is well."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Your tool failed, but gives back 0. What does the next program think?", "options": ["All good", "Something is wrong"], "right": 0, "yes": "Yes, sadly. So give back another number.", "no": "0 means: all is well."}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Third-party libraries like <strong>Click</strong> and
@@ -554,6 +561,17 @@ sys.exit(EXIT_THRESHOLD_EXCEEDED if any_over else EXIT_OK)
     pattern, and the project extends this chapter's own disk-usage checker
     with a config file and real logging.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.python.org/3/howto/argparse.html">Argparse Tutorial</a> <span>Python</span><br>The first tool of your own.</li>
+    <li><a href="https://docs.python.org/3/library/subprocess.html">subprocess</a> <span>Python</span><br>Start other programs safely.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

@@ -59,6 +59,10 @@
   <div class="subtopic" id="not-improvisation">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Incident Response Is a Process, Not Improvisation</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "When it burns", "stops": [{"art": "no", "name": "Alarm", "col": 0, "lane": 0}, {"art": "person", "name": "One leads", "col": 1, "lane": 0}, {"art": "heart", "name": "First: help", "col": 2, "lane": 0}, {"art": "mail", "name": "Tell people", "col": 3, "lane": 0}, {"art": "book", "name": "Afterwards", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Shop is down", "say": "The alarm rings."}, {"at": 1, "card": "Asha", "say": "One person leads. The others know it."}, {"at": 2, "card": "Back to 41", "say": "First help the customers: back to the old version. Look for the reason later."}, {"at": 3, "card": "Every 30 minutes", "say": "And tell people regularly how it stands."}, {"at": 4, "card": "Why?", "say": "Only then comes the question: why?"}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "It burns. What comes first?", "options": ["Find the reason", "Put it out"], "right": 1, "yes": "Yes. Stop the damage, then understand.", "no": "And the customers meanwhile?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>The four-stage shape</h3>
     <p>
@@ -249,6 +253,9 @@
   <div class="subtopic" id="chaos-engineering">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Chaos Engineering &mdash; Controlled Failure, Not Chaos for Its Own Sake</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You pull a plug on purpose, at ten in the morning, all are there. Why?", "options": ["To see if plan B works", "Out of boredom"], "right": 0, "yes": "Yes. Better now than at three in the night.", "no": "When would you rather find out?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       <strong>Chaos engineering</strong> is the practice of deliberately
@@ -420,6 +427,17 @@
     exercise puts a real incident-response quality check in your hands, no
     paging system or chaos-engineering platform required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://sre.google/sre-book/managing-incidents/">Managing Incidents</a> <span>Google SRE book</span><br>Who does what when it burns.</li>
+    <li><a href="https://principlesofchaos.org/">Principles of Chaos Engineering</a> <span>Chaos community</span><br>How to break things on purpose.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

@@ -115,6 +115,10 @@
   <div class="subtopic" id="dynamic-batching">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Dynamic Batching, Concretely</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "The lift waits a moment", "stops": [{"art": "person", "name": "Question 1", "col": 0, "lane": 0}, {"art": "clock", "name": "Wait a moment", "col": 1, "lane": 0}, {"art": "person", "name": "More questions", "col": 2, "lane": 0}, {"art": "robot", "name": "All together", "col": 3, "lane": 0}, {"art": "yes", "name": "Eight answers", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "1", "say": "A question comes to the model."}, {"at": 1, "card": "1", "say": "It doesn't start at once. It waits 10 milliseconds."}, {"at": 2, "card": "1 to 8", "say": "Seven more get in."}, {"at": 3, "card": "8 at once", "say": "The card works on all eight together. That takes hardly longer than one."}, {"at": 4, "card": "8", "say": "And each one gets its own answer."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "You let it wait two seconds. Good?", "options": ["Yes, still fuller", "No, now everybody waits"], "right": 1, "yes": "Yes. A little waiting helps, a lot annoys.", "no": "And the first one in the lift?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Dynamic batching is the mechanism that turns "many concurrent
@@ -280,6 +284,9 @@ Seldon Core:   Serving as an inference GRAPH -- explainers and outlier
   <div class="subtopic" id="versioned-rollout">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Versioned Rollout: Canary &amp; Shadow Traffic</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "A new model answers along, but nobody sees its answers. What is that called?", "options": ["Canary", "Shadow"], "right": 1, "yes": "Yes. A shadow walks along and does no harm.", "no": "With a canary, a few real people see it."}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Part 1 named the core problem: a new model version can look
@@ -399,6 +406,17 @@ spec:
     the Request-Batching Simulator exercise puts Part 2's algorithm to
     work against a real, bursty dataset.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kserve.github.io/website/">KServe documentation</a> <span>KServe</span><br>A system for serving models.</li>
+    <li><a href="https://arxiv.org/abs/2309.06180">Efficient Memory Management for LLM Serving with PagedAttention</a> <span>Kwon and others, 2023</span><br>How a server answers many at once.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

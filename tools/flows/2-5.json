@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-2-5-gpu-and-cuda-environment-basics/lesson.html",
+ "after": {
+  "version-alignment": [
+   {
+    "flow": {
+     "title": "Four layers have to fit together",
+     "stops": [
+      {
+       "art": "computer",
+       "name": "The card",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "The driver",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "CUDA",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "PyTorch",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "Your model",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "GPU",
+       "say": "At the bottom is the card."
+      },
+      {
+       "at": 1,
+       "card": "Version 5xx",
+       "say": "On top of it the driver. It decides what is possible."
+      },
+      {
+       "at": 2,
+       "card": "Version 12",
+       "say": "Then CUDA. It must not be newer than the driver allows."
+      },
+      {
+       "at": 3,
+       "card": "for CUDA 12",
+       "say": "Then PyTorch, made for exactly this CUDA."
+      },
+      {
+       "at": 4,
+       "card": "It runs",
+       "say": "Only when all of them fit does it run."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "\"CUDA not available.\" Where do you begin?",
+     "options": [
+      "At the bottom: does nvidia-smi work?",
+      "Install everything again"
+     ],
+     "right": 0,
+     "yes": "Yes. From the bottom to the top.",
+     "no": "Do you know then what it was?"
+    }
+   }
+  ],
+  "gpu-mental-model": [
+   {
+    "pick": {
+     "q": "One professor, or a thousand pupils: who works out a million small sums faster?",
+     "options": [
+      "The professor",
+      "The pupils"
+     ],
+     "right": 1,
+     "yes": "Yes. That is the card. For one difficult task you need the professor.",
+     "no": "All one after another?"
+    }
+   }
+  ]
+ }
+}

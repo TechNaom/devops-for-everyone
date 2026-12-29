@@ -205,6 +205,10 @@ hotfix/urgent-fix                  o--o                        (cut from main, m
   <div class="subtopic" id="trunk-based">
     <span class="subtopic-label">Sub-topic 3 of 5</span>
     <h2>3. Trunk-Based Development</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "One main road for everybody", "stops": [{"art": "person", "name": "You", "col": 0, "lane": 0}, {"art": "star", "name": "A short side road", "col": 1, "lane": 0}, {"art": "chip", "name": "The check", "col": 2, "lane": 0}, {"art": "house", "name": "The main road", "col": 3, "lane": 0}, {"art": "yes", "name": "Ready to go", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "A small change", "say": "You make a small change."}, {"at": 1, "card": "A small change", "say": "A side road, for one day at the most."}, {"at": 2, "card": "A small change", "say": "Tests run, and somebody has a look."}, {"at": 3, "card": "A small change", "say": "Then back to the main road, today."}, {"at": 4, "card": "Always", "say": "So the main road is always ready to go live."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Your side road is three months old. What happens when you come back?", "options": ["It fits at once", "A big mess"], "right": 1, "yes": "Yes. The longer you are away, the harder it gets.", "no": "What did the others do in the three months?"}</script></div>
+<!-- /moving pictures -->
 
     <div class="what-is">
       <span class="label">What is... trunk-based development?</span>
@@ -346,6 +350,9 @@ No separate "integration event" at the end.</code></pre>
   <div class="subtopic" id="monorepo-polyrepo">
     <span class="subtopic-label">Sub-topic 5 of 5</span>
     <h2>5. Monorepo vs. Polyrepo</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "All programs in one big cupboard or each in its own. Which one is right?", "options": ["Always the big one", "It depends on the team"], "right": 1, "yes": "Yes. Both work. You must know why you choose it.", "no": "Do you all need the same things?"}</script></div>
+<!-- /moving pictures -->
 
     <div class="what-is">
       <span class="label">What is... the actual distinction?</span>
@@ -445,6 +452,17 @@ No separate "integration event" at the end.</code></pre>
     Check button. Then the trunk-based-workflow exercise puts the feature-flag
     pattern into practice with real git commands you run yourself.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://trunkbaseddevelopment.com/">Trunk Based Development</a> <span>Paul Hammant and others</span><br>The guide to one main road.</li>
+    <li><a href="https://martinfowler.com/articles/continuousIntegration.html">Continuous Integration</a> <span>Martin Fowler</span><br>Why coming together often helps.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

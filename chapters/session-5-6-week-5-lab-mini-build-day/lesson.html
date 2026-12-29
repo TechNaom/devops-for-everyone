@@ -169,6 +169,10 @@
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "house", "name": "Its own room", "col": 0, "lane": 0}, {"art": "page", "name": "Shared settings", "col": 1, "lane": 0}, {"art": "box", "name": "The front", "col": 2, "lane": 0}, {"art": "robot", "name": "The worker", "col": 3, "lane": 0}, {"art": "yes", "name": "They find each other", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "mini-build-day", "say": "Its own room in the cluster."}, {"at": 1, "card": "1 list", "say": "One list of settings for both."}, {"at": 2, "card": "2 boxes", "say": "The part that customers see."}, {"at": 3, "card": "1 GPU", "say": "And the worker with a card."}, {"at": 4, "card": "By name", "say": "Each has a fixed door with a name."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Both need the same setting. Where do you write it?", "options": ["Twice, in each one", "Once, for both"], "right": 1, "yes": "Yes. Then they can never be different.", "no": "And if you change only one?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Eight steps take you from a bare namespace decision to a fully wired, validated manifest set.
     </p>
@@ -449,6 +453,17 @@ spec:
     Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
     was mostly building.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/">Deployments</a> <span>Kubernetes</span><br>All about Deployments.</li>
+    <li><a href="https://kubernetes.io/docs/concepts/configuration/configmap/">ConfigMaps</a> <span>Kubernetes</span><br>All about settings.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../session-5-5-debugging-a-broken-deployment/lesson.html">&larr; Session 5.5</a>

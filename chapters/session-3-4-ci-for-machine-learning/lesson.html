@@ -133,6 +133,9 @@
   <div class="subtopic" id="validation-gates">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Model Validation Gates</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "93 of 100 on average, but only 60 for older people. Does it go live?", "options": ["Yes, 93 is good", "No"], "right": 1, "yes": "Yes. An average can hide a lot.", "no": "Would your grandmother like that?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Session 1.4 named the destination without building it: since ML/AI
@@ -288,6 +291,10 @@ Both checks together catch what either one alone misses.</code></pre>
   <div class="subtopic" id="ci-pipeline">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Putting It Together: A CI Pipeline for a Small ML Component</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "A new model wants to go in", "stops": [{"art": "book", "name": "New data", "col": 0, "lane": 0}, {"art": "gear", "name": "Train", "col": 1, "lane": 0}, {"art": "question", "name": "Better than before?", "col": 2, "lane": 0}, {"art": "no", "name": "Stop", "col": 2, "lane": 1}, {"art": "star", "name": "For small groups too?", "col": 3, "lane": 0}, {"art": "yes", "name": "It may go on", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5]], "steps": [{"at": 0, "card": "Data no. 12", "say": "New data, with a number."}, {"at": 1, "card": "Model 12", "say": "A model is trained with it."}, {"at": 2, "card": "91 or 93?", "say": "It has to be at least as good as the old one."}, {"at": null, "card": "", "say": "If it is worse, it stops here.", "lit": [2, 3]}, {"at": 4, "card": "All groups fine", "say": "And also for every small group, not only on average."}, {"at": 5, "card": "Model 12", "say": "Now it may go on."}], "tall": true}</script></figure>
+<div class="pick"><script type="application/json">{"q": "You want to know in half a year how this model was made. What do you need?", "options": ["Only the code", "Code, data and settings"], "right": 1, "yes": "Yes. All three, each with a number.", "no": "And with which data?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Take a concrete, small example: a support-ticket priority classifier
@@ -374,6 +381,17 @@ Both checks together catch what either one alone misses.</code></pre>
     Model Validation Gate exercise makes the threshold logic from Part 2 a
     concrete, runnable script instead of an abstract idea.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://doc.dvc.org/start">DVC: versions for data</a> <span>DVC</span><br>Versions for data.</li>
+    <li><a href="https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/">The ML Test Score</a> <span>Breck and others, Google, 2017</span><br>Tests for a model before it goes live.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

@@ -122,6 +122,10 @@
   <div class="subtopic" id="non-root">
     <span class="subtopic-label">Sub-topic 2 of 5</span>
     <h2>2. Running as Non-Root</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "If somebody gets in", "stops": [{"art": "no", "name": "A thief", "col": 0, "lane": 0}, {"art": "question", "name": "Which user is it?", "col": 1, "lane": 0}, {"art": "lock", "name": "A normal user", "col": 1, "lane": 1}, {"art": "wall", "name": "root", "col": 2, "lane": 0}, {"art": "yes", "name": "USER app", "col": 3, "lane": 0}], "links": [[0, 1], [1, 2], [1, 3], [3, 4]], "steps": [{"at": 0, "card": "He is inside", "say": "Somebody found a hole and is inside the box."}, {"at": 1, "card": "root?", "say": "What may he do now?"}, {"at": null, "card": "", "say": "As a normal user he can do very little.", "lit": [1, 2]}, {"at": 3, "card": "Everything", "say": "As root he may do everything, and perhaps get out of the box."}, {"at": 4, "card": "One line", "say": "So write one line: USER app."}], "tall": true}</script></figure>
+<div class="pick"><script type="application/json">{"q": "How often do you look for known holes in your images?", "options": ["Once, when building", "Again and again"], "right": 1, "yes": "Yes. New holes are found every day in old boxes.", "no": "And the hole that they find tomorrow?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Here's an uncomfortable default: unless a Dockerfile explicitly says
@@ -195,6 +199,9 @@ USER appuser</code></pre>
   <div class="subtopic" id="minimal-base-images">
     <span class="subtopic-label">Sub-topic 3 of 5</span>
     <h2>3. Minimal Base Images, Through a Security Lens</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "There is no shell in the image. Who is annoyed most?", "options": ["The thief", "The customer"], "right": 0, "yes": "Yes. What is not there, nobody can misuse.", "no": "Does the customer ever see a shell?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Session 4.2 covered image size as a build-speed and storage problem
@@ -446,6 +453,17 @@ USER appuser</code></pre>
     exercise hands you a Dockerfile with four real security issues to find
     and fix yourself.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html">Docker Security Cheat Sheet</a> <span>OWASP</span><br>A list with rules.</li>
+    <li><a href="https://trivy.dev/latest/docs/">Trivy: look for known holes</a> <span>Aqua Security</span><br>A free tool that looks for holes.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

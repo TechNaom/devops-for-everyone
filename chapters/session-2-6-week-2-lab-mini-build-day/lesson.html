@@ -131,6 +131,10 @@
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "computer", "name": "A new server", "col": 0, "lane": 0}, {"art": "question", "name": "The basics", "col": 1, "lane": 0}, {"art": "chip", "name": "The card", "col": 2, "lane": 0}, {"art": "page", "name": "One report", "col": 3, "lane": 0}, {"art": "yes", "name": "Now you know", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Is it ready?", "say": "A new server arrives. Is it ready?"}, {"at": 1, "card": "Port, packages", "say": "Is the door free, is everything installed?"}, {"at": 2, "card": "GPU, driver", "say": "Is there a card, and does the driver fit?"}, {"at": 3, "card": "5 good, 1 bad", "say": "Every question gets its own answer."}, {"at": 4, "card": "Repair this one", "say": "So you see at once what is missing."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Six checks, one is bad. The tool says only: \"Not OK.\" Is that enough?", "options": ["Yes", "No, which one?"], "right": 1, "yes": "Yes. Always say what is wrong.", "no": "What do you repair now?"}</script></div>
+<!-- /moving pictures -->
     <p>
       The build has two files that call each other, and the fact that there are two files
       &mdash; not one &mdash; is itself the design decision this session is teaching.
@@ -377,6 +381,17 @@ Result:  NOT READY -- fix the FAIL items above before onboarding this host.</cod
     Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since
     today was mostly building.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.nvidia.com/deploy/cuda-compatibility/">CUDA Compatibility</a> <span>NVIDIA</span><br>What your check has to compare.</li>
+    <li><a href="https://google.github.io/styleguide/shellguide.html">Shell Style Guide</a> <span>Google</span><br>Good habits for the script.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../session-2-5-gpu-and-cuda-environment-basics/lesson.html">&larr; Session 2.5</a>

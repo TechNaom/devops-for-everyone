@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-13-4-real-world-case-study-day-ii-and-capstone-build-day-ii/lesson.html",
+ "after": {
+  "the-fix": [
+   {
+    "flow": {
+     "title": "Nine days in silence",
+     "stops": [
+      {
+       "art": "robot",
+       "name": "The AI",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "All green",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "9 days",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "A doctor",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Watch the quality",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "A bit worse",
+       "say": "One day the AI gets a bit worse."
+      },
+      {
+       "at": 1,
+       "card": "Quick, no errors",
+       "say": "All the lights are green."
+      },
+      {
+       "at": 2,
+       "card": "Nobody knows",
+       "say": "For nine days nobody knows."
+      },
+      {
+       "at": 3,
+       "card": "\"This is wrong\"",
+       "say": "Then a doctor notices it."
+      },
+      {
+       "at": 4,
+       "card": "After 1 hour",
+       "say": "Now samples are checked. The next time it takes an hour."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Which light was missing?",
+     "options": [
+      "Is the server on?",
+      "Are the answers good?"
+     ],
+     "right": 1,
+     "yes": "Yes. For AI you need both.",
+     "no": "The server was on the whole time."
+    }
+   }
+  ],
+  "m3-cost-attribution": [
+   {
+    "pick": {
+     "q": "Your agent costs 3 cents per ticket. Good or bad?",
+     "options": [
+      "Good",
+      "You don't know yet: what does a ticket cost without it?"
+     ],
+     "right": 1,
+     "yes": "Yes. A number needs another one beside it.",
+     "no": "Compared with what?"
+    }
+   }
+  ]
+ }
+}

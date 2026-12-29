@@ -62,6 +62,10 @@
   <div class="subtopic" id="what-is-a-module">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. What a Terraform Module Actually Is</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "One mould, many cakes", "stops": [{"art": "box", "name": "The module", "col": 0, "lane": 0}, {"art": "person", "name": "Research", "col": 1, "lane": 0}, {"art": "person", "name": "Live team", "col": 2, "lane": 0}, {"art": "lock", "name": "Always the same", "col": 3, "lane": 0}, {"art": "yes", "name": "Two groups", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "A mould", "say": "You build a mould: a group of cards, done well."}, {"at": 1, "card": "size = 2", "say": "One team says: two, please."}, {"at": 2, "card": "size = 8", "say": "Another one says: eight."}, {"at": 3, "card": "Name, cost, lock", "say": "In both the name, the cost label and the lock are right by themselves."}, {"at": 4, "card": "2 and 8", "say": "Two different groups from one mould."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Your module has sixty settings. Good?", "options": ["Yes, it can do everything", "No, nobody understands it"], "right": 1, "yes": "Yes. Few settings, good defaults.", "no": "How long do you read before you begin?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>The function analogy, taken seriously</h3>
     <p>
@@ -308,6 +312,9 @@ variable "enable_autoscaling" {
   <div class="subtopic" id="versioning">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Versioning Modules</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You make the mould better. When do the others get it?", "options": ["At once, without knowing", "When they choose the new version"], "right": 1, "yes": "Yes. So each version has a number.", "no": "Would you like a surprise on a Friday?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>Why an unpinned module source is a live wire into your infrastructure</h3>
     <p>
@@ -527,6 +534,17 @@ module "finetuning_pool" {
     variable-schema logic to work against real (and realistically broken)
     call sites.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://developer.hashicorp.com/terraform/language/modules/develop">Terraform: Creating modules</a> <span>HashiCorp</span><br>How to build a good mould.</li>
+    <li><a href="https://developer.hashicorp.com/terraform/intro">What is Terraform?</a> <span>HashiCorp</span><br>The basics once more.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

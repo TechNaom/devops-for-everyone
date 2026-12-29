@@ -1,0 +1,110 @@
+{
+ "page": "chapters/session-5-1-kubernetes-actual-job/lesson.html",
+ "after": {
+  "control-loop": [
+   {
+    "flow": {
+     "title": "The one who always looks",
+     "stops": [
+      {
+       "art": "page",
+       "name": "What you want",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "photo",
+       "name": "What is there?",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "The same?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "Do something",
+       "col": 3,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       1,
+       1
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "3 boxes",
+       "say": "You write down: I want three running."
+      },
+      {
+       "at": 1,
+       "card": "2 boxes",
+       "say": "Kubernetes looks: there are only two. One has crashed."
+      },
+      {
+       "at": 2,
+       "card": "3 or 2?",
+       "say": "Is that the same? No."
+      },
+      {
+       "at": 3,
+       "card": "Start 1",
+       "say": "So it starts one more."
+      },
+      {
+       "at": 1,
+       "card": "3 boxes",
+       "say": "And looks again. And again. All day and all night."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "One box crashes at three in the night. Who starts it again?",
+     "options": [
+      "You",
+      "Kubernetes"
+     ],
+     "right": 1,
+     "yes": "Yes. You say what you want, not how.",
+     "no": "Are you awake at three?"
+    }
+   }
+  ],
+  "control-plane": [
+   {
+    "pick": {
+     "q": "Who in Kubernetes decides on which computer a box runs?",
+     "options": [
+      "The scheduler",
+      "The box itself"
+     ],
+     "right": 0,
+     "yes": "Yes. The kubelet on that computer then does the work.",
+     "no": "Can the box see all the computers?"
+    }
+   }
+  ]
+ }
+}

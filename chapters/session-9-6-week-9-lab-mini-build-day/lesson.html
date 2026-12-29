@@ -150,6 +150,10 @@
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "book", "name": "List of models", "col": 0, "lane": 0}, {"art": "person", "name": "Questions", "col": 1, "lane": 0}, {"art": "question", "name": "The router", "col": 2, "lane": 0}, {"art": "no", "name": "Rejected", "col": 2, "lane": 1}, {"art": "yes", "name": "Sent on", "col": 3, "lane": 0}, {"art": "page", "name": "Written down", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5]], "steps": [{"at": 0, "card": "v3: ready", "say": "A list: which model is ready?"}, {"at": 1, "card": "Team A: chat", "say": "Teams ask for a model."}, {"at": 2, "card": "Ready? Budget?", "say": "Is it ready, and has the team something left?"}, {"at": null, "card": "", "say": "If not: no, with the reason.", "lit": [2, 3]}, {"at": 4, "card": "Chat v3", "say": "If yes, on to the model."}, {"at": 5, "card": "A: 1 less", "say": "And everything is written down."}], "tall": true}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The router says no. What does the team want to know?", "options": ["Nothing", "Why"], "right": 1, "yes": "Yes. \"Budget used up\" helps, \"error\" doesn't.", "no": "What should they do now?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Five steps take you from three bare input file shapes to a fully wired registry + gateway +
       quota router.
@@ -359,6 +363,17 @@
     Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
     was mostly building.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://mlflow.org/docs/latest/ml/model-registry/">MLflow Model Registry</a> <span>MLflow</span><br>How a registry looks in real life.</li>
+    <li><a href="https://docs.litellm.ai/docs/simple_proxy">LiteLLM: an open gateway</a> <span>LiteLLM</span><br>How a gateway looks in real life.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="quiz.html">Take the Quiz &rarr;</a>

@@ -194,6 +194,9 @@
   <div class="subtopic" id="traces">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Traces &mdash; the Journey Across Services</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "One question goes through five services and takes six seconds. Who shows you where the time went?", "options": ["A trace", "A bigger server"], "right": 0, "yes": "Yes. One number goes along through all five.", "no": "Which one of the five would you make bigger?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A <strong>trace</strong> is the connective tissue metrics and logs
@@ -287,6 +290,10 @@ The bottleneck is the highest SELF time, not the longest duration and not the de
   <div class="subtopic" id="why-all-three">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Why You Need All Three Together (and Why This Matters More for AI)</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "From \"something is wrong\" to the place", "stops": [{"art": "chip", "name": "Metrics", "col": 0, "lane": 0}, {"art": "clock", "name": "Since when?", "col": 1, "lane": 0}, {"art": "map", "name": "Traces", "col": 2, "lane": 0}, {"art": "book", "name": "Logs", "col": 3, "lane": 0}, {"art": "yes", "name": "The reason", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "3 % errors", "say": "The numbers say: something is wrong."}, {"at": 1, "card": "Since 14:02", "say": "And since when."}, {"at": 2, "card": "Payment: slow", "say": "The trace shows where: in the payment."}, {"at": 3, "card": "Card server: no", "say": "The log says what: the card server doesn't answer."}, {"at": 4, "card": "Found", "say": "Each of the three answers another question."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "You want to know whether it is getting worse in general. What do you look at?", "options": ["One single log line", "Metrics"], "right": 1, "yes": "Yes. Numbers over time.", "no": "Does one line show you a trend?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A typical incident moves through the three pillars in order, and
@@ -425,6 +432,17 @@ The bottleneck is the highest SELF time, not the longest duration and not the de
     the exercise puts a real trace in your hands and asks you to find the
     bottleneck yourself, no tracing backend required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://opentelemetry.io/docs/concepts/observability-primer/">Observability primer</a> <span>OpenTelemetry</span><br>The three, simply explained.</li>
+    <li><a href="https://opentelemetry.io/docs/concepts/signals/traces/">Traces</a> <span>OpenTelemetry</span><br>How a trace is built.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

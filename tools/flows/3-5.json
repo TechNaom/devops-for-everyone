@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-3-5-pipeline-as-code/lesson.html",
+ "after": {
+  "reusable-workflows": [
+   {
+    "flow": {
+     "title": "One recipe for forty kitchens",
+     "stops": [
+      {
+       "art": "book",
+       "name": "One recipe",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "Team A",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "Team B",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "A better recipe",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "All have it",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Test + check",
+       "say": "One good recipe for testing."
+      },
+      {
+       "at": 1,
+       "card": "uses: recipe",
+       "say": "Team A uses it with one line."
+      },
+      {
+       "at": 2,
+       "card": "uses: recipe",
+       "say": "Team B too."
+      },
+      {
+       "at": 3,
+       "card": "+ safety check",
+       "say": "You make the recipe better, once."
+      },
+      {
+       "at": 4,
+       "card": "40 teams",
+       "say": "And all forty teams have it."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Forty teams each copied the recipe. Now there is a mistake in it. What do you do?",
+     "options": [
+      "Change it once",
+      "Change it forty times"
+     ],
+     "right": 1,
+     "yes": "Yes, sadly. So better share one.",
+     "no": "They copied it. Does your change reach them?"
+    }
+   }
+  ],
+  "pipeline-as-code": [
+   {
+    "pick": {
+     "q": "Somebody clicked the settings together by hand and then left. Who knows them?",
+     "options": [
+      "Nobody",
+      "Everybody"
+     ],
+     "right": 0,
+     "yes": "Yes. Written in a file, everybody can read and check them.",
+     "no": "Where can you read it?"
+    }
+   }
+  ]
+ }
+}

@@ -59,6 +59,10 @@
   <div class="subtopic" id="click-ops-drift">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Click-Ops, Configuration Drift, and "It Works on My Cloud Console"</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Clicked, and forgotten", "stops": [{"art": "person", "name": "A click", "col": 0, "lane": 0}, {"art": "clock", "name": "3 months later", "col": 1, "lane": 0}, {"art": "no", "name": "Trial is not live", "col": 2, "lane": 0}, {"art": "page", "name": "Written in a file", "col": 3, "lane": 0}, {"art": "yes", "name": "Build it again", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Port open", "say": "Somebody clicks at night: this door open, just quickly."}, {"at": 1, "card": "Port open", "say": "Nobody remembers."}, {"at": 2, "card": "Different", "say": "The trial house and the live house are not the same any more."}, {"at": 3, "card": "port: closed", "say": "So write down how it should be."}, {"at": 4, "card": "The same", "say": "Then you can build it again, exactly the same."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "\"Go left, then right\" or \"I want to go to the station\". Which one is declarative?", "options": ["The first", "The second"], "right": 1, "yes": "Yes. You say the goal, and the tool finds the way.", "no": "Which one names the goal?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       <strong>Click-ops</strong> &mdash; manually configuring
@@ -267,6 +271,9 @@ DECLARATIVE (a specification of desired end state):
   <div class="subtopic" id="why-matters-ai">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Why This Matters More for AI Infrastructure</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Somebody left a machine with eight cards running over the weekend. Who notices?", "options": ["The bill", "Nobody, ever"], "right": 0, "yes": "Yes. In code you see it, and it has an owner.", "no": "Who gets the bill?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Everything above applies to any infrastructure, but three things
@@ -377,6 +384,17 @@ DECLARATIVE (a specification of desired end state):
     exercise puts a real drift comparison in your hands, no live cloud
     account required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://developer.hashicorp.com/terraform/intro">What is Terraform?</a> <span>HashiCorp</span><br>The idea, from the makers.</li>
+    <li><a href="https://opengitops.dev/">The GitOps principles</a> <span>OpenGitOps</span><br>Written down is better than clicked.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

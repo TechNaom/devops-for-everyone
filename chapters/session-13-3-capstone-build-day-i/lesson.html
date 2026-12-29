@@ -230,6 +230,10 @@ spec:
   <div class="subtopic" id="m2-reference-build">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. M2 Reference Build &mdash; Agent Tool-Use, Bounded</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "An agent on a leash", "stops": [{"art": "person", "name": "A ticket", "col": 0, "lane": 0}, {"art": "robot", "name": "The agent", "col": 1, "lane": 0}, {"art": "lock", "name": "On the list?", "col": 2, "lane": 0}, {"art": "clock", "name": "At most 6 steps", "col": 3, "lane": 0}, {"art": "yes", "name": "The answer", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Where is my parcel?", "say": "A customer asks."}, {"at": 1, "card": "I need a tool", "say": "The agent wants to use a tool."}, {"at": 2, "card": "parcel: yes", "say": "Is it on the list? Yes."}, {"at": 3, "card": "Step 2", "say": "And it may take only six steps."}, {"at": 4, "card": "Tomorrow", "say": "The customer gets the answer. All else goes to a person."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The agent doesn't know what to do. What is best?", "options": ["Go on trying", "Give it to a person"], "right": 1, "yes": "Yes. With everything it knows so far.", "no": "How long should the customer wait?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       The hard part of M2 isn't wiring up a function call &mdash; it's
@@ -284,6 +288,9 @@ def dispatch_tool_call(tool_name: str, args: dict) -> dict:
   <div class="subtopic" id="skipped-gitops">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. The Failure Mode &mdash; a Corvus-Desk Team That Skipped the Discipline</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "\"We'll set it up by hand, there is no time.\" What happens on the last day?", "options": ["All goes well", "Nobody can build it again"], "right": 1, "yes": "Yes. The short way was the long one.", "no": "Who still knows what was clicked?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A separate corvus-desk build attempt &mdash; run by a two-person
@@ -386,6 +393,17 @@ THIS CHAPTER'S REFERENCE BUILD (Terraform + GitOps, selfHeal: true):
     the exercise hands you a deployment-drift detector to build before
     your own capstone build sessions.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://www.anthropic.com/engineering/building-effective-agents">Building Effective AI Agents</a> <span>Anthropic</span><br>Agents that stay simple.</li>
+    <li><a href="https://developer.hashicorp.com/terraform/intro">What is Terraform?</a> <span>HashiCorp</span><br>The base from code.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

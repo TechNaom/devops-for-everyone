@@ -142,6 +142,10 @@ spec:
   <div class="subtopic" id="sync-policies">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Sync Policies &mdash; Manual, Automated, selfHeal, and Prune</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Argo CD keeps order", "stops": [{"art": "book", "name": "Git", "col": 0, "lane": 0}, {"art": "question", "name": "The same?", "col": 1, "lane": 0}, {"art": "gear", "name": "Sync", "col": 2, "lane": 0}, {"art": "heart", "name": "Healthy?", "col": 3, "lane": 0}, {"art": "yes", "name": "Synced + healthy", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "image: 42", "say": "In Git stands the new number: 42."}, {"at": 1, "card": "42 or 41?", "say": "Argo compares: 41 is running. OutOfSync!"}, {"at": 2, "card": "41 > 42", "say": "By a click or by itself it puts it right."}, {"at": 3, "card": "Starting ...", "say": "Then it looks: are the boxes well?"}, {"at": 4, "card": "42", "say": "Only both together are good."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Synced, but not healthy. What does it mean?", "options": ["The order was carried out, but it doesn't run", "All fine"], "right": 0, "yes": "Yes. What was ordered can be wrong too.", "no": "Two words, two questions."}</script></div>
+<!-- /moving pictures -->
 
     <h3>Manual sync: a human reviews the diff, then clicks</h3>
     <p>
@@ -336,6 +340,9 @@ of them is answering only half the question "is this deployment okay?"</code></p
   <div class="subtopic" id="app-of-apps-ai">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. App-of-Apps, and Why Health and Promotion Mean More for AI Infrastructure</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Forty services, and each one is set up by hand. What helps?", "options": ["One app that brings the others along", "More hands"], "right": 0, "yes": "Yes. App of apps.", "no": "And the forty-first?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>App-of-apps: an Application that manages other Applications</h3>
     <p>
@@ -480,6 +487,17 @@ of them is answering only half the question "is this deployment okay?"</code></p
     exercise puts a real sync-policy risk assessment in your hands, no
     ArgoCD install or cluster required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/">Automated Sync Policy</a> <span>Argo</span><br>What it does by itself, and what not.</li>
+    <li><a href="https://argo-cd.readthedocs.io/en/stable/">Argo CD documentation</a> <span>Argo</span><br>The whole guide.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

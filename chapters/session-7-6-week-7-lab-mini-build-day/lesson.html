@@ -173,6 +173,10 @@ validate_module_usage.py  --&gt; checks BOTH call sites against variables.tf's c
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "box", "name": "One module", "col": 0, "lane": 0}, {"art": "person", "name": "Research", "col": 1, "lane": 0}, {"art": "person", "name": "Fine-tuning", "col": 2, "lane": 0}, {"art": "star", "name": "Labels", "col": 3, "lane": 0}, {"art": "chip", "name": "A check", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "gpu-training-pool", "say": "One mould for a group of cards."}, {"at": 1, "card": "Small, cheap", "say": "Research uses it, small and cheap."}, {"at": 2, "card": "Big, fixed", "say": "Another team uses it, bigger and safe."}, {"at": 3, "card": "Who pays?", "say": "Each card has a label: who pays?"}, {"at": 4, "card": "Nothing missing", "say": "A small program checks that nothing is missing."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "A card without a label. Who pays?", "options": ["Nobody knows", "The cloud"], "right": 0, "yes": "Yes. So the mould does not allow it.", "no": "It never pays!"}</script></div>
+<!-- /moving pictures -->
     <p>
       Six steps take you from a bare variable-interface decision to a fully wired, validated
       module-and-call-site set.
@@ -401,6 +405,17 @@ validate_module_usage.py  --&gt; checks BOTH call sites against variables.tf's c
     Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
     was mostly building.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://developer.hashicorp.com/terraform/language/modules/develop">Terraform: Creating modules</a> <span>HashiCorp</span><br>How to build a good mould.</li>
+    <li><a href="https://docs.aws.amazon.com/whitepapers/latest/tagging-best-practices/tagging-best-practices.html">Best practices for tagging</a> <span>AWS</span><br>Who pays?</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="quiz.html">Take the Quiz &rarr;</a>

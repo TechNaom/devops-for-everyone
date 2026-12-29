@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-10-4-observability-for-ai-systems/lesson.html",
+ "after": {
+  "hallucination-monitoring": [
+   {
+    "flow": {
+     "title": "Everything is green, and still it is wrong",
+     "stops": [
+      {
+       "art": "robot",
+       "name": "The AI answers",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "200 OK",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Is it true?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Points",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Somebody looks",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "0.8 seconds",
+       "say": "The answer comes quickly."
+      },
+      {
+       "at": 1,
+       "card": "All green",
+       "say": "The computer says: all fine."
+      },
+      {
+       "at": 2,
+       "card": "Look at 1 of 100",
+       "say": "So take one of a hundred and check it."
+      },
+      {
+       "at": 3,
+       "card": "91, then 84",
+       "say": "The points go down."
+      },
+      {
+       "at": 4,
+       "card": "Why?",
+       "say": "And somebody gets a call, before the customers do."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The bill for the AI doubled. The number of questions is the same. What do you look at?",
+     "options": [
+      "Words per question",
+      "The weather"
+     ],
+     "right": 0,
+     "yes": "Yes. Perhaps somebody made the prompt twice as long.",
+     "no": "What do you pay for?"
+    }
+   }
+  ],
+  "per-model-latency": [
+   {
+    "pick": {
+     "q": "Three models, one average. The slow one got slower. Do you see it?",
+     "options": [
+      "Yes",
+      "Hardly"
+     ],
+     "right": 1,
+     "yes": "Yes. A curve of its own for each model.",
+     "no": "The other two cover it up."
+    }
+   }
+  ]
+ }
+}

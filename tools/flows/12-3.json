@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-12-3-fine-tuning-pipelines-in-production/lesson.html",
+ "after": {
+  "eval-gate": [
+   {
+    "flow": {
+     "title": "Look at each group",
+     "stops": [
+      {
+       "art": "book",
+       "name": "New data",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "Train on",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "On average",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Each group",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Stop",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "No. 14",
+       "say": "New examples, with a number."
+      },
+      {
+       "at": 1,
+       "card": "Model 14",
+       "say": "The model learns on."
+      },
+      {
+       "at": 2,
+       "card": "94, before 92",
+       "say": "On average it is better: 94."
+      },
+      {
+       "at": 3,
+       "card": "German: 71",
+       "say": "But look at each group. For German it fell from 90 to 71!"
+      },
+      {
+       "at": 4,
+       "card": "Not live",
+       "say": "So it does not go live. The average hid it."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Better for 9 of 10 customers, much worse for one. Live?",
+     "options": [
+      "Yes, the majority counts",
+      "Not like this"
+     ],
+     "right": 1,
+     "yes": "Yes. Set a lowest limit for each group.",
+     "no": "And if you are this one?"
+    }
+   }
+  ],
+  "what-gets-versioned": [
+   {
+    "pick": {
+     "q": "Which one do you need to build the same model again?",
+     "options": [
+      "The name",
+      "Data, base model, settings and code"
+     ],
+     "right": 1,
+     "yes": "Yes. All four, each with a number.",
+     "no": "Can you cook with only the name of the dish?"
+    }
+   }
+  ]
+ }
+}

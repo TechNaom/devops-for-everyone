@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-4-2-writing-production-grade-dockerfiles/lesson.html",
+ "after": {
+  "multi-stage-builds": [
+   {
+    "flow": {
+     "title": "Cook in the big kitchen, serve on a small plate",
+     "stops": [
+      {
+       "art": "box",
+       "name": "A big kitchen",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "Build",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Take only the app",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "page",
+       "name": "A small plate",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Off it goes",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "900 MB",
+       "say": "To build it you need many tools."
+      },
+      {
+       "at": 1,
+       "card": "The finished app",
+       "say": "There the app gets built."
+      },
+      {
+       "at": 2,
+       "card": "The finished app",
+       "say": "You take out only the finished app ..."
+      },
+      {
+       "at": 3,
+       "card": "90 MB",
+       "say": "... and put it into a small, empty box."
+      },
+      {
+       "at": 4,
+       "card": "90 MB",
+       "say": "Small, quick, and with fewer places to attack."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "What goes first into the Dockerfile?",
+     "options": [
+      "What rarely changes",
+      "What changes every day"
+     ],
+     "right": 0,
+     "yes": "Yes. Then the early layers can be used again.",
+     "no": "Then everything after it is built again, every day."
+    }
+   }
+  ],
+  "image-size-discipline": [
+   {
+    "pick": {
+     "q": "You delete a big file in a later line. Is the image smaller now?",
+     "options": [
+      "Yes",
+      "No, it is still in the layer below"
+     ],
+     "right": 1,
+     "yes": "Yes. Delete it in the same line.",
+     "no": "Layers lie one on another, like paper."
+    }
+   }
+  ]
+ }
+}

@@ -135,6 +135,10 @@
   <div class="subtopic" id="resourcequota">
     <span class="subtopic-label">Sub-topic 2 of 5</span>
     <h2>2. ResourceQuota &mdash; Capping the Total a Namespace Can Consume</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Eight cards for two teams", "stops": [{"art": "house", "name": "8 cards", "col": 0, "lane": 0}, {"art": "person", "name": "Team A", "col": 1, "lane": 0}, {"art": "person", "name": "Team B", "col": 2, "lane": 0}, {"art": "star", "name": "Who is important?", "col": 3, "lane": 0}, {"art": "gear", "name": "It gets full", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "8", "say": "There are eight cards for two teams."}, {"at": 1, "card": "At most 4", "say": "Team A may use at most four."}, {"at": 2, "card": "At most 4", "say": "Team B as well."}, {"at": 3, "card": "Live before trial", "say": "The live service counts more than a trial."}, {"at": 4, "card": "The trial waits", "say": "If it gets full, the trial makes room."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Without a limit: who gets the cards?", "options": ["The one who comes first and takes all", "All the same"], "right": 0, "yes": "Yes. That is why there are quotas.", "no": "Is there somebody who shares them out?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A <strong>ResourceQuota</strong> is the object that turns a Namespace
@@ -302,6 +306,9 @@ spec:
   <div class="subtopic" id="priority-preemption">
     <span class="subtopic-label">Sub-topic 4 of 5</span>
     <h2>4. PriorityClasses and Preemption &mdash; Deciding Who Wins When Demand Exceeds Supply</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Every team says its job is \"most important\". What helps?", "options": ["All get the highest", "Few levels, and somebody decides"], "right": 1, "yes": "Yes. If all are most important, nobody is.", "no": "Who goes first then?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Namespaces, ResourceQuota, and LimitRange all answer questions about
@@ -562,6 +569,17 @@ preemptionPolicy: PreemptLowerPriority</code></pre>
     the Quota Gatekeeper exercise puts this chapter's admission-check logic
     to work against a small simulated two-team cluster.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kubernetes.io/docs/concepts/policy/resource-quotas/">Resource Quotas</a> <span>Kubernetes</span><br>A limit for each team.</li>
+    <li><a href="https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/">Pod Priority and Preemption</a> <span>Kubernetes</span><br>Who goes first.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

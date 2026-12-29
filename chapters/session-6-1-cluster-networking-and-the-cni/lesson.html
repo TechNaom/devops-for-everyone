@@ -60,6 +60,9 @@
   <div class="subtopic" id="flat-network">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. The Flat Network Model Kubernetes Assumes</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "In Kubernetes, does each box have its own address?", "options": ["Yes", "No, all share one"], "right": 0, "yes": "Yes. Each pod can be reached directly.", "no": "Then who would be meant?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Kubernetes networking rests on one foundational rule: <strong>every
@@ -258,6 +261,10 @@ kubelet    -> finishes starting the Pod's containers with that networking in pla
   <div class="subtopic" id="networkpolicy-dns">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. NetworkPolicy and DNS &mdash; Securing and Naming the Flat Network</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Who may talk to whom?", "stops": [{"art": "box", "name": "The shop", "col": 0, "lane": 0}, {"art": "house", "name": "The database", "col": 1, "lane": 0}, {"art": "lock", "name": "A rule", "col": 2, "lane": 0}, {"art": "no", "name": "A stranger", "col": 3, "lane": 0}, {"art": "question", "name": "And the names?", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Any door is open", "say": "At first every box may talk to every other one."}, {"at": 1, "card": "Too many visitors", "say": "To the database as well!"}, {"at": 2, "card": "Only the shop", "say": "A NetworkPolicy says: only the shop may come in."}, {"at": 3, "card": "Stay outside", "say": "All the others stay outside."}, {"at": 4, "card": "DNS allowed", "say": "Don't forget: the boxes must still be allowed to ask for names!"}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "You wrote a rule, and nothing changes. What could it be?", "options": ["The network plugin can't do it", "The rule needs time to rest"], "right": 0, "yes": "Yes. A rule needs somebody who enforces it.", "no": "Who does the work of the rule?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Here's the fact that surprises almost everyone the first time they
@@ -432,6 +439,17 @@ ingress:
     exercise puts a real NetworkPolicy suite in your hands, no live cluster
     required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kubernetes.io/docs/concepts/services-networking/network-policies/">Network Policies</a> <span>Kubernetes</span><br>Who may talk to whom.</li>
+    <li><a href="https://kubernetes.io/docs/concepts/cluster-administration/networking/">Cluster Networking</a> <span>Kubernetes</span><br>The basic idea of the network.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

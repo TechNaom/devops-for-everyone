@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-9-3-platform-engineering/lesson.html",
+ "after": {
+  "golden-path-vs-mandate": [
+   {
+    "flow": {
+     "title": "The good road",
+     "stops": [
+      {
+       "art": "person",
+       "name": "A new team",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "map",
+       "name": "The good road",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "All is there",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Live today",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Another way?",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "A new service",
+       "say": "A team wants to build something new."
+      },
+      {
+       "at": 1,
+       "card": "One command",
+       "say": "There is a prepared road: one command."
+      },
+      {
+       "at": 2,
+       "card": "Tests, logs, lock",
+       "say": "Tests, logs and safety are already in it."
+      },
+      {
+       "at": 3,
+       "card": "Same day",
+       "say": "It is live on the same day."
+      },
+      {
+       "at": 4,
+       "card": "Allowed",
+       "say": "Who needs another way may take it, and looks after it."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Nobody uses your platform. What do you do?",
+     "options": [
+      "Force them",
+      "Ask what is missing"
+     ],
+     "right": 1,
+     "yes": "Yes. It is a product, and the teams are your customers.",
+     "no": "Would you like a forced shop?"
+    }
+   }
+  ],
+  "cognitive-load": [
+   {
+    "pick": {
+     "q": "A developer has to know twelve tools before they can begin. What suffers?",
+     "options": [
+      "Their real work",
+      "The tools"
+     ],
+     "right": 0,
+     "yes": "Yes. Take away what does not belong to it.",
+     "no": "How much fits into one head?"
+    }
+   }
+  ]
+ }
+}

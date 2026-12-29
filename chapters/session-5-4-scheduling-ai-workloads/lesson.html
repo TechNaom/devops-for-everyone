@@ -65,6 +65,10 @@
   <div class="subtopic" id="requests-limits">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Requests and Limits &mdash; The Actual Mechanism</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Finding a place for a big guest", "stops": [{"art": "box", "name": "A training job", "col": 0, "lane": 0}, {"art": "question", "name": "Who has room?", "col": 1, "lane": 0}, {"art": "no", "name": "Computer A", "col": 2, "lane": 0}, {"art": "yes", "name": "Computer B", "col": 3, "lane": 0}, {"art": "lock", "name": "At most", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "1 GPU, 32 GB", "say": "A job says: I need one card and 32 GB."}, {"at": 1, "card": "1 GPU, 32 GB", "say": "The scheduler looks at all the computers."}, {"at": 2, "card": "Only 16 GB", "say": "A is too full."}, {"at": 3, "card": "Fits", "say": "B has room."}, {"at": 4, "card": "Limit: 40 GB", "say": "And there is a limit, so that it does not eat up everything."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "A box uses more memory than its limit. What happens?", "options": ["It gets slower", "It is stopped"], "right": 1, "yes": "Yes, with memory. With the processor it only gets slower.", "no": "Can you give back half a memory?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Every container in a Pod can declare two separate numbers for each
@@ -191,6 +195,9 @@
   <div class="subtopic" id="qos-classes">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Quality of Service (QoS) Classes &mdash; Why Setting Requests/Limits Deliberately Actually Matters</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "The computer is full. Who has to go first?", "options": ["The one who promised nothing", "The one who said exactly what it needs"], "right": 0, "yes": "Yes. So say what you need.", "no": "Who would you keep?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Kubernetes derives a <strong>Quality of Service (QoS) class</strong>
@@ -564,6 +571,17 @@ spec:
     the Simplified Scheduler Simulator exercise puts this chapter's
     placement logic to work against a small simulated cluster.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/">Resource Management for Pods and Containers</a> <span>Kubernetes</span><br>What requests and limits do.</li>
+    <li><a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/">Pod Quality of Service Classes</a> <span>Kubernetes</span><br>Who has to go first.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

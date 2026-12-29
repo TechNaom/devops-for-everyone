@@ -58,6 +58,9 @@
   <div class="subtopic" id="sprawl">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Secrets Sprawl Is a Structural Problem, Not a Discipline Problem</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "The same password stands in nine places. You change it. What happens?", "options": ["You forget one", "All goes well"], "right": 0, "yes": "Yes, nearly always. So keep it in one place.", "no": "Do you know all nine?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Almost every service's first credential looks like this:
@@ -157,6 +160,10 @@ DATABASE_URL=postgres://admin:hunter2@prod-db:5432/app</code></pre>
   <div class="subtopic" id="what-a-vault-provides">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. What a Vault Actually Provides Beyond "Encrypted Storage"</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "A key for one hour", "stops": [{"art": "robot", "name": "The app", "col": 0, "lane": 0}, {"art": "lock", "name": "The vault", "col": 1, "lane": 0}, {"art": "star", "name": "A fresh key", "col": 2, "lane": 0}, {"art": "house", "name": "The database", "col": 3, "lane": 0}, {"art": "clock", "name": "After an hour", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Who am I?", "say": "The app needs the database."}, {"at": 1, "card": "Shop app: yes", "say": "It shows the vault who it is."}, {"at": 2, "card": "Valid 1 hour", "say": "The vault makes a key just for it, for one hour."}, {"at": 3, "card": "Open", "say": "With it, it gets in."}, {"at": 4, "card": "Not valid", "say": "Then the key is worth nothing. A stolen one too."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "A password was in Git for five minutes, and you deleted it. Is all well?", "options": ["Yes", "No, make a new one"], "right": 1, "yes": "Yes. It is still in the history.", "no": "Is it gone from the history too?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       It's easy to assume the entire value of a tool like
@@ -419,6 +426,17 @@ DATABASE_URL=postgres://admin:hunter2@prod-db:5432/app</code></pre>
     hands and asks you to build the sprawl audit, the blast-radius
     calculation, and the rotation-risk report yourself.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html">Secrets Management Cheat Sheet</a> <span>OWASP</span><br>The rules, as a list.</li>
+    <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html">Secrets Management Cheat Sheet</a> <span>OWASP</span><br>If a key got out.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

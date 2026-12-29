@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-6-5-multi-tenancy-on-shared-gpu-clusters/lesson.html",
+ "after": {
+  "resourcequota": [
+   {
+    "flow": {
+     "title": "Eight cards for two teams",
+     "stops": [
+      {
+       "art": "house",
+       "name": "8 cards",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Team A",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Team B",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Who is important?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "It gets full",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "8",
+       "say": "There are eight cards for two teams."
+      },
+      {
+       "at": 1,
+       "card": "At most 4",
+       "say": "Team A may use at most four."
+      },
+      {
+       "at": 2,
+       "card": "At most 4",
+       "say": "Team B as well."
+      },
+      {
+       "at": 3,
+       "card": "Live before trial",
+       "say": "The live service counts more than a trial."
+      },
+      {
+       "at": 4,
+       "card": "The trial waits",
+       "say": "If it gets full, the trial makes room."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Without a limit: who gets the cards?",
+     "options": [
+      "The one who comes first and takes all",
+      "All the same"
+     ],
+     "right": 0,
+     "yes": "Yes. That is why there are quotas.",
+     "no": "Is there somebody who shares them out?"
+    }
+   }
+  ],
+  "priority-preemption": [
+   {
+    "pick": {
+     "q": "Every team says its job is \"most important\". What helps?",
+     "options": [
+      "All get the highest",
+      "Few levels, and somebody decides"
+     ],
+     "right": 1,
+     "yes": "Yes. If all are most important, nobody is.",
+     "no": "Who goes first then?"
+    }
+   }
+  ]
+ }
+}

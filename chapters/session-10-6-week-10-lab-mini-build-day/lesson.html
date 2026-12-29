@@ -147,6 +147,10 @@
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "book", "name": "The diary", "col": 0, "lane": 0}, {"art": "chip", "name": "Four numbers", "col": 1, "lane": 0}, {"art": "robot", "name": "For each model", "col": 2, "lane": 0}, {"art": "star", "name": "The goal", "col": 3, "lane": 0}, {"art": "yes", "name": "What is left", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "200 lines", "say": "A diary with every question."}, {"at": 1, "card": "Speed, errors ...", "say": "Your program works out the four numbers."}, {"at": 2, "card": "A and B", "say": "For each model separately."}, {"at": 3, "card": "99 % and good", "say": "Compared with the goal: is it there, and is it good?"}, {"at": 4, "card": "60 % left", "say": "And how much of the budget is left?"}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The answer came quickly, but it was nonsense. Does it count as good?", "options": ["Yes, it came", "No"], "right": 1, "yes": "Yes. That is why there are two goals.", "no": "Would you be happy with it?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Five steps take you from a bare request-log shape to a fully wired instrumentation +
       golden-signals + error-budget tool.
@@ -358,6 +362,17 @@
     Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
     was mostly building.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://sre.google/sre-book/service-level-objectives/">Service Level Objectives</a> <span>Google SRE book</span><br>How to work out the budget.</li>
+    <li><a href="https://sre.google/sre-book/monitoring-distributed-systems/">Monitoring Distributed Systems</a> <span>Google, SRE Book</span><br>The four signals.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="quiz.html">Take the Quiz &rarr;</a>

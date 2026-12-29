@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-11-2-secrets-management/lesson.html",
+ "after": {
+  "what-a-vault-provides": [
+   {
+    "flow": {
+     "title": "A key for one hour",
+     "stops": [
+      {
+       "art": "robot",
+       "name": "The app",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "The vault",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "A fresh key",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "The database",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "After an hour",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Who am I?",
+       "say": "The app needs the database."
+      },
+      {
+       "at": 1,
+       "card": "Shop app: yes",
+       "say": "It shows the vault who it is."
+      },
+      {
+       "at": 2,
+       "card": "Valid 1 hour",
+       "say": "The vault makes a key just for it, for one hour."
+      },
+      {
+       "at": 3,
+       "card": "Open",
+       "say": "With it, it gets in."
+      },
+      {
+       "at": 4,
+       "card": "Not valid",
+       "say": "Then the key is worth nothing. A stolen one too."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "A password was in Git for five minutes, and you deleted it. Is all well?",
+     "options": [
+      "Yes",
+      "No, make a new one"
+     ],
+     "right": 1,
+     "yes": "Yes. It is still in the history.",
+     "no": "Is it gone from the history too?"
+    }
+   }
+  ],
+  "sprawl": [
+   {
+    "pick": {
+     "q": "The same password stands in nine places. You change it. What happens?",
+     "options": [
+      "You forget one",
+      "All goes well"
+     ],
+     "right": 0,
+     "yes": "Yes, nearly always. So keep it in one place.",
+     "no": "Do you know all nine?"
+    }
+   }
+  ]
+ }
+}

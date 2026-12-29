@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-8-5-progressive-delivery-for-models/lesson.html",
+ "after": {
+  "canary-eval-gates": [
+   {
+    "flow": {
+     "title": "Good answers count too",
+     "stops": [
+      {
+       "art": "robot",
+       "name": "Model 8",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "cloud",
+       "name": "As a shadow",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "5 of 100",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Are they good?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "Back",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "New",
+       "say": "A new model."
+      },
+      {
+       "at": 1,
+       "card": "Nobody sees it",
+       "say": "First it answers along quietly."
+      },
+      {
+       "at": 2,
+       "card": "5 %",
+       "say": "Then for five of a hundred."
+      },
+      {
+       "at": 3,
+       "card": "88, before 91",
+       "say": "No errors. But are the answers good? 88 instead of 91!"
+      },
+      {
+       "at": 4,
+       "card": "Model 7",
+       "say": "So back. No red light would have shown that."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The new model always answers, quickly, and often wrong. Does the error counter see it?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "right": 1,
+     "yes": "Yes. For a computer it is \"200 OK\". So measure the answers too.",
+     "no": "Does the server give an error?"
+    }
+   }
+  ],
+  "shadow-testing": [
+   {
+    "pick": {
+     "q": "A shadow model has a tool that sends mails. What do you do?",
+     "options": [
+      "Let it run",
+      "Take the tool away"
+     ],
+     "right": 1,
+     "yes": "Yes. A shadow must not touch anything.",
+     "no": "Who gets the second mail?"
+    }
+   }
+  ]
+ }
+}

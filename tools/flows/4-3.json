@@ -1,0 +1,120 @@
+{
+ "page": "chapters/session-4-3-container-security/lesson.html",
+ "after": {
+  "non-root": [
+   {
+    "flow": {
+     "title": "If somebody gets in",
+     "stops": [
+      {
+       "art": "no",
+       "name": "A thief",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Which user is it?",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "A normal user",
+       "col": 1,
+       "lane": 1
+      },
+      {
+       "art": "wall",
+       "name": "root",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "USER app",
+       "col": 3,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "He is inside",
+       "say": "Somebody found a hole and is inside the box."
+      },
+      {
+       "at": 1,
+       "card": "root?",
+       "say": "What may he do now?"
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "As a normal user he can do very little.",
+       "lit": [
+        1,
+        2
+       ]
+      },
+      {
+       "at": 3,
+       "card": "Everything",
+       "say": "As root he may do everything, and perhaps get out of the box."
+      },
+      {
+       "at": 4,
+       "card": "One line",
+       "say": "So write one line: USER app."
+      }
+     ],
+     "tall": true
+    }
+   },
+   {
+    "pick": {
+     "q": "How often do you look for known holes in your images?",
+     "options": [
+      "Once, when building",
+      "Again and again"
+     ],
+     "right": 1,
+     "yes": "Yes. New holes are found every day in old boxes.",
+     "no": "And the hole that they find tomorrow?"
+    }
+   }
+  ],
+  "minimal-base-images": [
+   {
+    "pick": {
+     "q": "There is no shell in the image. Who is annoyed most?",
+     "options": [
+      "The thief",
+      "The customer"
+     ],
+     "right": 0,
+     "yes": "Yes. What is not there, nobody can misuse.",
+     "no": "Does the customer ever see a shell?"
+    }
+   }
+  ]
+ }
+}

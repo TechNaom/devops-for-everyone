@@ -1,0 +1,101 @@
+{
+ "page": "chapters/session-11-6-week-11-lab-mini-build-day/lesson.html",
+ "after": {
+  "the-build": [
+   {
+    "flow": {
+     "title": "What you build today",
+     "stops": [
+      {
+       "art": "book",
+       "name": "Who used cards?",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "Add up",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "coin",
+       "name": "The budget",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Without a name",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "The report",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "200 lines",
+       "say": "A list of all the hours on the cards."
+      },
+      {
+       "at": 1,
+       "card": "Per team",
+       "say": "Your program adds them up for each team."
+      },
+      {
+       "at": 2,
+       "card": "A: 80 of 100",
+       "say": "And compares with the budget."
+      },
+      {
+       "at": 3,
+       "card": "12 hours",
+       "say": "Twelve hours belong to nobody!"
+      },
+      {
+       "at": 4,
+       "card": "All 200",
+       "say": "They are in the report too, clearly to see."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Some hours belong to nobody. Do you share them out quietly?",
+     "options": [
+      "Yes, then the sum is right",
+      "No, show them"
+     ],
+     "right": 1,
+     "yes": "Yes. Otherwise nobody ever finds out.",
+     "no": "Would you like to pay for a stranger?"
+    }
+   }
+  ]
+ }
+}

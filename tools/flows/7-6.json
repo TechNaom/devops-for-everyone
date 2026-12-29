@@ -1,0 +1,101 @@
+{
+ "page": "chapters/session-7-6-week-7-lab-mini-build-day/lesson.html",
+ "after": {
+  "the-build": [
+   {
+    "flow": {
+     "title": "What you build today",
+     "stops": [
+      {
+       "art": "box",
+       "name": "One module",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Research",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Fine-tuning",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Labels",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "A check",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "gpu-training-pool",
+       "say": "One mould for a group of cards."
+      },
+      {
+       "at": 1,
+       "card": "Small, cheap",
+       "say": "Research uses it, small and cheap."
+      },
+      {
+       "at": 2,
+       "card": "Big, fixed",
+       "say": "Another team uses it, bigger and safe."
+      },
+      {
+       "at": 3,
+       "card": "Who pays?",
+       "say": "Each card has a label: who pays?"
+      },
+      {
+       "at": 4,
+       "card": "Nothing missing",
+       "say": "A small program checks that nothing is missing."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "A card without a label. Who pays?",
+     "options": [
+      "Nobody knows",
+      "The cloud"
+     ],
+     "right": 0,
+     "yes": "Yes. So the mould does not allow it.",
+     "no": "It never pays!"
+    }
+   }
+  ]
+ }
+}

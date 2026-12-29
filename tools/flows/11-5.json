@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-11-5-finops-for-ai/lesson.html",
+ "after": {
+  "token-cost-attribution": [
+   {
+    "flow": {
+     "title": "Who used how much?",
+     "stops": [
+      {
+       "art": "person",
+       "name": "A question",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "A label",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "The model",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "Write it down",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "End of month",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Team A",
+       "say": "A question comes from team A."
+      },
+      {
+       "at": 1,
+       "card": "A, chat",
+       "say": "It gets a label: team and service."
+      },
+      {
+       "at": 2,
+       "card": "1,200 pieces",
+       "say": "The model needs 1,200 pieces."
+      },
+      {
+       "at": 3,
+       "card": "A: 2 cents",
+       "say": "Written down: team A, two cents."
+      },
+      {
+       "at": 4,
+       "card": "A 40, B 60",
+       "say": "Now everybody sees their part."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "A card is rented for 24 hours and works for 3. What do you pay?",
+     "options": [
+      "3 hours",
+      "24 hours"
+     ],
+     "right": 1,
+     "yes": "Yes. So fill it up, or give it back.",
+     "no": "Does the taxi wait for free?"
+    }
+   }
+  ],
+  "showback-chargeback": [
+   {
+    "pick": {
+     "q": "What do you begin with?",
+     "options": [
+      "Only show",
+      "Take the money at once"
+     ],
+     "right": 0,
+     "yes": "Yes. First everybody must believe the numbers.",
+     "no": "And if the numbers are not right yet?"
+    }
+   }
+  ]
+ }
+}

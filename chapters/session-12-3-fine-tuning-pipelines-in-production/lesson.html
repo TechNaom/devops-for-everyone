@@ -60,6 +60,9 @@
   <div class="subtopic" id="what-gets-versioned">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. What a Real Fine-Tuning Pipeline Actually Versions</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Which one do you need to build the same model again?", "options": ["The name", "Data, base model, settings and code"], "right": 1, "yes": "Yes. All four, each with a number.", "no": "Can you cook with only the name of the dish?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A fine-tuned model is the output of four independently-changing
@@ -133,6 +136,10 @@
   <div class="subtopic" id="eval-gate">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The Eval Gate as a First-Class Pipeline Stage</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Look at each group", "stops": [{"art": "book", "name": "New data", "col": 0, "lane": 0}, {"art": "gear", "name": "Train on", "col": 1, "lane": 0}, {"art": "chip", "name": "On average", "col": 2, "lane": 0}, {"art": "person", "name": "Each group", "col": 3, "lane": 0}, {"art": "no", "name": "Stop", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "No. 14", "say": "New examples, with a number."}, {"at": 1, "card": "Model 14", "say": "The model learns on."}, {"at": 2, "card": "94, before 92", "say": "On average it is better: 94."}, {"at": 3, "card": "German: 71", "say": "But look at each group. For German it fell from 90 to 71!"}, {"at": 4, "card": "Not live", "say": "So it does not go live. The average hid it."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Better for 9 of 10 customers, much worse for one. Live?", "options": ["Yes, the majority counts", "Not like this"], "right": 1, "yes": "Yes. Set a lowest limit for each group.", "no": "And if you are this one?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       The single most consequential design decision in a fine-tuning
@@ -451,6 +458,17 @@ Correct gate (critical-aware): ROLLBACK_CANDIDATE
     build the gate that should have caught the regression before it ever
     shipped.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/">The ML Test Score</a> <span>Breck and others, Google, 2017</span><br>Look at each group, not only the average.</li>
+    <li><a href="https://arxiv.org/abs/1810.03993">Model Cards for Model Reporting</a> <span>Mitchell and others, 2018</span><br>How to show results for groups.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

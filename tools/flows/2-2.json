@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-2-2-networking-fundamentals/lesson.html",
+ "after": {
+  "dns-resolution": [
+   {
+    "flow": {
+     "title": "How a name finds its house",
+     "stops": [
+      {
+       "art": "person",
+       "name": "shop.com",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "Your computer",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "map",
+       "name": "The DNS server",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "The number",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "The page",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "shop.com",
+       "say": "You type a name. But computers need a number."
+      },
+      {
+       "at": 1,
+       "card": "shop.com",
+       "say": "First it looks: do I know that already?"
+      },
+      {
+       "at": 2,
+       "card": "shop.com",
+       "say": "If not, it asks: who knows shop.com?"
+      },
+      {
+       "at": 3,
+       "card": "203.0.113.7",
+       "say": "Back comes a number, like the number of a house."
+      },
+      {
+       "at": 4,
+       "card": "Hello!",
+       "say": "Now your computer knows where to go."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "You changed the number, and some people still land at the old house. Why?",
+     "options": [
+      "They noted the old one",
+      "The internet is broken"
+     ],
+     "right": 0,
+     "yes": "Yes. The note is valid for a while. That is called TTL.",
+     "no": "Did everybody ask again?"
+    }
+   }
+  ],
+  "load-balancers": [
+   {
+    "pick": {
+     "q": "Three cash desks, and one is broken. What does a good door person do?",
+     "options": [
+      "Sends people there too",
+      "Sends them to the other two"
+     ],
+     "right": 1,
+     "yes": "Yes. A load balancer asks all the time: are you well?",
+     "no": "What do people do at the broken desk?"
+    }
+   }
+  ]
+ }
+}

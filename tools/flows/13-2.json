@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-13-2-real-world-case-study-day-i/lesson.html",
+ "after": {
+  "root-cause": [
+   {
+    "flow": {
+     "title": "Why, and once more why",
+     "stops": [
+      {
+       "art": "no",
+       "name": "Sale day",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Why?",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Why no more boxes?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Why no room?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "The real reason",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Shop is down",
+       "say": "A big sale, and the shop is down."
+      },
+      {
+       "at": 1,
+       "card": "Too full",
+       "say": "Because too many people came at once."
+      },
+      {
+       "at": 2,
+       "card": "No room",
+       "say": "Because there was no room for more."
+      },
+      {
+       "at": 3,
+       "card": "Limit too low",
+       "say": "Because a limit was too low, and nobody had tried it."
+      },
+      {
+       "at": 4,
+       "card": "Try before a sale",
+       "say": "So the repair is: try it before each sale."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "\"The server was too full.\" Is that the reason?",
+     "options": [
+      "Yes",
+      "That is what one could see"
+     ],
+     "right": 1,
+     "yes": "Yes. Keep asking until you can change something.",
+     "no": "Why was it too full?"
+    }
+   }
+  ],
+  "reading-case-studies": [
+   {
+    "pick": {
+     "q": "You read a story of a failure. What do you ask yourself?",
+     "options": [
+      "\"How silly were they?\"",
+      "\"Could that happen to us?\""
+     ],
+     "right": 1,
+     "yes": "Yes. Then you learn for free.",
+     "no": "Does that help you?"
+    }
+   }
+  ]
+ }
+}

@@ -152,6 +152,10 @@ registry_push.py promote  -> same digest, new env, no rebuild</code></pre>
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "page", "name": "A small service", "col": 0, "lane": 0}, {"art": "box", "name": "Packed safely", "col": 1, "lane": 0}, {"art": "chip", "name": "Look for holes", "col": 2, "lane": 0}, {"art": "no", "name": "Stop", "col": 2, "lane": 1}, {"art": "star", "name": "A fixed number", "col": 3, "lane": 0}, {"art": "yes", "name": "Into the store", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5]], "steps": [{"at": 0, "card": "2 doors", "say": "A small service with two doors: are you well, and what is this?"}, {"at": 1, "card": "Small, no root", "say": "Packed small, and not as root."}, {"at": 2, "card": "0 bad ones", "say": "Then a check for known holes."}, {"at": null, "card": "", "say": "If it finds a bad one, it stops here.", "lit": [2, 3]}, {"at": 4, "card": "a91f", "say": "A number that never changes."}, {"at": 5, "card": "a91f", "say": "And into the store."}], "tall": true}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The check finds a bad hole. Do you still put the box into the store?", "options": ["Yes, repair it later", "No"], "right": 1, "yes": "Yes. First the check, then the store.", "no": "And who fetches it from there meanwhile?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Six steps take you from a working (but uncontainerized) service to a hardened, scanned,
       properly-tagged image with a provable promotion history.
@@ -400,6 +404,17 @@ RESULT: FAIL -- one or more required checks failed. Fix before pushing to a regi
     Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
     was mostly building.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.docker.com/build/building/best-practices/">Building best practices</a> <span>Docker</span><br>The rules for a good Dockerfile.</li>
+    <li><a href="https://trivy.dev/latest/docs/">Trivy: look for known holes</a> <span>Aqua Security</span><br>The check for holes.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../session-4-5-container-registries/lesson.html">&larr; Session 4.5</a>

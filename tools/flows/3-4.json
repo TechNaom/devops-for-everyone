@@ -1,0 +1,135 @@
+{
+ "page": "chapters/session-3-4-ci-for-machine-learning/lesson.html",
+ "after": {
+  "ci-pipeline": [
+   {
+    "flow": {
+     "title": "A new model wants to go in",
+     "stops": [
+      {
+       "art": "book",
+       "name": "New data",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "Train",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Better than before?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Stop",
+       "col": 2,
+       "lane": 1
+      },
+      {
+       "art": "star",
+       "name": "For small groups too?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "It may go on",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       4,
+       5
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Data no. 12",
+       "say": "New data, with a number."
+      },
+      {
+       "at": 1,
+       "card": "Model 12",
+       "say": "A model is trained with it."
+      },
+      {
+       "at": 2,
+       "card": "91 or 93?",
+       "say": "It has to be at least as good as the old one."
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "If it is worse, it stops here.",
+       "lit": [
+        2,
+        3
+       ]
+      },
+      {
+       "at": 4,
+       "card": "All groups fine",
+       "say": "And also for every small group, not only on average."
+      },
+      {
+       "at": 5,
+       "card": "Model 12",
+       "say": "Now it may go on."
+      }
+     ],
+     "tall": true
+    }
+   },
+   {
+    "pick": {
+     "q": "You want to know in half a year how this model was made. What do you need?",
+     "options": [
+      "Only the code",
+      "Code, data and settings"
+     ],
+     "right": 1,
+     "yes": "Yes. All three, each with a number.",
+     "no": "And with which data?"
+    }
+   }
+  ],
+  "validation-gates": [
+   {
+    "pick": {
+     "q": "93 of 100 on average, but only 60 for older people. Does it go live?",
+     "options": [
+      "Yes, 93 is good",
+      "No"
+     ],
+     "right": 1,
+     "yes": "Yes. An average can hide a lot.",
+     "no": "Would your grandmother like that?"
+    }
+   }
+  ]
+ }
+}

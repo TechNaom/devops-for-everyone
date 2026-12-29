@@ -1,0 +1,146 @@
+{
+ "page": "chapters/session-1-2-the-software-delivery-lifecycle-end-to-end/lesson.html",
+ "after": {
+  "a-change-traced-end-to-end": [
+   {
+    "flow": {
+     "title": "The trip of a small change",
+     "stops": [
+      {
+       "art": "bulb",
+       "name": "An idea",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "page",
+       "name": "Written",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "Tested",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "Packed",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "At the customer",
+       "col": 3,
+       "lane": 1
+      },
+      {
+       "art": "photo",
+       "name": "Watched",
+       "col": 2,
+       "lane": 1
+      },
+      {
+       "art": "bulb",
+       "name": "The next idea",
+       "col": 1,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       4,
+       5
+      ],
+      [
+       5,
+       6
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Bigger button",
+       "say": "Somebody has an idea: a bigger button."
+      },
+      {
+       "at": 1,
+       "card": "2 lines",
+       "say": "Two lines of code."
+      },
+      {
+       "at": 2,
+       "card": "2 lines",
+       "say": "A computer checks them."
+      },
+      {
+       "at": 3,
+       "card": "Package 41",
+       "say": "They are packed, with a number."
+      },
+      {
+       "at": 4,
+       "card": "Package 41",
+       "say": "And they go to the customers."
+      },
+      {
+       "at": 5,
+       "card": "3 more sales a day",
+       "say": "You look: does it help?"
+      },
+      {
+       "at": 6,
+       "card": "Better again",
+       "say": "What you see brings the next idea. It is a circle."
+      }
+     ],
+     "tall": true
+    }
+   },
+   {
+    "pick": {
+     "q": "Writing takes one hour, waiting takes nine days. What do you improve first?",
+     "options": [
+      "The writing",
+      "The waiting"
+     ],
+     "right": 1,
+     "yes": "Yes. Look at the whole trip, not at one step.",
+     "no": "Even if you write in no time: when does it arrive?"
+    }
+   }
+  ],
+  "measuring-the-loop": [
+   {
+    "pick": {
+     "q": "You go live once a year, with a thousand changes. Something breaks. How do you find it?",
+     "options": [
+      "Easily",
+      "With great trouble"
+     ],
+     "right": 1,
+     "yes": "Yes. Small and often is quicker, and safer too.",
+     "no": "Which one of the thousand was it?"
+    }
+   }
+  ]
+ }
+}

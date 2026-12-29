@@ -142,6 +142,10 @@ Both required on `main` -> merge button unlocks only if BOTH are green</code></p
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "person", "name": "You push", "col": 0, "lane": 0}, {"art": "chip", "name": "Quick tests", "col": 1, "lane": 0}, {"art": "robot", "name": "The model check", "col": 2, "lane": 0}, {"art": "lock", "name": "Both green?", "col": 3, "lane": 0}, {"art": "yes", "name": "It may go in", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "A change", "say": "You send a change."}, {"at": 1, "card": "2 minutes", "say": "First the quick ones. A mistake shows at once."}, {"at": 2, "card": "Good answers?", "say": "Then: does the model still answer well?"}, {"at": 3, "card": "Yes", "say": "Only if both are green ..."}, {"at": 4, "card": "Merged", "say": "... may it go in."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Why the quick tests first?", "options": ["A mistake costs only two minutes", "They are nicer"], "right": 0, "yes": "Yes. First the cheap question, then the expensive one.", "no": "What does it cost if you find it at the end?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Six steps take you from an empty repo to a verified pipeline that actually blocks a merge
       two different ways, for two different reasons.
@@ -433,6 +437,17 @@ jobs:
     Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since
     today was mostly building.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches">About protected branches</a> <span>GitHub</span><br>How a check becomes a must.</li>
+    <li><a href="https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/">The ML Test Score</a> <span>Breck and others, Google, 2017</span><br>What to check in a model.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../session-3-5-pipeline-as-code/lesson.html">&larr; Session 3.5</a>

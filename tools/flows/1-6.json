@@ -1,0 +1,101 @@
+{
+ "page": "chapters/session-1-6-week-1-lab-mini-build-day/lesson.html",
+ "after": {
+  "the-build": [
+   {
+    "flow": {
+     "title": "What you build today",
+     "stops": [
+      {
+       "art": "house",
+       "name": "One main road",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "mail",
+       "name": "A pull request",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "The check",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "A second look",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "On the main road",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Protected",
+       "say": "A main road that nobody can push to directly."
+      },
+      {
+       "at": 1,
+       "card": "One change",
+       "say": "Every change comes as a request."
+      },
+      {
+       "at": 2,
+       "card": "Green",
+       "say": "A machine checks it."
+      },
+      {
+       "at": 3,
+       "card": "Yes",
+       "say": "A person says yes."
+      },
+      {
+       "at": 4,
+       "card": "One change",
+       "say": "Only then it may go in."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "You are the boss of the repo. May you go around the rule?",
+     "options": [
+      "Yes, I am the boss",
+      "No, it is for everybody"
+     ],
+     "right": 1,
+     "yes": "Yes. Bosses make mistakes on tired evenings too.",
+     "no": "And at eleven at night?"
+    }
+   }
+  ]
+ }
+}

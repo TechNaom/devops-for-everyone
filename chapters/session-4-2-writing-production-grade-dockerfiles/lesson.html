@@ -213,6 +213,10 @@ simulate_build(instructions)
   <div class="subtopic" id="multi-stage-builds">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Multi-Stage Builds</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Cook in the big kitchen, serve on a small plate", "stops": [{"art": "box", "name": "A big kitchen", "col": 0, "lane": 0}, {"art": "gear", "name": "Build", "col": 1, "lane": 0}, {"art": "star", "name": "Take only the app", "col": 2, "lane": 0}, {"art": "page", "name": "A small plate", "col": 3, "lane": 0}, {"art": "yes", "name": "Off it goes", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "900 MB", "say": "To build it you need many tools."}, {"at": 1, "card": "The finished app", "say": "There the app gets built."}, {"at": 2, "card": "The finished app", "say": "You take out only the finished app ..."}, {"at": 3, "card": "90 MB", "say": "... and put it into a small, empty box."}, {"at": 4, "card": "90 MB", "say": "Small, quick, and with fewer places to attack."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "What goes first into the Dockerfile?", "options": ["What rarely changes", "What changes every day"], "right": 0, "yes": "Yes. Then the early layers can be used again.", "no": "Then everything after it is built again, every day."}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A Dockerfile isn't limited to one <code>FROM</code> line.
@@ -302,6 +306,9 @@ COPY --from=builder /app/dist ./dist</code></pre>
   <div class="subtopic" id="image-size-discipline">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Image-Size Discipline</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You delete a big file in a later line. Is the image smaller now?", "options": ["Yes", "No, it is still in the layer below"], "right": 1, "yes": "Yes. Delete it in the same line.", "no": "Layers lie one on another, like paper."}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Smaller images matter for reasons beyond "less disk space used." A
@@ -517,6 +524,17 @@ CMD ["node", "dist/index.js"]</code></pre>
     Rewrite a Bloated Dockerfile exercise puts everything in this chapter to
     work against a real, buildable TypeScript service.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.docker.com/build/building/best-practices/">Building best practices</a> <span>Docker</span><br>The rules for a good Dockerfile.</li>
+    <li><a href="https://docs.docker.com/build/building/multi-stage/">Multi-stage builds</a> <span>Docker</span><br>The big kitchen and the small plate.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

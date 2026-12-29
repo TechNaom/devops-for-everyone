@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-4-5-container-registries/lesson.html",
+ "after": {
+  "promotion-pipelines": [
+   {
+    "flow": {
+     "title": "The same box climbs the stairs",
+     "stops": [
+      {
+       "art": "box",
+       "name": "Box a91f",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "Trial house",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "Tests",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "A new label",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "To the customers",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "a91f",
+       "say": "A box, with a number that nobody can change."
+      },
+      {
+       "at": 1,
+       "card": "a91f",
+       "say": "First into the trial house."
+      },
+      {
+       "at": 2,
+       "card": "a91f: good",
+       "say": "There it is tested."
+      },
+      {
+       "at": 3,
+       "card": "a91f: live",
+       "say": "It gets a new label. The box stays the same!"
+      },
+      {
+       "at": 4,
+       "card": "a91f",
+       "say": "And so it goes to the customers."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "You always use the label \"latest\". What is in it tomorrow?",
+     "options": [
+      "The same as today",
+      "Nobody knows"
+     ],
+     "right": 1,
+     "yes": "Yes. Take a fixed number.",
+     "no": "Who put something new in last night?"
+    }
+   }
+  ],
+  "retention-policies": [
+   {
+    "pick": {
+     "q": "Ten thousand old boxes in the store. Do you delete all but the last one?",
+     "options": [
+      "Yes",
+      "No, keep some to go back to"
+     ],
+     "right": 1,
+     "yes": "Yes. And those that are still running!",
+     "no": "And if the last one is broken?"
+    }
+   }
+  ]
+ }
+}

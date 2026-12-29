@@ -61,6 +61,10 @@
   <div class="subtopic" id="works-on-my-machine">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. "Works on My Machine" Is a Real, Expensive Failure Mode</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "A box that runs everywhere", "stops": [{"art": "computer", "name": "Your computer", "col": 0, "lane": 0}, {"art": "no", "name": "The other one", "col": 1, "lane": 0}, {"art": "box", "name": "Into a box", "col": 2, "lane": 0}, {"art": "house", "name": "Any computer", "col": 3, "lane": 0}, {"art": "yes", "name": "It runs", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "It runs!", "say": "It runs on your computer."}, {"at": 1, "card": "It doesn't", "say": "Not on the other one. There it has a different Python."}, {"at": 2, "card": "App + all it needs", "say": "So pack the app together with everything it needs."}, {"at": 3, "card": "The same box", "say": "The box goes to any computer."}, {"at": 4, "card": "Everywhere the same", "say": "And it runs the same everywhere."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Image and container: which one is the recipe, and which one the cake?", "options": ["The image is the recipe", "The container is the recipe"], "right": 0, "yes": "Yes. From one recipe you can bake many cakes.", "no": "Which one do you make from the other?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Every developer has said it, and every developer has been on the
@@ -233,6 +237,9 @@ NSpid:  48901	1
   <div class="subtopic" id="containers-vs-vms">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Containers vs. VMs &mdash; the Comparison, Done Honestly</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "A house for each family, or flats in one house. What is a container?", "options": ["A house", "A flat"], "right": 1, "yes": "Yes. All of them share the ground: the kernel.", "no": "It shares something with the neighbours."}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A <strong>virtual machine</strong> works at a fundamentally different
@@ -464,6 +471,17 @@ version `GLIBC_2.29' not found (required by _pricing_native.cpython-3x-x86_64-li
     Inspect Process Isolation exercise puts this chapter's namespaces
     intuition to work against a real container you build and run yourself.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.docker.com/learn/content/what-is-a-container/">What is a container?</a> <span>Docker</span><br>Images and containers, from the makers.</li>
+    <li><a href="https://man7.org/linux/man-pages/man7/namespaces.7.html">namespaces: what makes a container</a> <span>Linux man-pages</span><br>What is really behind it.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

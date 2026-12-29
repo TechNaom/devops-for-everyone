@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-9-1-cloud-architecture-fundamentals/lesson.html",
+ "after": {
+  "iam": [
+   {
+    "flow": {
+     "title": "Who may do what?",
+     "stops": [
+      {
+       "art": "robot",
+       "name": "The app",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Its role",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "The rules",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "The store",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Delete",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Read a file",
+       "say": "The app wants to read a file."
+      },
+      {
+       "at": 1,
+       "card": "shop-reader",
+       "say": "It has a role, no password."
+      },
+      {
+       "at": 2,
+       "card": "May read: yes",
+       "say": "The rules say: this role may read here."
+      },
+      {
+       "at": 3,
+       "card": "The file",
+       "say": "So it gets the file."
+      },
+      {
+       "at": 4,
+       "card": "Not allowed",
+       "say": "Delete? That is nowhere in the rules. So no."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "\"May do everything\" is the quickest rule. And the best?",
+     "options": [
+      "Yes",
+      "No, only what it needs"
+     ],
+     "right": 1,
+     "yes": "Yes. Then a mistake can do little harm.",
+     "no": "And if somebody steals this role?"
+    }
+   }
+  ],
+  "network": [
+   {
+    "pick": {
+     "q": "Where does the database belong?",
+     "options": [
+      "Where everybody from the internet can reach it",
+      "In the inner room"
+     ],
+     "right": 1,
+     "yes": "Yes. Only the app may go in there.",
+     "no": "Who has to talk to it?"
+    }
+   }
+  ]
+ }
+}

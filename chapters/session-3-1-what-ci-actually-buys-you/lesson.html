@@ -133,6 +133,9 @@ Has the practice, tooling doesn't matter:
   <div class="subtopic" id="testing-pyramid">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The Testing Pyramid</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Which kind of test do you want the most of?", "options": ["Small, quick ones", "Big ones that click through everything"], "right": 0, "yes": "Yes. Many small ones at the bottom, a few big ones on top.", "no": "How long do a thousand of them take?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Mike Cohn's testing pyramid, from <em>Succeeding with Agile</em>
@@ -222,6 +225,10 @@ Has the practice, tooling doesn't matter:
   <div class="subtopic" id="fast-feedback">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Fast Feedback Is the Actual Product</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "How early do you hear about it?", "stops": [{"art": "person", "name": "A mistake", "col": 0, "lane": 0}, {"art": "clock", "name": "After 5 minutes", "col": 1, "lane": 0}, {"art": "mail", "name": "After 5 days", "col": 2, "lane": 0}, {"art": "no", "name": "At the customer", "col": 3, "lane": 0}, {"art": "yes", "name": "So: every day", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "One line", "say": "You write a line with a mistake."}, {"at": 1, "card": "\"Line 12\"", "say": "If the machine tells you at once, you still know what you did."}, {"at": 2, "card": "\"Something...\"", "say": "If it tells you after five days, you have to begin from the start."}, {"at": 3, "card": "\"It is broken!\"", "say": "The most expensive one is when the customer tells you."}, {"at": 4, "card": "Small + quick", "say": "So put it together every day, in small pieces."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Your tests take two hours. What do people do?", "options": ["Wait", "Look at them no more"], "right": 1, "yes": "Yes. Quick tests first, slow ones later.", "no": "Would you wait two hours for each line?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Here's the reframe this chapter is built around: the product of a CI
@@ -409,6 +416,17 @@ run_fail_fast(stages)
     "Fill the Missing Layer" exercise puts the pyramid into practice on a
     real, runnable Python codebase.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://martinfowler.com/articles/continuousIntegration.html">Continuous Integration</a> <span>Martin Fowler</span><br>The well-known text about it.</li>
+    <li><a href="https://martinfowler.com/articles/practical-test-pyramid.html">The Practical Test Pyramid</a> <span>Ham Vocke</span><br>Many small tests, few big ones.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

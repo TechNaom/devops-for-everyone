@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-13-5-mock-technical-and-system-design-interviews/lesson.html",
+ "after": {
+  "system-design-structure": [
+   {
+    "flow": {
+     "title": "The big question in the interview",
+     "stops": [
+      {
+       "art": "question",
+       "name": "The task",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Ask first",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "map",
+       "name": "The big picture",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "One part deep",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "coin",
+       "name": "What do you give up?",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "A help AI",
+       "say": "\"Build an AI for help tickets.\""
+      },
+      {
+       "at": 1,
+       "card": "How many? Private?",
+       "say": "Don't draw yet! How many a day? Is it private?"
+      },
+      {
+       "at": 2,
+       "card": "5 boxes",
+       "say": "Then five boxes, not fifty."
+      },
+      {
+       "at": 3,
+       "card": "The gate",
+       "say": "Go deep into one part that is difficult."
+      },
+      {
+       "at": 4,
+       "card": "Slower, but safe",
+       "say": "And say what your way costs."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "You don't know something. What do you say?",
+     "options": [
+      "Something that sounds good",
+      "\"I don't know. This is how I would find out.\""
+     ],
+     "right": 1,
+     "yes": "Yes. They look at how you think.",
+     "no": "And if they ask on?"
+    }
+   }
+  ],
+  "behavioral": [
+   {
+    "pick": {
+     "q": "\"Tell us about a failure.\" What do you tell?",
+     "options": [
+      "\"I have none\"",
+      "What happened, what I did, what is different now"
+     ],
+     "right": 1,
+     "yes": "Yes. The last part counts the most.",
+     "no": "Would you believe that?"
+    }
+   }
+  ]
+ }
+}

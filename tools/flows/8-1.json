@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-8-1-cd-vs-ci/lesson.html",
+ "after": {
+  "delivery-vs-deployment": [
+   {
+    "flow": {
+     "title": "Who opens the last door?",
+     "stops": [
+      {
+       "art": "person",
+       "name": "A change",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "CI",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "Ready to go",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "One click",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Live",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Price: 12",
+       "say": "You change something."
+      },
+      {
+       "at": 1,
+       "card": "Tests green",
+       "say": "CI checks it. Here its work ends."
+      },
+      {
+       "at": 2,
+       "card": "Package 41",
+       "say": "Continuous delivery: the package is ready at any time."
+      },
+      {
+       "at": 3,
+       "card": "Yes, now",
+       "say": "A person says: now."
+      },
+      {
+       "at": 4,
+       "card": "Package 41",
+       "say": "With continuous deployment nobody clicks. It goes by itself."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "A bank wants a person to say yes before each release. Which one is it?",
+     "options": [
+      "Delivery",
+      "Deployment"
+     ],
+     "right": 0,
+     "yes": "Yes. Always ready, but a person opens the door.",
+     "no": "Does it go by itself?"
+    }
+   }
+  ],
+  "why-matters-ai": [
+   {
+    "pick": {
+     "q": "The code is the same, only the model is new. Is that a release?",
+     "options": [
+      "No",
+      "Yes"
+     ],
+     "right": 1,
+     "yes": "Yes. The customers get other answers.",
+     "no": "Do the customers notice something?"
+    }
+   }
+  ]
+ }
+}

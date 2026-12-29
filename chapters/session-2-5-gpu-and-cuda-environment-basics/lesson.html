@@ -65,6 +65,9 @@
   <div class="subtopic" id="gpu-mental-model">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. A GPU Is Not Just a Faster CPU</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "One professor, or a thousand pupils: who works out a million small sums faster?", "options": ["The professor", "The pupils"], "right": 1, "yes": "Yes. That is the card. For one difficult task you need the professor.", "no": "All one after another?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A GPU is not a peripheral the CPU merely talks to, the way a disk or a
@@ -230,6 +233,10 @@ Processes:
   <div class="subtopic" id="version-alignment">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. The Version-Alignment Problem, and the Silent Fallback</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Four layers have to fit together", "stops": [{"art": "computer", "name": "The card", "col": 0, "lane": 0}, {"art": "gear", "name": "The driver", "col": 1, "lane": 0}, {"art": "box", "name": "CUDA", "col": 2, "lane": 0}, {"art": "star", "name": "PyTorch", "col": 3, "lane": 0}, {"art": "robot", "name": "Your model", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "GPU", "say": "At the bottom is the card."}, {"at": 1, "card": "Version 5xx", "say": "On top of it the driver. It decides what is possible."}, {"at": 2, "card": "Version 12", "say": "Then CUDA. It must not be newer than the driver allows."}, {"at": 3, "card": "for CUDA 12", "say": "Then PyTorch, made for exactly this CUDA."}, {"at": 4, "card": "It runs", "say": "Only when all of them fit does it run."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "\"CUDA not available.\" Where do you begin?", "options": ["At the bottom: does nvidia-smi work?", "Install everything again"], "right": 0, "yes": "Yes. From the bottom to the top.", "no": "Do you know then what it was?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       When the driver/CUDA/framework stack is misaligned, there are really
@@ -425,6 +432,17 @@ Silent fallback (quiet, ships to production):
     Health Checker exercise makes reading <code>nvidia-smi</code> output a
     scripted skill instead of something you eyeball.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.nvidia.com/deploy/cuda-compatibility/">CUDA Compatibility</a> <span>NVIDIA</span><br>Which versions fit together.</li>
+    <li><a href="https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/index.html">NVIDIA Container Toolkit</a> <span>NVIDIA</span><br>A card inside a container.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

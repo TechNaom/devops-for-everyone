@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-6-1-cluster-networking-and-the-cni/lesson.html",
+ "after": {
+  "networkpolicy-dns": [
+   {
+    "flow": {
+     "title": "Who may talk to whom?",
+     "stops": [
+      {
+       "art": "box",
+       "name": "The shop",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "The database",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "A rule",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "A stranger",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "And the names?",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Any door is open",
+       "say": "At first every box may talk to every other one."
+      },
+      {
+       "at": 1,
+       "card": "Too many visitors",
+       "say": "To the database as well!"
+      },
+      {
+       "at": 2,
+       "card": "Only the shop",
+       "say": "A NetworkPolicy says: only the shop may come in."
+      },
+      {
+       "at": 3,
+       "card": "Stay outside",
+       "say": "All the others stay outside."
+      },
+      {
+       "at": 4,
+       "card": "DNS allowed",
+       "say": "Don't forget: the boxes must still be allowed to ask for names!"
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "You wrote a rule, and nothing changes. What could it be?",
+     "options": [
+      "The network plugin can't do it",
+      "The rule needs time to rest"
+     ],
+     "right": 0,
+     "yes": "Yes. A rule needs somebody who enforces it.",
+     "no": "Who does the work of the rule?"
+    }
+   }
+  ],
+  "flat-network": [
+   {
+    "pick": {
+     "q": "In Kubernetes, does each box have its own address?",
+     "options": [
+      "Yes",
+      "No, all share one"
+     ],
+     "right": 0,
+     "yes": "Yes. Each pod can be reached directly.",
+     "no": "Then who would be meant?"
+    }
+   }
+  ]
+ }
+}

@@ -62,6 +62,10 @@
   <div class="subtopic" id="why-not-baked-in">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Why Configuration Doesn't Belong in the Image</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "One box, two houses", "stops": [{"art": "box", "name": "The same box", "col": 0, "lane": 0}, {"art": "page", "name": "Settings: trial", "col": 1, "lane": 0}, {"art": "house", "name": "Trial house", "col": 2, "lane": 0}, {"art": "lock", "name": "Settings: live", "col": 3, "lane": 0}, {"art": "yes", "name": "Live house", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "a91f", "say": "One box."}, {"at": 1, "card": "Test database", "say": "In the trial house you give it these settings."}, {"at": 2, "card": "a91f", "say": "It works with the test database."}, {"at": 3, "card": "Real database", "say": "In the live house it gets others, and the secrets separately."}, {"at": 4, "card": "a91f", "say": "The box was never changed."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "A Secret in Kubernetes: is it locked away?", "options": ["Yes, encrypted", "Not by itself, it is only written differently"], "right": 1, "yes": "Yes. base64 is no lock. You have to switch that on extra.", "no": "Anybody can turn base64 back."}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Go back to Week 4's build-once-deploy-many principle for a second. The
@@ -131,6 +135,9 @@
   <div class="subtopic" id="configmaps">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. ConfigMaps</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You change a setting. Does the running box know it?", "options": ["Always at once", "Often only after a new start"], "right": 1, "yes": "Yes, if it reads them at the start.", "no": "When did it read them?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A <strong>ConfigMap</strong> is a Kubernetes API object that holds
@@ -497,6 +504,17 @@ spec:
     the Miswired Secret exercise puts this chapter's exact diagnostic
     process to work against a real, misconfigured Deployment.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kubernetes.io/docs/concepts/configuration/configmap/">ConfigMaps</a> <span>Kubernetes</span><br>Settings outside the box.</li>
+    <li><a href="https://kubernetes.io/docs/concepts/configuration/secret/">Secrets</a> <span>Kubernetes</span><br>Also: how to protect them really.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

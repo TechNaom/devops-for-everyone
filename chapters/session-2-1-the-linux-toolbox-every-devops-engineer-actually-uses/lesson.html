@@ -64,6 +64,10 @@
   <div class="subtopic" id="processes">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Processes</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Who is eating up the computer?", "stops": [{"art": "computer", "name": "It is slow", "col": 0, "lane": 0}, {"art": "gear", "name": "top", "col": 1, "lane": 0}, {"art": "star", "name": "Number 4127", "col": 2, "lane": 0}, {"art": "mail", "name": "kill 4127", "col": 3, "lane": 0}, {"art": "yes", "name": "It is quick again", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Help!", "say": "The server is slow."}, {"at": 1, "card": "Who uses most?", "say": "top shows who works how much."}, {"at": 2, "card": "backup: 98 %", "say": "There: backup, with the number 4127."}, {"at": 3, "card": "Please stop", "say": "kill asks kindly: please stop."}, {"at": 4, "card": "Done", "say": "Quick again. And now ask why it started."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "kill or kill -9: what do you try first?", "options": ["kill", "kill -9"], "right": 0, "yes": "Yes. First ask kindly, so that it can tidy up.", "no": "-9 pulls the plug. What about its open files?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A <strong>process</strong> is a running instance of a program &mdash;
@@ -256,6 +260,9 @@ WantedBy=multi-user.target</code></pre>
   <div class="subtopic" id="file-permissions">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. File Permissions</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "chmod 777: everybody may do everything. A good way to make an error go away?", "options": ["Yes, quick", "No, now the door is wide open"], "right": 1, "yes": "Yes. Find out who really needs it.", "no": "Really everybody?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Every file and directory has an <strong>owner</strong> (a user) and a
@@ -499,6 +506,17 @@ User=invoicesvc</code></pre>
     Debug the Broken Unit File exercise puts everything in this chapter to
     work against a real, misconfigured systemd service.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://man7.org/linux/man-pages/man1/kill.1.html">kill, the original guide</a> <span>Linux man-pages</span><br>What kill really sends.</li>
+    <li><a href="https://man7.org/linux/man-pages/man1/chmod.1.html">chmod, the original guide</a> <span>Linux man-pages</span><br>What the numbers mean.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

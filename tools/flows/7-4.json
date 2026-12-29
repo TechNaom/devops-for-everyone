@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-7-4-state-management-at-scale/lesson.html",
+ "after": {
+  "remote-state-and-locking": [
+   {
+    "flow": {
+     "title": "One book, one pen",
+     "stops": [
+      {
+       "art": "person",
+       "name": "Asha",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "Take the lock",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Ravi",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "The state",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "The lock is free",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "apply",
+       "say": "Asha wants to build something."
+      },
+      {
+       "at": 1,
+       "card": "Asha",
+       "say": "She takes the lock. Now only she may write."
+      },
+      {
+       "at": 2,
+       "card": "Please wait",
+       "say": "Ravi wants it at the same time. He has to wait."
+      },
+      {
+       "at": 3,
+       "card": "Written",
+       "say": "Asha writes it down."
+      },
+      {
+       "at": 4,
+       "card": "Ravi's turn",
+       "say": "And then it is Ravi's turn. Nothing gets lost."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Where does the state file belong?",
+     "options": [
+      "On my laptop",
+      "In a safe place for the whole team"
+     ],
+     "right": 1,
+     "yes": "Yes. And not in Git: there can be passwords in it.",
+     "no": "And when your laptop is in the river?"
+    }
+   }
+  ],
+  "multi-environment-strategy": [
+   {
+    "pick": {
+     "q": "Trial and live share one state file. What is the danger?",
+     "options": [
+      "None",
+      "A mistake in trial hits live"
+     ],
+     "right": 1,
+     "yes": "Yes. Separate them.",
+     "no": "How far can a mistake run?"
+    }
+   }
+  ]
+ }
+}

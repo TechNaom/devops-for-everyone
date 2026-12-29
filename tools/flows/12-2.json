@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-12-2-rag-and-agent-infrastructure-at-scale/lesson.html",
+ "after": {
+  "rag-operational-discipline": [
+   {
+    "flow": {
+     "title": "Is the library still fresh?",
+     "stops": [
+      {
+       "art": "book",
+       "name": "New price list",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "Read it in",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "It stood still",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "Old answers",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "Measure the age",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "From 1 May",
+       "say": "There is a new price list."
+      },
+      {
+       "at": 1,
+       "card": "Did it work?",
+       "say": "A job should read it in every night."
+      },
+      {
+       "at": 2,
+       "card": "For 11 days",
+       "say": "It had been standing still for eleven days! Nobody noticed."
+      },
+      {
+       "at": 3,
+       "card": "The old price",
+       "say": "The AI answers kindly, with the old price."
+      },
+      {
+       "at": 4,
+       "card": "Older than 1 day?",
+       "say": "So measure how old the library is, and ring the bell."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The job reports no errors. Is the library fresh?",
+     "options": [
+      "Yes",
+      "Not for sure, perhaps it never started"
+     ],
+     "right": 1,
+     "yes": "Yes. Measure the age, not only the errors.",
+     "no": "Who reports an error if nobody runs?"
+    }
+   }
+  ],
+  "agent-infrastructure": [
+   {
+    "pick": {
+     "q": "An agent runs in a circle and calls the model all night. What do you need?",
+     "options": [
+      "A limit for steps and money",
+      "A good night"
+     ],
+     "right": 0,
+     "yes": "Yes. And the limit is outside the agent.",
+     "no": "Who stops it?"
+    }
+   }
+  ]
+ }
+}

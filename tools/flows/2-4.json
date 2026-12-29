@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-2-4-python-for-ops/lesson.html",
+ "after": {
+  "building-a-cli-with-argparse": [
+   {
+    "flow": {
+     "title": "A small tool of your own",
+     "stops": [
+      {
+       "art": "person",
+       "name": "You type",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "argparse",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Does it make sense?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "It works",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "A number at the end",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "--days 7",
+       "say": "You type: clean --days 7."
+      },
+      {
+       "at": 1,
+       "card": "days = 7",
+       "say": "argparse reads it and makes a number out of it."
+      },
+      {
+       "at": 2,
+       "card": "7 is fine",
+       "say": "Is it a sensible number? With a letter it would say so kindly."
+      },
+      {
+       "at": 3,
+       "card": "12 old files",
+       "say": "The tool finds twelve old files."
+      },
+      {
+       "at": 4,
+       "card": "0 = good",
+       "say": "At the end it says 0. Then the next program knows: all is well."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Your tool failed, but gives back 0. What does the next program think?",
+     "options": [
+      "All good",
+      "Something is wrong"
+     ],
+     "right": 0,
+     "yes": "Yes, sadly. So give back another number.",
+     "no": "0 means: all is well."
+    }
+   }
+  ],
+  "why-python-earns-a-seat": [
+   {
+    "pick": {
+     "q": "Three commands, one after another. Bash or Python?",
+     "options": [
+      "Bash",
+      "Python"
+     ],
+     "right": 0,
+     "yes": "Yes. As soon as it gets lists and many ifs, take Python.",
+     "no": "For three lines a whole program?"
+    }
+   }
+  ]
+ }
+}

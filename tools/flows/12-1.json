@@ -1,0 +1,131 @@
+{
+ "page": "chapters/session-12-1-the-model-lifecycle-end-to-end/lesson.html",
+ "after": {
+  "registry-lineage-policy": [
+   {
+    "flow": {
+     "title": "The life of a model",
+     "stops": [
+      {
+       "art": "bulb",
+       "name": "A trial",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "Into the registry",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "The gate",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "Live",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "Back",
+       "col": 3,
+       "lane": 1
+      },
+      {
+       "art": "box",
+       "name": "Retired",
+       "col": 2,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       4,
+       5
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Model 9",
+       "say": "A model is born in a trial."
+      },
+      {
+       "at": 1,
+       "card": "Data, code, points",
+       "say": "It gets a page: data, code and points."
+      },
+      {
+       "at": 2,
+       "card": "Better than 8?",
+       "say": "Is it better than the old one?"
+      },
+      {
+       "at": 3,
+       "card": "Model 9",
+       "say": "Then it goes live."
+      },
+      {
+       "at": 4,
+       "card": "Model 8",
+       "say": "Trouble? One click back to 8. It is still there."
+      },
+      {
+       "at": 5,
+       "card": "Model 8",
+       "say": "And some day the old one may rest."
+      }
+     ],
+     "tall": true
+    }
+   },
+   {
+    "pick": {
+     "q": "The new model is bad. Where is the old one?",
+     "options": [
+      "Somewhere on a laptop",
+      "In the registry, ready"
+     ],
+     "right": 1,
+     "yes": "Yes. Otherwise going back takes hours.",
+     "no": "Whose laptop?"
+    }
+   }
+  ],
+  "notebook-isnt-infra": [
+   {
+    "pick": {
+     "q": "In the notebook it runs. Can somebody else run it again tomorrow?",
+     "options": [
+      "Surely",
+      "Perhaps not"
+     ],
+     "right": 1,
+     "yes": "Yes. In which order were the cells run?",
+     "no": "On which computer, with which data?"
+    }
+   }
+  ]
+ }
+}

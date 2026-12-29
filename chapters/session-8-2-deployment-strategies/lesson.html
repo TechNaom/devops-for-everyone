@@ -57,6 +57,9 @@
   <div class="subtopic" id="rolling">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Rolling — Replace in Place, Gradually</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "While you change box by box, old and new run together. What must be right?", "options": ["Both understand the same database", "Both have the same colour"], "right": 0, "yes": "Yes. So change the database in small steps.", "no": "What do they share?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>What rolling actually does</h3>
     <p>
@@ -233,6 +236,10 @@ TEARDOWN:    blue released, green is now the only environment
   <div class="subtopic" id="canary">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Canary — Small Slice, Watch, Then Decide</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "First a few, then all", "stops": [{"art": "box", "name": "Version 2", "col": 0, "lane": 0}, {"art": "person", "name": "5 of 100", "col": 1, "lane": 0}, {"art": "photo", "name": "Look closely", "col": 2, "lane": 0}, {"art": "no", "name": "Back", "col": 2, "lane": 1}, {"art": "person", "name": "25 of 100", "col": 3, "lane": 0}, {"art": "house", "name": "Everybody", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5]], "steps": [{"at": 0, "card": "New", "say": "There is a new version."}, {"at": 1, "card": "5 %", "say": "Five of a hundred people get it."}, {"at": 2, "card": "Errors? Speed?", "say": "You look: more errors? Slower?"}, {"at": null, "card": "", "say": "If yes, all go back to the old one. Only five noticed it.", "lit": [2, 3]}, {"at": 4, "card": "25 %", "say": "All fine? Then a quarter."}, {"at": 5, "card": "100 %", "say": "And then all of them."}], "tall": true}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Two full houses, and you only turn the sign at the street. What is this?", "options": ["Blue-green", "Rolling"], "right": 0, "yes": "Yes. Quick to turn back, but you pay for two houses.", "no": "With rolling you change room by room."}</script></div>
+<!-- /moving pictures -->
 
     <h3>What canary actually does</h3>
     <p>
@@ -388,6 +395,17 @@ TEARDOWN:    blue released, green is now the only environment
     the exercise puts a real strategy simulation in your hands, no
     cluster or load balancer required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://martinfowler.com/bliki/BlueGreenDeployment.html">Blue Green Deployment</a> <span>Martin Fowler</span><br>Two houses, one sign.</li>
+    <li><a href="https://sre.google/workbook/canarying-releases/">Canarying Releases</a> <span>Google, SRE Workbook</span><br>First a few, then all.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

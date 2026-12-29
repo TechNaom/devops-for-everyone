@@ -172,6 +172,10 @@ provider "aws" {
   <div class="subtopic" id="core-workflow">
     <span class="subtopic-label">Sub-topic 2 of 5</span>
     <h2>2. The Core Workflow: init, plan, apply, destroy</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Look before you build", "stops": [{"art": "page", "name": "You write", "col": 0, "lane": 0}, {"art": "gear", "name": "terraform init", "col": 1, "lane": 0}, {"art": "photo", "name": "terraform plan", "col": 2, "lane": 0}, {"art": "question", "name": "Did you read it?", "col": 3, "lane": 0}, {"art": "yes", "name": "terraform apply", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "1 server", "say": "You write: I want one server."}, {"at": 1, "card": "Tools", "say": "init fetches the tools."}, {"at": 2, "card": "+ 1 to add", "say": "plan shows what would happen. Nothing is built yet!"}, {"at": 3, "card": "+ 1 to add", "say": "Read it. Does it say \"destroy\" somewhere? Then stop!"}, {"at": 4, "card": "1 server", "say": "Only now is it built."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The plan says: 1 to add, 4 to destroy. You wanted one new server. What do you do?", "options": ["apply", "Stop and read"], "right": 1, "yes": "Yes. The plan just saved you.", "no": "What are these four?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Four commands cover almost everything you do day to day with a
@@ -285,6 +289,9 @@ Plan: 1 to add, 0 to change, 0 to destroy.</code></pre>
   <div class="subtopic" id="state-file">
     <span class="subtopic-label">Sub-topic 3 of 5</span>
     <h2>3. The State File</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "What is the state file?", "options": ["A backup", "The memory of what Terraform has built"], "right": 1, "yes": "Yes. If it is lost, it does not know its own work any more.", "no": "How does it know that the server is its own?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Everything in the previous section quietly depended on one thing:
@@ -559,6 +566,17 @@ output "instance_public_ip" {
     the Missing Argument exercise puts this chapter's exact diagnostic
     process to work against a real, buggy GPU-instance configuration.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://developer.hashicorp.com/terraform/cli/commands/plan">terraform plan</a> <span>HashiCorp</span><br>How to read the plan.</li>
+    <li><a href="https://developer.hashicorp.com/terraform/language/state">Terraform: State</a> <span>HashiCorp</span><br>What the memory is for.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

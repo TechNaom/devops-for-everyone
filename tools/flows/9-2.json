@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-9-2-landing-zones-and-account-structure/lesson.html",
+ "after": {
+  "why-not-one-account": [
+   {
+    "flow": {
+     "title": "One big room, or several?",
+     "stops": [
+      {
+       "art": "house",
+       "name": "One account",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "A mistake",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "Trial",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "Live",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "A fence for all",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "All together",
+       "say": "Everything is in one account."
+      },
+      {
+       "at": 1,
+       "card": "Delete all",
+       "say": "Somebody deletes the trial things, and hits the live ones."
+      },
+      {
+       "at": 2,
+       "card": "Own account",
+       "say": "So trial gets a house of its own."
+      },
+      {
+       "at": 3,
+       "card": "Own account",
+       "say": "And live as well."
+      },
+      {
+       "at": 4,
+       "card": "No open doors",
+       "say": "Above them there are rules that nobody can go around."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "A new team starts. How long should it wait for its account?",
+     "options": [
+      "Three weeks",
+      "A few minutes, by itself"
+     ],
+     "right": 1,
+     "yes": "Yes. That is what the landing zone is for.",
+     "no": "What do they do for three weeks?"
+    }
+   }
+  ],
+  "why-matters-ai": [
+   {
+    "pick": {
+     "q": "A team trains with the cards of your live shop's quota. What can happen?",
+     "options": [
+      "Nothing",
+      "The shop gets none any more"
+     ],
+     "right": 1,
+     "yes": "Yes. Separate accounts have separate quotas.",
+     "no": "How many are left for the shop?"
+    }
+   }
+  ]
+ }
+}

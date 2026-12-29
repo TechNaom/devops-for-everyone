@@ -141,6 +141,10 @@
   <div class="subtopic" id="rag-operational-discipline">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. RAG-Specific Operational Discipline</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Is the library still fresh?", "stops": [{"art": "book", "name": "New price list", "col": 0, "lane": 0}, {"art": "gear", "name": "Read it in", "col": 1, "lane": 0}, {"art": "no", "name": "It stood still", "col": 2, "lane": 0}, {"art": "robot", "name": "Old answers", "col": 3, "lane": 0}, {"art": "clock", "name": "Measure the age", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "From 1 May", "say": "There is a new price list."}, {"at": 1, "card": "Did it work?", "say": "A job should read it in every night."}, {"at": 2, "card": "For 11 days", "say": "It had been standing still for eleven days! Nobody noticed."}, {"at": 3, "card": "The old price", "say": "The AI answers kindly, with the old price."}, {"at": 4, "card": "Older than 1 day?", "say": "So measure how old the library is, and ring the bell."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The job reports no errors. Is the library fresh?", "options": ["Yes", "Not for sure, perhaps it never started"], "right": 1, "yes": "Yes. Measure the age, not only the errors.", "no": "Who reports an error if nobody runs?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>Reindexing pipelines and freshness monitoring</h3>
     <p>
@@ -294,6 +298,9 @@
   <div class="subtopic" id="agent-infrastructure">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Agent Infrastructure — Bounding What the Model Is Allowed to Do</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "An agent runs in a circle and calls the model all night. What do you need?", "options": ["A limit for steps and money", "A good night"], "right": 0, "yes": "Yes. And the limit is outside the agent.", "no": "Who stops it?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>The same infra-layer principle, now applied to reliability and cost</h3>
     <p>
@@ -423,6 +430,17 @@
     the exercise puts a real RAG pipeline health check in your hands, no
     live vector database required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2309.15217">Ragas: Automated Evaluation of Retrieval Augmented Generation</a> <span>Es and others, 2023</span><br>How to measure a RAG.</li>
+    <li><a href="https://arxiv.org/abs/2406.13352">AgentDojo: testing attacks on agents and defences</a> <span>Debenedetti and others, 2024</span><br>What agents need protection from.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

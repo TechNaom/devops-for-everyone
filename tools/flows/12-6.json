@@ -1,0 +1,101 @@
+{
+ "page": "chapters/session-12-6-week-12-lab-mini-build-day/lesson.html",
+ "after": {
+  "the-build": [
+   {
+    "flow": {
+     "title": "What you build today",
+     "stops": [
+      {
+       "art": "book",
+       "name": "Who used cards?",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "Team and service",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "coin",
+       "name": "The budget",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Without a name",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "The report",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "All the lines",
+       "say": "A list from a shared cluster."
+      },
+      {
+       "at": 1,
+       "card": "A: chat, search",
+       "say": "You add up for each team, and each service."
+      },
+      {
+       "at": 2,
+       "card": "A: 120 of 100",
+       "say": "Who is over it?"
+      },
+      {
+       "at": 3,
+       "card": "How much?",
+       "say": "And how much belongs to nobody?"
+      },
+      {
+       "at": 4,
+       "card": "For everybody",
+       "say": "One page that everybody understands."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Team A is over the budget. What do you say first?",
+     "options": [
+      "\"Switch it off!\"",
+      "\"This service costs the most. Shall we look?\""
+     ],
+     "right": 1,
+     "yes": "Yes. A number should begin a talk.",
+     "no": "What would they do with it?"
+    }
+   }
+  ]
+ }
+}

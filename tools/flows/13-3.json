@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-13-3-capstone-build-day-i/lesson.html",
+ "after": {
+  "m2-reference-build": [
+   {
+    "flow": {
+     "title": "An agent on a leash",
+     "stops": [
+      {
+       "art": "person",
+       "name": "A ticket",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "The agent",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "On the list?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "At most 6 steps",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "The answer",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Where is my parcel?",
+       "say": "A customer asks."
+      },
+      {
+       "at": 1,
+       "card": "I need a tool",
+       "say": "The agent wants to use a tool."
+      },
+      {
+       "at": 2,
+       "card": "parcel: yes",
+       "say": "Is it on the list? Yes."
+      },
+      {
+       "at": 3,
+       "card": "Step 2",
+       "say": "And it may take only six steps."
+      },
+      {
+       "at": 4,
+       "card": "Tomorrow",
+       "say": "The customer gets the answer. All else goes to a person."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The agent doesn't know what to do. What is best?",
+     "options": [
+      "Go on trying",
+      "Give it to a person"
+     ],
+     "right": 1,
+     "yes": "Yes. With everything it knows so far.",
+     "no": "How long should the customer wait?"
+    }
+   }
+  ],
+  "skipped-gitops": [
+   {
+    "pick": {
+     "q": "\"We'll set it up by hand, there is no time.\" What happens on the last day?",
+     "options": [
+      "All goes well",
+      "Nobody can build it again"
+     ],
+     "right": 1,
+     "yes": "Yes. The short way was the long one.",
+     "no": "Who still knows what was clicked?"
+    }
+   }
+  ]
+ }
+}

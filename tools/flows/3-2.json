@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-3-2-designing-a-build-pipeline/lesson.html",
+ "after": {
+  "artifact-management": [
+   {
+    "flow": {
+     "title": "Pack once, use it everywhere",
+     "stops": [
+      {
+       "art": "page",
+       "name": "The code",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "Pack it once",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "Test it",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "A trial house",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "The customer",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Version 41",
+       "say": "From this code ..."
+      },
+      {
+       "at": 1,
+       "card": "Package 41",
+       "say": "... you build one package. Only once!"
+      },
+      {
+       "at": 2,
+       "card": "Package 41",
+       "say": "You test this package."
+      },
+      {
+       "at": 3,
+       "card": "Package 41",
+       "say": "The same one goes into the trial house."
+      },
+      {
+       "at": 4,
+       "card": "Package 41",
+       "say": "And exactly the same to the customer. What you tested is what they get."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "You pack it new for the customer. What can happen?",
+     "options": [
+      "Nothing, same code",
+      "It is no longer what you tested"
+     ],
+     "right": 1,
+     "yes": "Yes. One ingredient can be newer.",
+     "no": "Were all the ingredients the same too?"
+    }
+   }
+  ],
+  "caching": [
+   {
+    "pick": {
+     "q": "The list of ingredients did not change. Do you fetch everything again?",
+     "options": [
+      "Yes",
+      "No, take the ones from yesterday"
+     ],
+     "right": 1,
+     "yes": "Yes. But when the list changes, fetch it new.",
+     "no": "Do you go shopping although the fridge is full?"
+    }
+   }
+  ]
+ }
+}

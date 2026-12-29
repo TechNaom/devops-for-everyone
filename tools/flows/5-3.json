@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-5-3-configmaps-secrets-and-configuration-management/lesson.html",
+ "after": {
+  "why-not-baked-in": [
+   {
+    "flow": {
+     "title": "One box, two houses",
+     "stops": [
+      {
+       "art": "box",
+       "name": "The same box",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "page",
+       "name": "Settings: trial",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "Trial house",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "Settings: live",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Live house",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "a91f",
+       "say": "One box."
+      },
+      {
+       "at": 1,
+       "card": "Test database",
+       "say": "In the trial house you give it these settings."
+      },
+      {
+       "at": 2,
+       "card": "a91f",
+       "say": "It works with the test database."
+      },
+      {
+       "at": 3,
+       "card": "Real database",
+       "say": "In the live house it gets others, and the secrets separately."
+      },
+      {
+       "at": 4,
+       "card": "a91f",
+       "say": "The box was never changed."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "A Secret in Kubernetes: is it locked away?",
+     "options": [
+      "Yes, encrypted",
+      "Not by itself, it is only written differently"
+     ],
+     "right": 1,
+     "yes": "Yes. base64 is no lock. You have to switch that on extra.",
+     "no": "Anybody can turn base64 back."
+    }
+   }
+  ],
+  "configmaps": [
+   {
+    "pick": {
+     "q": "You change a setting. Does the running box know it?",
+     "options": [
+      "Always at once",
+      "Often only after a new start"
+     ],
+     "right": 1,
+     "yes": "Yes, if it reads them at the start.",
+     "no": "When did it read them?"
+    }
+   }
+  ]
+ }
+}

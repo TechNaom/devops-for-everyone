@@ -58,6 +58,9 @@
   <div class="subtopic" id="shadow-testing">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Shadow Testing — Real Traffic, Zero Risk, and What That Costs You</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "A shadow model has a tool that sends mails. What do you do?", "options": ["Let it run", "Take the tool away"], "right": 1, "yes": "Yes. A shadow must not touch anything.", "no": "Who gets the second mail?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>Sending a copy of traffic without ever serving the answer</h3>
     <p>
@@ -120,6 +123,10 @@
   <div class="subtopic" id="canary-eval-gates">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Canary Rollout with Evaluation Gates — Real Risk, Real Outcomes</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Good answers count too", "stops": [{"art": "robot", "name": "Model 8", "col": 0, "lane": 0}, {"art": "cloud", "name": "As a shadow", "col": 1, "lane": 0}, {"art": "person", "name": "5 of 100", "col": 2, "lane": 0}, {"art": "star", "name": "Are they good?", "col": 3, "lane": 0}, {"art": "clock", "name": "Back", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "New", "say": "A new model."}, {"at": 1, "card": "Nobody sees it", "say": "First it answers along quietly."}, {"at": 2, "card": "5 %", "say": "Then for five of a hundred."}, {"at": 3, "card": "88, before 91", "say": "No errors. But are the answers good? 88 instead of 91!"}, {"at": 4, "card": "Model 7", "say": "So back. No red light would have shown that."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The new model always answers, quickly, and often wrong. Does the error counter see it?", "options": ["Yes", "No"], "right": 1, "yes": "Yes. For a computer it is \"200 OK\". So measure the answers too.", "no": "Does the server give an error?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>The mechanism from Session 8.2, adapted for model quality</h3>
     <p>
@@ -357,6 +364,17 @@
     the exercise puts a real canary ramp-up decision in your hands, no
     traffic router or eval pipeline required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://argo-rollouts.readthedocs.io/en/stable/features/analysis/">Argo Rollouts: Analysis</a> <span>Argo</span><br>Measure and go back by itself.</li>
+    <li><a href="https://sre.google/workbook/canarying-releases/">Canarying Releases</a> <span>Google, SRE Workbook</span><br>The thinking behind it.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

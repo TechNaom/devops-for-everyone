@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-7-2-terraform-fundamentals/lesson.html",
+ "after": {
+  "core-workflow": [
+   {
+    "flow": {
+     "title": "Look before you build",
+     "stops": [
+      {
+       "art": "page",
+       "name": "You write",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "terraform init",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "photo",
+       "name": "terraform plan",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Did you read it?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "terraform apply",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "1 server",
+       "say": "You write: I want one server."
+      },
+      {
+       "at": 1,
+       "card": "Tools",
+       "say": "init fetches the tools."
+      },
+      {
+       "at": 2,
+       "card": "+ 1 to add",
+       "say": "plan shows what would happen. Nothing is built yet!"
+      },
+      {
+       "at": 3,
+       "card": "+ 1 to add",
+       "say": "Read it. Does it say \"destroy\" somewhere? Then stop!"
+      },
+      {
+       "at": 4,
+       "card": "1 server",
+       "say": "Only now is it built."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The plan says: 1 to add, 4 to destroy. You wanted one new server. What do you do?",
+     "options": [
+      "apply",
+      "Stop and read"
+     ],
+     "right": 1,
+     "yes": "Yes. The plan just saved you.",
+     "no": "What are these four?"
+    }
+   }
+  ],
+  "state-file": [
+   {
+    "pick": {
+     "q": "What is the state file?",
+     "options": [
+      "A backup",
+      "The memory of what Terraform has built"
+     ],
+     "right": 1,
+     "yes": "Yes. If it is lost, it does not know its own work any more.",
+     "no": "How does it know that the server is its own?"
+    }
+   }
+  ]
+ }
+}

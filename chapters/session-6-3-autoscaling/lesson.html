@@ -64,6 +64,10 @@
   <div class="subtopic" id="hpa">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. The Horizontal Pod Autoscaler (HPA) &mdash; Scaling Replica Count</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "More people, more cash desks", "stops": [{"art": "person", "name": "Many customers", "col": 0, "lane": 0}, {"art": "chip", "name": "Measure", "col": 1, "lane": 0}, {"art": "gear", "name": "HPA", "col": 2, "lane": 0}, {"art": "computer", "name": "No room", "col": 3, "lane": 0}, {"art": "clock", "name": "In the evening", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Very full", "say": "At noon many customers come."}, {"at": 1, "card": "90 % busy", "say": "The cash desks are 90 percent busy. 60 would be good."}, {"at": 2, "card": "3 > 5 desks", "say": "So open two more."}, {"at": 3, "card": "Another room", "say": "No room any more? The cluster autoscaler fetches another computer."}, {"at": 4, "card": "Wait, then fewer", "say": "In the evening it waits a little, and then closes some."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "A model needs four minutes until it is ready. Is it enough to scale when it gets full?", "options": ["Yes", "No, too late"], "right": 1, "yes": "Yes. Begin earlier, or keep one waiting.", "no": "What do the customers do for four minutes?"}</script></div>
+<!-- /moving pictures -->
 
     <h3>What HPA actually does, mechanically</h3>
     <p>
@@ -368,6 +372,9 @@ spec:
   <div class="subtopic" id="inference-autoscaling">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Why Autoscaling Inference Workloads Is a Genuinely Different Problem</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "The processor is bored, but forty questions wait for the card. What do you measure?", "options": ["The processor", "The queue"], "right": 1, "yes": "Yes. Measure where it really gets tight.", "no": "The processor has nothing to do!"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Parts 1&ndash;3 described three real, useful mechanisms &mdash; and
@@ -511,6 +518,17 @@ spec:
     the HPA Decision-Loop Simulator exercise puts this chapter's scaling
     formula and dampening logic to work against a synthetic metric trace.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/">Horizontal Pod Autoscaling</a> <span>Kubernetes</span><br>How it is worked out, with the formula.</li>
+    <li><a href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/">Resource Management for Pods and Containers</a> <span>Kubernetes</span><br>Without requests it can't work.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

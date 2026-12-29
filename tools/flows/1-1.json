@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-1-1-what-devops-actually-is-and-isnt/lesson.html",
+ "after": {
+  "wall-of-confusion": [
+   {
+    "flow": {
+     "title": "Two rooms with a wall between them",
+     "stops": [
+      {
+       "art": "person",
+       "name": "Builds new things",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "wall",
+       "name": "The wall",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Keeps it running",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Trouble",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "heart",
+       "name": "One team",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "A new shop page",
+       "say": "One team builds new things. It wants to be quick."
+      },
+      {
+       "at": 1,
+       "card": "A new shop page",
+       "say": "It throws them over the wall: here, have fun!"
+      },
+      {
+       "at": 2,
+       "card": "A new shop page",
+       "say": "The other team has to keep it running. It wants quiet."
+      },
+      {
+       "at": 3,
+       "card": "It is down!",
+       "say": "It breaks at night. Each one says: that was you!"
+      },
+      {
+       "at": 4,
+       "card": "Together",
+       "say": "DevOps takes the wall away. Whoever builds it, also looks after it."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Is DevOps a program that you can buy?",
+     "options": [
+      "Yes",
+      "No, a way to work together"
+     ],
+     "right": 1,
+     "yes": "Yes. Tools help, but the people come first.",
+     "no": "Which wall would it pull down?"
+    }
+   }
+  ],
+  "myths-vs-reality": [
+   {
+    "pick": {
+     "q": "A company calls one person \"the DevOps\". Is the wall gone now?",
+     "options": [
+      "Yes",
+      "Perhaps there are two walls now"
+     ],
+     "right": 1,
+     "yes": "Yes. It is about how everybody works, not about one name.",
+     "no": "Between whom does this person stand?"
+    }
+   }
+  ]
+ }
+}

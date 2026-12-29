@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-6-4-model-serving-patterns/lesson.html",
+ "after": {
+  "dynamic-batching": [
+   {
+    "flow": {
+     "title": "The lift waits a moment",
+     "stops": [
+      {
+       "art": "person",
+       "name": "Question 1",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "Wait a moment",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "More questions",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "All together",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Eight answers",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "1",
+       "say": "A question comes to the model."
+      },
+      {
+       "at": 1,
+       "card": "1",
+       "say": "It doesn't start at once. It waits 10 milliseconds."
+      },
+      {
+       "at": 2,
+       "card": "1 to 8",
+       "say": "Seven more get in."
+      },
+      {
+       "at": 3,
+       "card": "8 at once",
+       "say": "The card works on all eight together. That takes hardly longer than one."
+      },
+      {
+       "at": 4,
+       "card": "8",
+       "say": "And each one gets its own answer."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "You let it wait two seconds. Good?",
+     "options": [
+      "Yes, still fuller",
+      "No, now everybody waits"
+     ],
+     "right": 1,
+     "yes": "Yes. A little waiting helps, a lot annoys.",
+     "no": "And the first one in the lift?"
+    }
+   }
+  ],
+  "versioned-rollout": [
+   {
+    "pick": {
+     "q": "A new model answers along, but nobody sees its answers. What is that called?",
+     "options": [
+      "Canary",
+      "Shadow"
+     ],
+     "right": 1,
+     "yes": "Yes. A shadow walks along and does no harm.",
+     "no": "With a canary, a few real people see it."
+    }
+   }
+  ]
+ }
+}

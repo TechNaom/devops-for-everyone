@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-1-4-the-ml-ai-lifecycle-vs-the-software-lifecycle/lesson.html",
+ "after": {
+  "drift": [
+   {
+    "flow": {
+     "title": "Nobody changed anything, and still it gets worse",
+     "stops": [
+      {
+       "art": "robot",
+       "name": "A model",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "Months go by",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "People change",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Worse",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "photo",
+       "name": "You watch it",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "95 of 100",
+       "say": "In January the model gets 95 of 100 right."
+      },
+      {
+       "at": 1,
+       "card": "95 of 100",
+       "say": "Nobody touches it."
+      },
+      {
+       "at": 2,
+       "card": "New words",
+       "say": "But people buy other things and use new words."
+      },
+      {
+       "at": 3,
+       "card": "81 of 100",
+       "say": "In June it is only 81. The code is the same!"
+      },
+      {
+       "at": 4,
+       "card": "81 of 100",
+       "say": "You see it only if you measure all the time."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The code is the same, the data is new. Can the behaviour change?",
+     "options": [
+      "Yes",
+      "No"
+     ],
+     "right": 0,
+     "yes": "Yes. A model is code and data together.",
+     "no": "What did it learn from?"
+    }
+   }
+  ],
+  "non-determinism": [
+   {
+    "pick": {
+     "q": "You ask a model twice, and it answers with other words. Is your test \"exactly the same\" any use?",
+     "options": [
+      "Yes",
+      "No, you need a limit"
+     ],
+     "right": 1,
+     "yes": "Yes. For example: at least 90 of 100 are good.",
+     "no": "Are other words wrong?"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-1-3-version-control-at-scale/lesson.html",
+ "after": {
+  "trunk-based": [
+   {
+    "flow": {
+     "title": "One main road for everybody",
+     "stops": [
+      {
+       "art": "person",
+       "name": "You",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "A short side road",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "The check",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "The main road",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Ready to go",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "A small change",
+       "say": "You make a small change."
+      },
+      {
+       "at": 1,
+       "card": "A small change",
+       "say": "A side road, for one day at the most."
+      },
+      {
+       "at": 2,
+       "card": "A small change",
+       "say": "Tests run, and somebody has a look."
+      },
+      {
+       "at": 3,
+       "card": "A small change",
+       "say": "Then back to the main road, today."
+      },
+      {
+       "at": 4,
+       "card": "Always",
+       "say": "So the main road is always ready to go live."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Your side road is three months old. What happens when you come back?",
+     "options": [
+      "It fits at once",
+      "A big mess"
+     ],
+     "right": 1,
+     "yes": "Yes. The longer you are away, the harder it gets.",
+     "no": "What did the others do in the three months?"
+    }
+   }
+  ],
+  "monorepo-polyrepo": [
+   {
+    "pick": {
+     "q": "All programs in one big cupboard or each in its own. Which one is right?",
+     "options": [
+      "Always the big one",
+      "It depends on the team"
+     ],
+     "right": 1,
+     "yes": "Yes. Both work. You must know why you choose it.",
+     "no": "Do you all need the same things?"
+    }
+   }
+  ]
+ }
+}

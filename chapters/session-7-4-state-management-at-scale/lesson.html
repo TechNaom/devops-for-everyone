@@ -121,6 +121,10 @@
   <div class="subtopic" id="remote-state-and-locking">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Remote State Backends &amp; State Locking</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "One book, one pen", "stops": [{"art": "person", "name": "Asha", "col": 0, "lane": 0}, {"art": "lock", "name": "Take the lock", "col": 1, "lane": 0}, {"art": "person", "name": "Ravi", "col": 2, "lane": 0}, {"art": "book", "name": "The state", "col": 3, "lane": 0}, {"art": "yes", "name": "The lock is free", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "apply", "say": "Asha wants to build something."}, {"at": 1, "card": "Asha", "say": "She takes the lock. Now only she may write."}, {"at": 2, "card": "Please wait", "say": "Ravi wants it at the same time. He has to wait."}, {"at": 3, "card": "Written", "say": "Asha writes it down."}, {"at": 4, "card": "Ravi's turn", "say": "And then it is Ravi's turn. Nothing gets lost."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Where does the state file belong?", "options": ["On my laptop", "In a safe place for the whole team"], "right": 1, "yes": "Yes. And not in Git: there can be passwords in it.", "no": "And when your laptop is in the river?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       The fix for "everyone has their own local copy of the truth" is the
@@ -200,6 +204,9 @@
   <div class="subtopic" id="multi-environment-strategy">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Multi-Environment State Strategy</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Trial and live share one state file. What is the danger?", "options": ["None", "A mistake in trial hits live"], "right": 1, "yes": "Yes. Separate them.", "no": "How far can a mistake run?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Remote state and locking solve "many engineers, one environment."
@@ -355,6 +362,17 @@ environments/                    main.tf (one copy)                environments/
     the State-Locking Simulator exercise puts Part 2's locking mechanism to
     work against a real sequence of concurrent <code>apply</code> attempts.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://developer.hashicorp.com/terraform/language/state/locking">Terraform: State locking</a> <span>HashiCorp</span><br>One pen for all.</li>
+    <li><a href="https://developer.hashicorp.com/terraform/language/state">Terraform: State</a> <span>HashiCorp</span><br>Also: what is secret in it.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

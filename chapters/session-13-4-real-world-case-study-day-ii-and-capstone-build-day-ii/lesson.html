@@ -128,6 +128,10 @@
   <div class="subtopic" id="the-fix">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The Fix, and Why It's an Observability Problem First</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Nine days in silence", "stops": [{"art": "robot", "name": "The AI", "col": 0, "lane": 0}, {"art": "yes", "name": "All green", "col": 1, "lane": 0}, {"art": "clock", "name": "9 days", "col": 2, "lane": 0}, {"art": "person", "name": "A doctor", "col": 3, "lane": 0}, {"art": "star", "name": "Watch the quality", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "A bit worse", "say": "One day the AI gets a bit worse."}, {"at": 1, "card": "Quick, no errors", "say": "All the lights are green."}, {"at": 2, "card": "Nobody knows", "say": "For nine days nobody knows."}, {"at": 3, "card": "\"This is wrong\"", "say": "Then a doctor notices it."}, {"at": 4, "card": "After 1 hour", "say": "Now samples are checked. The next time it takes an hour."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Which light was missing?", "options": ["Is the server on?", "Are the answers good?"], "right": 1, "yes": "Yes. For AI you need both.", "no": "The server was on the whole time."}</script></div>
+<!-- /moving pictures -->
 
     <p>
       <strong>Symptom</strong>: a physician noticed retrieved guidance
@@ -254,6 +258,9 @@ AFTER (index_last_updated_timestamp exposed + 26h freshness SLO + alert):
   <div class="subtopic" id="m3-cost-attribution">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. corvus-desk's M3 &mdash; Cost Attribution, Worked</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Your agent costs 3 cents per ticket. Good or bad?", "options": ["Good", "You don't know yet: what does a ticket cost without it?"], "right": 1, "yes": "Yes. A number needs another one beside it.", "no": "Compared with what?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       M3's cost-attribution acceptance bar (Session 13.1): a sample
@@ -322,6 +329,17 @@ assert attribution_rate(sample_log) == 1.0, "M3's cost-attribution bar is not me
     the exercise hands you a freshness-and-attribution auditor to build
     before your own M3 build session.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://sre.google/sre-book/monitoring-distributed-systems/">Monitoring Distributed Systems</a> <span>Google, SRE Book</span><br>Which lights you need.</li>
+    <li><a href="https://opentelemetry.io/docs/specs/semconv/gen-ai/">Names for AI measurements</a> <span>OpenTelemetry</span><br>Common names for AI numbers.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

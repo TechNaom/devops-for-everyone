@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-9-5-the-llm-gateway-routing-layer/lesson.html",
+ "after": {
+  "routing": [
+   {
+    "flow": {
+     "title": "One door to all the models",
+     "stops": [
+      {
+       "art": "person",
+       "name": "Three apps",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "house",
+       "name": "The gateway",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "Money left?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "Small or big?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "If it doesn't answer",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "A question",
+       "say": "Three apps have questions."
+      },
+      {
+       "at": 1,
+       "card": "A question",
+       "say": "All go through one door."
+      },
+      {
+       "at": 2,
+       "card": "Team A: yes",
+       "say": "Has this team still got something of its budget?"
+      },
+      {
+       "at": 3,
+       "card": "Easy: small",
+       "say": "An easy one goes to the small model."
+      },
+      {
+       "at": 4,
+       "card": "Another one",
+       "say": "And if one doesn't answer, it asks another one."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Each app has its own key for the model. A key gets stolen. How many places do you change?",
+     "options": [
+      "All of them",
+      "One, at the gateway"
+     ],
+     "right": 1,
+     "yes": "Yes, if you have one. The apps never see the real key.",
+     "no": "What is the door good for?"
+    }
+   }
+  ],
+  "caching": [
+   {
+    "pick": {
+     "q": "Asha asks: \"What is my balance?\" Then Ravi asks the same. May he get the saved answer?",
+     "options": [
+      "Yes, the same question",
+      "Never!"
+     ],
+     "right": 1,
+     "yes": "Yes. What is personal does not go into a shared store.",
+     "no": "Whose balance would he see?"
+    }
+   }
+  ]
+ }
+}

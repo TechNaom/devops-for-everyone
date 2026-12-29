@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-12-4-evaluation-pipelines-as-infrastructure/lesson.html",
+ "after": {
+  "golden-set-staleness": [
+   {
+    "flow": {
+     "title": "A test that got old",
+     "stops": [
+      {
+       "art": "box",
+       "name": "100 questions",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Customers change",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Still 97",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "In real life",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "Refresh it",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "From January",
+       "say": "A hundred test questions, from January."
+      },
+      {
+       "at": 1,
+       "card": "New products",
+       "say": "By June the customers ask about new things."
+      },
+      {
+       "at": 2,
+       "card": "All good?",
+       "say": "The test still says 97. Wonderful?"
+      },
+      {
+       "at": 3,
+       "card": "74",
+       "say": "In real life only 74 are good."
+      },
+      {
+       "at": 4,
+       "card": "+ 20 every month",
+       "say": "So add new real questions every month."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Your test has been at 97 for months. What do you ask?",
+     "options": [
+      "Nothing",
+      "Is the test still like real life?"
+     ],
+     "right": 1,
+     "yes": "Yes. A test has an age too.",
+     "no": "When was it written?"
+    }
+   }
+  ],
+  "designing-eval-infrastructure": [
+   {
+    "pick": {
+     "q": "Who looks after the test questions?",
+     "options": [
+      "All of us",
+      "Asha, and it says so in the file"
+     ],
+     "right": 1,
+     "yes": "Yes. If it belongs to all, it belongs to nobody.",
+     "no": "Who does it on Monday?"
+    }
+   }
+  ]
+ }
+}

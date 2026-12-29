@@ -144,6 +144,9 @@ spec:
   <div class="subtopic" id="deployments">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Deployments</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You want a new version, without a gap. What does a deployment do?", "options": ["Stops all, starts all", "Changes one after another"], "right": 1, "yes": "Yes. And it can go back.", "no": "And the customers in between?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A bare Pod has no supervisor reconciling its existence &mdash; if it
@@ -240,6 +243,10 @@ spec:
   <div class="subtopic" id="services">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Services &amp; Label Selectors</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "A fixed door for boxes that come and go", "stops": [{"art": "person", "name": "A customer", "col": 0, "lane": 0}, {"art": "house", "name": "The service", "col": 1, "lane": 0}, {"art": "star", "name": "The label", "col": 2, "lane": 0}, {"art": "box", "name": "One of them", "col": 3, "lane": 0}, {"art": "yes", "name": "Boxes may change", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "To the shop", "say": "A customer wants to go to the shop."}, {"at": 1, "card": "shop", "say": "There is one fixed door: the service. Its name never changes."}, {"at": 2, "card": "app=shop", "say": "It looks for all boxes with the label app=shop."}, {"at": 3, "card": "To the shop", "say": "And sends the customer to one of them."}, {"at": 4, "card": "New ones", "say": "Boxes come and go. The door stays."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The service has app=shop, the boxes have app=Shop. Do they find each other?", "options": ["Yes", "No"], "right": 1, "yes": "Yes. One big letter is enough, and nobody gets in.", "no": "Look at the S."}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Pods are, by design, disposable. A Deployment replacing a crashed
@@ -436,6 +443,17 @@ spec:
     the Fix the Broken Selector exercise puts this chapter's label-matching
     logic to work against a real, misconfigured Service.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kubernetes.io/docs/concepts/services-networking/service/">Service</a> <span>Kubernetes</span><br>The fixed door.</li>
+    <li><a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/">Deployments</a> <span>Kubernetes</span><br>How boxes are changed one by one.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

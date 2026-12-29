@@ -174,6 +174,10 @@ UDP (connectionless):
   <div class="subtopic" id="dns-resolution">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. DNS &mdash; How Resolution Actually Works</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "How a name finds its house", "stops": [{"art": "person", "name": "shop.com", "col": 0, "lane": 0}, {"art": "book", "name": "Your computer", "col": 1, "lane": 0}, {"art": "map", "name": "The DNS server", "col": 2, "lane": 0}, {"art": "house", "name": "The number", "col": 3, "lane": 0}, {"art": "yes", "name": "The page", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "shop.com", "say": "You type a name. But computers need a number."}, {"at": 1, "card": "shop.com", "say": "First it looks: do I know that already?"}, {"at": 2, "card": "shop.com", "say": "If not, it asks: who knows shop.com?"}, {"at": 3, "card": "203.0.113.7", "say": "Back comes a number, like the number of a house."}, {"at": 4, "card": "Hello!", "say": "Now your computer knows where to go."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "You changed the number, and some people still land at the old house. Why?", "options": ["They noted the old one", "The internet is broken"], "right": 0, "yes": "Yes. The note is valid for a while. That is called TTL.", "no": "Did everybody ask again?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       DNS translates a human-readable name (<code>app.example.com</code>)
@@ -307,6 +311,9 @@ authoritative NS   -- "here's the current A record"
   <div class="subtopic" id="load-balancers">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. Load Balancers &mdash; Distribution, Health Checks, and Zero-Downtime Deploys</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Three cash desks, and one is broken. What does a good door person do?", "options": ["Sends people there too", "Sends them to the other two"], "right": 1, "yes": "Yes. A load balancer asks all the time: are you well?", "no": "What do people do at the broken desk?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       A load balancer sits in front of a pool of backend servers and does
@@ -490,6 +497,17 @@ Nobody outside the deploy pipeline noticed anything happened.</code></pre>
     Connectivity Health-Check Tool exercise puts the debugging chain into
     actual runnable code.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://datatracker.ietf.org/doc/html/rfc1034">Domain names, the original paper of DNS (RFC 1034)</a> <span>IETF</span><br>The original paper, still valid.</li>
+    <li><a href="https://sre.google/sre-book/load-balancing-frontend/">Load Balancing at the Frontend</a> <span>Google SRE book</span><br>How a very big site does it.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

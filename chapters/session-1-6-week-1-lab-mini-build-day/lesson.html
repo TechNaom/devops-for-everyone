@@ -144,6 +144,10 @@ test" check · no direct pushes · no force-pushes · no admin exemption</code><
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "house", "name": "One main road", "col": 0, "lane": 0}, {"art": "mail", "name": "A pull request", "col": 1, "lane": 0}, {"art": "chip", "name": "The check", "col": 2, "lane": 0}, {"art": "person", "name": "A second look", "col": 3, "lane": 0}, {"art": "yes", "name": "On the main road", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Protected", "say": "A main road that nobody can push to directly."}, {"at": 1, "card": "One change", "say": "Every change comes as a request."}, {"at": 2, "card": "Green", "say": "A machine checks it."}, {"at": 3, "card": "Yes", "say": "A person says yes."}, {"at": 4, "card": "One change", "say": "Only then it may go in."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "You are the boss of the repo. May you go around the rule?", "options": ["Yes, I am the boss", "No, it is for everybody"], "right": 1, "yes": "Yes. Bosses make mistakes on tired evenings too.", "no": "And at eleven at night?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Six steps take you from an empty repo to a verified, working setup. The ordering in
       Steps 1&ndash;2 matters more than it looks &mdash; it's the most common mistake in this
@@ -361,6 +365,17 @@ for repository administrators.</code></pre>
     Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since
     today was mostly building.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches">About protected branches</a> <span>GitHub</span><br>How to set up the protection.</li>
+    <li><a href="https://trunkbaseddevelopment.com/">Trunk Based Development</a> <span>Paul Hammant and others</span><br>The idea behind it.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../session-1-5-blameless-postmortems-and-the-devops-culture-shift/lesson.html">&larr; Session 1.5</a>

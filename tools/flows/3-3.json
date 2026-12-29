@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-3-3-testing-automation-in-ci/lesson.html",
+ "after": {
+  "flaky-test-problem": [
+   {
+    "flow": {
+     "title": "The test that sometimes lies",
+     "stops": [
+      {
+       "art": "chip",
+       "name": "A test",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Once more",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Nobody believes it",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "A real mistake",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "Put it aside, repair",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Red",
+       "say": "A test is red."
+      },
+      {
+       "at": 1,
+       "card": "Green?",
+       "say": "You run it again: green. Nobody changed anything!"
+      },
+      {
+       "at": 2,
+       "card": "\"Just run again\"",
+       "say": "Soon everybody says: oh, that one again."
+      },
+      {
+       "at": 3,
+       "card": "Red",
+       "say": "Then it is red because of a real mistake, and nobody looks."
+      },
+      {
+       "at": 4,
+       "card": "A separate list",
+       "say": "So take it out, put a name on it, and repair it."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "A test fails sometimes, because it waits exactly one second. What do you do?",
+     "options": [
+      "Wait ten seconds",
+      "Wait until it is really ready"
+     ],
+     "right": 1,
+     "yes": "Yes. Wait for the thing, not for the clock.",
+     "no": "And on a slow day?"
+    }
+   }
+  ],
+  "contract-testing": [
+   {
+    "pick": {
+     "q": "Two teams build two halves of a bridge. When do they compare the sizes?",
+     "options": [
+      "At the end",
+      "All the time"
+     ],
+     "right": 1,
+     "yes": "Yes. That is a contract test.",
+     "no": "And if they don't meet in the middle?"
+    }
+   }
+  ]
+ }
+}

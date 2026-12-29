@@ -1,0 +1,131 @@
+{
+ "page": "chapters/session-12-5-model-retirement-and-deprecation/lesson.html",
+ "after": {
+  "dependency-audit": [
+   {
+    "flow": {
+     "title": "Before you switch it off",
+     "stops": [
+      {
+       "art": "robot",
+       "name": "An old model",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Who uses it?",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "3 teams",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "mail",
+       "name": "Tell them",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "Off for an hour",
+       "col": 3,
+       "lane": 1
+      },
+      {
+       "art": "yes",
+       "name": "Now rest",
+       "col": 2,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       4,
+       5
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Model 3",
+       "say": "The old model should go."
+      },
+      {
+       "at": 1,
+       "card": "Look in the logs",
+       "say": "First ask the logs: who still calls it?"
+      },
+      {
+       "at": 2,
+       "card": "One is a surprise",
+       "say": "Three teams. Nobody knew about one of them!"
+      },
+      {
+       "at": 3,
+       "card": "End: 1 June",
+       "say": "Tell them the date, and what comes after."
+      },
+      {
+       "at": 4,
+       "card": "Who shouts?",
+       "say": "Switch it off for one hour, as a test."
+      },
+      {
+       "at": 5,
+       "card": "Model 3",
+       "say": "And only then for good."
+      }
+     ],
+     "tall": true
+    }
+   },
+   {
+    "pick": {
+     "q": "Nobody answered your mail. May you switch it off?",
+     "options": [
+      "Yes",
+      "Look first if somebody still calls it"
+     ],
+     "right": 1,
+     "yes": "Yes. The logs don't forget to answer.",
+     "no": "Did everybody read it?"
+    }
+   }
+  ],
+  "retirement-as-process": [
+   {
+    "pick": {
+     "q": "The model is switched off. Do you throw everything away?",
+     "options": [
+      "Yes",
+      "Keep its page, for questions later"
+     ],
+     "right": 1,
+     "yes": "Yes. Somebody may ask why it said no to them.",
+     "no": "And if somebody asks in a year?"
+    }
+   }
+  ]
+ }
+}

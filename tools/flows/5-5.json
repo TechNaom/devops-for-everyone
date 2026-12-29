@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-5-5-debugging-a-broken-deployment/lesson.html",
+ "after": {
+  "methodology": [
+   {
+    "flow": {
+     "title": "Look for the fault in order",
+     "stops": [
+      {
+       "art": "no",
+       "name": "It doesn't run",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "photo",
+       "name": "kubectl get",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "kubectl describe",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "page",
+       "name": "kubectl logs",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "One change",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "shop is down",
+       "say": "The shop is down."
+      },
+      {
+       "at": 1,
+       "card": "CrashLoop",
+       "say": "First look: what does it say?"
+      },
+      {
+       "at": 2,
+       "card": "Back-off ...",
+       "say": "Then: what happened lately?"
+      },
+      {
+       "at": 3,
+       "card": "No DB_URL",
+       "say": "Then: what does the app itself say? A setting is missing!"
+      },
+      {
+       "at": 4,
+       "card": "DB_URL set",
+       "say": "Change only this one thing, and look again."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "ImagePullBackOff. What is the trouble?",
+     "options": [
+      "The code is wrong",
+      "The box can't be fetched"
+     ],
+     "right": 1,
+     "yes": "Yes. A wrong name, or no permission.",
+     "no": "Read the word: image pull."
+    }
+   }
+  ],
+  "failure-modes": [
+   {
+    "pick": {
+     "q": "You change five things at once, and it runs. What was it?",
+     "options": [
+      "I know it",
+      "No idea"
+     ],
+     "right": 1,
+     "yes": "Yes. One thing at a time.",
+     "no": "Which one of the five?"
+    }
+   }
+  ]
+ }
+}

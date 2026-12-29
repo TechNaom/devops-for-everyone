@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-11-3-supply-chain-security/lesson.html",
+ "after": {
+  "sbom": [
+   {
+    "flow": {
+     "title": "The list of ingredients",
+     "stops": [
+      {
+       "art": "box",
+       "name": "Your app",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "page",
+       "name": "The list",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Bad news",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Do we have it?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "One minute",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "200 parts",
+       "say": "In your app are two hundred parts from others."
+      },
+      {
+       "at": 1,
+       "card": "All 200",
+       "say": "At build time a list is written: name and version."
+      },
+      {
+       "at": 2,
+       "card": "log-x 2.1",
+       "say": "One day: log-x 2.1 has a hole!"
+      },
+      {
+       "at": 3,
+       "card": "Search the list",
+       "say": "You search in the lists."
+      },
+      {
+       "at": 4,
+       "card": "3 apps",
+       "say": "After one minute you know: three apps. And not after a week."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "The scan finds no hole. Is the part safe?",
+     "options": [
+      "Yes",
+      "No known hole"
+     ],
+     "right": 1,
+     "yes": "Yes. Tomorrow somebody may find one.",
+     "no": "Which holes does the list know?"
+    }
+   }
+  ],
+  "model-supply-chain": [
+   {
+    "pick": {
+     "q": "A model file can start a program when you open it. True?",
+     "options": [
+      "Yes, some forms can",
+      "No, it is only numbers"
+     ],
+     "right": 0,
+     "yes": "Yes. So take safe forms, and compare the number.",
+     "no": "Pickle files can do more than you think."
+    }
+   }
+  ]
+ }
+}

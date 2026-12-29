@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-5-4-scheduling-ai-workloads/lesson.html",
+ "after": {
+  "requests-limits": [
+   {
+    "flow": {
+     "title": "Finding a place for a big guest",
+     "stops": [
+      {
+       "art": "box",
+       "name": "A training job",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Who has room?",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Computer A",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Computer B",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "At most",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "1 GPU, 32 GB",
+       "say": "A job says: I need one card and 32 GB."
+      },
+      {
+       "at": 1,
+       "card": "1 GPU, 32 GB",
+       "say": "The scheduler looks at all the computers."
+      },
+      {
+       "at": 2,
+       "card": "Only 16 GB",
+       "say": "A is too full."
+      },
+      {
+       "at": 3,
+       "card": "Fits",
+       "say": "B has room."
+      },
+      {
+       "at": 4,
+       "card": "Limit: 40 GB",
+       "say": "And there is a limit, so that it does not eat up everything."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "A box uses more memory than its limit. What happens?",
+     "options": [
+      "It gets slower",
+      "It is stopped"
+     ],
+     "right": 1,
+     "yes": "Yes, with memory. With the processor it only gets slower.",
+     "no": "Can you give back half a memory?"
+    }
+   }
+  ],
+  "qos-classes": [
+   {
+    "pick": {
+     "q": "The computer is full. Who has to go first?",
+     "options": [
+      "The one who promised nothing",
+      "The one who said exactly what it needs"
+     ],
+     "right": 0,
+     "yes": "Yes. So say what you need.",
+     "no": "Who would you keep?"
+    }
+   }
+  ]
+ }
+}

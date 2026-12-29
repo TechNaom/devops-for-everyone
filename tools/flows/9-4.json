@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-9-4-building-blocks-of-an-ai-platform/lesson.html",
+ "after": {
+  "feature-store": [
+   {
+    "flow": {
+     "title": "The same number for learning and for asking",
+     "stops": [
+      {
+       "art": "person",
+       "name": "Asha",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "Work it out once",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "The store",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "Learning",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Asking",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "5 orders",
+       "say": "Asha has ordered five times."
+      },
+      {
+       "at": 1,
+       "card": "orders_30d = 5",
+       "say": "This number is worked out in one place."
+      },
+      {
+       "at": 2,
+       "card": "orders_30d = 5",
+       "say": "It lies in the feature store."
+      },
+      {
+       "at": 3,
+       "card": "5",
+       "say": "The model learns with it."
+      },
+      {
+       "at": 4,
+       "card": "5",
+       "say": "And later it is asked with the same number, not with one worked out another way."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "When learning you count with today, when asking without. What happens?",
+     "options": [
+      "Nothing",
+      "The model gets worse, and nobody knows why"
+     ],
+     "right": 1,
+     "yes": "Yes. That is called skew.",
+     "no": "Is it the same number?"
+    }
+   }
+  ],
+  "model-registry": [
+   {
+    "pick": {
+     "q": "Which model is running live now, and with which data was it trained? Where does it say that?",
+     "options": [
+      "In a chat",
+      "In the model registry"
+     ],
+     "right": 1,
+     "yes": "Yes. Name, number, origin, points.",
+     "no": "Can you find it there in a year?"
+    }
+   }
+  ]
+ }
+}

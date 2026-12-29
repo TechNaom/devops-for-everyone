@@ -173,6 +173,10 @@ HPA: model-server-v1-hpa  --&gt;  targets model-server-v1 only, on custom metric
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "house", "name": "A room with limits", "col": 0, "lane": 0}, {"art": "robot", "name": "Model 1", "col": 1, "lane": 0}, {"art": "robot", "name": "Model 2", "col": 2, "lane": 0}, {"art": "house", "name": "One door", "col": 3, "lane": 0}, {"art": "gear", "name": "It grows alone", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "inference-lab", "say": "A room with limits for cards and memory."}, {"at": 1, "card": "9 of 10", "say": "The old model gets most of the questions."}, {"at": 2, "card": "1 of 10", "say": "The new one gets a few."}, {"at": 3, "card": "model", "say": "Both stand behind the same door."}, {"at": 4, "card": "2 > 5", "say": "And when many come, the old one gets more boxes."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "Model 2 makes mistakes. How many people notice?", "options": ["All", "About one in ten"], "right": 1, "yes": "Yes. That is what the small part is for.", "no": "How many questions does it get?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Nine steps take you from a bare quota decision to a fully wired, validated manifest set.
     </p>
@@ -449,6 +453,17 @@ spec:
     Ready to check what stuck? Head to the quiz next &mdash; it's lighter than usual, since today
     was mostly building.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://kubernetes.io/docs/concepts/policy/resource-quotas/">Resource Quotas</a> <span>Kubernetes</span><br>A limit for the room.</li>
+    <li><a href="https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/">Horizontal Pod Autoscaling</a> <span>Kubernetes</span><br>How it grows alone.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../session-6-5-multi-tenancy-on-shared-gpu-clusters/lesson.html">&larr; Session 6.5</a>

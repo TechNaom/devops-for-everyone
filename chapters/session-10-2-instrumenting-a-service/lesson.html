@@ -59,6 +59,9 @@
   <div class="subtopic" id="structured-logging">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. Structured Logging vs. Unstructured Logging</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Which one can a machine search better?", "options": ["\"oh, payment didn't work\"", "{\"event\": \"payment\", \"ok\": false}"], "right": 1, "yes": "Yes. Fields instead of sentences.", "no": "How would you find all payments?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Almost every service starts with a log line that looks like this:
@@ -175,6 +178,10 @@
   <div class="subtopic" id="golden-signals">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The Four Golden Signals</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Four hands on the pulse", "stops": [{"art": "clock", "name": "How long?", "col": 0, "lane": 0}, {"art": "person", "name": "How many?", "col": 1, "lane": 0}, {"art": "no", "name": "How many fail?", "col": 2, "lane": 0}, {"art": "box", "name": "How full?", "col": 3, "lane": 0}, {"art": "yes", "name": "A good picture", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "200 ms", "say": "How long does an answer take?"}, {"at": 1, "card": "300 a minute", "say": "How many come?"}, {"at": 2, "card": "1 of 100", "say": "How many fail?"}, {"at": 3, "card": "70 %", "say": "And how full is it?"}, {"at": 4, "card": "4 numbers", "say": "With these four you see nearly everything."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The average is 200 ms. One in a hundred waits nine seconds. Do you see that in the average?", "options": ["Yes", "No"], "right": 1, "yes": "Yes. So look at p95 and p99 too.", "no": "How much does one in a hundred change?"}</script></div>
+<!-- /moving pictures -->
 
     <p>
       Google's SRE book named four <strong>golden signals</strong> &mdash;
@@ -398,6 +405,17 @@ SATURATION how "full" the service is -- CPU, memory, queue depth,
     hands and asks you to build the structured logs, the golden signals,
     and the correlation lookup yourself, no tracing backend required.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://sre.google/sre-book/monitoring-distributed-systems/">Monitoring Distributed Systems</a> <span>Google, SRE Book</span><br>The four signals, in the original.</li>
+    <li><a href="https://12factor.net/logs">The Twelve-Factor App: Logs</a> <span>Adam Wiggins</span><br>What belongs in a log.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>

@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-8-4-argocd-flux-in-practice/lesson.html",
+ "after": {
+  "sync-policies": [
+   {
+    "flow": {
+     "title": "Argo CD keeps order",
+     "stops": [
+      {
+       "art": "book",
+       "name": "Git",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "The same?",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "Sync",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "heart",
+       "name": "Healthy?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Synced + healthy",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "image: 42",
+       "say": "In Git stands the new number: 42."
+      },
+      {
+       "at": 1,
+       "card": "42 or 41?",
+       "say": "Argo compares: 41 is running. OutOfSync!"
+      },
+      {
+       "at": 2,
+       "card": "41 > 42",
+       "say": "By a click or by itself it puts it right."
+      },
+      {
+       "at": 3,
+       "card": "Starting ...",
+       "say": "Then it looks: are the boxes well?"
+      },
+      {
+       "at": 4,
+       "card": "42",
+       "say": "Only both together are good."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "Synced, but not healthy. What does it mean?",
+     "options": [
+      "The order was carried out, but it doesn't run",
+      "All fine"
+     ],
+     "right": 0,
+     "yes": "Yes. What was ordered can be wrong too.",
+     "no": "Two words, two questions."
+    }
+   }
+  ],
+  "app-of-apps-ai": [
+   {
+    "pick": {
+     "q": "Forty services, and each one is set up by hand. What helps?",
+     "options": [
+      "One app that brings the others along",
+      "More hands"
+     ],
+     "right": 0,
+     "yes": "Yes. App of apps.",
+     "no": "And the forty-first?"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "page": "chapters/session-10-1-the-three-pillars/lesson.html",
+ "after": {
+  "why-all-three": [
+   {
+    "flow": {
+     "title": "From \"something is wrong\" to the place",
+     "stops": [
+      {
+       "art": "chip",
+       "name": "Metrics",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "Since when?",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "map",
+       "name": "Traces",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "Logs",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "The reason",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "3 % errors",
+       "say": "The numbers say: something is wrong."
+      },
+      {
+       "at": 1,
+       "card": "Since 14:02",
+       "say": "And since when."
+      },
+      {
+       "at": 2,
+       "card": "Payment: slow",
+       "say": "The trace shows where: in the payment."
+      },
+      {
+       "at": 3,
+       "card": "Card server: no",
+       "say": "The log says what: the card server doesn't answer."
+      },
+      {
+       "at": 4,
+       "card": "Found",
+       "say": "Each of the three answers another question."
+      }
+     ]
+    }
+   },
+   {
+    "pick": {
+     "q": "You want to know whether it is getting worse in general. What do you look at?",
+     "options": [
+      "One single log line",
+      "Metrics"
+     ],
+     "right": 1,
+     "yes": "Yes. Numbers over time.",
+     "no": "Does one line show you a trend?"
+    }
+   }
+  ],
+  "traces": [
+   {
+    "pick": {
+     "q": "One question goes through five services and takes six seconds. Who shows you where the time went?",
+     "options": [
+      "A trace",
+      "A bigger server"
+     ],
+     "right": 0,
+     "yes": "Yes. One number goes along through all five.",
+     "no": "Which one of the five would you make bigger?"
+    }
+   }
+  ]
+ }
+}

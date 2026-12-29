@@ -148,6 +148,9 @@ ML/AI lifecycle (cyclical, world-driven):
   <div class="subtopic" id="non-determinism">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. Non-Determinism Breaks Traditional Testing</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You ask a model twice, and it answers with other words. Is your test \"exactly the same\" any use?", "options": ["Yes", "No, you need a limit"], "right": 1, "yes": "Yes. For example: at least 90 of 100 are good.", "no": "Are other words wrong?"}</script></div>
+<!-- /moving pictures -->
 
     <div class="what-is">
       <span class="label">What is... non-determinism, in this context?</span>
@@ -282,6 +285,10 @@ Traditional rollback assumption (assumes reverting = restoring old behavior):
   <div class="subtopic" id="drift">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Drift: Behavior Changes Without a Deploy</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Nobody changed anything, and still it gets worse", "stops": [{"art": "robot", "name": "A model", "col": 0, "lane": 0}, {"art": "clock", "name": "Months go by", "col": 1, "lane": 0}, {"art": "person", "name": "People change", "col": 2, "lane": 0}, {"art": "no", "name": "Worse", "col": 3, "lane": 0}, {"art": "photo", "name": "You watch it", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "95 of 100", "say": "In January the model gets 95 of 100 right."}, {"at": 1, "card": "95 of 100", "say": "Nobody touches it."}, {"at": 2, "card": "New words", "say": "But people buy other things and use new words."}, {"at": 3, "card": "81 of 100", "say": "In June it is only 81. The code is the same!"}, {"at": 4, "card": "81 of 100", "say": "You see it only if you measure all the time."}]}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The code is the same, the data is new. Can the behaviour change?", "options": ["Yes", "No"], "right": 0, "yes": "Yes. A model is code and data together.", "no": "What did it learn from?"}</script></div>
+<!-- /moving pictures -->
 
     <div class="what-is">
       <span class="label">What is... drift?</span>
@@ -390,6 +397,18 @@ Traditional rollback assumption (assumes reverting = restoring old behavior):
     Detector exercise makes "drift" a concrete, measurable thing you compute
     yourself, instead of an abstract idea.
   </p>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2004.05785">Learning under Concept Drift: A Review</a> <span>Lu and others, 2020</span><br>Why the world runs away from a model.</li>
+    <li><a href="https://docs.cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning">MLOps: automation for machine learning</a> <span>Google Cloud</span><br>The life of a model next to the life of a program.</li>
+    <li><a href="https://research.google/pubs/hidden-technical-debt-in-machine-learning-systems/">Hidden Technical Debt in Machine Learning Systems</a> <span>Sculley and others, 2015</span><br>The hidden cost of such systems.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Sessions</a>
