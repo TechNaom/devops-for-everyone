@@ -99,3 +99,9 @@ then convert to the interactive UI template.
 ## License
 
 MIT.
+
+## Follow me
+
+- Website: https://manoharpapasani.pages.dev
+- LinkedIn: https://www.linkedin.com/in/manohar-papasani-b89916aa/
+- GitHub: https://github.com/TechNaom
