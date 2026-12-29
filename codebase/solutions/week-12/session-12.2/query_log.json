@@ -1,0 +1,112 @@
+{
+  "policy": {
+    "latency_budget_ms": 1200,
+    "min_confidence": 0.55
+  },
+  "queries": [
+    {
+      "query_id": "Q-001",
+      "collection": "billing",
+      "retrieved_at": "2026-08-06T08:02:00Z",
+      "retrieval_latency_ms": 450,
+      "confidence_score": 0.82,
+      "answered": true
+    },
+    {
+      "query_id": "Q-002",
+      "collection": "billing",
+      "retrieved_at": "2026-08-06T08:05:00Z",
+      "retrieval_latency_ms": 620,
+      "confidence_score": 0.75,
+      "answered": true
+    },
+    {
+      "query_id": "Q-003",
+      "collection": "billing",
+      "retrieved_at": "2026-08-06T08:08:00Z",
+      "retrieval_latency_ms": 380,
+      "confidence_score": 0.41,
+      "answered": true
+    },
+    {
+      "query_id": "Q-004",
+      "collection": "billing",
+      "retrieved_at": "2026-08-06T08:11:00Z",
+      "retrieval_latency_ms": 510,
+      "confidence_score": 0.48,
+      "answered": true
+    },
+    {
+      "query_id": "Q-005",
+      "collection": "billing",
+      "retrieved_at": "2026-08-06T08:14:00Z",
+      "retrieval_latency_ms": 1450,
+      "confidence_score": 0.88,
+      "answered": true
+    },
+    {
+      "query_id": "Q-006",
+      "collection": "product",
+      "retrieved_at": "2026-08-06T08:17:00Z",
+      "retrieval_latency_ms": 300,
+      "confidence_score": 0.91,
+      "answered": true
+    },
+    {
+      "query_id": "Q-007",
+      "collection": "product",
+      "retrieved_at": "2026-08-06T08:20:00Z",
+      "retrieval_latency_ms": 410,
+      "confidence_score": 0.85,
+      "answered": true
+    },
+    {
+      "query_id": "Q-008",
+      "collection": "product",
+      "retrieved_at": "2026-08-06T08:23:00Z",
+      "retrieval_latency_ms": 290,
+      "confidence_score": 0.35,
+      "answered": false
+    },
+    {
+      "query_id": "Q-009",
+      "collection": "legal",
+      "retrieved_at": "2026-08-06T08:26:00Z",
+      "retrieval_latency_ms": 350,
+      "confidence_score": 0.93,
+      "answered": true
+    },
+    {
+      "query_id": "Q-010",
+      "collection": "legal",
+      "retrieved_at": "2026-08-06T08:29:00Z",
+      "retrieval_latency_ms": 400,
+      "confidence_score": 0.60,
+      "answered": true
+    },
+    {
+      "query_id": "Q-011",
+      "collection": "billing",
+      "retrieved_at": "2026-08-06T08:32:00Z",
+      "retrieval_latency_ms": 500,
+      "confidence_score": 0.79,
+      "answered": true
+    },
+    {
+      "query_id": "Q-012",
+      "collection": "product",
+      "retrieved_at": "2026-08-06T08:35:00Z",
+      "retrieval_latency_ms": 320,
+      "confidence_score": 0.95,
+      "answered": true
+    },
+    {
+      "query_id": "Q-013",
+      "collection": "legal",
+      "retrieved_at": "2026-08-06T08:38:00Z",
+      "retrieval_latency_ms": 380,
+      "confidence_score": 0.52,
+      "answered": false
+    }
+  ]
+}

@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>11.1 Project: DevSecOps Policy Rollout for brightpay — DevOps for Everyone</title>
-<meta name="description" content="Pro-path project for Session 11.1 — design a phased shift-left security rollout for a payments company with 10 unmigrated services: which 3 get deep SAST/SCA curation first, and how to staff security champions across all of them.">
+<title>12.3 Project — DevOps for Everyone</title>
+<meta name="description" content="Project: design the release pipeline for ferrovia's seven fine-tuned models — which need a critical-aware gate, which canary fits each, and one rollback runbook for all.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../../../assets/soft.css">
@@ -29,158 +29,108 @@
   <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
 
   <div class="page-meta">
-    <span class="chapter-badge">Session 11.1 Project</span>
+    <span class="chapter-badge">Session 12.3 Project</span>
     <span class="reading-time">35&ndash;45 min, written + data</span>
   </div>
-  <h1>DevSecOps Policy Rollout for brightpay</h1>
+  <h1>A Release Pipeline for ferrovia's Whole Portfolio</h1>
   <p>
-    The Pro-path build for this session: <code>checkout-api</code> &mdash;
-    the payments company from this session's lesson &mdash; already fixed
-    its scanner rollout after a 6-hour-merge-time incident. Now design the
-    <strong>rollout plan for the other 10 services</strong> that never got
-    the curated policy in the first place. This isn't new code, it's a
-    written plan: given budget for deep SAST/SCA curation on exactly 3
-    services this quarter, plus an immediate, universal secret-scanning
-    rollout, which 3 services go first, and how do you staff the
-    organization so the other 7 don't quietly become the next
-    <code>checkout-api</code>?
+    The Pro-path build for this session: <code>ferrovia</code>, the content-moderation company from this
+    session's lesson, is repairing the gate of the one model that failed. Now design the
+    <strong>release pipeline for all 7 models of its 5 teams</strong>. This isn't new code, it's a written plan:
+    which models need a gate that looks at critical categories, how a canary should run for each of them, and one
+    rollback runbook that works for whichever model fails next.
   </p>
 
   <div class="output-block">
     <span class="output-label">What makes this harder than the Core exercise</span>
-    <pre><code>Core exercise:  given a policy that already exists, classify a batch of
-                findings from ONE service as block or advisory correctly.
-This project:   given NO tuned policy yet for 10 services, a real
-                baseline dataset, and a budget that only covers deep
-                curation for 3 of them, decide which 3 go first, what
-                the other 7 do in the meantime, and how a 3-person
-                central security team stays ahead of 10 teams' worth of
-                findings without becoming the next triage bottleneck --
-                defended against the specific data, not a generic
-                maturity checklist.</code></pre>
+    <pre><code>Core exercise:  given a finished policy, decide whether ONE candidate of
+                ONE model may be promoted.
+This project:   write the policy, for seven models that are not alike:
+                some have a small, dangerous category and some don't,
+                some are released twice a month and some eight times,
+                and four people look after all of it.</code></pre>
   </div>
 
   <div class="what-is">
     <span class="label">How to use these files</span>
-    Read <a href="scenario.md">scenario.md</a> first for the full rollout
-    constraints, then open
-    <a href="service-security-baseline.json">service-security-baseline.json</a>
-    to see the 10 remaining services and their data. Fill in every
-    placeholder in <a href="rollout-worksheet.md">rollout-worksheet.md</a>,
-    then compare against <a href="rollout-solution.md">rollout-solution.md</a>
-    once you've made a genuine attempt &mdash; it includes the full
-    reasoning, not just a ranked list.
+    Read <a href="scenario.md">scenario.md</a> first. Then open
+    <a href="finetune-portfolio-baseline.json">finetune-portfolio-baseline.json</a> and look at the seven models. Fill in
+    every placeholder in <a href="finetune-pipeline-worksheet.md">finetune-pipeline-worksheet.md</a>, and compare with
+    <a href="finetune-pipeline-solution.md">finetune-pipeline-solution.md</a> once you've made a genuine attempt &mdash; it
+    includes the full reasoning, not just the answers.
   </div>
 
   <div class="download-links">
     <a href="scenario.md">scenario.md</a>
-    <a href="service-security-baseline.json">service-security-baseline.json (given &mdash; don't edit)</a>
-    <a href="rollout-worksheet.md">rollout-worksheet.md (the file you complete)</a>
-    <a href="rollout-solution.md">rollout-solution.md (reference)</a>
+    <a href="finetune-portfolio-baseline.json">finetune-portfolio-baseline.json (given — don't edit)</a>
+    <a href="finetune-pipeline-worksheet.md">finetune-pipeline-worksheet.md (the file you complete)</a>
+    <a href="finetune-pipeline-solution.md">finetune-pipeline-solution.md (reference)</a>
     <a href="README.md">README.md</a>
   </div>
 
   <h2>What to design and justify</h2>
   <ul>
-    <li><strong>A priority ranking for all 10 remaining services</strong>, choosing the top 3 for deep SAST/SCA curation this quarter, justified using payments/PII exposure, incident history, and PR volume together &mdash; not any one signal alone.</li>
-    <li><strong>What happens to secret scanning and to the other 7 services</strong> &mdash; why secret scanning can go out to everyone immediately with no per-service tuning, and why advisory-only scanning for the 7 leftover services is a deliberate interim state, not a repeat of the <code>checkout-api</code> mistake, as long as one specific thing doesn't happen.</li>
-    <li><strong>A security champions staffing plan</strong> that covers all 10 teams starting this quarter, not just the 3 getting a tuned policy &mdash; and a rule for how that staffing model should scale if <code>brightpay</code> doubles in size next year.</li>
+    <li><strong>Which models need a critical-aware gate</strong>, and which don't &mdash; justified by the harm a mistake does and by whether the average could show it, not by how important a model sounds.</li>
+    <li><strong>A canary policy for each model</strong>: how many percent, for how long, and why. Remember that a category with 3% of the volume needs many hours before it says anything.</li>
+    <li><strong>A rollback runbook</strong> that a tired engineer can follow at three in the morning for any of the seven models, and the one thing that would still let nine silent days happen again.</li>
+    <li><strong>Rules that still hold with 20 models</strong> and the same four people in the platform team.</li>
   </ul>
 
   <h2>Ideas to make it your own</h2>
   <ul>
-    <li>Work out what would go wrong if the security team skipped Part 3 entirely and only staffed champions for the 3 curated services this quarter &mdash; be specific about which control the other 7 teams would be facing unsupported, and why that's not a hypothetical risk given what's already rolling out to all 10 immediately.</li>
-    <li>Consider whether your top-3 ranking would survive a very different kind of incident next quarter &mdash; say, a credential leak in <code>admin-portal</code> instead of a payments-service outage. Does your ranking rule (Part 4) generalize, or does it happen to work only because this quarter's data emphasizes payments exposure?</li>
-    <li>Trace through what happens to your plan if the central security team shrinks from 3 people to 2 next quarter &mdash; does your staffing rule from Part 4 still hold, or does something in your plan implicitly assume 3 people's worth of curation bandwidth?</li>
+    <li>Work out what changes if <code>fraud-risk-scorer</code> suddenly has to be released every week. Does your canary still fit?</li>
+    <li>Choose one model you left without a critical-aware gate and argue the other side. What would have to be true for you to change your mind?</li>
+    <li>Write the alarm that would have noticed the <code>v14</code> problem on day one: what is counted, how often, and who gets the call?</li>
   </ul>
 
   <div class="debug-card">
     <h3><span class="ico ico-bug" aria-hidden="true"></span> Debug the Reasoning</h3>
-    <p>
-      A teammate argues that the fastest way to protect all 10 services
-      this quarter is to skip the shadow-run/tuning process entirely and
-      just copy <code>refunds-service</code>'s eventual curated SAST rule
-      set straight onto all 10 services at once, in blocking mode, as
-      soon as it's ready &mdash; "why re-measure false-positive rates
-      per-service, the rules already work." Using this chapter's
-      Sub-topic 3 and 4 reasoning, explain concretely why a rule set
-      curated and measured against <code>refunds-service</code>'s
-      specific codebase is not guaranteed to have the same false-positive
-      rate on, say, <code>catalog-service</code> or
-      <code>admin-portal</code> &mdash; and what specifically that
-      teammate's shortcut risks recreating.
-    </p>
+    <p>A teammate says: "<code>fraud-risk-scorer</code> had no incident in 90 days, so it can wait. Let's give the gate to the models with incidents first." Look at its gate in the baseline file, and explain what "no incident" can mean for a model that nobody checks.</p>
   </div>
 
   <div class="genai-prompt-box">
-    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a DevSecOps rollout plan" and getting back a generic maturity roadmap (add SAST, then SCA, then secrets, then champions) that doesn't actually engage with this specific dataset's structure &mdash; which services handle payments, which have real incident history, and the fact that a curated policy is expensive per-service and can't just be copy-pasted everywhere at once. A useful prompt has to hand over the actual baseline data and force a ranking and staffing decision defended against it, not a generic best-practices list.</p>
+    <p class="genai-thought"><strong>Thought process:</strong> ask for "a release policy for our models" and you get one policy for all seven: gate, canary, rollback, the same everywhere. A useful prompt hands over the data and forces a different answer for different models, with the reason beside it.</p>
     <div class="genai-try-first">
       <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
-      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Given this service baseline data and a budget for curating 3 of 10 services, design a DevSecOps rollout plan..."></textarea>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a promotion and rollback policy for these seven fine-tuned models..."></textarea>
       <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
       <div class="genai-compare-note" hidden>
-        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
-        you use, and compare what it builds against this project's own
-        `rollout-solution.md` &mdash; does it rank services using payments/PII
-        exposure AND incident history AND PR volume together rather than just
-        one, does it correctly roll secret scanning out to all 10 services
-        immediately (not just the top 3), and does it staff security
-        champions across all 10 teams rather than only the curated ones?
-        That comparison is the real test, not a score.
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you use, and compare what it builds against this project's own <code>finetune-pipeline-solution.md</code> &mdash; does it leave the heavy gate out where it protects nobody? Does its canary count rare cases, or only hours? Does somebody watch the quality after the promotion? That comparison is the real test, not a score.
       </div>
     </div>
     <details class="genai-reveal">
       <summary>Show a strong version of this prompt</summary>
-      <div class="genai-prompt-text"><pre>My company, brightpay, has 10 services that still need a shift-left
-security policy (an 11th, checkout-api, already has one after a bad
-rollout taught us to curate a small blocking rule set against net-new
-code only, plus always-block secret scanning). Here's the baseline data
-for the remaining 10:
+      <div class="genai-prompt-text"><pre>ferrovia runs 7 fine-tuned models owned by 5 teams, with a central ML
+platform team of 4 people. Two months ago one of them was promoted because its
+average score rose by 2.1 points, while recall on a small critical category
+fell from 88% to 61%. Nobody noticed for 9 days. The rollback itself took 11
+minutes.
 
-api-gateway: no payments/PII, 1 incident/90d, 12 PRs/week
-auth-service: no payments/PII, 2 incidents/90d, 8 PRs/week
-catalog-service: no payments/PII, 1 incident/90d, 10 PRs/week
-pricing-service: no payments/PII, 0 incidents/90d, 5 PRs/week
-inventory-service: no payments/PII, 3 incidents/90d, 9 PRs/week
-ledger-service: HANDLES PAYMENTS, 2 incidents/90d, 14 PRs/week
-refunds-service: HANDLES PAYMENTS, 4 incidents/90d, 6 PRs/week
-fraud-detection-service: HANDLES PAYMENTS, 1 incident/90d, 7 PRs/week
-admin-portal: no payments/PII (but broad internal DB access), 0 incidents/90d, 4 PRs/week
-partner-integrations-service: HANDLES PAYMENTS (moves money to external
-  partners), 2 incidents/90d, 6 PRs/week
+The models (critical subcategories / releases per month / gate today / traffic):
+content-moderation-model: self-harm-adjacent, csam-adjacent / 4 / average only / high
+fraud-risk-scorer: high-value-fraud, account-takeover / 2 / none / high
+support-ticket-router: legal-compliance-escalation / 3 / average only / medium
+spam-filter-model: none / 6 / average only / high
+recommendation-ranker: none / 8 / average only / high
+churn-prediction-model: none / 2 / none / medium
+internal-code-review-assistant: none / 2 / none / internal only
 
-We have budget to deeply curate a SAST/SCA blocking policy (shadow-run,
-measure false-positive rate, build a net-new-only blocking rule set) for
-EXACTLY 3 of these 10 services this quarter. Secret scanning in
-always-block mode can go out to all 10 immediately -- no per-service
-tuning needed. We have a 3-person central security team and 10
-engineering teams (one per service).
-
-Design the rollout: which 3 services get deep curation first and why
-(using payments/PII exposure, incident history, and PR volume together,
-not just one signal), what happens to the other 7 in the meantime (and
-what mistake we specifically need to avoid repeating from the
-checkout-api incident), and how we should staff a security champions
-program across all 10 teams -- not just the 3 getting a tuned policy --
-plus a staffing rule that would still make sense if we grew to 20
-services next year without growing the central security team.</pre></div>
+Design the release policy. For each model, say whether it needs a gate that
+checks critical categories separately, and why, using both the harm of a miss
+and whether the average could show it. For each model, give a canary: percent
+of traffic, duration, and how many cases of the rare category must have passed.
+Say what the models without a critical-aware gate still need. Then write one
+rollback runbook, at most 8 steps, that works for every model without knowing
+it. Name what still has to exist between promotion and rollback so that 9
+silent days can't happen again. End with three general rules that still work
+with 20 models and the same 4 people. Where you are unsure, say what you would
+measure.</pre></div>
     </details>
   </div>
 
   <div class="points-to-remember">
     <h2>Why this project matters</h2>
-    <p>
-      Knowing how to classify a batch of findings against an existing
-      policy is Core-path knowledge. Deciding, with a real and limited
-      curation budget, which services get a tuned blocking policy first
-      &mdash; and building the staffing model that keeps the other seven
-      from drifting into an uncurated, unowned mess &mdash; is the
-      architect-level judgment this project is built to teach. A security
-      team that rolls out "more scanning" without this kind of
-      prioritization and staffing plan tends to end up exactly where
-      <code>checkout-api</code> started: full coverage, no curation, and a
-      central team buried in triage nobody designed them to handle.
-    </p>
+    <p>Following a policy is Core-path knowledge. Writing one that fits seven different models, that people don't work around, and that still works when four people look after twenty models is the judgment this project is built to teach. Most companies have both mistakes at the same time: a dangerous model without a gate, and a harmless one with three.</p>
   </div>
 
   <div class="chapter-nav">

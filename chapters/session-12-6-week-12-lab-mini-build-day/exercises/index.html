@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>11.6 Exercises — DevOps for Everyone</title>
-<meta name="description" content="Guided build for Session 11.6 — a cost-attribution dashboard for a multi-team shared GPU cluster deciding who spent what, and who's over budget, with 3 TODO functions to implement.">
+<title>12.6 Exercises — DevOps for Everyone</title>
+<meta name="description" content="Build a mini LLMOps pipeline: an eval gate, a canary gate that checks every segment, and an honest decision.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../../../assets/soft.css">
 </head>
-<body data-active-chapter="session-11-6">
+<body data-active-chapter="session-12-6">
 <button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
 <aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Session navigation"></aside>
 <div class="sidebar-scrim" id="sidebar-scrim"></div>
@@ -29,179 +29,231 @@
   <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
 
   <div class="page-meta">
-    <span class="chapter-badge">Session 11.6 Exercises</span>
+    <span class="chapter-badge">Session 12.6 Exercises</span>
     <span class="reading-time">45&ndash;60 min, hands-on</span>
   </div>
-  <h1>Exercises: Usage Log &rarr; Attribution &rarr; Budget &rarr; Unattributed-Spend Flag</h1>
+  <h1>Exercises: Fine-Tune Run &rarr; Eval Gate &rarr; Canary &rarr; Promote</h1>
   <p>
     There's no <code>project/</code> folder for this session &mdash; this tool <em>is</em> the
-    week's capstone. You'll implement 3 TODO functions in
-    <code>cost_attribution_dashboard.py</code>, reconciling a simulated shared-GPU-cluster usage log
-    and a team-budget config into a full cost-attribution report &mdash; the same synthesis Session
-    10.6 built one week ago for an AI service's instrumentation and SLO, now applied to a shared
-    cluster's cost accountability.
+    week's capstone. You'll implement 3 TODO functions in <code>llmops_pipeline.py</code>, which takes a
+    candidate model through a real eval gate, a real canary gate and a final decision.
   </p>
 
   <div class="what-is">
     <span class="label">Why this build is the synthesis of the whole week</span>
-    Every prior exercise this week tested one Security, Compliance, Cost &amp; FinOps for AI concern
-    in isolation &mdash; a CI-gate classifier for shift-left security (11.1), a secrets-sprawl
-    auditor (11.2), a supply-chain verification exercise (11.3), an infrastructure-layer tool-scope
-    guard against prompt injection (11.4), and a token-cost attribution report (11.5). This one wires
-    11.5's attribution and showback groundwork the rest of the way into a working tool: a per-team,
-    per-service cost breakdown that never blends one service's spend into another's, a real budget
-    check against each team's monthly allocation, and &mdash; critically &mdash; unattributed usage
-    treated as a first-class, sized, flagged signal instead of a silently dropped subset of the data,
-    exactly the artifact a real FinOps platform team would actually need to run showback or
-    chargeback on a shared cluster.
+<p>Every prior session this week built one piece of the model lifecycle in isolation: a real model
+registry with lineage instead of a guess about what's currently running (12.1); RAG and agent
+infrastructure &mdash; index freshness, tool-call bounding &mdash; as an operational surface distinct from the
+model itself (12.2); a fine-tuning pipeline with a real eval gate and rollback plan, where an
+aggregate metric can hide a critical regression (12.3); evaluation as first-class infrastructure,
+where the eval suite itself can go stale or have blind spots (12.4); and model retirement, where
+&quot;retired on paper&quot; and &quot;actually decommissioned&quot; are different claims (12.5). Today's build is the
+synthesis &mdash; one small tool that takes a candidate fine-tune run through a real eval gate, a real
+canary gate, and a final promotion decision, refusing to promote on a shortcut the same way Session
+11.6 refused to let unattributed cost or a blended team total slide by.</p>
+<p>There's no <code>project/</code> folder for this session &mdash; this tool <em>is</em> the week's capstone, in the same
+spirit as Session 11.6's <code>cost_attribution_dashboard.py</code> one week ago.</p>
   </div>
 
+  <h2>What you're building</h2>
+<p><code>llmops_pipeline.py</code> reads four JSON files and produces a full pipeline report:</p>
+<ul>
+<li><strong><code>finetune_run.json</code></strong> &mdash; metadata about the candidate fine-tune run: <code>run_id</code>, <code>base_model</code>,
+<code>dataset_version</code>, <code>candidate_model_id</code>, <code>champion_model_id</code>, <code>trained_at</code> &mdash; the real registry
+entry with real lineage Session 12.1 argued a promotion needs, not a guess about what's running.</li>
+<li><strong><code>eval_results.json</code></strong> &mdash; candidate vs. champion scores across five named suites, each with an
+<code>is_critical</code> flag. Self-contained for this session &mdash; you don't need to have done 12.3's exercise
+to work through this one, though the underlying &quot;an aggregate can hide a critical regression&quot;
+argument is the same one 12.3 built.</li>
+<li><strong><code>canary_metrics.json</code></strong> &mdash; per-segment metrics (by region) for the candidate after it clears the
+eval gate: <code>request_count</code>, <code>error_rate_pct</code>, <code>latency_p99_ms</code>, <code>cost_per_request_usd</code>, plus each
+segment's <code>champion_baseline</code> for comparison.</li>
+<li><strong><code>promotion_policy.json</code></strong> &mdash; eval-gate regression tolerances (critical vs. non-critical), canary
+aggregate thresholds AND per-segment thresholds (both have to be checked &mdash; this is the crux of the
+exercise), and a minimum canary duration/sample size before a decision is even allowed.</li>
+</ul>
+<p>Your job is to fill in three functions:</p>
+<ol>
+<li><strong><code>evaluate_eval_gate(eval_results, promotion_policy)</code></strong> &mdash; checks every eval suite against its
+regression tolerance and returns <code>PASS</code> or <code>BLOCK</code>. A critical-suite regression beyond tolerance
+blocks regardless of how healthy any other suite (or an aggregate) looks &mdash; 12.3's central point,
+made concrete.</li>
+<li><strong><code>evaluate_canary_gate(canary_metrics, promotion_policy)</code></strong> &mdash; checks BOTH the blended,
+request-count-weighted aggregate AND every individual segment against policy thresholds. This is
+the whole point of the exercise: an aggregate that looks healthy is not sufficient evidence to
+promote if one segment is quietly breaching a real threshold.</li>
+<li><strong><code>decide_promotion(eval_gate_result, canary_gate_result, finetune_run)</code></strong> &mdash; combines both gate
+results into a final <code>PROMOTE</code> / <code>HOLD</code> / <code>ROLLBACK</code> decision with a full reasoning trail naming
+the specific blocking suite(s) or breaching segment(s), never just &quot;a gate failed.&quot;</li>
+</ol>
+<p>Full docstrings for each TODO, including exact expected field names and edge cases (a canary that
+hasn't run long enough yet, a comfortably-passing aggregate alongside a breaching segment), are in
+the starter file itself &mdash; read them closely before writing any code.</p>
+
   <div class="download-links">
-    <a href="cost_attribution_dashboard.py">cost_attribution_dashboard.py</a>
-    <a href="cluster_usage_log.json">cluster_usage_log.json</a>
-    <a href="team_budgets.json">team_budgets.json</a>
+    <a href="llmops_pipeline.py">llmops_pipeline.py</a>
+    <a href="finetune_run.json">finetune_run.json</a>
+    <a href="eval_results.json">eval_results.json</a>
+    <a href="canary_metrics.json">canary_metrics.json</a>
+    <a href="promotion_policy.json">promotion_policy.json</a>
     <a href="README.md">README.md (full instructions)</a>
   </div>
 
   <h2>The tasks</h2>
-
   <div class="task-card">
-    <h3><span class="task-num">1</span> Read both input files before writing any code</h3>
-    <p>Open <code>cluster_usage_log.json</code> and <code>team_budgets.json</code> side by side.
-    Which team has usage records with <code>"team": null</code>? Which team's total spend looks like
-    it might already be over its monthly budget? Within that team, does the spend look evenly spread
-    across its services, or does one service look like it's doing most of the damage? Know what the
-    data actually says before writing a check against it &mdash; the punchline of this exercise only
-    lands if you've noticed the pattern in the raw data first.</p>
+    <h3><span class="task-num">1</span> Read all four input files before writing any code</h3>
+<p>Open <code>finetune_run.json</code>, <code>eval_results.json</code>, <code>canary_metrics.json</code>, and <code>promotion_policy.json</code>
+side by side. Which eval suites are marked <code>is_critical</code>? Does either critical suite's candidate
+score fall below its champion score, and by how much compared to <code>promotion_policy.json</code>'s critical
+tolerance? Look at <code>canary_metrics.json</code>'s four segments &mdash; does one region's <code>latency_p99_ms</code> stand
+out from the other three? Know what the data actually says before writing a check against it &mdash; the
+punchline of this exercise only lands if you've noticed the pattern in the raw data first.</p>
   </div>
 
   <div class="task-card">
-    <h3><span class="task-num">2</span> Implement <code>compute_team_totals</code></h3>
-    <p>The trap here is the one Week 10 warned about, applied to cost: it's tempting to compute one
-    total cost per team and stop. Don't &mdash; group each team's records by <code>service</code>
-    <em>within</em> that team, and compute a <code>cost_share_pct</code> for each service. Also
-    remember: records with <code>"team": null</code> belong to nobody yet and must be excluded here
-    entirely &mdash; Task 4 is the only place they get handled.</p>
+    <h3><span class="task-num">2</span> Implement <code>evaluate_eval_gate</code></h3>
+<p>For every suite, compute <code>regression_pct = (champion_score - candidate_score) * 100</code> &mdash; a positive
+number means the candidate is worse. Compare it against the CRITICAL tolerance if <code>is_critical</code> is
+<code>True</code>, else the non-critical tolerance. The gate's verdict is <code>BLOCK</code> if <em>any</em> suite breaches its
+tolerance, <code>PASS</code> otherwise. Notice this function never computes a single blended &quot;overall accuracy&quot;
+number at all &mdash; that's deliberate; an aggregate is exactly the kind of number that can hide a
+critical-suite regression underneath a healthy-looking average.</p>
   </div>
 
   <div class="task-card">
-    <h3><span class="task-num">3</span> Implement <code>compute_budget_status</code></h3>
-    <p>Iterate over every team listed in <code>team_budgets.json["teams"]</code>, not just the teams
-    that show up in your <code>team_totals</code> result &mdash; a team with a budget and zero usage
-    this period is still a valid row in the report. Guard the division so a team with a
-    <code>0</code> budget doesn't crash the script.</p>
+    <h3><span class="task-num">3</span> Implement <code>evaluate_canary_gate</code></h3>
+<p>First, gate on data sufficiency: if the canary hasn't run long enough or hasn't seen enough total
+requests yet (checked against <code>promotion_policy.json[&quot;canary_gate&quot;]</code>'s minimums), return
+<code>&quot;verdict&quot;: &quot;INSUFFICIENT_DATA&quot;</code> immediately &mdash; there isn't enough evidence yet to decide either way.
+Otherwise, compute the request-count-weighted blended aggregate across all segments for error rate,
+latency, and cost, and check it against <code>aggregate_thresholds</code>. Then &mdash; the step that's easy to
+skip &mdash; check <em>every individual segment</em> against the separate, tighter <code>segment_thresholds</code>. The
+gate's verdict is <code>BLOCK</code> if the aggregate breaches anything, OR if any single segment does, even if
+the aggregate is comfortably within tolerance.</p>
   </div>
 
   <div class="task-card">
-    <h3><span class="task-num">4</span> Implement <code>flag_unattributed_usage</code>, then run it</h3>
-    <p>Collect every record where <code>team</code> is falsy, sum their <code>cost_usd</code>, and
-    compare that sum &mdash; as a percentage of the <em>entire</em> cluster's total spend &mdash; against
-    <code>team_budgets.json["unattributed_warn_threshold_pct"]</code>. Then run the script and
-    confirm your output matches &mdash; see the README for the exact command and expected results.</p>
+    <h3><span class="task-num">4</span> Implement <code>decide_promotion</code></h3>
+<p>Combine both gate results in this order: an eval-gate <code>BLOCK</code> means <code>HOLD</code> (the candidate never
+reaches canary traffic at all); an <code>INSUFFICIENT_DATA</code> canary gate also means <code>HOLD</code> (not enough
+evidence yet); a canary-gate <code>BLOCK</code> means <code>ROLLBACK</code> (the candidate is already receiving live
+traffic, so a breach means pulling it back, not just declining to promote it); both gates <code>PASS</code>
+means <code>PROMOTE</code>. Every non-<code>PROMOTE</code> decision needs a <code>reasoning_trail</code> naming the <em>specific</em>
+blocking suite(s) or breaching segment(s) responsible.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Run it and confirm your output matches the reference</h3>
+<pre><code>python llmops_pipeline.py finetune_run.json eval_results.json canary_metrics.json promotion_policy.json
+</code></pre>
+<p>You should see: <strong>eval gate <code>PASS</code></strong> (no suite breaches its tolerance &mdash; <code>customer_policy_compliance</code>
+regresses <code>0.70pp</code> against a <code>1.0pp</code> critical tolerance, close but within it), then <strong>canary gate
+<code>BLOCK</code></strong> &mdash; the blended aggregate looks healthy on every metric (<code>latency_p99=907.1ms</code> against a
+<code>950ms</code> aggregate ceiling), but the <strong><code>eu-enterprise</code></strong> segment alone is at <code>latency_p99=1250.0ms</code>
+against a <strong><code>900ms</code></strong> segment ceiling &mdash; <code>350ms</code> over, entirely on its own, invisible in the
+aggregate. Final decision: <strong><code>ROLLBACK</code></strong>. Compare your printed report and the written
+<code>llmops_pipeline_report.json</code> against
+<a href="../../../codebase/solutions/week-12/session-12.6/README.md"><code>codebase/solutions/week-12/session-12.6/README.md</code></a>,
+which has the exact verified output.</p>
   </div>
 
   <div class="debug-card">
     <h3><span class="ico ico-bug" aria-hidden="true"></span> Debug the Reasoning</h3>
-    <p>If you'd implemented <code>compute_team_totals</code> by filtering
-    <code>cluster_usage_log.json</code> down to only records with a <code>team</code> tag <em>before</em>
-    doing anything else in the script — reasoning "we can't attribute cost to nobody, so just drop
-    those rows early" — the script would still run, still print a report, and still look "done." It
-    would also silently report a cluster where every dollar of spend is accounted for. Using this
-    session's "done well vs. done technically" framing: what's actually missing from that version,
-    and why would a platform team relying on it get blindsided by exactly the problem Session 11.5's
-    own unattributed-cluster-spike story describes?</p>
-    <p><em>Hint:</em> think about what happens to those four <code>"team": null</code> records the
-    moment they're filtered out before <code>flag_unattributed_usage</code> ever gets a chance to see
-    them. Does the report even have a way to know they existed?</p>
+<p>If you'd implemented <code>evaluate_canary_gate</code> to check <em>only</em> the blended aggregate &mdash; reasoning &quot;if the
+overall numbers are healthy, the candidate is healthy&quot; &mdash; the script would still run, still print a
+report, and the aggregate alone would say everything is fine: <code>error_rate=0.44%</code> (well under <code>1.0%</code>),
+<code>latency_p99=907.1ms</code> (under the <code>950ms</code> ceiling), <code>cost/req=$0.0185</code> (under <code>$0.021</code>). It would
+promote a candidate that's actively serving <code>eu-enterprise</code> traffic at <code>350ms</code> over policy for its slowest requests. Using this session's &quot;done well vs. done technically&quot; framing: what's
+actually missing from that version, and why would a platform team relying on it get blindsided the
+moment <code>eu-enterprise</code> customers start complaining?</p>
+<p><em>Hint:</em> think about what a request-count-weighted average actually does to a small segment's extreme
+values when it's blended in with three much larger, healthier segments. Does a weighted average ever
+let one segment's number &quot;win&quot; on its own, no matter how bad it is?</p>
   </div>
 
   <div class="genai-prompt-box">
-    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a script that
-    reports cost per team from a usage log" without naming the unattributed-usage requirement
-    explicitly tends to produce a tool that only ever processes tagged records &mdash; exactly the
-    "done technically" trap this session's Debug box is built around. A good prompt has to name the
-    per-service grouping requirement, the budget check for every known team (not just teams with
-    usage), and the unattributed-usage flag as a required, first-class output, not something the
-    model can reasonably assume is out of scope.</p>
+    <p class="genai-thought"><strong>Thought process:</strong> a prompt like "write a script that decides whether a model may go live" tends to give you one average and one threshold &mdash; exactly the "done technically" trap of this session. A good prompt names the check for every suite, the check for every segment, the minimum evidence, and the three different decisions.</p>
     <div class="genai-try-first">
       <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
-      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python function flag_unattributed_usage that finds every usage record with team=null or team missing, sums their cost_usd, and computes what percentage of TOTAL cluster spend (including attributed records) that represents..."></textarea>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Write a Python function evaluate_canary_gate that checks the blended numbers and also every segment..."></textarea>
       <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
       <div class="genai-compare-note" hidden>
         Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you use, and compare
-        what it builds against this exercise's own reference solution &mdash; does it actually
-        surface unattributed spend as a real, sized, flaggable number, or does it silently drop those
-        records before computing anything? Does it group cost by service within each team, or does it
-        collapse everything into one team-wide number? That comparison is the real test, not a score.
+        what it builds against this exercise's own reference solution &mdash; does it check every segment, or only the blend?
+        Does it say <code>HOLD</code> and <code>ROLLBACK</code> for different reasons? That comparison is the real test, not a score.
       </div>
     </div>
     <details class="genai-reveal">
       <summary>Show a strong version of this prompt</summary>
-      <div class="genai-prompt-text"><pre>Write a Python CLI tool, cost_attribution_dashboard.py, that
-builds a cost-attribution dashboard for a multi-team shared GPU
-cluster. It reads two JSON files:
+      <div class="genai-prompt-text"><pre>Write a Python CLI tool, llmops_pipeline.py, that runs a candidate
+fine-tune through an eval gate, a canary gate, and a final promotion
+decision. It reads four JSON files:
 
-1. cluster_usage_log.json -- a list of usage records, each
-   {usage_id, team, service, gpu_type, gpu_hours, gpu_cost_usd,
-   input_tokens, output_tokens, token_cost_usd, cost_usd,
-   timestamp}. `team` may be null -- that means the usage was
-   never tagged with an owning team. `cost_usd` is the record's
-   full cost (gpu_cost_usd + token_cost_usd).
+1. finetune_run.json -- {run_id, base_model, dataset_version,
+   candidate_model_id, champion_model_id, trained_at}
 
-2. team_budgets.json -- {"period_label": ..., "teams": {team_name:
-   {"monthly_budget_usd": ...}, ...}, "unattributed_warn_threshold_pct": ...}
+2. eval_results.json -- {run_id, candidate_model_id, champion_model_id,
+   evaluated_at, suites: [{suite_name, is_critical, sample_size,
+   candidate_score, champion_score}, ...]}
+
+3. canary_metrics.json -- {run_id, candidate_model_id, champion_model_id,
+   canary_started_at, canary_duration_hours, segments: [{segment,
+   request_count, error_rate_pct, latency_p99_ms, cost_per_request_usd,
+   champion_baseline}, ...]}
+
+4. promotion_policy.json -- {eval_gate: {critical_suite_regression_tolerance_pct,
+   non_critical_suite_regression_tolerance_pct}, canary_gate:
+   {min_canary_duration_hours, min_total_requests, aggregate_thresholds:
+   {max_error_rate_pct, max_latency_p99_ms, max_cost_per_request_usd},
+   segment_thresholds: {same three keys}}}
 
 Implement THREE functions:
 
-- compute_team_totals(records) -> a dict keyed by team, EXCLUDING
-  any record where team is null/falsy. Each value has
-  request_count, total_gpu_hours, total_gpu_cost_usd,
-  total_token_cost_usd, total_cost_usd, and service_breakdown --
-  a dict keyed by service, GROUPED WITHIN that team's own records,
-  each with request_count, gpu_hours, cost_usd, and cost_share_pct
-  (that service's cost as % of the team's total cost).
+- evaluate_eval_gate(eval_results, promotion_policy) -&gt; checks EVERY
+  suite's regression (champion_score - candidate_score, as percentage
+  points) against its applicable tolerance (critical vs non-critical).
+  Verdict is BLOCK if ANY suite breaches -- never compute a single
+  blended "overall" score, since that's exactly what can hide a critical
+  regression.
 
-- compute_budget_status(team_totals, team_budgets) -> a dict keyed
-  by EVERY team in team_budgets["teams"] (not just teams with
-  usage). Each value has budget_usd, actual_cost_usd (0.0 if no
-  usage), consumed_pct (guard against a 0 budget -- don't divide
-  by zero), and status ("OVER BUDGET" if actual > budget, else "OK").
+- evaluate_canary_gate(canary_metrics, promotion_policy) -&gt; first checks
+  whether the canary has run long enough / seen enough total requests
+  (return INSUFFICIENT_DATA if not). Otherwise computes a
+  request-count-weighted blended aggregate across segments AND checks
+  every individual segment separately against segment_thresholds --
+  flag any segment breach even if the aggregate is fine.
 
-- flag_unattributed_usage(records, team_budgets) -> a dict with
-  usage_ids (every record where team is null/falsy),
-  total_unattributed_cost_usd, total_cluster_cost_usd (ALL
-  records, attributed and unattributed), pct_of_cluster_spend
-  (guard against zero total spend), warn_threshold_pct (from
-  team_budgets), and flagged (bool -- True if pct exceeds the
-  threshold).
+- decide_promotion(eval_gate_result, canary_gate_result, finetune_run) -&gt;
+  HOLD if eval gate blocked or canary has insufficient data; ROLLBACK if
+  eval passed but canary gate blocked (candidate is already live);
+  PROMOTE if both gates pass. Include a reasoning_trail naming the
+  specific blocking suite(s) or breaching segment(s).
 
-Then write the full computed report to
-cost_attribution_report.json (never just print it), and print a
-clear report showing each team's budget status with its service
-breakdown, and the unattributed-usage summary.</pre></div>
+Then write the full computed report to llmops_pipeline_report.json
+(never just print it), and print a clear report showing the eval gate
+verdict per suite, the canary gate's aggregate AND per-segment results,
+and the final promotion decision with its reasoning.</pre></div>
     </details>
   </div>
 
   <div class="what-is">
     <span class="label">Checking your work</span>
-    Compare your filled-in file against the worked reference in
-    <a href="../../../codebase/solutions/week-11/session-11.6/">codebase/solutions/week-11/session-11.6/</a>,
-    which includes the fully implemented <code>cost_attribution_dashboard.py</code> plus a README
-    documenting real, verified output.
+    Compare your filled-in file with the worked reference:
+    <a href="solution/llmops_pipeline.py">solution/llmops_pipeline.py</a>, and with the real output in
+    <a href="solution/README.md">solution/README.md</a>. The decision for this data is <code>ROLLBACK</code>,
+    and the report names <code>eu-enterprise</code>.
   </div>
 
   <h2>Pro path &mdash; extended challenge</h2>
-  <p>
-    Extend <code>cost_attribution_dashboard.py</code> with one additional, genuinely useful signal of
-    your own design &mdash; for instance, a per-service cost-per-GPU-hour average (useful for
-    comparing whether a more expensive GPU type is actually earning its cost), or a rolling
-    comparison against the previous period's per-team totals, so a sudden week-over-week jump is
-    visible even for a team that's still technically within its monthly budget. Then write a short
-    paragraph, from a platform FinOps reviewer's seat, on whether you'd escalate this dataset's
-    <code>candidate-generation-batch</code> cost spike immediately or let it wait for the next
-    scheduled budget review &mdash; the same required-vs-advisory line Sessions 1.6 through 10.6 have
-    each raised, now applied to a shared GPU cluster's cost report.
-  </p>
+<p>Extend <code>llmops_pipeline.py</code> with one additional, genuinely useful signal of your own design &mdash; for
+instance, a per-segment cost-delta-from-champion-baseline check (using each segment's own
+<code>champion_baseline</code> to catch a <em>relative</em> regression even when the absolute number is still under
+the policy ceiling), or a &quot;near-miss&quot; flag on any suite or segment that passed its gate but used more
+than 80% of its available tolerance &mdash; a genuinely useful early-warning signal distinct from an
+outright breach. Then write a short paragraph, from an on-call LLMOps reviewer's seat, on whether
+<code>eu-enterprise</code>'s breach should trigger an automatic rollback with no human in the loop, or a page
+for a human decision &mdash; the same required-vs-advisory line Sessions 1.6 through 11.6 have each
+raised, now applied to a live canary rollout.</p>
 
   <div class="chapter-nav">
     <a href="../quiz.html">&larr; Back to Quiz</a>
@@ -209,7 +261,7 @@ breakdown, and the unattributed-usage summary.</pre></div>
   </div>
 
   <p class="page-toc" style="margin-top: -0.5rem;">
-    <a href="../../session-12-1-the-model-lifecycle-end-to-end/lesson.html">Continue to Week 12: The Model Lifecycle, End to End &rarr;</a>
+    <a href="../../session-13-1-capstone-kickoff/lesson.html">Continue to Week 13: Capstone Kickoff &rarr;</a>
   </p>
 
 </main>

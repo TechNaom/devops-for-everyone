@@ -1,0 +1,8 @@
+{
+  "run_id": "ft-run-2026-08-041",
+  "base_model": "atlas-llm-base-v3",
+  "dataset_version": "dispatch-support-v9",
+  "candidate_model_id": "dispatch-assist-candidate-v12",
+  "champion_model_id": "dispatch-assist-v11",
+  "trained_at": "2026-08-04T02:15:00Z"
+}

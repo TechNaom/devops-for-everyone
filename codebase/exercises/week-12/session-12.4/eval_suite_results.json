@@ -1,0 +1,28 @@
+{
+  "suites": [
+    {
+      "suite_name": "short-reply-drafting",
+      "example_count": 80,
+      "golden_set_last_updated": "2026-05-05",
+      "pass_rate": 0.94,
+      "min_required_pass_rate": 0.90,
+      "product_features_covered": ["short-reply-drafting"]
+    },
+    {
+      "suite_name": "sentiment-escalation-routing",
+      "example_count": 40,
+      "golden_set_last_updated": "2026-05-20",
+      "pass_rate": 0.78,
+      "min_required_pass_rate": 0.85,
+      "product_features_covered": ["sentiment-escalation-routing"]
+    },
+    {
+      "suite_name": "ticket-triage-classic",
+      "example_count": 60,
+      "golden_set_last_updated": "2025-09-01",
+      "pass_rate": 0.91,
+      "min_required_pass_rate": 0.85,
+      "product_features_covered": ["ticket-triage"]
+    }
+  ]
+}

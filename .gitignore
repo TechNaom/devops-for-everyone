@@ -32,6 +32,8 @@ Thumbs.db
 dist/
 build/
 *.log
+# The sample logs of session 2.4 are part of the exercise
+!chapters/**/sample_logs/*.log
 
 # Office temp files
 ~$*.pptx

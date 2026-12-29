@@ -177,7 +177,7 @@ and the canary gate would still "run" and still produce a clean PASS or BLOCK. T
 trap: on this session's own data, the blended aggregate genuinely is healthy — error rate, p99
 latency, and cost per request all sit comfortably under their aggregate ceilings — while the
 <code>eu-enterprise</code> segment, carrying under 13% of total canary traffic, is serving p99
-latency <code>350ms</code> over its own policy ceiling on every single request in that segment. A
+latency <code>350ms</code> over its own policy ceiling. A
 pipeline that only checks the aggregate would promote this candidate, and the first anyone would hear
 about the regression is a complaint from actual <code>eu-enterprise</code> customers, after the
 candidate is already fully live. Checking every segment isn't an optional enhancement layered on top
@@ -215,7 +215,7 @@ error rate at <code>0.44%</code> (well under a <code>1.0%</code> ceiling), aggre
 aggregate cost per request at <code>$0.0185</code> (under <code>$0.021</code>). That verdict would
 promote the candidate. It's also wrong: the <code>eu-enterprise</code> segment's p99 latency is
 <code>1,250ms</code> against its own, tighter <code>900ms</code> policy ceiling — <code>350ms</code>
-over, on every single request served to that segment — while the blended aggregate that "cleared" the
+over — while the blended aggregate that "cleared" the
 whole rollout was only ever <code>907.1ms</code>, comfortably under its own ceiling and giving no
 hint that anything underneath it was wrong. A single small segment (under 13% of total canary
 traffic) breaching badly gets entirely absorbed into three much larger, much healthier segments the

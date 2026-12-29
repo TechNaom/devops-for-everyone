@@ -7,34 +7,40 @@
      "title": "What you build today",
      "stops": [
       {
-       "art": "book",
-       "name": "Who used cards?",
+       "art": "robot",
+       "name": "Model 12",
        "col": 0,
        "lane": 0
       },
       {
-       "art": "chip",
-       "name": "Team and service",
+       "art": "star",
+       "name": "The eval gate",
        "col": 1,
        "lane": 0
       },
       {
-       "art": "coin",
-       "name": "The budget",
+       "art": "person",
+       "name": "A few customers",
        "col": 2,
        "lane": 0
       },
       {
-       "art": "question",
-       "name": "Without a name",
+       "art": "chip",
+       "name": "All together",
        "col": 3,
        "lane": 0
       },
       {
-       "art": "yes",
-       "name": "The report",
-       "col": 4,
-       "lane": 0
+       "art": "question",
+       "name": "Each region",
+       "col": 3,
+       "lane": 1
+      },
+      {
+       "art": "clock",
+       "name": "Back",
+       "col": 2,
+       "lane": 1
       }
      ],
      "links": [
@@ -53,47 +59,71 @@
       [
        3,
        4
+      ],
+      [
+       4,
+       5
       ]
      ],
      "steps": [
       {
        "at": 0,
-       "card": "All the lines",
-       "say": "A list from a shared cluster."
+       "card": "A candidate",
+       "say": "A new model wants to go live."
       },
       {
        "at": 1,
-       "card": "A: chat, search",
-       "say": "You add up for each team, and each service."
+       "card": "Each group: fine",
+       "say": "First five groups of tests. Each one must be good enough."
       },
       {
        "at": 2,
-       "card": "A: 120 of 100",
-       "say": "Who is over it?"
+       "card": "8,600 questions",
+       "say": "Then a few customers get it, in four regions."
       },
       {
        "at": 3,
-       "card": "How much?",
-       "say": "And how much belongs to nobody?"
+       "card": "907: fine",
+       "say": "All together it looks fine: 907 milliseconds."
       },
       {
        "at": 4,
-       "card": "For everybody",
-       "say": "One page that everybody understands."
+       "card": "EU: 1,250!",
+       "say": "But look at each region. In the EU it is much too slow!"
+      },
+      {
+       "at": 5,
+       "card": "Model 11",
+       "say": "So back to the old one, and the report says why."
       }
-     ]
+     ],
+     "tall": true
     }
    },
    {
     "pick": {
-     "q": "Team A is over the budget. What do you say first?",
+     "q": "The average is good, one region is bad. Live or not?",
      "options": [
-      "\"Switch it off!\"",
-      "\"This service costs the most. Shall we look?\""
+      "Live, the average counts",
+      "Not live"
      ],
      "right": 1,
-     "yes": "Yes. A number should begin a talk.",
-     "no": "What would they do with it?"
+     "yes": "Yes. Real people live in this one region.",
+     "no": "Who is waiting there?"
+    }
+   }
+  ],
+  "done-well": [
+   {
+    "pick": {
+     "q": "The new model fails at the first gate. Nobody has used it yet. What is right?",
+     "options": [
+      "HOLD: it waits",
+      "ROLLBACK: take it back"
+     ],
+     "right": 0,
+     "yes": "Yes. You can only take back what is already out.",
+     "no": "Is there anything to take back?"
     }
    }
   ]

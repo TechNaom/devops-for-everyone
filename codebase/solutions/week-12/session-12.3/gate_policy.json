@@ -1,0 +1,6 @@
+{
+  "min_aggregate_improvement_pct": 0.0,
+  "max_regression_pct_noncritical": 3.0,
+  "max_regression_pct_critical": 2.0,
+  "note": "is_critical on each category in eval_results.json is the single source of truth for which categories get the tight tolerance -- this policy does not duplicate a separate critical_categories list, specifically so the two files can never silently drift out of sync with each other."
+}

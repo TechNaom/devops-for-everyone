@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>11.5 Project: A Showback-to-Chargeback Rollout for a Shared GPU Cluster — DevOps for Everyone</title>
-<meta name="description" content="Pro-path project for Session 11.5 — design a showback-to-chargeback rollout plan for a six-team shared GPU cluster, including fixing attribution gaps, showback dashboard design, and the disclosed criteria for moving to chargeback.">
+<title>12.4 Project — DevOps for Everyone</title>
+<meta name="description" content="Project: plan the eval infrastructure for all eight AI features of north-relay — which golden sets to build first, how to keep them fresh, and where people have to look.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../../../assets/soft.css">
@@ -29,51 +29,39 @@
   <p><a href="../exercises/index.html">&larr; Back to the exercises</a></p>
 
   <div class="page-meta">
-    <span class="chapter-badge">Session 11.5 Project</span>
-    <span class="reading-time">35&ndash;45 min, written</span>
+    <span class="chapter-badge">Session 12.4 Project</span>
+    <span class="reading-time">35&ndash;45 min, written + data</span>
   </div>
-  <h1>A Showback-to-Chargeback Rollout for a Shared GPU Cluster</h1>
+  <h1>Eval Infrastructure for All of north-relay</h1>
   <p>
-    The Pro-path build for this session: design a <strong>showback-to-
-    chargeback rollout plan</strong> for a six-team shared GPU cluster
-    &mdash; not code, a written plan that decides what attribution has to
-    be fixed first, what a usable showback phase looks like, and the
-    specific, disclosed criteria that would justify moving to chargeback.
-    The Core exercise's <code>token_cost_report.py</code> assumes clean,
-    complete usage data. This project hands you a cluster where that data
-    isn't clean yet &mdash; 30% of jobs currently carry no team label at
-    all &mdash; and asks you to design the plan that gets from there to a
-    chargeback model teams actually trust.
+    The Pro-path build for this session: the long-form incident at <code>north-relay</code> is closed, and the new gate
+    looks at the whole product for the first time. It blocks nearly everything, and it is right. Design the
+    <strong>plan for the next quarter</strong>: 8 AI features, 4 of them without a golden set, and room to build only 3. This
+    isn't code, it's a written plan with numbers behind it.
   </p>
 
   <div class="output-block">
     <span class="output-label">What makes this harder than the Core exercise</span>
-    <pre><code>Core exercise:  given complete, correctly-labeled usage data, compute a
-                per-team/feature breakdown and flag a statistical outlier.
-This project:   design the rollout that gets from incomplete, partially
-                unattributable usage data to a chargeback model six
-                different teams -- with genuinely different usage
-                patterns and risk tolerances -- actually trust enough
-                to be billed against, including how disputes get
-                resolved without breaking that trust.</code></pre>
+    <pre><code>Core exercise:  given suites and shipped features, find what is failing,
+                too old, or not covered at all.
+This project:   decide which gaps to close first with 2 eval engineers
+                and 10 hours of human review a week, protect what has
+                to wait, and keep the gate on without stopping every
+                release in the company.</code></pre>
   </div>
 
   <div class="what-is">
     <span class="label">How to use these files</span>
-    Read <a href="scenario.md">scenario.md</a> in full &mdash; it walks
-    through <code>ml-shared-gpu</code>'s current state (the missing
-    labels, the unattributable 30%, the six teams' very different usage
-    patterns) and the $18,000 unattributed spike that started this
-    project. Open <a href="rollout-worksheet.md">rollout-worksheet.md</a>
-    and fill in every placeholder, designing the attribution fix, the
-    showback phase, and the chargeback transition criteria. Compare
-    against <a href="rollout-solution.md">rollout-solution.md</a> once
-    you've made a genuine attempt &mdash; it includes the full reasoning,
-    not just a finished checklist.
+    Read <a href="scenario.md">scenario.md</a> first. Then open
+    <a href="eval-coverage-baseline.json">eval-coverage-baseline.json</a> and work out how old each golden set is. Fill in every
+    placeholder in <a href="rollout-worksheet.md">rollout-worksheet.md</a>, and compare with
+    <a href="rollout-solution.md">rollout-solution.md</a> once you've made a genuine attempt &mdash; it includes the full
+    reasoning, not just a ranked list.
   </div>
 
   <div class="download-links">
     <a href="scenario.md">scenario.md</a>
+    <a href="eval-coverage-baseline.json">eval-coverage-baseline.json (given — don't edit)</a>
     <a href="rollout-worksheet.md">rollout-worksheet.md (the file you complete)</a>
     <a href="rollout-solution.md">rollout-solution.md (reference)</a>
     <a href="README.md">README.md</a>
@@ -81,101 +69,68 @@ This project:   design the rollout that gets from incomplete, partially
 
   <h2>What to design and justify</h2>
   <ul>
-    <li><strong>Fixing attribution first</strong> &mdash; what has to change about how jobs are submitted before any dashboard or billing model can work at all, how the already-run 30% of unlabeled historical jobs get handled honestly rather than guessed at, and what accuracy bar has to be cleared for showback versus the stricter bar chargeback needs.</li>
-    <li><strong>The showback phase</strong> &mdash; what each team's dashboard actually shows, whether a single anomaly threshold makes sense across teams with very different usage patterns (a steady nightly batch job versus deliberately bursty experimentation), and how long the cluster stays in showback before chargeback is even considered.</li>
-    <li><strong>The chargeback transition</strong> &mdash; specific, disclosed criteria for moving from showback to chargeback, how genuinely shared/unattributable costs get allocated, and a real dispute-resolution process for when a team argues a charge is wrong.</li>
+    <li><strong>What kind of gap each feature has</strong>: failing, old, missing, or missing but still in the grace period. Each kind needs another repair, and one of them isn't work for the eval engineers at all.</li>
+    <li><strong>The three new golden sets</strong>, in order, justified by harm, use and speed of release together &mdash; and what protects the fourth feature until its turn comes.</li>
+    <li><strong>A plan to keep the sets fresh</strong>: who owns a set, what a refresh really changes, and what happens before the day it gets too old.</li>
+    <li><strong>Where people look and where a machine is enough</strong>, with 10 hours a week and a number of examples for each feature.</li>
+    <li><strong>The first four weeks</strong>: how a strict gate gets switched on without the teams asking to switch it off again.</li>
   </ul>
 
   <h2>Ideas to make it your own</h2>
   <ul>
-    <li>Work out what changes if a seventh team joins the cluster mid-rollout, after showback has already started for the original six — does onboarding a new team reset any of the accuracy-bar timeline, or can it join the existing showback cohort immediately?</li>
-    <li>Consider whether `agents-platform` and `growth-experiments` should ever move to strict dollar-for-dollar chargeback, or whether a capped/budgeted model is actually the permanent right fit for genuinely unpredictable experimental work, not just a temporary accommodation.</li>
-    <li>Trace through what changes about the dispute-resolution process once real money — not just a proposed showback number — is on the line. Does the adjudication SLA need to get faster, and does the "hold the disputed amount out of the cycle" approach from the solution scale if disputes become frequent?</li>
+    <li>A ninth feature ships in the middle of the quarter. What has to give way, and who decides?</li>
+    <li>Double the human review to 20 hours. Would you read more examples of the same features, or look at other ones?</li>
+    <li>Turn your freshness rule into code: add a warning at 90 days to the Core exercise's <code>eval_pipeline_gate.py</code>.</li>
   </ul>
 
   <div class="debug-card">
     <h3><span class="ico ico-bug" aria-hidden="true"></span> Debug the Reasoning</h3>
-    <p>
-      A teammate argues the team should skip showback entirely and go
-      straight to chargeback once the missing labels are added — "we
-      already know who ran what now, so why wait a whole billing cycle
-      just to watch a dashboard nobody's accountable for?" Using this
-      scenario and this session's showback-versus-chargeback trade-off,
-      explain concretely what specific risk that shortcut takes on, and
-      why label completeness alone isn't the same thing as attribution
-      being trustworthy enough to bill against.
-    </p>
+    <p>A teammate argues: "<code>short-reply-drafting</code> has 420,000 uses a week, seven times as many as the long sequences. The most used feature should get the eval work." Use the baseline file to explain what is already in place for that feature, who reads its output before it leaves, and why use alone is the wrong way to rank.</p>
   </div>
 
   <div class="genai-prompt-box">
-    <p class="genai-thought"><strong>Thought process:</strong> the trap here is asking an assistant for "a chargeback policy" and getting back a generic FinOps template that doesn't actually engage with this cluster's specific, already-known gaps — the 30% unlabeled jobs, the two bursty teams, the never-explained $18,000 spike. A useful prompt has to hand over those specific gaps and ask for a plan that's designed to close them in order, not a plan for a cluster with perfect data from day one.</p>
+    <p class="genai-thought"><strong>Thought process:</strong> ask for "an evaluation strategy" and you get a list of good habits: automate, version, add human review. A useful prompt hands over the eight features and the limited time, and demands a choice, with a name for what is left out.</p>
     <div class="genai-try-first">
       <p class="genai-prompt-label">Write the prompt you'd give an AI assistant to build this:</p>
-      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Design a showback-to-chargeback rollout plan for a shared GPU cluster, given this scenario..."></textarea>
+      <textarea class="genai-user-attempt" rows="3" placeholder="e.g. Plan the eval work of one quarter for these eight AI features, with two engineers..."></textarea>
       <button type="button" class="genai-reveal-btn">Reveal a strong reference prompt</button>
       <div class="genai-compare-note" hidden>
-        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant
-        you use, and compare what it builds against this project's own
-        `rollout-solution.md` &mdash; does it fix attribution completeness
-        BEFORE proposing a billing model, does it set a stricter accuracy
-        bar for chargeback than for showback rather than one bar for both,
-        does it treat the two bursty teams differently from the steady one
-        rather than applying one uniform policy, and does it define a real
-        dispute-resolution process instead of just saying "disputes will be
-        handled fairly"? That comparison is the real test, not a score.
+        Paste your prompt into Claude, ChatGPT, Copilot, or whatever assistant you use, and compare what it builds against this project's own <code>rollout-solution.md</code> &mdash; does it send the failing feature back to the feature team? Does it find the set that gets too old within three weeks? Does it say what protects the feature that gets nothing? That comparison is the real test, not a score.
       </div>
     </div>
     <details class="genai-reveal">
       <summary>Show a strong version of this prompt</summary>
-      <div class="genai-prompt-text"><pre>I run platform engineering for `ml-shared-gpu`, an 8-node GPU cluster
-shared by six teams (search-team, support-eng, agents-platform,
-recommendations, fraud-detection, growth-experiments) with one shared
-scheduler and one blended monthly bill. Two months ago we had an
-unexplained $18,000 weekend spend spike with no way to trace it to a
-team. Since then we added an optional `team` label to job submissions,
-but it's only present on about 70% of jobs -- there's still no
-`feature`/`job-purpose` label at all, and the cloud bill itself is one
-reserved-capacity line item, not billed per node or per job. Two of the
-six teams (agents-platform, growth-experiments) run deliberately bursty,
-experimental workloads and have said cost spikes are an expected part of
-that; fraud-detection runs one steady nightly batch job and nothing else.
+      <div class="genai-prompt-text"><pre>north-relay runs 8 AI features. A release recently hurt customers because a new
+feature had no examples in the golden set. The new rule: no golden set older
+than 120 days, no shipped feature without one after 30 days. Today is
+2026-06-01. The features (shipped / examples / set last updated / pass rate vs.
+required / releases per month / uses per week / harm if wrong):
+short-reply-drafting: 2025-01-10 / 80 / 2026-05-05 / 0.94 vs 0.90 / 4 / 420,000 / low, a person reads each one
+subject-line-suggestions: 2025-06-02 / 50 / 2026-02-20 / 0.92 vs 0.85 / 6 / 300,000 / low
+ticket-triage: 2024-11-01 / 60 / 2025-09-01 / 0.91 vs 0.85 / 1 / 90,000 / medium
+thread-summarization: 2025-12-10 / none / 2 / 70,000 / medium
+long-form-sequence-drafting: 2026-03-16 / none / 3 / 60,000 / high, sent under the customer's name
+multi-language-drafting: 2026-05-20 / none / 4 / 48,000 / high, the sender can't check it
+sentiment-escalation-routing: 2026-01-15 / 40 / 2026-05-20 / 0.78 vs 0.85 / 2 / 35,000 / high
+meeting-notes-extraction: 2026-02-02 / none / 1 / 6,000 / low, internal
 
-Design a full showback-to-chargeback rollout plan. Specify: what has to
-change about job submission before any dashboard can be trusted (and how
-you'd honestly handle the already-run unlabeled 30% rather than guessing
-at attribution after the fact), a measurable accuracy bar for trusting
-the data for showback versus a stricter bar required before trusting it
-for chargeback, what each team's showback dashboard should show beyond a
-raw total, whether a single anomaly threshold makes sense across teams
-with very different usage patterns or whether it needs to be per-team,
-how long the cluster should stay in showback-only before chargeback is
-even considered and what you'd watch for during that window, the specific
-disclosed criteria that would justify the move to chargeback, how
-genuinely shared/unattributable costs (cluster overhead, idle reserved
-capacity) get allocated by a disclosed formula, and a concrete dispute
-resolution process -- who adjudicates a disputed charge, what evidence
-settles it, and what happens to the disputed dollar amount while it's
-unresolved.</pre></div>
+Two eval engineers can build 3 new golden sets and refresh 3 old ones this
+quarter. There are 10 hours of human review a week.
+
+First sort each feature: fine, failing, old, missing, or missing but still in
+the grace period, and say whether the feature or the test has to be repaired.
+Then choose the 3 new sets, in order, with reasons, and say what protects the
+feature that gets none. Name the 3 refreshes with dates; check which set
+becomes too old during the quarter. Split the 10 review hours into examples per
+feature. Say how you check an automatic judge against people. Finally, plan the
+first four weeks: what blocks at once, what only warns, and who may allow an
+exception for how long.</pre></div>
     </details>
   </div>
 
   <div class="points-to-remember">
     <h2>Why this project matters</h2>
-    <p>
-      A team that writes a per-team cost report once the labels finally
-      exist, and calls the FinOps problem solved, is skipping the actual
-      hard part: real usage data is rarely clean or complete on day one,
-      and the gap between "we can technically compute a number" and "every
-      team trusts that number enough to be billed against it" is exactly
-      where chargeback rollouts succeed or fail in practice. Designing a
-      rollout that fixes attribution honestly, builds trust through a
-      genuine showback phase, and only moves to chargeback against
-      disclosed, met criteria — rather than on a schedule disconnected from
-      whether the data is actually ready — is the architect-level judgment
-      this project is built to teach, and it's exactly the groundwork
-      Session 11.6's cost-attribution dashboard build assumes is already
-      in place.
-    </p>
+    <p>Finding gaps is what the script does. Deciding which gap may stay open for a quarter, saying so in writing, and keeping a strict gate alive among people who want to ship is the architect-level judgment this project is built to teach. An eval plan that covers everything on paper and nothing in time is how <code>north-relay</code> got into trouble in the first place.</p>
   </div>
 
   <div class="chapter-nav">

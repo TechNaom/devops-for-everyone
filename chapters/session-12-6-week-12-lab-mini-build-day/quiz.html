@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>11.6 Quiz — DevOps for Everyone</title>
-<meta name="description" content="Interactive fill-in-the-blank quiz for Session 11.6: Week 11 Lab — Mini Build Day. Covers per-team/per-service cost breakdowns, budget checks, and flagging unattributed GPU-cluster spend.">
+<title>12.6 Quiz — DevOps for Everyone</title>
+<meta name="description" content="Interactive fill-in-the-blank quiz for Session 12.6: Week 12 Lab — Mini Build Day. Covers the eval gate, the canary gate for every segment, and HOLD or ROLLBACK.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="stylesheet" href="../../assets/soft.css">
 </head>
-<body data-active-chapter="session-11-6" data-chapter-id="session-11-6">
+<body data-active-chapter="session-12-6" data-chapter-id="session-12-6">
 <button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
 <aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
 <div class="sidebar-scrim" id="sidebar-scrim"></div>
@@ -28,8 +28,8 @@
 
   <p><a href="lesson.html">&larr; Back to the lesson</a></p>
 
-  <span class="chapter-badge">Session 11.6 Quiz</span>
-  <h1>Week 11 Lab — Mini Build Day</h1>
+  <span class="chapter-badge">Session 12.6 Quiz</span>
+  <h1>Week 12 Lab — Mini Build Day</h1>
   <p>
     A short quiz &mdash; lighter than usual, since today was mostly building. Fill in each
     blank, then press its <strong>Check</strong> button (or press Enter) to see instantly if
@@ -43,69 +43,54 @@
   <form onsubmit="return false;">
 
     <div class="quiz-question">
-      <label for="q1"><span class="q-num">1</span> A usage record's <code>team</code> field can be
-      <code>____</code> &mdash; a real GPU-hour that cost real money but was never tagged with an
-      owning team, the "who spent this?" problem Session 11.5 raised.</label>
+      <label for="q1"><span class="q-num">1</span> <code>evaluate_eval_gate</code> never computes one blended <code>____</code> score, because an average can hide a regression in a critical suite.</label>
       <div class="fib-row">
-        <input type="text" id="q1" class="fib-blank" data-answers="null,None,none" aria-label="Answer for question 1">
+        <input type="text" id="q1" class="fib-blank" data-answers="overall,aggregate,average" aria-label="Answer for question 1">
         <button type="button" class="check-btn">Check</button>
         <span class="fib-feedback" aria-live="polite"></span>
       </div>
     </div>
 
     <div class="quiz-question">
-      <label for="q2"><span class="q-num">2</span> <code>compute_team_totals</code> groups
-      requests by team, then by <code>____</code> within that team, before computing anything
-      &mdash; a single blended team total can hide the one service that's actually driving the
-      spend.</label>
+      <label for="q2"><span class="q-num">2</span> The <code>eu-enterprise</code> segment carries only <code>____</code> (digits only) of the 8600 canary requests &mdash; under 13% of the traffic.</label>
       <div class="fib-row">
-        <input type="text" id="q2" class="fib-blank" data-answers="service" aria-label="Answer for question 2">
+        <input type="text" id="q2" class="fib-blank" data-answers="1100" aria-label="Answer for question 2">
         <button type="button" class="check-btn">Check</button>
         <span class="fib-feedback" aria-live="polite"></span>
       </div>
     </div>
 
     <div class="quiz-question">
-      <label for="q3"><span class="q-num">3</span> <code>compute_budget_status</code> reports a
-      row for every team listed in <code>team_budgets.json</code>, not just the ones with
-      <code>____</code> this period &mdash; a team with a budget and zero spend is still a valid,
-      reportable state.</label>
+      <label for="q3"><span class="q-num">3</span> Its p99 latency is 1,250ms against a segment ceiling of <code>____</code>ms, and the blended number shows nothing of it.</label>
       <div class="fib-row">
-        <input type="text" id="q3" class="fib-blank" data-answers="usage,spend" aria-label="Answer for question 3">
+        <input type="text" id="q3" class="fib-blank" data-answers="900,900ms" aria-label="Answer for question 3">
         <button type="button" class="check-btn">Check</button>
         <span class="fib-feedback" aria-live="polite"></span>
       </div>
     </div>
 
     <div class="quiz-question">
-      <label for="q4"><span class="q-num">4</span> <code>flag_unattributed_usage</code> sums the
-      cost of every untagged record and checks it against a <code>____</code> threshold, rather
-      than silently excluding those records from the report entirely.</label>
+      <label for="q4"><span class="q-num">4</span> Too few requests, or too few hours? Then the canary gate returns <code>____</code> before it looks at any threshold.</label>
       <div class="fib-row">
-        <input type="text" id="q4" class="fib-blank" data-answers="warn,warning" aria-label="Answer for question 4">
+        <input type="text" id="q4" class="fib-blank" data-answers="INSUFFICIENT_DATA,insufficient_data,insufficient data" aria-label="Answer for question 4">
         <button type="button" class="check-btn">Check</button>
         <span class="fib-feedback" aria-live="polite"></span>
       </div>
     </div>
 
     <div class="quiz-question">
-      <label for="q5"><span class="q-num">5</span> <code>cost_attribution_dashboard.py</code> writes
-      its full computed report to <code>cost_attribution_report.json</code> rather than only
-      printing it &mdash; the same principle Session 10.6's <code>observability_report.____</code>
-      established one week earlier.</label>
+      <label for="q5"><span class="q-num">5</span> The eval gate said <code>BLOCK</code>. The candidate never saw a customer, so the decision is <code>____</code>.</label>
       <div class="fib-row">
-        <input type="text" id="q5" class="fib-blank" data-answers="json" aria-label="Answer for question 5">
+        <input type="text" id="q5" class="fib-blank" data-answers="HOLD,hold" aria-label="Answer for question 5">
         <button type="button" class="check-btn">Check</button>
         <span class="fib-feedback" aria-live="polite"></span>
       </div>
     </div>
 
     <div class="quiz-question">
-      <label for="q6"><span class="q-num">6</span> On this session's own data, the
-      <code>recommendations</code> team consumes <code>____%</code> of its monthly budget, driven
-      almost entirely by one service, <code>candidate-generation-batch</code>.</label>
+      <label for="q6"><span class="q-num">6</span> The eval gate said <code>PASS</code>, the canary gate said <code>BLOCK</code>. The candidate is already live, so the decision is <code>____</code>.</label>
       <div class="fib-row">
-        <input type="text" id="q6" class="fib-blank" data-answers="156.4,156" aria-label="Answer for question 6">
+        <input type="text" id="q6" class="fib-blank" data-answers="ROLLBACK,rollback,roll back" aria-label="Answer for question 6">
         <button type="button" class="check-btn">Check</button>
         <span class="fib-feedback" aria-live="polite"></span>
       </div>
@@ -117,7 +102,7 @@
     </div>
 
     <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
-      <span class="ico ico-party-popper" aria-hidden="true"></span> Perfect score! Week 11 is well and truly in the bag &mdash; on to the exercises and the real build.
+      <span class="ico ico-party-popper" aria-hidden="true"></span> Perfect score! Week 12 is well and truly in the bag &mdash; on to the exercises and the real build.
     </div>
 
   </form>

@@ -1,0 +1,7 @@
+2026-03-02 09:00:00 INFO     db      Database is ready for connections
+2026-03-02 09:10:00 INFO     db      Checkpoint done in 0.8 s
+2026-03-02 09:17:42 WARNING  db      Slow query, 3.1 s: SELECT * FROM orders WHERE note LIKE '%gift%'
+2026-03-02 09:19:58 WARNING  db      97 of 100 connections in use
+2026-03-02 09:20:10 ERROR    db      Too many connections, request from shop-app refused
+2026-03-02 09:21:29 INFO     db      Connections in use: 12 of 100
+2026-03-02 09:30:00 INFO     db      Checkpoint done in 0.7 s

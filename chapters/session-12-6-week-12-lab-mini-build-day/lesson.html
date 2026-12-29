@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>11.6 Week 11 Lab — Mini Build Day — DevOps for Everyone</title>
-<meta name="description" content="Week 11's lab day: build a cost-attribution dashboard for a multi-team shared GPU cluster — a per-team, per-service cost breakdown, a real budget check, and a first-class flag for spend that can't be attributed to any team.">
+<title>12.6 Week 12 Lab — Mini Build Day — DevOps for Everyone</title>
+<meta name="description" content="Week 12's lab day: build a mini LLMOps promotion pipeline — an eval gate that checks every suite, a canary gate that checks every segment, and an honest PROMOTE, HOLD or ROLLBACK decision.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="stylesheet" href="../../assets/soft.css">
 </head>
-<body data-active-chapter="session-11-6">
+<body data-active-chapter="session-12-6">
 <button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle session list" aria-expanded="false"><span class="ico ico-menu" aria-hidden="true"></span> Sessions</button>
 <aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Session navigation"></aside>
 <div class="sidebar-scrim" id="sidebar-scrim"></div>
@@ -29,12 +29,12 @@
   <p><a href="../../index.html">&larr; Back to all sessions</a></p>
 
   <div class="page-meta">
-    <span class="chapter-badge">Week 11 · Session 11.6</span>
-    <span class="badge-difficulty">Security, Compliance, Cost &amp; FinOps for AI</span>
+    <span class="chapter-badge">Week 12 · Session 12.6</span>
+    <span class="badge-difficulty">MLOps/LLMOps Deep Dive</span>
     <span class="reading-time">~15 min (mostly building)</span>
   </div>
-  <h1>Week 11 Lab — Mini Build Day</h1>
-  <p><em>Five sessions of security, secrets, supply chain, injection defense, and FinOps theory, one small, connected cost-attribution dashboard for a multi-team shared GPU cluster.</em></p>
+  <h1>Week 12 Lab — Mini Build Day</h1>
+  <p><em>Five sessions of registries, RAG and agent operations, fine-tuning gates, eval infrastructure and retirement, one small pipeline that decides whether a new model may go live.</em></p>
 
   <nav class="page-toc" aria-label="On this page">
     <span class="toc-label">On this page</span>
@@ -45,316 +45,332 @@
   </nav>
 
   <div class="hook">
-    Five sessions in, Week 11 built the whole discipline of taking an AI system that's already
-    instrumented and already has a real SLO and making it secure, compliant, and cost-accountable:
-    what DevSecOps actually means beyond "we added a scanner," and how shift-left security backfires
-    without a curated blocking-vs-advisory policy (Session 11.1); why secrets sprawl is structural,
-    and what a real vault buys beyond encryption &mdash; dynamic short-lived credentials, an audit
-    trail, centralized rotation (Session 11.2); the software supply chain, SBOMs, and verifying
-    what's actually running versus what's merely declared (Session 11.3); why prompt injection can't
-    be "solved," only bounded &mdash; the reframe from preventing a trick to limiting what a tricked
-    model is actually allowed to do (Session 11.4); and why AI infrastructure cost is structurally
-    different &mdash; idle GPU capacity is full-price idle capacity, token-metered spend is a wide
-    per-request distribution, and one aggregate bill can't tell a popular feature from a runaway job
-    (Session 11.5). Today, <strong>none of that is new information</strong> &mdash; today is about
-    proving to yourself that it connects, by building a cost-attribution dashboard for a multi-team
-    shared GPU cluster, the exact tool Session 11.5 left as unfinished business.
+<p>Five sessions in, Week 12 built the whole discipline of running a model's lifecycle as real
+infrastructure instead of a one-off script: a model registry with real lineage, so a promotion needs
+a traceable dataset version, base model, and training run behind it &mdash; not a guess about what's
+actually running (Session 12.1); RAG and agent infrastructure treated as its own operational
+surface, where index freshness and tool-call bounding are infra-layer jobs, not hopes about model
+behavior (Session 12.2); a fine-tuning pipeline with a real eval gate and rollback plan, built around
+a worked incident where an aggregate accuracy number said &quot;promote&quot; while one hidden subcategory said
+&quot;don't,&quot; and the aggregate won because nobody built a gate that could hear the subcategory (Session
+12.3); evaluation itself treated as first-class infrastructure that can go stale or carry its own
+blind spots, and has to be caught rather than assumed away (Session 12.4); and model retirement and
+deprecation, the lifecycle's other end, where &quot;retired on paper&quot; and &quot;actually decommissioned&quot; turn
+out to be two different claims (Session 12.5). Today, none of that is new information. Today is
+about proving to yourself that it connects, by building a mini LLMOps pipeline that takes a candidate
+fine-tune run through a real eval gate, a real canary gate, and a final promotion decision &mdash; the
+exact chain 12.1 through 12.5 each built one link of, now wired together end to end.</p>
+<p>This is the same instinct Session 11.6 built at the end of Week 11, aimed at a different layer of
+the stack. There, the discipline was that a shared GPU cluster that's &quot;within budget on average&quot;
+isn't automatically a cluster anyone can actually account for &mdash; a real cost-attribution system has
+to check whether every dollar of spend can be tied to a team, not just whether the total looks
+reasonable, and unattributed spend has to be a sized, flaggable finding, not a rounding error
+silently dropped from the report. Here, that same discipline holds one layer up, on a fine-tune
+promotion instead of a cost report: a canary rollout that looks healthy &quot;on average&quot; isn't
+automatically a rollout safe to promote &mdash; a real promotion pipeline has to check whether every
+segment of live traffic is actually being served within policy, not just whether the blended number
+looks reasonable, and a single segment's breach has to block the whole promotion, not get averaged
+away. The whole week's worth of judgment calls &mdash; registry discipline, infra-layer operational rigor,
+a real eval gate, evaluation-as-infrastructure, and honest retirement &mdash; has to show up in one small,
+connected tool, not five separate facts recited on a quiz.</p>
   </div>
 
   <div class="subtopic" id="system-design">
     <span class="subtopic-label">Sub-topic 1 of 4</span>
     <h2>1. System design: what the finished build actually looks like</h2>
-    <p>
-      Today's build is one small, complete simulation of cost governance for a shared GPU cluster: a
-      structured usage log standing in for real per-request metering data, a per-team-per-service
-      cost breakdown computed from it, a budget check against each team's monthly allocation, and
-      &mdash; the session's central point &mdash; an explicit flag for every dollar of spend that
-      can't be attributed to any team at all.
-    </p>
-
-    <div class="diagram-card">
-      <span class="diagram-label">System shape</span>
-      <p class="diagram-note">Two input files &mdash; a simulated structured usage log and a team-budget config &mdash; reconciled by one tool into a per-team, per-service cost breakdown, a budget check, and a sized, flagged unattributed-spend report, written back as a full report.</p>
-      <pre><code>cluster_usage_log.json (11.5)              team_budgets.json (11.5)
-  [{usage_id, team (or null),                {unattributed_warn_threshold_pct,
-    service, gpu_type, gpu_hours,              teams: {team: {monthly_budget_usd}}}
-    gpu_cost_usd, input_tokens,
-    output_tokens, token_cost_usd,
-    cost_usd, timestamp}, ...]
-              \                                              /
-               \                                            /
-                v                                          v
-                        cost_attribution_dashboard.py
-                        1. compute_team_totals        -- per-team, per-SERVICE cost breakdown
-                        2. compute_budget_status        -- showback math: consumed % vs. budget
-                        3. flag_unattributed_usage      -- "who spent this?" as a sized, flagged number
+<p>Today's build is one small, complete simulation of an LLMOps promotion pipeline: a candidate
+fine-tune run's metadata, an eval gate that checks every suite (not just the aggregate), a canary
+gate that checks both the blended traffic-wide number and every individual segment, and &mdash; the
+session's central point &mdash; a final promotion decision that can't be reached by skipping either gate's
+real work.</p>
+<p><strong>The shape, end to end:</strong></p>
+<ul>
+<li><strong><code>finetune_run.json</code> &mdash; the candidate fine-tune run's registry entry.</strong> <code>run_id</code>, <code>base_model</code>,
+<code>dataset_version</code>, <code>candidate_model_id</code>, <code>champion_model_id</code>, <code>trained_at</code> &mdash; the real lineage
+Session 12.1 argued a promotion needs, not a guess about what's currently running.</li>
+<li><strong><code>eval_results.json</code> &mdash; candidate vs. champion scores across several named suites, each with an
+<code>is_critical</code> flag.</strong> This file is self-contained for this session &mdash; you don't need to have done
+12.3's exercise to work through it &mdash; but it reuses the same shape and spirit: one critical suite
+regresses just enough to be a real signal, while every other suite (and any naive aggregate) looks
+fine, the same &quot;aggregation hides a critical regression&quot; pattern 12.3 built, illustrated with a
+fresh dataset and a fresh company.</li>
+<li><strong><code>canary_metrics.json</code> &mdash; per-segment metrics for the candidate after it clears the eval gate.</strong>
+Segments here are by region; each carries <code>request_count</code>, <code>error_rate_pct</code>, <code>latency_p99_ms</code>,
+<code>cost_per_request_usd</code>, and the champion's own baseline for comparison. Designed so the blended,
+traffic-weighted aggregate looks entirely healthy while one specific segment is quietly breaching
+a real threshold &mdash; the exact same &quot;never blend without a breakdown&quot; discipline Session 11.6 built
+for team-then-service cost, now applied to canary-then-segment reliability.</li>
+<li><strong><code>promotion_policy.json</code> &mdash; every threshold the pipeline checks against.</strong> Eval-gate regression
+tolerances (critical vs. non-critical, mirroring 12.3), canary thresholds at <em>both</em> the blended-
+aggregate level and the individual-segment level (both have to be checked &mdash; this is the crux), and
+a minimum canary duration and sample size before a promotion decision is even allowed to be made.</li>
+<li><strong>One tool, <code>llmops_pipeline.py</code>, that reconciles all four files into a full promotion report.</strong>
+It computes the eval gate's verdict (<code>evaluate_eval_gate</code>), the canary gate's verdict
+(<code>evaluate_canary_gate</code>, checking both the aggregate and every segment), and a final
+<code>PROMOTE</code>/<code>HOLD</code>/<code>ROLLBACK</code> decision with a full reasoning trail (<code>decide_promotion</code>) &mdash; then writes
+the full computed report to <code>llmops_pipeline_report.json</code>, the same durable-artifact principle
+Session 9.6's <code>routing_log.json</code>, Session 10.6's <code>observability_report.json</code>, and Session 11.6's
+<code>cost_attribution_report.json</code> established in the three weeks before this one.</li>
+</ul>
+<div class="diagram-card">
+<span class="diagram-label">System shape</span>
+<p class="diagram-note">Four input files, one tool, one written report. Either gate can stop the candidate.</p>
+<pre><code>finetune_run.json (12.1)      eval_results.json (12.3/12.4)     canary_metrics.json (12.2/11.6)   promotion_policy.json
+  {run_id, base_model,          {suites: [{suite_name,             {segments: [{segment,              {eval_gate: {...},
+   dataset_version,               is_critical, candidate_score,      request_count, error_rate_pct,     canary_gate: {
+   candidate_model_id,            champion_score}, ...]}              latency_p99_ms,                     aggregate_thresholds,
+   champion_model_id,                                                 cost_per_request_usd,                segment_thresholds}}
+   trained_at}                                                        champion_baseline}, ...]}
+              \                          |                                    |                              /
+               \                         |                                    |                             /
+                v                        v                                    v                            v
+                                        llmops_pipeline.py
+                        1. evaluate_eval_gate     -- every suite vs. its tolerance, critical suites block regardless of aggregate
+                        2. evaluate_canary_gate   -- blended aggregate AND every segment, both checked, either can block
+                        3. decide_promotion       -- PROMOTE / HOLD / ROLLBACK, with a full reasoning trail
                                   |
                                   v
-                  cost_attribution_report.json
-                  (the durable artifact a real FinOps dashboard would actually read)</code></pre>
-    </div>
-
-    <p>
-      <strong><code>cluster_usage_log.json</code> &mdash; a simulated structured log of GPU usage
-      records from a shared cluster serving multiple teams' AI workloads.</strong> Each entry has a
-      <code>usage_id</code>, a <code>team</code> field (a string, or <code>null</code> if the job was
-      never tagged with an owning team &mdash; 11.5's "who spent this?" problem, made a first-class
-      field instead of a footnote), a <code>service</code>, <code>gpu_type</code>,
-      <code>gpu_hours</code>, <code>gpu_cost_usd</code>, token counts and <code>token_cost_usd</code>,
-      a full <code>cost_usd</code> (captured at the moment the usage happened, not reconstructed from
-      a monthly bill), and a <code>timestamp</code>.
-    </p>
-
-    <p>
-      <strong><code>team_budgets.json</code> &mdash; each known team's monthly GPU budget</strong>,
-      plus an <code>unattributed_warn_threshold_pct</code> &mdash; the percentage of total cluster
-      spend that's allowed to go unattributed before it gets flagged as a real problem, not just
-      noted in passing.
-    </p>
-
-    <p>
-      <strong>One tool, <code>cost_attribution_dashboard.py</code>, that reconciles both files into
-      a full cost-attribution report.</strong> It computes a per-team, per-service cost breakdown
-      (11.5's attribution argument, made concrete), a budget-consumed check per team (showback math
-      turned into a real, spendable number), and &mdash; the piece a "done technically" version
-      skips &mdash; a sized, flagged report of every usage record that arrived with no team tag at
-      all.
-    </p>
-
-    <div class="what-is">
-      <span class="label">What this deliberately is, and isn't</span>
-      It isn't a real cost-management platform &mdash; there's no real cloud billing API, no real
-      GPU scheduler, no real usage-metering agent anywhere, and <code>cluster_usage_log.json</code>'s
-      entries are simulated, not real captured billing data. It <em>is</em> a real, structurally
-      complete simulation of the full metering-to-accountability chain this week's other five
-      sessions built the argument for: structured, per-usage-record data with a team tag as the
-      attributable field (11.5), a per-service breakdown within each team so one runaway service's
-      spend can never launder into an acceptable-looking team average (Week 10's
-      aggregation-hides-detail point, reused), a real budget check (11.5's showback groundwork), and
-      unattributed spend treated as a first-class, sized, flaggable finding. Whether it actually
-      embodies the week's judgment calls is exactly what Part 3 walks through.
-    </div>
-
-    <div class="quick-recap">
-      <span class="label">Quick recap</span>
-      <ul>
-        <li>Two input files: a simulated structured usage log (some records tagged by team, some not) and a team-budget config (each team's monthly budget plus an unattributed-spend warning threshold).</li>
-        <li>One tool computes a per-team, per-service cost breakdown, a budget check per team, and a sized, flagged unattributed-spend report &mdash; then writes a full report, not just a printed verdict.</li>
-        <li>No real billing API, GPU scheduler, or metering agent anywhere &mdash; a stdlib-only simulation, consistent with every other exercise in this course.</li>
-      </ul>
-    </div>
+                  llmops_pipeline_report.json
+                  (the durable artifact a real release process would actually read)</code></pre>
+</div>
+<div class="what-is">
+<span class="label">What this deliberately is, and isn't</span>
+Notice what this deliberately is, and isn't. It isn't a real training pipeline, eval harness, or
+canary traffic router &mdash; there's no real fine-tuning job anywhere, no real eval suite executing
+against a candidate model, no real load balancer splitting live traffic across segments, and all four
+input files are simulated, not captured from a real deployment. It <em>is</em> a real, structurally complete
+simulation of the full trigger-to-decision chain this week's other five sessions built the argument
+for: a registry entry with real lineage instead of a guess (12.1), infra-layer operational rigor
+applied to a canary rollout the same way it applies to RAG freshness or agent tool-scoping (12.2), an
+eval gate that can't be satisfied by a healthy aggregate alone (12.3), evaluation results treated as
+something to check rather than trust blindly (12.4), and a final decision that's honest about the
+difference between &quot;never promoted&quot; and &quot;promoted, then pulled back&quot; (12.5). Whether this build
+actually embodies the week's judgment calls &mdash; or just technically runs &mdash; is exactly what Part 3
+walks through.
+</div>
+<div class="quick-recap">
+<span class="label">Quick recap</span>
+<ul>
+<li>Four input files: <code>finetune_run.json</code> (the candidate's registry entry), <code>eval_results.json</code> (per-suite candidate vs. champion scores), <code>canary_metrics.json</code> (per-segment live traffic metrics), and <code>promotion_policy.json</code> (every threshold, at both the aggregate and segment level).</li>
+<li>One tool computes an eval gate verdict, a canary gate verdict (checking both the blended aggregate and every segment), and a final PROMOTE/HOLD/ROLLBACK decision with a full reasoning trail &mdash; then writes a full report, not just a printed verdict.</li>
+<li>No real training job, eval harness, or traffic router anywhere &mdash; a stdlib-only simulation, consistent with every other exercise in this course.</li>
+</ul>
+</div>
   </div>
 
   <div class="subtopic" id="the-build">
     <span class="subtopic-label">Sub-topic 2 of 4</span>
     <h2>2. The build, step by step</h2>
 <!-- moving pictures -->
-<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "book", "name": "Who used cards?", "col": 0, "lane": 0}, {"art": "chip", "name": "Team and service", "col": 1, "lane": 0}, {"art": "coin", "name": "The budget", "col": 2, "lane": 0}, {"art": "question", "name": "Without a name", "col": 3, "lane": 0}, {"art": "yes", "name": "The report", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "All the lines", "say": "A list from a shared cluster."}, {"at": 1, "card": "A: chat, search", "say": "You add up for each team, and each service."}, {"at": 2, "card": "A: 120 of 100", "say": "Who is over it?"}, {"at": 3, "card": "How much?", "say": "And how much belongs to nobody?"}, {"at": 4, "card": "For everybody", "say": "One page that everybody understands."}]}</script></figure>
-<div class="pick"><script type="application/json">{"q": "Team A is over the budget. What do you say first?", "options": ["\"Switch it off!\"", "\"This service costs the most. Shall we look?\""], "right": 1, "yes": "Yes. A number should begin a talk.", "no": "What would they do with it?"}</script></div>
+<figure class="flow"><script type="application/json">{"title": "What you build today", "stops": [{"art": "robot", "name": "Model 12", "col": 0, "lane": 0}, {"art": "star", "name": "The eval gate", "col": 1, "lane": 0}, {"art": "person", "name": "A few customers", "col": 2, "lane": 0}, {"art": "chip", "name": "All together", "col": 3, "lane": 0}, {"art": "question", "name": "Each region", "col": 3, "lane": 1}, {"art": "clock", "name": "Back", "col": 2, "lane": 1}], "links": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]], "steps": [{"at": 0, "card": "A candidate", "say": "A new model wants to go live."}, {"at": 1, "card": "Each group: fine", "say": "First five groups of tests. Each one must be good enough."}, {"at": 2, "card": "8,600 questions", "say": "Then a few customers get it, in four regions."}, {"at": 3, "card": "907: fine", "say": "All together it looks fine: 907 milliseconds."}, {"at": 4, "card": "EU: 1,250!", "say": "But look at each region. In the EU it is much too slow!"}, {"at": 5, "card": "Model 11", "say": "So back to the old one, and the report says why."}], "tall": true}</script></figure>
+<div class="pick"><script type="application/json">{"q": "The average is good, one region is bad. Live or not?", "options": ["Live, the average counts", "Not live"], "right": 1, "yes": "Yes. Real people live in this one region.", "no": "Who is waiting there?"}</script></div>
 <!-- /moving pictures -->
-    <p>
-      Five steps take you from a bare usage-log shape to a fully wired attribution + budget +
-      unattributed-spend tool.
-    </p>
+<p><strong>Step 1 &mdash; Design the eval gate to never compute a single blended &quot;overall&quot; score.</strong> This is
+Session 12.3's central point, applied directly: an aggregate accuracy number is exactly the kind of
+number that can hide a critical-suite regression underneath a healthy-looking average, so the gate
+checks every suite against its own tolerance instead of ever collapsing them into one number first.</p>
+<div class="code-window">
+<div class="code-window-bar"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span><span class="filename">llmops_pipeline.py (excerpt)</span></div>
+<pre><code>def evaluate_eval_gate(eval_results, promotion_policy):
+    for suite in eval_results[&quot;suites&quot;]:
+        regression_pct = (suite[&quot;champion_score&quot;] - suite[&quot;candidate_score&quot;]) * 100
+        # compare against the CRITICAL tolerance if is_critical, else non-critical
+        # verdict is BLOCK if ANY suite breaches -- never average suites together first
+        ...
+</code></pre>
+</div>
+<p><strong>Step 2 &mdash; Gate the canary decision on data sufficiency before checking any threshold.</strong> A canary
+that hasn't run long enough, or hasn't seen enough traffic yet, can't produce a trustworthy verdict
+in either direction &mdash; returning <code>INSUFFICIENT_DATA</code> up front is the same &quot;don't decide on incomplete
+evidence&quot; discipline Session 12.4 argued an eval suite has to apply to itself.</p>
+<p><strong>Step 3 &mdash; Compute the blended aggregate, then check every individual segment separately, and let
+either one block.</strong> This is the step a &quot;done technically&quot; version skips: it's tempting to compute one
+traffic-weighted number and call the canary gate done, the same trap Session 11.6 built for
+per-service cost, now applied to per-segment reliability.</p>
+<div class="code-window">
+<div class="code-window-bar"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span><span class="filename">llmops_pipeline.py (excerpt)</span></div>
+<pre><code>def evaluate_canary_gate(canary_metrics, promotion_policy):
+    # Step A: gate on min_canary_duration_hours / min_total_requests first
+    # Step B: compute the request-count-weighted aggregate, check it
+    # Step C: check EVERY segment individually against segment_thresholds --
+    #         never skip this just because the aggregate looks fine
+    ...
+</code></pre>
+</div>
+<p><strong>Step 4 &mdash; Treat a canary-gate block and an eval-gate block as genuinely different outcomes.</strong> An
+eval-gate block means the candidate never reaches canary traffic at all (<code>HOLD</code>); a canary-gate block
+means it's already live and needs to be pulled back (<code>ROLLBACK</code>) &mdash; the same &quot;retired on paper vs.
+actually decommissioned&quot; honesty Session 12.5 argued the other end of a model's lifecycle needs.</p>
+<p><strong>Step 5 &mdash; Write the full computed report back out, not just print it.</strong>
+<code>llmops_pipeline_report.json</code> is the tool's real output &mdash; the same principle Session 9.6's
+<code>routing_log.json</code>, Session 10.6's <code>observability_report.json</code>, and Session 11.6's
+<code>cost_attribution_report.json</code> established in the three prior weeks, now applied to a promotion
+decision instead of a routing decision, an observability snapshot, or a cost report.</p>
+<details class="go-deeper">
+<summary>Go Deeper: why check the aggregate AND every segment, instead of picking one</summary>
+<p>
+It would be simpler to check only the blended aggregate &mdash; one number, one threshold, one comparison,
+and the canary gate would still "run" and still produce a clean PASS or BLOCK. That's exactly the
+trap: on this session's own data, the blended aggregate genuinely is healthy &mdash; error rate, p99
+latency, and cost per request all sit comfortably under their aggregate ceilings &mdash; while the
+<code>eu-enterprise</code> segment, carrying under 13% of total canary traffic, is serving p99
+latency <code>350ms</code> over its own policy ceiling. A
+pipeline that only checks the aggregate would promote this candidate, and the first anyone would hear
+about the regression is a complaint from actual <code>eu-enterprise</code> customers, after the
+candidate is already fully live. Checking every segment isn't an optional enhancement layered on top
+of the aggregate check &mdash; on this dataset, it's the only check that catches the regression at all,
+the same way Session 11.6's per-service cost breakdown was the only computation that could have
+surfaced <code>candidate-generation-batch</code> as <code>recommendations</code>' real cost driver
+instead of just a symptom.
+</p>
+</details>
+<details class="go-deeper">
+<summary>Go Deeper: be careful, an average of p99 values is not a p99</summary>
+<p>
+The tool blends the four regional p99 values into one number, weighted by the number of requests:
+<code>907.1ms</code>. That is good enough to show how a small segment disappears in a blend. But it is not the
+real p99 of all 8,600 requests. A p99 says "one request in a hundred took longer than this", and you cannot
+get that back from four such values. In a real system you keep the counts of fast and slow requests (a
+histogram) for each region, add up the counts, and only then work out the p99. So there are two reasons not to
+trust the blended number alone: it hides the small segment, and it isn't even the number its name promises.
+</p>
+</details>
 
-    <ol>
-      <li><strong>Design the usage log's shape before writing any aggregation logic.</strong>
-        <code>cluster_usage_log.json</code> needs <code>team</code> to be genuinely nullable, not
-        just usually populated &mdash; "usage happened" and "usage is attributable to a team" are
-        different claims, and the data model has to represent a real GPU-hour that cost real money
-        and still has nobody's name on it.</li>
-      <li><strong>Never blend one team's usage into a single number without a service
-        breakdown.</strong> A team's total spend being "within budget" can still hide one specific
-        service inside that team quietly driving nearly all of it &mdash; Week 10's
-        aggregation-hides-detail argument, applied to cost.</li>
-      <li><strong>Compute the budget check for every known team, not just the ones with usage this
-        period.</strong> A team with a budget and zero usage this period is a valid, reportable
-        state &mdash; silently dropping it is a bug, not a shortcut.</li>
-      <li><strong>Never let an untagged usage record silently disappear from the report.</strong> A
-        "done technically" version filters the log down to only tagged records before computing
-        anything, which makes untagged usage vanish instead of getting surfaced as a real, sized
-        problem.</li>
-      <li><strong>Write the full computed report back out.</strong>
-        <code>cost_attribution_report.json</code> is the tool's real output, the same principle
-        Session 9.6's <code>routing_log.json</code> and Session 10.6's
-        <code>observability_report.json</code> established in the two prior weeks.</li>
-    </ol>
-
-    <p>Never blending a team's cost across services, the check this whole session is built around:</p>
-
-    <div class="code-window">
-      <div class="code-window-bar">
-        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
-        <span class="filename">cost_attribution_dashboard.py (excerpt)</span>
-      </div>
-      <pre><code>def compute_team_totals(records):
-    attributed = [r for r in records if r.get("team")]
-    # group by team, THEN by service WITHIN each team -- never blend across services first
-    ...</code></pre>
-    </div>
-
-    <p>And the detail that's easy to skip &mdash; treating unattributed usage as a real, sized signal, not a silently dropped subset:</p>
-
-    <div class="code-window">
-      <div class="code-window-bar">
-        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
-        <span class="filename">cost_attribution_dashboard.py (excerpt)</span>
-      </div>
-      <pre><code>def flag_unattributed_usage(records, team_budgets):
-    unattributed = [r for r in records if not r.get("team")]
-    # sum their cost, size it against total cluster spend, and FLAG it -- don't just count it</code></pre>
-    </div>
-
-    <details class="go-deeper">
-      <summary>Go Deeper: why flag unattributed usage as its own signal instead of just excluding it from the report</summary>
-      <p>
-        It would be simpler to just filter unattributed records out before computing anything
-        &mdash; the report would still "balance," every number would still add up cleanly, and
-        nothing would technically break. That's exactly the trap: a clean-looking report that
-        silently excludes real cluster spend isn't a more honest report, it's a report that's wrong
-        about the cluster's actual state in the specific way that matters most. Session 11.5's own
-        worked example is the proof: an $18,000 weekend spike with no per-job tagging was never
-        traced to a cause, got absorbed as an unexplained anomaly, and recurred the following month
-        precisely because nothing about the underlying attribution gap ever got fixed. Treating
-        unattributed spend as a first-class, percentage-sized, threshold-flagged finding is what
-        turns "some cost we can't explain" from a footnote into a number a platform team is actually
-        accountable for driving down &mdash; the same way Session 10.6 refused to let a quality SLI
-        collapse into an informal aside on top of an availability number.
-      </p>
-    </details>
-
-    <div class="quick-recap">
-      <span class="label">Quick recap</span>
-      <ul>
-        <li>Five steps: design the log's shape with a genuinely nullable <code>team</code> field &rarr; never blend a team's spend without a per-service breakdown &rarr; compute budget status for every known team &rarr; never let untagged usage silently disappear &rarr; write the full report back out.</li>
-        <li>Usage happening and usage being attributable to a team are different claims &mdash; a real cost-attribution report has to check both.</li>
-        <li>The tool's real output is a full computed report, not a printed verdict.</li>
-      </ul>
-    </div>
+<div class="quick-recap">
+<span class="label">Quick recap</span>
+<ul>
+<li>Five steps: never compute a single blended eval score &rarr; gate the canary decision on data sufficiency first &rarr; compute the aggregate, then check every segment separately, either can block &rarr; treat an eval-gate block and a canary-gate block as genuinely different outcomes (HOLD vs. ROLLBACK) &rarr; write the full report back out.</li>
+<li>An aggregate that looks healthy is not sufficient evidence to promote &mdash; every segment has to clear its own threshold too.</li>
+<li>The tool's real output is a full computed report with a traceable reasoning trail, not a printed verdict.</li>
+</ul>
+</div>
   </div>
 
   <div class="subtopic" id="done-well">
     <span class="subtopic-label">Sub-topic 3 of 4</span>
     <h2>3. "Done well" vs. "done technically"</h2>
-    <p>
-      It's entirely possible to write a tool that reads both files, prints a plausible-looking
-      report, and technically "runs" &mdash; while still missing the actual judgment calls this week
-      spent five sessions building.
-    </p>
-
-    <div class="what-is">
-      <span class="label">Done technically (passes, but misses the point)</span>
-      A version of this build that filters the usage log down to only records with a
-      <code>team</code> tag before computing anything &mdash; on the reasoning that "we can't
-      attribute cost to nobody, so just skip those rows" &mdash; will run cleanly against this
-      session's own data and report three teams, each with a clean, defensible-looking budget
-      number. That report silently drops <code>12.22%</code> of the cluster's actual spend &mdash;
-      four real usage records, real GPU-hours, real dollars &mdash; with no trace they ever existed.
-      Separately, a version of <code>compute_team_totals</code> that reports one blended cost number
-      per team without a per-service breakdown "looks" done &mdash; the <code>recommendations</code>
-      team's total (<code>$234.67</code>, well over its <code>$150</code> budget) is correct &mdash;
-      while silently hiding that a single service, <code>candidate-generation-batch</code>, is
-      responsible for <code>96.8%</code> of that team's spend.
-    </div>
-
-    <div class="what-is">
-      <span class="label">Done well (the actual goal)</span>
-      Unattributed usage gets the exact same first-class treatment as attributed usage &mdash;
-      sized, summed, and checked against a real warning threshold, because cost nobody can attribute
-      is cost nobody is accountable for, not a rounding error safe to drop from the report. Every
-      aggregate metric is computed <em>within</em> the right grouping before anything gets blended,
-      so a report never accidentally launders one runaway service's spend into an acceptable-looking
-      team average. And the tool's real output is a written report an actual FinOps dashboard or a
-      chargeback process could consume, not a transcript that only exists in whoever happened to be
-      watching the terminal. Attribution, the budget check, and the unattributed-spend flag are
-      treated as one connected system with a consistent standard applied everywhere &mdash; not two
-      careful checks and one silently skipped one.
-    </div>
-
-    <p>
-      The distinction that matters isn't more fields, or a fancier dashboard &mdash; it's whether
-      unattributed spend is actually treated as first-class, flaggable evidence the same way a
-      budget overrun is, and whether an aggregate number is actually computed at the right
-      granularity to be useful, instead of blended down to something that merely looks tidy. That's
-      the same lesson Session 10.6 taught for a quality SLI a "done technically" build would have
-      skipped entirely, now one layer up the stack, on cost instead of reliability.
-    </p>
-
-    <div class="quick-recap">
-      <span class="label">Quick recap</span>
-      <ul>
-        <li>Filtering out untagged records before computing anything produces a report that's not just incomplete but actively misleading &mdash; this session's own data has real, sizable spend that would silently vanish.</li>
-        <li>A "done technically" team-total blends every service's cost into one number; a "done well" one breaks it down per service, so the specific cost driver is visible.</li>
-        <li>Attribution, budget status, and the unattributed-spend flag are one connected system applying a consistent standard everywhere &mdash; not two careful checks and one silently skipped one.</li>
-      </ul>
-    </div>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "The new model fails at the first gate. Nobody has used it yet. What is right?", "options": ["HOLD: it waits", "ROLLBACK: take it back"], "right": 0, "yes": "Yes. You can only take back what is already out.", "no": "Is there anything to take back?"}</script></div>
+<!-- /moving pictures -->
+<p>It's entirely possible to write a tool that reads all four files, prints a plausible-looking report,
+and technically &quot;runs&quot; &mdash; while still missing the actual judgment calls this week spent five sessions
+building.</p>
+<div class="what-is">
+<span class="label">Done technically (passes, but misses the point)</span>
+A version of <code>evaluate_canary_gate</code> that only checks the blended, request-count-weighted
+aggregate &mdash; on the reasoning that "if the overall traffic looks healthy, the candidate is healthy" —
+will run cleanly against this session's own data and report a clean <code>PASS</code>: aggregate
+error rate at <code>0.44%</code> (well under a <code>1.0%</code> ceiling), aggregate p99 latency at
+<code>907.1ms</code> (under a <code>950ms</code> ceiling, <code>42.9ms</code> of apparent headroom),
+aggregate cost per request at <code>$0.0185</code> (under <code>$0.021</code>). That verdict would
+promote the candidate. It's also wrong: the <code>eu-enterprise</code> segment's p99 latency is
+<code>1,250ms</code> against its own, tighter <code>900ms</code> policy ceiling &mdash; <code>350ms</code>
+over &mdash; while the blended aggregate that "cleared" the
+whole rollout was only ever <code>907.1ms</code>, comfortably under its own ceiling and giving no
+hint that anything underneath it was wrong. A single small segment (under 13% of total canary
+traffic) breaching badly gets entirely absorbed into three much larger, much healthier segments the
+moment everything is blended into one number.
+</div>
+<div class="what-is">
+<span class="label">Done well (the actual goal)</span>
+Every individual segment gets checked against its own threshold as a first-class step, not an
+afterthought layered on top of an aggregate check that already decided the answer. The gate can be
+blocked by the aggregate, or by any single segment, or both &mdash; there's no code path where a segment
+breach gets silently absorbed because the blended number happened to look fine. And the final
+decision distinguishes a candidate that never reached traffic (<code>HOLD</code>, from an eval-gate
+block) from one that's already live and needs to be pulled back (<code>ROLLBACK</code>, from a
+canary-gate block) &mdash; because those are different operational realities with different urgency, not
+two flavors of the same "no." Eval gate, canary gate, and the final decision are treated as one
+connected system with a consistent standard applied everywhere, the way Session 12.3 argued a real
+promotion gate has to be &mdash; not a careful aggregate check and one silently skipped per-segment
+breakdown.
+</div>
+<p>
+The distinction that matters isn't more fields, or a fancier dashboard &mdash; it's whether every segment
+of real, live traffic is actually checked against its own threshold, instead of blended down to
+something that merely looks tidy. That's the same lesson Session 11.6 taught for a per-service cost
+breakdown a "done technically" build would have skipped entirely, now one layer further into the
+model lifecycle: a build that runs without error and a build that actually embodies the week's
+judgment calls are not the same claim, and only one of them is actually done.
+</p>
+<div class="quick-recap">
+<span class="label">Quick recap</span>
+<ul>
+<li>Checking only the blended canary aggregate produces a clean-looking PASS that's actively wrong &mdash; this session's own data has a real, sizable segment-level breach that would be entirely invisible.</li>
+<li>A "done technically" canary gate treats the aggregate as sufficient; a "done well" one checks every segment as a first-class, independent gate.</li>
+<li>HOLD and ROLLBACK are genuinely different outcomes &mdash; a candidate that never reached traffic versus one that did and needs to be pulled back &mdash; not two labels for the same "no."</li>
+</ul>
+</div>
   </div>
 
   <div class="subtopic" id="reflection">
     <span class="subtopic-label">Sub-topic 4 of 4</span>
     <h2>4. Reflection: what clicked, what's fuzzy</h2>
-    <p>
-      Before Week 11's written exam, take five honest minutes to answer these for yourself:
-    </p>
-    <ul>
-      <li>Could you explain, without looking back at any chapter, why a shared GPU cluster that's
-        "within budget on average" can still have a real accountability problem &mdash; not "it
-        depends," but the actual reason unattributed usage has to be tracked as its own sized,
-        flagged signal? If that's fuzzy, Session 11.5's Part 3 is worth a second pass.</li>
-      <li>When you filled in <code>compute_team_totals</code>, did it occur to you immediately that
-        the per-service breakdown needed to happen within each team before anything else, or did you
-        first write a version that reported one number per team and only noticed the problem when
-        <code>candidate-generation-batch</code> turned out to be the actual story?</li>
-      <li>If someone handed you this exact tool and its two input files right now and asked "would
-        you trust this report to actually catch the next unexplained spend spike," could you give a
-        real answer &mdash; naming what you'd want alerted immediately versus what's fine to review
-        at the next regular budget check-in?</li>
-    </ul>
-    <p>
-      This isn't busywork. Week 12 builds directly on top of the assumption that a system like this
-      one is already secured, already cost-accountable, and already has the infrastructure-layer
-      discipline this week built &mdash; because MLOps/LLMOps Deep Dive raises the next layer of this
-      same question: once a model is running securely, observably, and with its cost honestly
-      attributed, what does it actually take to run its whole lifecycle as real infrastructure.
-    </p>
-
-    <div class="quick-recap">
-      <span class="label">Quick recap</span>
-      <ul>
-        <li>Shaky on why unattributed spend deserves its own flagged signal &rarr; Session 11.5. Shaky on the blocking-vs-advisory judgment behind the whole week &rarr; Session 11.1. Shaky on how a rate limit or tool scope doubles as a security AND a cost control &rarr; Session 11.4.</li>
-        <li>Being able to say which failure mode deserves a loud alert versus a quiet review-later note is the specific skill this build builds.</li>
-        <li>Honest self-assessment now is cheaper than discovering a gap later.</li>
-      </ul>
-    </div>
+<p>Take five honest minutes to answer these for yourself:</p>
+<ul>
+<li>Could you explain, without looking back at any chapter, why a canary rollout with a healthy blended
+aggregate can still have a real regression live in production &mdash; not &quot;it depends,&quot; but the actual
+reason every segment has to be checked against its own threshold rather than trusted because the
+overall number looks fine? If that's fuzzy, Session 11.6's Part 3 (the per-service cost version of
+the same argument) is worth a second pass.</li>
+<li>When you filled in <code>evaluate_canary_gate</code>, did it occur to you immediately that the per-segment
+check needed to happen independently of the aggregate check, or did you first write a version that
+only computed the blended number and only noticed the problem when <code>eu-enterprise</code> turned out to be
+the actual story?</li>
+<li>If someone handed you this exact tool and its four input files right now and asked &quot;would you
+trust this pipeline to actually catch the next candidate that's healthy everywhere except one
+segment,&quot; could you give a real answer &mdash; naming what you'd want to alert on immediately (a
+canary-gate block, live and needing rollback) versus what's fine to review at the next regular
+release check-in (an eval-gate hold, never having reached traffic at all)?</li>
+</ul>
+<p>This isn't busywork. Week 12's material closes here. Week 13 turns to the Capstone, Case Studies &amp;
+Career Prep &mdash; building on the assumption that a model's whole lifecycle, from registry entry through
+fine-tuning, evaluation, canary, and eventual retirement, is something you can now reason about as
+one connected system, the same way Week 12 assumed Week 11's security, secrets, supply-chain, and
+cost-accountability discipline was already in place underneath it.</p>
+<div class="quick-recap">
+<span class="label">Quick recap</span>
+<ul>
+<li>Shaky on why a healthy aggregate isn't sufficient evidence to promote &rarr; Session 11.6's Part 3. Shaky on why an aggregate accuracy number can hide a critical regression &rarr; Session 12.3. Shaky on why evaluation results themselves need to be checked, not trusted &rarr; Session 12.4.</li>
+<li>Being able to say which of an eval-gate block, a canary-gate block, or a comfortably-passing pipeline deserves an immediate page versus a routine review is the specific skill this build builds.</li>
+<li>Honest self-assessment now is cheaper than discovering a gap later.</li>
+</ul>
+</div>
   </div>
 
   <div class="real-world">
     <span class="label">In the Real World</span>
     <ul>
-      <li>Real platform teams running shared GPU infrastructure increasingly require a team or
-      cost-center tag on every scheduled job as a hard scheduling precondition &mdash; not an
-      optional field &mdash; specifically because an unattributed job is, in practice, a job nobody
-      will ever be asked to optimize or justify.</li>
-      <li>Per-service cost breakdowns within a team are standard practice at any organization running
-      more than one AI workload per team (a real-time serving path alongside a batch retraining job,
-      say) &mdash; a team-wide average almost always hides which specific workload is driving cost,
-      the same way a fleet-wide average hides which model is driving a latency or quality problem.</li>
-      <li>Capturing cost at the moment of usage, tagged by team and service, rather than reconciling
-      against a monthly cloud invoice afterward, is the real mechanism that makes showback and
-      chargeback possible at all &mdash; without it, neither model is anything more than
-      aspirational.</li>
+      <li>Release tools such as Argo Rollouts do this step on their own: they read the metrics during a canary, compare them with the limits you wrote down, and go back to the old version when a check fails.</li>
+      <li>Google's SRE workbook gives the same advice for canaries: compare the canary with a control group running the old version at the same time, and choose a canary that is big enough and runs long enough to tell you something.</li>
+      <li>Teams that serve a few large customers next to many small ones often watch the large ones separately. A blended number tells you about the many small ones; the contract is with the large ones.</li>
     </ul>
   </div>
 
   <div class="points-to-remember">
     <h2>Points to Remember</h2>
-    <ul>
-      <li><strong>Usage happening and usage being attributable to a team are different claims.</strong> <code>team</code> is a genuinely nullable field, and a real cost-attribution report has to represent &mdash; not silently drop &mdash; a usage record that cost real money and has nobody's name on it.</li>
-      <li><strong>Every aggregate cost number is computed at the right granularity before it's ever blended up.</strong> <code>compute_team_totals</code> groups by team, then by service within that team &mdash; a single blended team total can hide that one service is the actual cost driver.</li>
-      <li><strong>The budget check runs for every known team, not just the ones with usage this period.</strong> A team with a budget and zero spend is a valid, reportable state.</li>
-      <li><strong>Unattributed spend is a first-class, sized, threshold-flagged signal &mdash; never a silently dropped subset of the data.</strong> <code>flag_unattributed_usage</code> treats "who spent this?" as a real, attribution-consuming finding, not an informal aside.</li>
-      <li><strong>This build reuses every earlier session's rules as one connected system, not five separate facts.</strong> Shift-left's blocking-vs-advisory judgment explains what deserves urgent attention (11.1); vault discipline explains why scoping and audit trails matter for the credentials that gate this data (11.2); supply-chain provenance explains why "declared" and "actually running" have to be checked separately (11.3); infrastructure-layer blast-radius thinking explains why a rate limit is a cost control too (11.4); and GPU cost structure plus attribution explains why this report checks both a budget and an unattributed-spend threshold (11.5).</li>
-    </ul>
+<ul>
+<li><strong>An eval gate that computes a single blended score can hide a critical-suite regression under a
+healthy-looking average.</strong> <code>evaluate_eval_gate</code> never computes one &mdash; it checks every suite against
+its own tolerance, and a critical-suite breach blocks regardless of what any other suite says.</li>
+<li><strong>A canary gate has to check both the blended aggregate and every individual segment &mdash; either can
+block, and neither substitutes for the other.</strong> On this session's own data, the aggregate alone
+would have wrongly said <code>PASS</code> while <code>eu-enterprise</code> was breaching its own threshold by <code>350ms</code>.</li>
+<li><strong>A canary that hasn't run long enough or seen enough traffic can't produce a trustworthy verdict
+in either direction.</strong> <code>evaluate_canary_gate</code> checks data sufficiency first and returns
+<code>INSUFFICIENT_DATA</code> rather than forcing a premature <code>PASS</code> or <code>BLOCK</code>.</li>
+<li><strong><code>HOLD</code> and <code>ROLLBACK</code> are genuinely different outcomes, not two flavors of &quot;no.&quot;</strong> An eval-gate
+block means the candidate never reached live traffic (<code>HOLD</code>); a canary-gate block means it did,
+and needs to be pulled back (<code>ROLLBACK</code>) &mdash; the same &quot;retired on paper vs. actually decommissioned&quot;
+honesty Session 12.5 built for the lifecycle's other end.</li>
+<li><strong>This build reuses every earlier session's rules as one connected system, not five separate
+facts.</strong> Registry lineage explains why the candidate has a traceable record at all (12.1);
+infra-layer operational rigor explains why a canary rollout gets the same discipline as RAG
+freshness or agent tool-scoping (12.2); the eval gate's per-suite check is 12.3's central argument
+made concrete; evaluation-as-infrastructure explains why eval results get checked rather than
+trusted blindly (12.4); and the HOLD-vs-ROLLBACK distinction is 12.5's honesty about lifecycle
+state, applied to a live promotion decision instead of a retirement claim (12.5).</li>
+</ul>
   </div>
 
   <p>
@@ -367,8 +383,10 @@
   <h2>Where this comes from</h2>
   <p>Original papers and official guides. Read one when you want to know more.</p>
   <ul>
-    <li><a href="https://www.finops.org/wg/finops-for-ai-overview/">FinOps for AI</a> <span>FinOps Foundation</span><br>The special things about AI cost.</li>
-    <li><a href="https://docs.aws.amazon.com/whitepapers/latest/tagging-best-practices/tagging-best-practices.html">Best practices for tagging</a> <span>AWS</span><br>Without labels it doesn't work.</li>
+    <li><a href="https://sre.google/workbook/canarying-releases/">Canarying Releases</a> <span>Google, SRE Workbook</span><br>How to choose a canary, and how to judge it.</li>
+    <li><a href="https://argo-rollouts.readthedocs.io/en/stable/features/analysis/">Argo Rollouts: Analysis</a> <span>Argo</span><br>The same gate in a real tool.</li>
+    <li><a href="https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/">The ML Test Score</a> <span>Breck and others, Google, 2017</span><br>Tests for a model before it goes live.</li>
+    <li><a href="https://prometheus.io/docs/practices/histograms/">Histograms and summaries</a> <span>Prometheus</span><br>Why you can't average a p99.</li>
   </ul>
 </section>
 <!-- /sources -->

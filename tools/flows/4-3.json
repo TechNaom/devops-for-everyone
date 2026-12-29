@@ -58,7 +58,7 @@
      "steps": [
       {
        "at": 0,
-       "card": "He is inside",
+       "card": "They are inside",
        "say": "Somebody found a hole and is inside the box."
       },
       {

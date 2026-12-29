@@ -635,6 +635,12 @@
    "Postmortem Culture",
    "Postmortem Culture: Learning from Failure",
    "Google SRE book"
+  ],
+  "hist": [
+   "https://prometheus.io/docs/practices/histograms/",
+   "aggregat",
+   "Histograms and summaries",
+   "Prometheus"
   ]
  },
  "lessons": {
@@ -1358,12 +1364,20 @@
   ],
   "12-6": [
    [
-    "finopsai",
-    "The special things about AI cost."
+    "canary",
+    "How to choose a canary, and how to judge it."
    ],
    [
-    "tags",
-    "Without labels it doesn't work."
+    "rollouts",
+    "The same gate in a real tool."
+   ],
+   [
+    "mlscore",
+    "Tests for a model before it goes live."
+   ],
+   [
+    "hist",
+    "Why you can't average a p99."
    ]
   ],
   "13-1": [

@@ -90,7 +90,7 @@ Wrote full report to llmops_pipeline_report.json
 - **One segment, `eu-enterprise`, is breaching its own threshold badly, and the aggregate has no way
   to show it.** `eu-enterprise` carries only `1,100` of the `8,600` total canary requests — under
   13% of traffic — but its own p99 latency is `1,250ms` against a `900ms` segment ceiling: **`350ms`
-  over policy**, on every single request served to that segment, invisible in a blended average
+  over policy**, invisible in a blended average
   dominated by three much larger, much healthier segments (`us-west`, `us-central`, `us-east`, none
   of which come close to breaching anything). This is the exact aggregation-hides-detail risk Session
   11.6 built for cost, one layer further into the lifecycle: a canary rollout is a live population,

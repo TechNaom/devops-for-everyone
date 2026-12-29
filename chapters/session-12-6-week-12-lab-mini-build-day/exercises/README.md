@@ -122,8 +122,7 @@ If you'd implemented `evaluate_canary_gate` to check *only* the blended aggregat
 overall numbers are healthy, the candidate is healthy" — the script would still run, still print a
 report, and the aggregate alone would say everything is fine: `error_rate=0.44%` (well under `1.0%`),
 `latency_p99=907.1ms` (under the `950ms` ceiling), `cost/req=$0.0185` (under `$0.021`). It would
-promote a candidate that's actively serving `eu-enterprise` traffic at `350ms` over policy on every
-single request in that segment. Using this session's "done well vs. done technically" framing: what's
+promote a candidate that's actively serving `eu-enterprise` traffic at `350ms` over policy for its slowest requests. Using this session's "done well vs. done technically" framing: what's
 actually missing from that version, and why would a platform team relying on it get blindsided the
 moment `eu-enterprise` customers start complaining?
 

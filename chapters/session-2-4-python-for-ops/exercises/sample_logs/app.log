@@ -1,0 +1,18 @@
+2026-03-02 09:00:01 INFO     app     Service started, version 41
+2026-03-02 09:00:02 DEBUG    app     Config loaded from /etc/shop/app.toml
+2026-03-02 09:00:04 INFO     app     Listening on port 8080
+2026-03-02 09:03:17 INFO     orders  Order 1001 created
+2026-03-02 09:04:41 WARNING  orders  Payment answer took 2.4 s (limit 2.0 s)
+2026-03-02 09:05:02 ERROR    orders  Payment service did not answer, order 1002 is waiting
+2026-03-02 09:05:03 INFO     orders  Trying order 1002 again (1 of 3)
+2026-03-02 09:05:33 ERROR    orders  Payment service did not answer, order 1002 is waiting
+2026-03-02 09:06:10 INFO     orders  Order 1002 paid
+2026-03-02 09:11:48 WARNING  app     Memory at 82 percent
+2026-03-02 09:14:20 ERROR    mail    Could not send the receipt for order 1003: connection refused
+2026-03-02 09:15:05 INFO     orders  Order 1004 created
+2026-03-02 09:18:59 WARNING  app     Memory at 91 percent
+2026-03-02 09:20:11 ERROR    orders  Could not save order 1005: database pool is empty
+2026-03-02 09:20:12 CRITICAL app     No database connection left, new orders are refused
+2026-03-02 09:21:30 INFO     app     Database connections are back
+2026-03-02 09:21:31 DEBUG    app     Pool size 10, in use 3
+2026-03-02 09:22:02 INFO     orders  Order 1006 created

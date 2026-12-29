@@ -1,0 +1,113 @@
+{
+  "company": "north-relay",
+  "as_of": "2026-06-01",
+  "note": "Every AI feature north-relay runs, two weeks after the long-form incident was closed.",
+  "eval_engineers": 2,
+  "capacity_this_quarter": {
+    "new_golden_sets": 3,
+    "refreshes_of_existing_sets": 3,
+    "human_review_hours_per_week": 10
+  },
+  "policy": {
+    "max_golden_set_age_days": 120,
+    "grace_period_days": 30
+  },
+  "features": [
+    {
+      "feature_name": "short-reply-drafting",
+      "shipped_date": "2025-01-10",
+      "golden_set_examples": 80,
+      "golden_set_last_updated": "2026-05-05",
+      "pass_rate": 0.94,
+      "min_required_pass_rate": 0.9,
+      "releases_per_month": 4,
+      "uses_per_week": 420000,
+      "harm_if_wrong": "low",
+      "what_goes_wrong": "A clumsy reply. The user reads it before sending."
+    },
+    {
+      "feature_name": "subject-line-suggestions",
+      "shipped_date": "2025-06-02",
+      "golden_set_examples": 50,
+      "golden_set_last_updated": "2026-02-20",
+      "pass_rate": 0.92,
+      "min_required_pass_rate": 0.85,
+      "releases_per_month": 6,
+      "uses_per_week": 300000,
+      "harm_if_wrong": "low",
+      "what_goes_wrong": "A dull subject line."
+    },
+    {
+      "feature_name": "ticket-triage",
+      "shipped_date": "2024-11-01",
+      "golden_set_examples": 60,
+      "golden_set_last_updated": "2025-09-01",
+      "pass_rate": 0.91,
+      "min_required_pass_rate": 0.85,
+      "releases_per_month": 1,
+      "uses_per_week": 90000,
+      "harm_if_wrong": "medium",
+      "what_goes_wrong": "A ticket waits in the wrong queue."
+    },
+    {
+      "feature_name": "thread-summarization",
+      "shipped_date": "2025-12-10",
+      "golden_set_examples": 0,
+      "golden_set_last_updated": null,
+      "pass_rate": null,
+      "min_required_pass_rate": null,
+      "releases_per_month": 2,
+      "uses_per_week": 70000,
+      "harm_if_wrong": "medium",
+      "what_goes_wrong": "A summary leaves out a promise that was made to the customer."
+    },
+    {
+      "feature_name": "long-form-sequence-drafting",
+      "shipped_date": "2026-03-16",
+      "golden_set_examples": 0,
+      "golden_set_last_updated": null,
+      "pass_rate": null,
+      "min_required_pass_rate": null,
+      "releases_per_month": 3,
+      "uses_per_week": 60000,
+      "harm_if_wrong": "high",
+      "what_goes_wrong": "Incoherent sales mails go out under the customer's own name."
+    },
+    {
+      "feature_name": "multi-language-drafting",
+      "shipped_date": "2026-05-20",
+      "golden_set_examples": 0,
+      "golden_set_last_updated": null,
+      "pass_rate": null,
+      "min_required_pass_rate": null,
+      "releases_per_month": 4,
+      "uses_per_week": 48000,
+      "harm_if_wrong": "high",
+      "what_goes_wrong": "A wrong tone or a wrong meaning in a language the sender can't check."
+    },
+    {
+      "feature_name": "sentiment-escalation-routing",
+      "shipped_date": "2026-01-15",
+      "golden_set_examples": 40,
+      "golden_set_last_updated": "2026-05-20",
+      "pass_rate": 0.78,
+      "min_required_pass_rate": 0.85,
+      "releases_per_month": 2,
+      "uses_per_week": 35000,
+      "harm_if_wrong": "high",
+      "what_goes_wrong": "An angry customer never reaches a person."
+    },
+    {
+      "feature_name": "meeting-notes-extraction",
+      "shipped_date": "2026-02-02",
+      "golden_set_examples": 0,
+      "golden_set_last_updated": null,
+      "pass_rate": null,
+      "min_required_pass_rate": null,
+      "releases_per_month": 1,
+      "uses_per_week": 6000,
+      "harm_if_wrong": "low",
+      "what_goes_wrong": "Used only inside north-relay. A colleague corrects it."
+    }
+  ]
+}
